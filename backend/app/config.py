@@ -334,6 +334,9 @@ class Settings:
     # --- Piper Offline TTS ---
     DEFAULT_TTS_MODEL: str = os.environ.get("DEFAULT_TTS_MODEL", "en_US-ryan-medium")
     DEFAULT_TTS_ENCODING: str = os.environ.get("DEFAULT_TTS_ENCODING", "mp3")
+    # Native Gemini TTS model (promotional rates double 2027-01-01; override to
+    # gemini-3.8-flash-lite-tts via deploy/.env if TTS spend spikes).
+    GEMINI_TTS_MODEL: str = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
 
 
     # --- OpenWeatherMap ---

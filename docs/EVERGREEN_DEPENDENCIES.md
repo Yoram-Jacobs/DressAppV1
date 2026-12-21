@@ -21,7 +21,7 @@
 | **MongoDB** | [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) | `mongo:7` | Docker Hub `mongo:7` patch tags & security advisories |
 | **Backend Python Base** | [`deploy/Dockerfile.backend`](../deploy/Dockerfile.backend) | `python:3.11-slim` + Debian `apt` libs (`libglib2.0-0`, `libgomp1`, `libjpeg62-turbo`, `libpng16-16`, `libgl1`, `ca-certificates`, `curl`, `tini`) | Docker Hub `python:3.11-slim` & Trivy image scan |
 | **Frontend Build Base** | [`deploy/Dockerfile.frontend`](../deploy/Dockerfile.frontend) | `node:22-bookworm-slim` | Docker Hub `node:22-bookworm-slim` / Node 22 LTS releases |
-| **Frontend Runtime** | [`deploy/Dockerfile.frontend`](../deploy/Dockerfile.frontend) | `nginx:1.27-alpine` | Docker Hub `nginx` stable/mainline tags & Trivy image scan |
+| **Frontend Runtime** | [`deploy/Dockerfile.frontend`](../deploy/Dockerfile.frontend) | `nginx:1.30-alpine` | Docker Hub `nginx` stable/mainline tags & Trivy image scan *(1.30 EOL ~Apr 2027; `node:22` EOL Apr 30, 2027; `mongo:7` EOL Aug 31, 2027; `python:3.11` EOL Oct 31, 2027)* |
 | **Reverse Proxy / TLS** | [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) | `caddy:2-alpine` (Let's Encrypt ACME) | Docker Hub `caddy:2-alpine` & TLS cert renewal health |
 | **Parked Eyes Container** | [`inference-server/eyes/Dockerfile`](../inference-server/eyes/Dockerfile) | `debian:bookworm-slim`, `python:3.11-slim-bookworm`, `ggml-org/llama.cpp` (`master`) | Check only when re-enabling Compose `profiles: ["eyes"]` |
 | **Hetzner CPX32 VPS OS** | [`CONCRETE_FACTS.md`](../CONCRETE_FACTS.md) | Ubuntu 26.04 LTS (resolute) (`178.105.144.142`), Docker Engine & Compose plugin, OpenSSH | `apt update -qq && apt list --upgradable` + `docker version` via SSH |
@@ -42,10 +42,10 @@ Manifests:
 
 | Group | Pinned Packages | Notes / Coupling Constraints |
 |---|---|---|
-| **Web / Core** | `fastapi==0.168.1`, `starlette==1.10.0`, `uvicorn==0.57.0`, `pydantic==2.14.4`, `pydantic_core==2.50.5`, `httpx==0.29.0`, `aiohttp==3.14.5`, `APScheduler==3.11.3`, `python-multipart==0.0.34`, `websockets==17.4`, `uvloop==0.24.0` | Keep `fastapi` and `starlette` mutually compatible (`fastapi==0.168.1` requires `starlette>=1.6.0`) |
+| **Web / Core** | `fastapi==0.168.3`, `starlette==1.10.0`, `uvicorn==0.58.0`, `pydantic==2.14.4`, `pydantic_core==2.50.5`, `httpx==0.29.0`, `aiohttp==3.14.5`, `APScheduler==3.11.3`, `python-multipart==0.0.34`, `websockets==17.4`, `uvloop==0.24.0` | Keep `fastapi` and `starlette` mutually compatible (`fastapi==0.168.3` requires `starlette>=1.6.0`) |
 | **Database & Storage** | `motor==3.7.1`, `pymongo==4.20.3`, `aioboto3==13.3.0` | `motor==3.7.1` requires `pymongo<5.0,>=4.9`; hold `aioboto3==13.3.0` (`15.5.0` forces `multidict<7.0`, reintroducing `6.7.1` CVEs); `aioboto3` resolves `boto3`/`botocore`/`s3transfer` (Cloudflare R2 S3) |
 | **Auth & Security (High Priority)** | `cryptography==51.0.1`, `PyJWT==2.15.1`, `bcrypt==5.1.0`, `passlib==1.9.6`, `certifi==2026.11.20`, `urllib3==2.8.0`, `requests==2.34.2`, `google-auth==2.63.5`, `google-auth-oauthlib==1.5.0` | Prioritize CVEs on `cryptography`, `PyJWT`, `urllib3`, `requests` |
-| **AI / External SDKs** | `google-genai==3.9.0`, `google-ai-generativelanguage==0.12.1`, `google-api-python-client==2.204.1`, `openai==3.68.0`, `stripe==17.1.0`, `resend==2.57.1`, `pywebpush==2.5.0`, `pypdf==7.3.1`, `beautifulsoup4==4.15.0` | `google-genai==3.9.0` drives all production Gemini calls and requires `tenacity<9.2.0` (`9.1.4` held) |
+| **AI / External SDKs** | `google-genai==3.9.0`, `google-ai-generativelanguage==0.12.1`, `google-api-python-client==2.204.1`, `openai==3.68.0`, `stripe==17.1.0`, `resend==2.59.0`, `pywebpush==2.5.0`, `pypdf==7.4.2`, `beautifulsoup4==4.15.0` | `google-genai==3.9.0` drives all production Gemini calls and requires `tenacity<9.2.0` (`9.1.4` held) |
 | **Local ML / Vision / 3D** | `torch==2.15.0`, `torchvision==0.29.2`, `transformers==5.27.1`, `huggingface_hub==2.7.0`, `tokenizers==0.23.3`, `safetensors==0.8.0`, `accelerate==1.16.0`, `peft==0.22.0`, `rembg==2.0.91`, `onnxruntime==1.32.0`, `opencv-python-headless==5.1.0.95`, `scikit-image==0.26.0`, `scikit-learn==1.6.1`, `scipy==1.17.1`, `numpy==2.4.4`, `pillow==13.0.0`, `trimesh==5.2.5` | **Hard coupling:** `transformers==5.27.1` requires `huggingface_hub<3.0,>=2.4.0`, `tokenizers<0.24.0,>=0.23.1`, and `safetensors>=0.8.0` — always test & bump together (`5.5.4` broke on `>=1.12`). `torch`/`torchvision` must use the CPU-only wheel index in `Dockerfile.backend`. Hold `scikit-learn==1.6.1` (ANSUR II joblib model), `rembg==2.0.91` (`2.0.92+` requires `>=3.12`), and `numpy==2.4.4`/`scipy==1.17.1` (`Dockerfile.backend` uses `python:3.11-slim`, while latest releases require `>=3.12`). `trimesh==5.2.5` is pinned in `Dockerfile.backend`, `requirements-tryon3d.txt`, and root `requirements.txt`. |
 | **Dev / QA** | `pytest==9.2.0`, `mypy==2.4.1`, `flake8==7.5.0`, `black==26.12.0`, `isort==9.0.2` | Check `pyproject.toml`/CI compatibility before major bumps |
 | **Parked Eyes & Training** | `inference-server/eyes/requirements.txt` (`fastapi==0.115.6`, `huggingface_hub==0.27.0`), `inference-server/eyes/training/requirements-train.txt` (`bitsandbytes`, `trl`, `datasets`, `runpod`, `paramiko`) | Only active when `eyes` profile or LoRA training workflows run |
@@ -72,7 +72,7 @@ Manifests:
   - Google Fonts (`Manrope`, `Playfair Display`, `Plus Jakarta Sans`, `Heebo`, `Assistant`, `Cairo`, `Rubik`)
 
 ### Mobile App ([`apps/mobile/package.json`](../apps/mobile/package.json), [`app.json`](../apps/mobile/app.json), [`eas.json`](../apps/mobile/eas.json))
-- **Core SDK (Coupled):** `expo@~57.0.34`, `react-native@0.86.3`, `react@19.2.3`, `expo-*` suite (`expo-asset`, `expo-camera`, `expo-notifications`, `expo-secure-store`, `expo-updates`, etc.), `react-native-reanimated@4.5.1`, `react-native-worklets@0.10.1`, `react-native-screens@~4.26.0`, `react-native-safe-area-context@~5.7.0`, `react-native-svg@15.15.4`, `react-native-webview@13.16.1`, `@react-navigation/*@^7.x`, `@siteed/sherpa-onnx.rn@1.3.1` *(held for `patch-package` ABI patch)*
+- **Core SDK (Coupled):** `expo@~58.1.4`, `react-native@0.88.2`, `react@19.3.0`, `expo-*` suite (`expo-asset`, `expo-camera`, `expo-notifications`, `expo-secure-store`, `expo-updates`, etc.), `react-native-reanimated@4.7.1`, `react-native-worklets@0.13.3`, `react-native-screens@~4.31.0`, `react-native-safe-area-context@~5.11.1`, `react-native-svg@15.16.0`, `react-native-webview@14.0.1`, `@react-navigation/*@^7.x`, `@siteed/sherpa-onnx.rn@1.3.1` *(held for `patch-package` ABI patch)*
 - **Pre-release / Nightly Watch (High Drift Risk):** `nativewind@5.0.0-preview.2`, `react-native-css@0.0.0-nightly.5ce6396`, `tailwindcss@^4.0.0`
 - **TypeScript & CLI:** `typescript@~5.8.3` *(keep aligned with Expo SDK; do **not** jump to TypeScript `7.0.x` until Expo SDK officially supports it)*, EAS CLI `>= 12.0.0`
 
@@ -100,7 +100,9 @@ Manifests:
 Configured in [`backend/app/config.py`](../backend/app/config.py) and [`CONCRETE_FACTS.md`](../CONCRETE_FACTS.md):
 
 - **Google Gemini (Critical — monitor Google deprecation dates):**
-  - `gemini-3.5-flash-lite` (Stylist Brain, Garment Vision, Crop, Detection across all tiers)
+  - `gemini-3.5-flash-lite` (Stylist Brain, Garment Vision, Crop, Detection, and API key health checks across all tiers)
+  - `gemini-3.6-flash` (Heavy extraction & grounded pipelines: `garment_assistant`, `receipt_ingestion`, `size_chart_service`, `vision_verifier`, `analyze_mass_catalog` primary, `trend_scout` grounded search)
+  - `gemini-3.8-flash-tts` (Native Stylist TTS via env-overridable `GEMINI_TTS_MODEL`; promotional paid rates double **Jan 1, 2027** — set `GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts` in `deploy/.env` if spend exceeds budget)
   - `gemini-3.1-flash-lite-image` (Nano Banana photo reconstruction & editing — active GA in Google AI Studio; Vertex AI earliest retirement window tracked as June 28, 2027+, evaluate successor in Q2 2027)
 - **RunPod Image Generation:** `flux.2-klein-4b`
 - **Hugging Face / Local Vision Weights:**
@@ -120,7 +122,7 @@ Configured in [`backend/app/config.py`](../backend/app/config.py) and [`CONCRETE
 - **Infra & Utility APIs:** Cloudflare R2 (S3 API), OpenWeatherMap API, Resend Email API, RunPod Serverless API, Web Push / VAPID standards
 - **Store & Extension Policies:**
   - **Google Play Console:** Target Android API level / Android 15–16 edge-to-edge & R8 requirements (enforced in [`withGooglePlayRequirements.js`](../apps/mobile/plugins/withGooglePlayRequirements.js)); upcoming deadlines: **Jan 27, 2027** (sensitive-permission declarations), **Feb 1, 2027** (16 KB memory page-size ELF alignment for native `.so` binaries), **Aug 2027** (Android 17 / API 37).
-  - **Apple App Store Connect:** Minimum Xcode / iOS SDK submission deadlines — **April 2027** requires **Xcode 27 / iOS 27 SDK** + `UIScene` lifecycle (plan **Expo SDK 57 → 58** migration in Q1 2027).
+  - **Apple App Store Connect:** Minimum Xcode / iOS SDK submission deadlines — **April 2027** requires **Xcode 27 / iOS 27 SDK** + `UIScene` lifecycle (**Expo SDK 58** migration completed in `5c20c7f`; remaining step is verifying an EAS Xcode 27 production iOS build).
   - **Chrome Web Store:** Manifest V3 policy changes & retailer DOM/URL drift across ~300+ retail hosts in [`chrome-extension/manifest.json`](../chrome-extension/manifest.json)
 
 ---
@@ -142,7 +144,7 @@ Configured in [`backend/app/config.py`](../backend/app/config.py) and [`CONCRETE
 [`.github/workflows/weekly-dependency-audit.yml`](../.github/workflows/weekly-dependency-audit.yml) runs every Monday at `07:17 UTC` and:
 1. Audits Python dependencies (`pip-audit` + PyPI latest version comparison & coupling flags).
 2. Audits JS/TS workspaces (`yarn outdated` / `yarn audit --level high` across `apps/web`, `apps/mobile`, `chrome-extension`, `npm outdated` in `apps/android-twa`) and agent skills (`npx skills check`).
-3. Scans the repository filesystem and production Docker base images (`mongo:7`, `python:3.11-slim`, `node:22-bookworm-slim`, `nginx:1.27-alpine`, `caddy:2-alpine`) with Trivy (`CRITICAL,HIGH`).
+3. Scans the repository filesystem and production Docker base images (`mongo:7`, `python:3.11-slim`, `node:22-bookworm-slim`, `nginx:1.30-alpine`, `caddy:2-alpine`) with Trivy (`CRITICAL,HIGH`).
 4. Publishes a combined report artifact, Job Summary, and updates/opens the rolling **`Weekly Evergreen Dependency & Security Audit`** GitHub issue.
 
 ### Manual Weekly Checks (Outside CI)
@@ -154,4 +156,4 @@ Configured in [`backend/app/config.py`](../backend/app/config.py) and [`CONCRETE
   ```powershell
   cd apps/mobile; npx expo-doctor; npx expo install --check
   ```
-- **External Policies & Models:** Review Google Gemini model deprecation notices, PayPal/Atzmai webhook advisories, Expo SDK release notes, and Google Play / Apple App Store SDK deadline announcements.
+- **External Policies & Models:** Review Google Gemini model deprecation notices (`gemini-3.5-flash-lite`, `gemini-3.6-flash`, `gemini-3.8-flash-tts` Jan 1, 2027 2× rate increase), PayPal/Atzmai webhook advisories, Expo SDK release notes, and Google Play (Feb 1, 2027 16 KB `.so` alignment) / Apple App Store (April 2027 Xcode 27) SDK deadline announcements.

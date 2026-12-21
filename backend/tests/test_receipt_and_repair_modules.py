@@ -21,7 +21,7 @@ from app.services.receipt_ingestion import (
 
 
 def test_receipt_model_and_url_helpers():
-    assert DEFAULT_RECEIPT_MODEL == "gemini-3.5-flash"
+    assert DEFAULT_RECEIPT_MODEL == "gemini-3.6-flash"
     assert sanitize_product_url("https://shop.example.com/item?id=42&utm_source=ig&fbclid=xyz") == "https://shop.example.com/item?id=42"
     # Preserves retail image macros when no tracking params exist
     raw_macro = "https://images.asos-media.com/p?$n_640w$&wid=513"
@@ -51,8 +51,8 @@ async def test_call_gemini_vision_retries_with_platform_key_on_invalid_custom_ke
         client_factory=factory,
     )
     assert out == '{"items": []}'
-    assert custom_client.vision.call_args.kwargs["model"] == "gemini-3.5-flash"
-    assert platform_client.vision.call_args.kwargs["model"] == "gemini-3.5-flash"
+    assert custom_client.vision.call_args.kwargs["model"] == "gemini-3.6-flash"
+    assert platform_client.vision.call_args.kwargs["model"] == "gemini-3.6-flash"
 
 
 def test_repair_runner_helpers():

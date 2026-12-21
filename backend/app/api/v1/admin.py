@@ -388,7 +388,7 @@ async def llm_usage(_: dict = Depends(require_admin)) -> dict[str, Any]:
             "backend": "google-direct",
             "usage": {
                 "status": "Active & Validated",
-                "model": "gemini-3.5-flash",
+                "model": getattr(settings, "DEFAULT_STYLIST_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite",
                 "provider": "google-direct"
             },
             "manage_url": "https://aistudio.google.com/apikey",

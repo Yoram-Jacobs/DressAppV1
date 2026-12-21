@@ -5,6 +5,7 @@ import logging
 import time
 from typing import Any
 
+from app.config import settings
 from app.services import provider_activity
 from app.services.gemini_client import get_default_client
 
@@ -37,6 +38,7 @@ class GeminiTTSService:
         ok = False
         last_err: str | None = None
         audio_bytes = b""
+        tts_model = getattr(settings, "GEMINI_TTS_MODEL", "gemini-3.8-flash-tts") or "gemini-3.8-flash-tts"
         try:
             config = {
                 "response_modalities": ["AUDIO"],
@@ -49,7 +51,7 @@ class GeminiTTSService:
                 }
             }
             resp = await client._client.aio.models.generate_content(
-                model="gemini-3.8-flash-tts",
+                model=tts_model,
                 contents=text,
                 config=config,
             )
@@ -82,7 +84,7 @@ class GeminiTTSService:
                 ok=ok,
                 latency_ms=int((time.perf_counter() - t0) * 1000),
                 error=last_err,
-                extra={"voice": voice_name, "text_len": len(text)},
+                extra={"model": tts_model, "voice": voice_name, "text_len": len(text)},
             )
             
         return audio_bytes

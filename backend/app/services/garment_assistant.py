@@ -14,7 +14,7 @@ Fixes four live defects:
    ADR-0010 ``CreditChargeReceipt``.
 3. Removes the manual ``credit_buckets`` loop in ``chat_analyse_item`` in favor of
    ``credit_manager``.
-4. Uses the developer-fixed model ``"gemini-3.5-flash"`` (consistent with ADR-0016).
+4. Uses the developer-fixed model ``"gemini-3.6-flash"`` (consistent with ADR-0016).
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from typing import Any, Callable
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_ASSISTANT_MODEL = "gemini-3.5-flash"
+DEFAULT_ASSISTANT_MODEL = "gemini-3.6-flash"
 _UNSET: Any = object()
 
 _ALLOWED_METADATA_FIELDS = frozenset(

@@ -8,7 +8,7 @@ Fixes two live bugs previously embedded in backend/app/api/v1/sizes.py:
    (both analyze_size_chart and analyze_product_url). Failed calls and free heuristic
    matches never charge credits.
 
-Model policy: Gemini model is developer-fixed to "gemini-3.5-flash" (users cannot switch).
+Model policy: Gemini model is developer-fixed to "gemini-3.6-flash" (users cannot switch).
 """
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ except Exception:  # noqa: BLE001
 
 log = logging.getLogger(__name__)
 
-DEFAULT_SIZE_CHART_MODEL = "gemini-3.5-flash"
+DEFAULT_SIZE_CHART_MODEL = "gemini-3.6-flash"
 _UNSET: Any = object()
 
 _STORE_DOMAINS: dict[str, str] = {

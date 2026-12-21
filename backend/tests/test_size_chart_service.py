@@ -21,7 +21,7 @@ _USER = {"id": "u1", "body_measurements": {"chest": 96, "waist": 82}}
 
 @pytest.mark.anyio
 async def test_default_model_is_developer_fixed_gemini_35_flash():
-    assert DEFAULT_SIZE_CHART_MODEL == "gemini-3.5-flash"
+    assert DEFAULT_SIZE_CHART_MODEL == "gemini-3.6-flash"
     seen_models: list[str] = []
 
     async def _vision(**kwargs):
@@ -36,7 +36,7 @@ async def test_default_model_is_developer_fixed_gemini_35_flash():
         )
     )
     await svc.analyze_chart(user=_USER, chart_screenshot_b64="ZmFrZQ==", chart_text=_SAMPLE_CHART)
-    assert seen_models == ["gemini-3.5-flash"]
+    assert seen_models == ["gemini-3.6-flash"]
 
 
 @pytest.mark.anyio

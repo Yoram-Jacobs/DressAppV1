@@ -41,7 +41,7 @@ async def _call_gemini_vision(
     response_mime_type: str | None = None,
     temperature: float | None = None,
 ) -> str:
-    """Delegate Gemini vision invocation to ReceiptIngestion (developer-fixed gemini-3.5-flash)."""
+    """Delegate Gemini vision invocation to ReceiptIngestion (developer-fixed gemini-3.6-flash)."""
     return await call_gemini_vision_with_fallback(
         user,
         user_parts=user_parts,
