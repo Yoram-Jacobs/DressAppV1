@@ -5405,7 +5405,8 @@
     "webviewLoginFirstTitle": "Inicia sesión primero",
     "webviewLoginFirstDesc": "Termina de iniciar sesión en {{appName}} y abre tu armario antes de pulsar \"Escanear e importar armario\".",
     "webviewSaveErrorDesc": "No se pudieron guardar los artículos escaneados de {{appName}}. Revisa tu conexión e inténtalo de nuevo.",
-    "webviewZeroFoundDesc": "No se encontraron imágenes de prendas en esta página de {{appName}}. Abre la cuadrícula de tu armario o usa Capturas / Video."
+    "webviewZeroFoundDesc": "No se encontraron imágenes de prendas en esta página de {{appName}}. Abre la cuadrícula de tu armario o usa Capturas / Video.",
+    "webviewSsoBlockedTitle": "Usa correo o Capturas/Video"
   },
   "login_reminder": {
     "newTitle": "Tu armario está vacío. ¡Agrega tu primera prenda!",

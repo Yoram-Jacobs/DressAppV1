@@ -5398,7 +5398,8 @@
     "webviewLoginFirstTitle": "Sign In First",
     "webviewLoginFirstDesc": "Please finish signing in to {{appName}} and open your closet page before tapping \"Scan & Import Closet\".",
     "webviewSaveErrorDesc": "Could not save scanned items from {{appName}}. Please check your connection and try again.",
-    "webviewZeroFoundDesc": "No garment images were found on this page of {{appName}}. Open your closet grid and try again, or use Screenshots / Video."
+    "webviewZeroFoundDesc": "No garment images were found on this page of {{appName}}. Open your closet grid and try again, or use Screenshots / Video.",
+    "webviewSsoBlockedTitle": "Use Email or Screenshots/Video"
   },
   "login_reminder": {
     "newTitle": "Your closet is empty. Add your first item!",

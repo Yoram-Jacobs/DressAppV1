@@ -5409,7 +5409,8 @@
     "webviewLoginFirstTitle": "先にログインしてください",
     "webviewLoginFirstDesc": "「スキャンしてインポート」をタップする前に、{{appName}}にログインしてクローゼットページを開いてください。",
     "webviewSaveErrorDesc": "{{appName}}からスキャンしたアイテムを保存できませんでした。接続を確認してもう一度お試しください。",
-    "webviewZeroFoundDesc": "{{appName}}のこのページで服の画像が見つかりませんでした。クローゼット一覧を開くか、スクリーンショット／動画をお試しください。"
+    "webviewZeroFoundDesc": "{{appName}}のこのページで服の画像が見つかりませんでした。クローゼット一覧を開くか、スクリーンショット／動画をお試しください。",
+    "webviewSsoBlockedTitle": "メールまたはスクリーンショット／動画を使用"
   },
   "login_reminder": {
     "newTitle": "クローゼットが空です。最初のアイテムを追加しましょう！",

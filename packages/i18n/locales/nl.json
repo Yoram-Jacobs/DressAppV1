@@ -5412,7 +5412,8 @@
     "webviewLoginFirstTitle": "Log eerst in",
     "webviewLoginFirstDesc": "Log eerst in bij {{appName}} en open uw kledingkast voordat u op \"Scannen en importeren\" tikt.",
     "webviewSaveErrorDesc": "Kan de gescande items van {{appName}} niet opslaan. Controleer uw verbinding en probeer het opnieuw.",
-    "webviewZeroFoundDesc": "Geen kledingafbeeldingen gevonden op deze pagina van {{appName}}. Open uw kledingkast of gebruik Screenshots / Video."
+    "webviewZeroFoundDesc": "Geen kledingafbeeldingen gevonden op deze pagina van {{appName}}. Open uw kledingkast of gebruik Screenshots / Video.",
+    "webviewSsoBlockedTitle": "Gebruik e-mail of Screenshots/Video"
   },
   "login_reminder": {
     "newTitle": "Je kast is leeg. Voeg je eerste item toe!",

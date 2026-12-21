@@ -5408,7 +5408,8 @@
     "webviewLoginFirstTitle": "请先登录",
     "webviewLoginFirstDesc": "请先登录 {{appName}} 并打开衣橱页面，然后再点击“扫描并导入衣橱”。",
     "webviewSaveErrorDesc": "无法保存从 {{appName}} 扫描的衣物。请检查网络连接后重试。",
-    "webviewZeroFoundDesc": "未在 {{appName}} 的此页面找到衣物图片。请打开衣橱列表后重试，或改用截图 / 视频导入。"
+    "webviewZeroFoundDesc": "未在 {{appName}} 的此页面找到衣物图片。请打开衣橱列表后重试，或改用截图 / 视频导入。",
+    "webviewSsoBlockedTitle": "请使用邮箱或截图/视频"
   },
   "login_reminder": {
     "newTitle": "您的衣橱还是空的，快来添加第一件衣物吧！",

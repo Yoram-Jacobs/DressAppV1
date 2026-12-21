@@ -5401,7 +5401,8 @@
     "webviewLoginFirstTitle": "Zuerst anmelden",
     "webviewLoginFirstDesc": "Bitte melden Sie sich zuerst bei {{appName}} an und öffnen Sie Ihren Kleiderschrank, bevor Sie auf „Scannen & Importieren“ tippen.",
     "webviewSaveErrorDesc": "Die gescannten Artikel aus {{appName}} konnten nicht gespeichert werden. Bitte prüfen Sie Ihre Verbindung.",
-    "webviewZeroFoundDesc": "Auf dieser Seite von {{appName}} wurden keine Kleidungsbilder gefunden. Öffnen Sie Ihren Kleiderschrank oder nutzen Sie Screenshots / Video."
+    "webviewZeroFoundDesc": "Auf dieser Seite von {{appName}} wurden keine Kleidungsbilder gefunden. Öffnen Sie Ihren Kleiderschrank oder nutzen Sie Screenshots / Video.",
+    "webviewSsoBlockedTitle": "E-Mail oder Screenshots/Video nutzen"
   },
   "login_reminder": {
     "newTitle": "Ihr Kleiderschrank ist leer. Fügen Sie Ihren ersten Artikel hinzu!",

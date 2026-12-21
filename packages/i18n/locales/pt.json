@@ -5408,7 +5408,8 @@
     "webviewLoginFirstTitle": "Entre primeiro",
     "webviewLoginFirstDesc": "Conclua o login em {{appName}} e abra seu guarda-roupa antes de tocar em \"Escanear e importar\".",
     "webviewSaveErrorDesc": "Não foi possível salvar os itens escaneados de {{appName}}. Verifique sua conexão e tente novamente.",
-    "webviewZeroFoundDesc": "Nenhuma imagem de roupa encontrada nesta página de {{appName}}. Abra a grade do seu guarda-roupa ou use Capturas / Vídeo."
+    "webviewZeroFoundDesc": "Nenhuma imagem de roupa encontrada nesta página de {{appName}}. Abra a grade do seu guarda-roupa ou use Capturas / Vídeo.",
+    "webviewSsoBlockedTitle": "Use e-mail ou Capturas/Vídeo"
   },
   "login_reminder": {
     "newTitle": "Seu guarda-roupa está vazio. Adicione sua primeira peça!",

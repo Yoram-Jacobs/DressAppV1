@@ -5401,7 +5401,8 @@
     "webviewLoginFirstTitle": "Connectez-vous d’abord",
     "webviewLoginFirstDesc": "Veuillez vous connecter à {{appName}} et ouvrir votre garde-robe avant d’appuyer sur « Scanner et importer ».",
     "webviewSaveErrorDesc": "Impossible d’enregistrer les articles scannés depuis {{appName}}. Vérifiez votre connexion et réessayez.",
-    "webviewZeroFoundDesc": "Aucune image de vêtement n’a été trouvée sur cette page de {{appName}}. Ouvrez votre garde-robe ou utilisez Captures / Vidéo."
+    "webviewZeroFoundDesc": "Aucune image de vêtement n’a été trouvée sur cette page de {{appName}}. Ouvrez votre garde-robe ou utilisez Captures / Vidéo.",
+    "webviewSsoBlockedTitle": "Utilisez e-mail ou Captures/Vidéo"
   },
   "login_reminder": {
     "newTitle": "Votre dressing est vide. Ajoutez votre premier article !",

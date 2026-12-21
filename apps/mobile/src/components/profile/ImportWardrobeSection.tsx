@@ -200,12 +200,13 @@ export function ImportWardrobeSection() {
 
   const isBlockedOAuthUrl = (url: string) => {
     const u = (url || '').toLowerCase();
+    // Never block Firebase's hidden __/auth/iframe helper used during normal email/password auth.
+    if (u.includes('/__/auth/iframe')) return false;
     return (
       u.includes('accounts.google.com/o/oauth') ||
       u.includes('accounts.google.com/v3/signin') ||
-      u.includes('firebaseapp.com/__/auth') ||
       u.includes('appleid.apple.com/auth') ||
-      u.includes('facebook.com/v') && u.includes('/dialog/oauth')
+      (u.includes('facebook.com/v') && u.includes('/dialog/oauth'))
     );
   };
 
@@ -693,9 +694,32 @@ export function ImportWardrobeSection() {
                 }}
                 onShouldStartLoadWithRequest={(req) => {
                   const url = req?.url || '';
-                  if (isBlockedOAuthUrl(url)) {
+                  const isTopFrame = req?.isTopFrame !== false;
+                  if (isTopFrame && isBlockedOAuthUrl(url)) {
+                    if (__DEV__) {
+                      console.log('[MigrationWebView] Blocked embedded OAuth redirect:', url);
+                    }
                     Alert.alert(
-                      t('migration.webviewLoginFirstTitle', { defaultValue: 'Sign In With Email' }),
+                      t('migration.webviewSsoBlockedTitle', { defaultValue: 'Use Email or Screenshots/Video' }),
+                      t('migration.webviewSsoHint', {
+                        defaultValue: 'Google/Apple/Facebook login is blocked inside embedded scanners. Use email & password here, or switch to Screenshots / Video.',
+                      }),
+                      [
+                        { text: t('common.ok', { defaultValue: 'OK' }), style: 'cancel' },
+                        {
+                          text: t('migration.switchToScreenshotsBtn', { defaultValue: 'Use Screenshots / Video' }),
+                          onPress: () => setActiveTab('screenshots'),
+                        },
+                      ]
+                    );
+                    return false;
+                  }
+                  if (isTopFrame && url.includes('/__/auth/handler')) {
+                    if (__DEV__) {
+                      console.log('[MigrationWebView] Blocked Firebase OAuth popup handler:', url);
+                    }
+                    Alert.alert(
+                      t('migration.webviewSsoBlockedTitle', { defaultValue: 'Use Email or Screenshots/Video' }),
                       t('migration.webviewSsoHint', {
                         defaultValue: 'Google/Apple/Facebook login is blocked inside embedded scanners. Use email & password here, or switch to Screenshots / Video.',
                       }),
