@@ -3818,6 +3818,29 @@ _ISLAMIC_ATTIRE_KEYWORDS = (
     "عباية", "عبايه", "حجاب", "شيلة", "ثوب", "كندورة", "دشداشة", "جلابية", "جلابة", "بشت", "إسلام",
 )
 
+# Require word boundaries on whole-word Islamic terms so substrings like "תוב"
+# inside Hebrew "כיתוב" ("lettering/print") or "שילה" inside verbs never false-positive!
+_ISLAMIC_ATTIRE_STEM_PREFIX_RE = re.compile(
+    r"(?<![A-Za-z\u0590-\u05FF\u0600-\u06FF])(?:אסלאמ|איסלאמ|إسلام)",
+    re.IGNORECASE,
+)
+_ISLAMIC_ATTIRE_EXACT_RE = re.compile(
+    r"(?<![A-Za-z\u0590-\u05FF\u0600-\u06FF])(?:"
+    + "|".join(
+        re.escape(w)
+        for w in _ISLAMIC_ATTIRE_KEYWORDS
+        if w not in ("אסלאמ", "איסלאמ", "إسلام")
+    )
+    + r")(?![A-Za-z\u0590-\u05FF\u0600-\u06FF])",
+    re.IGNORECASE,
+)
+
+
+def _has_islamic_attire_keyword(text: str | None) -> bool:
+    if not text:
+        return False
+    return bool(_ISLAMIC_ATTIRE_STEM_PREFIX_RE.search(text) or _ISLAMIC_ATTIRE_EXACT_RE.search(text))
+
 
 def _is_islamic_attire_item(parsed: dict[str, Any] | None) -> bool:
     """Return True when a parsed garment dict represents traditional Islamic attire."""
@@ -3830,7 +3853,7 @@ def _is_islamic_attire_item(parsed: dict[str, Any] | None) -> bool:
     trad = str(parsed.get("tradition") or "").lower().strip()
     tags_str = " ".join(str(t) for t in (parsed.get("tags") or [])) if isinstance(parsed.get("tags"), list) else ""
     comb_txt = f"{parsed.get('name', '')} {parsed.get('title', '')} {parsed.get('caption', '')} {sub} {itype} {trad} {tags_str}".lower()
-    if has_specific_hijab_keyword(comb_txt) or any(w in comb_txt for w in _ISLAMIC_ATTIRE_KEYWORDS):
+    if has_specific_hijab_keyword(comb_txt) or _has_islamic_attire_keyword(comb_txt):
         return True
     if sub in ("abaya", "hijab", "sheila", "shayla", "khimar", "jilbab", "niqab", "al-amira", "chador", "thobe", "galabiya", "djellaba", "bisht"):
         return True

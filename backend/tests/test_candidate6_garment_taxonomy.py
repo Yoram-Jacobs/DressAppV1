@@ -156,3 +156,22 @@ def test_create_item_in_preserves_image_url_alias():
     )
     assert payload.image_url == "https://img.ltwebstatic.com/images3_pi/2025/01/01/item.webp"
     assert payload.category == "Bottom"
+
+
+def test_hebrew_lettering_word_never_triggers_islamic_tradition():
+    from app.services.vision.validation import _infer_cultural_tradition, _is_islamic_attire_item
+
+    tracksuit = {
+        "title": "Hot Sales Mens Tracksuit Print Casual Sweatshirts Sportswear",
+        "caption": "חליפת טרנינג ספורטיבית בצבע שחור ולבן עם כיתוב.",
+        "sub_category": "Tracksuit",
+        "item_type": "חליפת טרנינג",
+        "tags": ["aliexpress", "חליפת טרנינג", "ספורט"],
+    }
+    assert _is_islamic_attire_item(tracksuit) is False
+    assert _infer_cultural_tradition(tracksuit, language="he") is None
+
+    # Genuine Islamic garments must still be recognized
+    assert _is_islamic_attire_item({"title": "עבאיה שחורה", "caption": "שמלת עבאיה צנועה"}) is True
+    assert _is_islamic_attire_item({"title": "White Cotton Thobe"}) is True
+    assert _is_islamic_attire_item({"title": "חיג'אב משי"}) is True

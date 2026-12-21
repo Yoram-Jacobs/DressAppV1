@@ -254,6 +254,7 @@ export function ItemDetailScreen() {
   // View & Tab state
   const [viewingCutout, setViewingCutout] = useState(true);
   const [activeTab, setActiveTab] = useState<'details' | 'ai' | 'pairings'>('details');
+  const [focusedField, setFocusedField] = useState<string | null>(null);
 
   // Group views state
   const [groupMembers, setGroupMembers] = useState<any[]>([]);
@@ -1657,42 +1658,44 @@ export function ItemDetailScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* Sub-Category Input + Localized Hint */}
+              {/* Sub-Category Input (localized when unfocused) */}
               <View style={styles.inputGroup}>
                 <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>
                   {t('itemDetail.edit.subCategory', { defaultValue: 'SUB-CATEGORY' })}
                 </Text>
                 <TextInput
                   style={[styles.textInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
-                  value={form.sub_category}
+                  value={
+                    focusedField === 'sub_category' || !form.sub_category
+                      ? form.sub_category
+                      : labelForSubCategory(form.sub_category, t)
+                  }
+                  onFocus={() => setFocusedField('sub_category')}
+                  onBlur={() => setFocusedField((cur) => (cur === 'sub_category' ? null : cur))}
                   onChangeText={(v) => setField('sub_category', v)}
                   placeholder={t('itemDetail.edit.subCategory', { defaultValue: 'e.g. Shirt, Cargo Shorts, Sneakers' })}
                   placeholderTextColor={colors.mutedFg}
                 accessibilityLabel={t('itemDetail.edit.subCategory', { defaultValue: 'e.g. Shirt, Cargo Shorts, Sneakers' })} />
-                {Boolean(form.sub_category) && labelForSubCategory(form.sub_category, t) !== form.sub_category && (
-                  <Text style={[styles.localizedHint, { color: colors.mutedFg }]}>
-                    · {labelForSubCategory(form.sub_category, t)}
-                  </Text>
-                )}
               </View>
 
-              {/* Item Type Input + Localized Hint */}
+              {/* Item Type Input (localized when unfocused) */}
               <View style={styles.inputGroup}>
                 <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>
                   {t('itemDetail.edit.itemType', { defaultValue: 'ITEM TYPE' })}
                 </Text>
                 <TextInput
                   style={[styles.textInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
-                  value={form.item_type}
+                  value={
+                    focusedField === 'item_type' || !form.item_type
+                      ? form.item_type
+                      : labelForItemType(form.item_type, t)
+                  }
+                  onFocus={() => setFocusedField('item_type')}
+                  onBlur={() => setFocusedField((cur) => (cur === 'item_type' ? null : cur))}
                   onChangeText={(v) => setField('item_type', v)}
                   placeholder={t('itemDetail.edit.itemType', { defaultValue: 'e.g. Crew-neck t-shirt' })}
                   placeholderTextColor={colors.mutedFg}
                 accessibilityLabel={t('itemDetail.edit.itemType', { defaultValue: 'e.g. Crew-neck t-shirt' })} />
-                {Boolean(form.item_type) && labelForItemType(form.item_type, t) !== form.item_type && (
-                  <Text style={[styles.localizedHint, { color: colors.mutedFg }]}>
-                    · {labelForItemType(form.item_type, t)}
-                  </Text>
-                )}
               </View>
 
               {/* Gender & Dress Code Row */}
@@ -1824,16 +1827,17 @@ export function ItemDetailScreen() {
                   </Text>
                   <TextInput
                     style={[styles.textInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
-                    value={form.color}
+                    value={
+                      focusedField === 'color' || !form.color
+                        ? form.color
+                        : labelForColor(form.color, t)
+                    }
+                    onFocus={() => setFocusedField('color')}
+                    onBlur={() => setFocusedField((cur) => (cur === 'color' ? null : cur))}
                     onChangeText={(v) => setField('color', v)}
                     placeholder={t('addItem.colorPlaceholder', { defaultValue: 'e.g. charcoal grey' })}
                     placeholderTextColor={colors.mutedFg}
                   accessibilityLabel={t('addItem.colorPlaceholder', { defaultValue: 'e.g. charcoal grey' })} />
-                  {Boolean(form.color) && labelForColor(form.color, t) !== form.color && (
-                    <Text style={[styles.localizedHint, { color: colors.mutedFg }]}>
-                      · {labelForColor(form.color, t)}
-                    </Text>
-                  )}
                 </View>
               </View>
 

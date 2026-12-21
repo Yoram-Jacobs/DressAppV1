@@ -30,6 +30,7 @@ export function buildAutoFindSizeChartScript(preferredUnits: 'cm' | 'in' = 'cm')
 
   var GARMENT_RULES = [
     { re: /(\\b(shoes?|sneakers?|boots?|sandals?|loafers?|heels?|flats?|slippers?|trainers?|footwear)\\b|נעליים|נעל|מגפיים|סניקרס|סנדלים)/i, type: 'shoes' },
+    { re: /(\\b(tracksuit|sweatsuit|jogging\\s*suit|two[- ]?piece|2[- ]?piece|matching\\s*set|co-?ord)\\b|חליפת\\s*טרנינג|טרנינג)/i, type: 'tracksuit' },
     { re: /(\\b(pants?|trousers?|jeans?|shorts?|leggings?|joggers?|cargo|chinos?|slacks?)\\b|מכנסיים|מכנס|ג'?ינס|שורטס|טייץ)/i, type: 'pants' },
     { re: /(\\b(skirts?|skorts?)\\b|חצאית|חצאיות)/i, type: 'skirt' },
     { re: /(\\b(dress|dresses|jumpsuit|romper|gown|playsuit)\\b|שמלה|שמלות|אוברול)/i, type: 'dress' },

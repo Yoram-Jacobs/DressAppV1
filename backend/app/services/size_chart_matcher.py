@@ -437,7 +437,7 @@ _FOOTWEAR_TYPES = {
     "sandals", "footwear", "loafer", "loafers", "heel", "heels",
     "flat", "flats", "slipper", "slippers", "pump", "pumps", "clog", "clogs",
 }
-_FULL_BODY_TYPES = {"dress", "jumpsuit", "romper", "swimwear"}
+_FULL_BODY_TYPES = {"dress", "jumpsuit", "romper", "swimwear", "tracksuit", "sweatsuit", "set", "co-ord", "two-piece"}
 
 
 def _detect_category(garment_type: str | None, chart_text: str) -> str:
