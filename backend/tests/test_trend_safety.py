@@ -29,6 +29,13 @@ def test_clean_url_and_country_code():
         == "https://www.eco-stylist.com/brands/"
     )
     assert trend_safety._clean_url("https://www.zara.com/us/en/shirt-p123.html") is None
+    assert trend_safety._clean_url("https://search.yahoo.com/search?q=menswear+influencers+2026") is None
+    assert trend_safety._clean_url("https://il.search.yahoo.com/search?q=fashion") is None
+    assert trend_safety._clean_url("https://r.search.yahoo.com/_ylt=1/no-ru-param") is None
+    assert trend_safety._clean_url("https://www.google.com/search?q=fashion+trends") is None
+    assert trend_safety._clean_url("https://www.google.co.il/search?q=fashion") is None
+    assert trend_safety._clean_url("https://www.bing.com/search?q=menswear") is None
+    assert trend_safety._clean_url("https://duckduckgo.com/?q=menswear") is None
     assert trend_safety.normalize_country_code("Israel") == "IL"
     assert trend_safety.normalize_country_code("United Kingdom") == "GB"
     assert trend_safety.normalize_country_code("") is None

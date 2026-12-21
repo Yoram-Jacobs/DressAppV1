@@ -801,8 +801,8 @@ async def _generate_one(
     # 3. Autonomous Web Crawling & Enrichment of Discovered Article
     if card_data:
         for u in candidate_urls[:8]:
-            source_url = _clean_url(u) or u
-            if not source_url.startswith("http"):
+            source_url = _clean_url(u)
+            if not source_url:
                 continue
             raw_card = {
                 "headline": str(card_data["headline"])[:140],
@@ -844,7 +844,7 @@ async def _generate_one(
     ]
 
     browsed_urls = []
-    for _attempt in range(3):
+    for _attempt in range(4):
         user_text = "\n".join(history)
         try:
             from app.services.llm_gateway import call_main_llm
@@ -880,19 +880,36 @@ async def _generate_one(
                 return None
 
             source_url = _clean_url(card_data.get("source_url"))
+            if not source_url:
+                logger.info(
+                    "Trend card finish rejected for %s (%s): missing or disallowed source_url=%r",
+                    bucket["slug"],
+                    gender,
+                    card_data.get("source_url"),
+                )
+                history.append(
+                    "Warning: Your previous card had a missing or disallowed source_url "
+                    "(never use search engine URLs, social media homepages/logins, root domains, or shopping sites). "
+                    "Browse a specific open-access editorial article URL from the search results and return its exact deep URL."
+                )
+                continue
             image_url = _clean_url(card_data.get("image_url"))
             raw_card = {
                 "headline": str(card_data["headline"])[:140],
                 "body": str(card_data["body"])[:400],
                 "tag": (card_data.get("tag") or bucket["label"]).upper()[:40],
                 "source_name": (card_data.get("source_name") or "")[:80] or None,
-                "source_url": source_url or starter_urls[0],
+                "source_url": source_url,
                 "image_url": image_url,
                 "video_url": _clean_url(card_data.get("video_url")),
             }
             verified = await verify_and_enrich_card(raw_card, bucket["slug"], gender)
             if verified and verified.get("source_url"):
                 return verified
+            history.append(
+                f"Warning: Article URL '{source_url}' failed verification (unreachable, blocked, store, or paywall). "
+                "Browse and return a different verified open-access article URL."
+            )
 
     return None
 
@@ -1113,6 +1130,8 @@ async def ensure_seed_data() -> None:
         {"source_url": {"$regex": r"shopisrael\.com", "$options": "i"}},
         {"source_url": {"$regex": r"facebook\.com/login", "$options": "i"}},
         {"source_url": {"$regex": r"vertexaisearch\.cloud\.google\.com", "$options": "i"}},
+        {"source_url": {"$regex": r"search\.yahoo\.com", "$options": "i"}},
+        {"source_url": {"$regex": r"^https?://([^/]+\.)?(google|yahoo|bing|duckduckgo|yandex|baidu)\.(com|org|net|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})(/|\?|$)", "$options": "i"}},
         {"source_url": {"$regex": r"S12345678", "$options": "i"}},
         {"source_url": {"$regex": r"timeout\.co\.il/topic/", "$options": "i"}},
         {"source_url": {"$regex": r"ynetnews\.com", "$options": "i"}},
@@ -1620,6 +1639,8 @@ async def latest_trend_cards(
     seen_srcs: set[str] = set()
     seen_imgs: set[str] = set()
     for c in out:
+        if not _clean_url(c.get("source_url")):
+            continue
         s_u = (c.get("source_url") or "").strip().lower()
         i_u = (c.get("image_url") or "").strip().lower()
         if s_u and s_u in seen_srcs:

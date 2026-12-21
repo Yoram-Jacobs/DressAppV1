@@ -31,6 +31,39 @@ DISALLOWED_SHOPPING_DOMAINS = (
 )
 
 
+DISALLOWED_SEARCH_DOMAINS = (
+    "search.yahoo.com",
+    "r.search.yahoo.com",
+    "yahoo.com",
+    "yahoo.co.jp",
+    "google.com",
+    "news.google.com",
+    "vertexaisearch.cloud.google.com",
+    "bing.com",
+    "duckduckgo.com",
+    "search.brave.com",
+    "yandex.com",
+    "yandex.ru",
+    "baidu.com",
+    "ecosia.org",
+    "startpage.com",
+)
+
+
+_SEARCH_ENGINE_HOST_RE = re.compile(
+    r"(^|\.)(google|yahoo|bing|duckduckgo|yandex|baidu)\.(com|org|net|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$"
+)
+
+
+def _is_search_engine_host(host: str) -> bool:
+    """Return True if host belongs to a search engine or search redirect wrapper."""
+    if not host:
+        return False
+    return any(
+        host == d or host.endswith("." + d) for d in DISALLOWED_SEARCH_DOMAINS
+    ) or bool(_SEARCH_ENGINE_HOST_RE.search(host))
+
+
 DISALLOWED_PAYWALL_DOMAINS = (
     "voguebusiness.com", "wsj.com", "ft.com", "bloomberg.com",
     "nytimes.com", "businessoffashion.com", "wwd.com",
@@ -145,6 +178,10 @@ def _clean_url(value: Any) -> str | None:
 
     # Reject shop/store subdomains or store prefixes (e.g. shopisrael.com, store.xyz.com, shoptelaviv.com)
     if host.startswith("shop") or host.startswith("store.") or host.startswith("stores.") or host.startswith("buy.") or host.startswith("market."):
+        return None
+
+    # Reject search engine result pages and un-unwrapped redirect wrappers
+    if _is_search_engine_host(host):
         return None
 
     # Reject paywall and login/social domains

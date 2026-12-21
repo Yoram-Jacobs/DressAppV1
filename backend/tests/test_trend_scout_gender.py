@@ -231,6 +231,50 @@ async def test_verify_and_enrich_card_filters_and_enrichment():
     assert await verify_and_enrich_card({"source_url": "https://amazon.com/dp/B012345678"}, "local", "female") is None
     assert await verify_and_enrich_card({"source_url": "https://zara.com/us/en/cart"}, "local", "female") is None
     assert await verify_and_enrich_card({"source_url": "https://fashionista.com"}, "runway", "female") is None
+    assert await verify_and_enrich_card({"source_url": "https://search.yahoo.com/search?q=menswear+influencers+2026"}, "influencers", "male") is None
+
+
+@pytest.mark.anyio
+async def test_generate_one_never_falls_back_to_yahoo_search_url():
+    """When LLM finishes with a missing or disallowed source_url, never substitute starter_urls[0] (Yahoo Search)."""
+    from app.services.trend_scout import _generate_one
+
+    mock_db = MagicMock()
+    mock_cursor = MagicMock()
+
+    async def empty_iter(*args, **kwargs):
+        if False:
+            yield
+
+    mock_cursor.__aiter__ = empty_iter
+    mock_cursor.sort.return_value = mock_cursor
+    mock_cursor.limit.return_value = mock_cursor
+    mock_db.trend_reports.find.return_value = mock_cursor
+
+    bad_finish_payload = (
+        '{"action": "finish", "card": {'
+        '"headline": "Elevate Daily Style with TwentySix Menswear",'
+        '"body": "Pair relaxed everyday basics with tailored silhouettes.",'
+        '"tag": "INFLUENCERS & TASTEMAKERS",'
+        '"source_name": "Hive Influence",'
+        '"source_url": "https://search.yahoo.com/search?q=social+media+creators+2026",'
+        '"image_url": null'
+        '}}'
+    )
+    inf_bucket = next(b for b in MENS_BUCKETS if b["slug"] == "influencers")
+
+    with (
+        patch("app.services.trend_scout.get_db", return_value=mock_db),
+        patch("app.services.trend_scout.settings") as mock_settings,
+        patch("app.services.llm_gateway.call_main_llm", new=AsyncMock(return_value=bad_finish_payload)),
+        patch("app.services.trend_scout.verify_and_enrich_card", new=AsyncMock()) as mock_verify,
+    ):
+        mock_settings.GEMINI_API_KEY = "test-key"
+        mock_settings.TREND_SCOUT_USE_SEARCH_GROUNDING = False
+        result = await _generate_one(inf_bucket, country_code="IL", gender="male")
+
+    assert result is None
+    mock_verify.assert_not_awaited()
 
 
 @pytest.mark.anyio
