@@ -176,9 +176,38 @@ export function ImportWardrobeSection() {
 
   // Tab #3 state: In-App WebView Scanner
   const webViewRef = useRef<WebView<{}>>(null);
+  const webSavedCountRef = useRef(0);
+  const webScanErrorRef = useRef<string | null>(null);
+  const currentWebUrlRef = useRef<string>('');
   const [webScanning, setWebScanning] = useState(false);
   const [webFoundCount, setWebFoundCount] = useState(0);
   const [webSavedCount, setWebSavedCount] = useState(0);
+
+  const isAuthUrl = (url: string) => {
+    const u = (url || '').toLowerCase();
+    return (
+      u.includes('/login') ||
+      u.includes('/signin') ||
+      u.includes('/sign-in') ||
+      u.includes('/register') ||
+      u.includes('/auth') ||
+      u.includes('firebaseapp.com') ||
+      u.includes('accounts.google.com') ||
+      u.includes('appleid.apple.com') ||
+      u.includes('facebook.com/login')
+    );
+  };
+
+  const isBlockedOAuthUrl = (url: string) => {
+    const u = (url || '').toLowerCase();
+    return (
+      u.includes('accounts.google.com/o/oauth') ||
+      u.includes('accounts.google.com/v3/signin') ||
+      u.includes('firebaseapp.com/__/auth') ||
+      u.includes('appleid.apple.com/auth') ||
+      u.includes('facebook.com/v') && u.includes('/dialog/oauth')
+    );
+  };
 
   const handleStartImport = (app: PresetApp) => {
     if (!canAccessMigration) {
@@ -191,6 +220,9 @@ export function ImportWardrobeSection() {
     setWebScanning(false);
     setWebFoundCount(0);
     setWebSavedCount(0);
+    webSavedCountRef.current = 0;
+    webScanErrorRef.current = null;
+    currentWebUrlRef.current = app.loginUrl;
     setModalVisible(true);
   };
 
@@ -206,7 +238,7 @@ export function ImportWardrobeSection() {
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.All,
+        mediaTypes: ['images', 'videos'],
         allowsMultipleSelection: true,
         selectionLimit: 25,
         quality: 0.85,
@@ -267,7 +299,7 @@ export function ImportWardrobeSection() {
       });
 
       const savedCount = res?.items_saved ?? 0;
-      await (api as any).updateMigrationFlag?.({ migration_flag: 'Migrated' }).catch(() => {});
+      await (api as any).updateMigrationFlag?.({ migration_flag: 'Migrate' }).catch(() => {});
       await closetStore.refresh({ force: true }).catch(() => {});
 
       setModalVisible(false);
@@ -292,40 +324,86 @@ export function ImportWardrobeSection() {
 
   const handleStartWebViewScan = () => {
     if (webScanning) return;
+    if (isAuthUrl(currentWebUrlRef.current)) {
+      Alert.alert(
+        t('migration.webviewLoginFirstTitle', { defaultValue: 'Sign In First' }),
+        t('migration.webviewLoginFirstDesc', {
+          appName: selectedApp.name,
+          defaultValue: `Please finish signing in to ${selectedApp.name} and open your closet page before tapping "Scan & Import Closet".`,
+        })
+      );
+      return;
+    }
     setWebScanning(true);
     setWebFoundCount(0);
     setWebSavedCount(0);
+    webSavedCountRef.current = 0;
+    webScanErrorRef.current = null;
     webViewRef.current?.injectJavaScript(WEBVIEW_HARVESTER_SCRIPT);
   };
 
   const handleWebViewMessage = async (event: WebViewMessageEvent) => {
+    let data: any;
     try {
-      const data = JSON.parse(event.nativeEvent.data || '{}');
-      if (data.type === 'DRESSAPP_WEBVIEW_BATCH' && Array.isArray(data.cards)) {
-        setWebFoundCount(data.totalFound || data.cards.length);
+      data = JSON.parse(event.nativeEvent.data || '{}');
+    } catch {
+      // ignore non-JSON messages from third-party scripts
+      return;
+    }
+
+    if (data.type === 'DRESSAPP_WEBVIEW_BATCH' && Array.isArray(data.cards)) {
+      setWebFoundCount(data.totalFound || data.cards.length);
+      try {
         const res = await (api as any).saveMigrationCrops({
           app_name: selectedApp.name,
           cards: data.cards,
         });
         const newlySaved = res?.items_saved ?? 0;
         if (newlySaved > 0) {
-          setWebSavedCount((prev) => prev + newlySaved);
+          webSavedCountRef.current += newlySaved;
+          setWebSavedCount(webSavedCountRef.current);
         }
-      } else if (data.type === 'DRESSAPP_WEBVIEW_DONE') {
-        setWebScanning(false);
-        await (api as any).updateMigrationFlag?.({ migration_flag: 'Migrated' }).catch(() => {});
-        await closetStore.refresh({ force: true }).catch(() => {});
-        Alert.alert(
-          t('migration.importCompleteTitle', { defaultValue: 'Wardrobe Imported!' }),
-          t('migration.webviewScanCompleteDesc', {
-            count: data.totalFound || webSavedCount,
+      } catch (err: any) {
+        webScanErrorRef.current =
+          err?.response?.data?.detail ||
+          err?.message ||
+          t('migration.webviewSaveErrorDesc', {
             appName: selectedApp.name,
-            defaultValue: 'Finished scanning {{appName}} ({{count}} garments detected). Your closet is updating now!',
+            defaultValue: `Could not save scanned items from ${selectedApp.name}. Please check your connection and try again.`,
+          });
+      }
+    } else if (data.type === 'DRESSAPP_WEBVIEW_DONE') {
+      setWebScanning(false);
+      const totalSaved = webSavedCountRef.current;
+      const totalFound = data.totalFound || totalSaved;
+      const lastError = webScanErrorRef.current;
+
+      if (lastError && totalSaved === 0) {
+        Alert.alert(t('common.error', { defaultValue: 'Error' }), lastError);
+        return;
+      }
+
+      if (totalFound === 0 && totalSaved === 0) {
+        Alert.alert(
+          t('migration.webviewLoginFirstTitle', { defaultValue: 'No Items Found' }),
+          t('migration.webviewZeroFoundDesc', {
+            appName: selectedApp.name,
+            defaultValue: `No garment images were found on this page of ${selectedApp.name}. Open your closet grid and try again, or use Screenshots / Video.`,
           })
         );
+        return;
       }
-    } catch {
-      // ignore non-JSON messages from third-party scripts
+
+      await (api as any).updateMigrationFlag?.({ migration_flag: 'Migrate' }).catch(() => {});
+      await closetStore.refresh({ force: true }).catch(() => {});
+      Alert.alert(
+        t('migration.importCompleteTitle', { defaultValue: 'Wardrobe Imported!' }),
+        t('migration.webviewScanCompleteDesc', {
+          count: totalSaved || totalFound,
+          appName: selectedApp.name,
+          defaultValue: `Finished scanning ${selectedApp.name} (${totalSaved || totalFound} garments detected). Your closet is updating now!`,
+        })
+      );
     }
   };
 
@@ -586,6 +664,23 @@ export function ImportWardrobeSection() {
                     defaultValue: `Log in to ${selectedApp.name} below and open your closet page, then tap "Scan & Import Closet".`,
                   })}
                 </Text>
+                <View style={styles.ssoHintRow}>
+                  <Lucide.Info size={13} color={colors.primary} style={{ marginTop: 1 }} />
+                  <Text style={[styles.ssoHintText, { color: colors.foreground }]}>
+                    {t('migration.webviewSsoHint', {
+                      defaultValue: 'Google/Apple/Facebook login is blocked inside embedded scanners. Use email & password here, or switch to Screenshots / Video.',
+                    })}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setActiveTab('screenshots')}
+                    style={[styles.ssoSwitchBtn, { borderColor: colors.primary }]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.ssoSwitchBtnText, { color: colors.primary }]}>
+                      {t('migration.switchToScreenshotsBtn', { defaultValue: 'Use Screenshots / Video' })}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
 
               <WebView<{}>
@@ -593,9 +688,37 @@ export function ImportWardrobeSection() {
                 source={{ uri: selectedApp.loginUrl }}
                 style={{ flex: 1 }}
                 onMessage={handleWebViewMessage}
+                onNavigationStateChange={(navState) => {
+                  currentWebUrlRef.current = navState.url || '';
+                }}
+                onShouldStartLoadWithRequest={(req) => {
+                  const url = req?.url || '';
+                  if (isBlockedOAuthUrl(url)) {
+                    Alert.alert(
+                      t('migration.webviewLoginFirstTitle', { defaultValue: 'Sign In With Email' }),
+                      t('migration.webviewSsoHint', {
+                        defaultValue: 'Google/Apple/Facebook login is blocked inside embedded scanners. Use email & password here, or switch to Screenshots / Video.',
+                      }),
+                      [
+                        { text: t('common.ok', { defaultValue: 'OK' }), style: 'cancel' },
+                        {
+                          text: t('migration.switchToScreenshotsBtn', { defaultValue: 'Use Screenshots / Video' }),
+                          onPress: () => setActiveTab('screenshots'),
+                        },
+                      ]
+                    );
+                    return false;
+                  }
+                  return url.startsWith('https://') || url.startsWith('http://') || url === 'about:blank';
+                }}
+                originWhitelist={['https://*', 'http://*']}
                 javaScriptEnabled
                 domStorageEnabled
                 sharedCookiesEnabled
+                thirdPartyCookiesEnabled
+                setSupportMultipleWindows={false}
+                javaScriptCanOpenWindowsAutomatically
+                mixedContentMode="compatibility"
                 startInLoadingState
               />
 
@@ -891,6 +1014,29 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 11.5,
     lineHeight: 16,
+  },
+  ssoHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 6,
+  },
+  ssoHintText: {
+    flex: 1,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  ssoSwitchBtn: {
+    borderWidth: 1,
+    borderRadius: radii.full,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  ssoSwitchBtnText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 10.5,
   },
   webViewFooter: {
     flexDirection: 'row',

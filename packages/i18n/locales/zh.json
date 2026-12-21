@@ -5402,7 +5402,13 @@
     "scanningInProgressBtn": "正在扫描...",
     "scanAndImportClosetBtn": "扫描并导入衣橱",
     "itemsCountLabel": "{{count}}+ 件单品",
-    "floaterTooltip": "DressApp 助手：可拖拽至任意位置以防遮挡。当停留在衣橱网格页面时点击即可。"
+    "floaterTooltip": "DressApp 助手：可拖拽至任意位置以防遮挡。当停留在衣橱网格页面时点击即可。",
+    "webviewSsoHint": "内置扫描器中无法使用 Google/Apple/Facebook 登录。请在此使用邮箱和密码登录，或切换到“截图 / 视频”导入。",
+    "switchToScreenshotsBtn": "改用截图 / 视频",
+    "webviewLoginFirstTitle": "请先登录",
+    "webviewLoginFirstDesc": "请先登录 {{appName}} 并打开衣橱页面，然后再点击“扫描并导入衣橱”。",
+    "webviewSaveErrorDesc": "无法保存从 {{appName}} 扫描的衣物。请检查网络连接后重试。",
+    "webviewZeroFoundDesc": "未在 {{appName}} 的此页面找到衣物图片。请打开衣橱列表后重试，或改用截图 / 视频导入。"
   },
   "login_reminder": {
     "newTitle": "您的衣橱还是空的，快来添加第一件衣物吧！",

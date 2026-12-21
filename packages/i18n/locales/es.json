@@ -5399,7 +5399,13 @@
     "scanningInProgressBtn": "Escaneando...",
     "scanAndImportClosetBtn": "Escanear e importar armario",
     "itemsCountLabel": "{{count}}+ prendas",
-    "floaterTooltip": "Agente DressApp: Arrastre a cualquier lugar donde no estorbe. Toque cuando esté en la cuadrícula de su armario."
+    "floaterTooltip": "Agente DressApp: Arrastre a cualquier lugar donde no estorbe. Toque cuando esté en la cuadrícula de su armario.",
+    "webviewSsoHint": "El inicio de sesión con Google/Apple/Facebook está bloqueado en el escáner integrado. Usa correo y contraseña aquí o cambia a Capturas / Video.",
+    "switchToScreenshotsBtn": "Usar Capturas / Video",
+    "webviewLoginFirstTitle": "Inicia sesión primero",
+    "webviewLoginFirstDesc": "Termina de iniciar sesión en {{appName}} y abre tu armario antes de pulsar \"Escanear e importar armario\".",
+    "webviewSaveErrorDesc": "No se pudieron guardar los artículos escaneados de {{appName}}. Revisa tu conexión e inténtalo de nuevo.",
+    "webviewZeroFoundDesc": "No se encontraron imágenes de prendas en esta página de {{appName}}. Abre la cuadrícula de tu armario o usa Capturas / Video."
   },
   "login_reminder": {
     "newTitle": "Tu armario está vacío. ¡Agrega tu primera prenda!",

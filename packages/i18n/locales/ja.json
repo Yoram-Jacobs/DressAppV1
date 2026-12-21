@@ -5403,7 +5403,13 @@
     "scanningInProgressBtn": "スキャン中...",
     "scanAndImportClosetBtn": "スキャンしてインポート",
     "itemsCountLabel": "{{count}}点以上",
-    "floaterTooltip": "DressAppエージェント: 邪魔にならない場所にドラッグできます。ワードローブ一覧が表示されたらタップしてください。"
+    "floaterTooltip": "DressAppエージェント: 邪魔にならない場所にドラッグできます。ワードローブ一覧が表示されたらタップしてください。",
+    "webviewSsoHint": "埋め込みスキャナー内ではGoogle/Apple/Facebookログインがブロックされます。ここではメールとパスワードを使うか、スクリーンショット／動画に切り替えてください。",
+    "switchToScreenshotsBtn": "スクリーンショット／動画を使う",
+    "webviewLoginFirstTitle": "先にログインしてください",
+    "webviewLoginFirstDesc": "「スキャンしてインポート」をタップする前に、{{appName}}にログインしてクローゼットページを開いてください。",
+    "webviewSaveErrorDesc": "{{appName}}からスキャンしたアイテムを保存できませんでした。接続を確認してもう一度お試しください。",
+    "webviewZeroFoundDesc": "{{appName}}のこのページで服の画像が見つかりませんでした。クローゼット一覧を開くか、スクリーンショット／動画をお試しください。"
   },
   "login_reminder": {
     "newTitle": "クローゼットが空です。最初のアイテムを追加しましょう！",

@@ -5392,7 +5392,13 @@
     "scanningInProgressBtn": "Scanning...",
     "scanAndImportClosetBtn": "Scan & Import Closet",
     "itemsCountLabel": "{{count}}+ items",
-    "floaterTooltip": "DressApp Agent: Drag anywhere out of the way. Tap when you are on your wardrobe grid."
+    "floaterTooltip": "DressApp Agent: Drag anywhere out of the way. Tap when you are on your wardrobe grid.",
+    "webviewSsoHint": "Google/Apple/Facebook login is blocked inside embedded scanners. Use email & password here, or switch to Screenshots / Video.",
+    "switchToScreenshotsBtn": "Use Screenshots / Video",
+    "webviewLoginFirstTitle": "Sign In First",
+    "webviewLoginFirstDesc": "Please finish signing in to {{appName}} and open your closet page before tapping \"Scan & Import Closet\".",
+    "webviewSaveErrorDesc": "Could not save scanned items from {{appName}}. Please check your connection and try again.",
+    "webviewZeroFoundDesc": "No garment images were found on this page of {{appName}}. Open your closet grid and try again, or use Screenshots / Video."
   },
   "login_reminder": {
     "newTitle": "Your closet is empty. Add your first item!",

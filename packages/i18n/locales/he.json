@@ -5479,7 +5479,13 @@
     "scanningInProgressBtn": "סורק...",
     "scanAndImportClosetBtn": "סריקה וייבוא הארון",
     "itemsCountLabel": "מעל {{count}} פריטים",
-    "floaterTooltip": "סוכן DressApp: גררו לכל מקום שלא יפריע. לחצו כשאתם בתצוגת רשת הארון."
+    "floaterTooltip": "סוכן DressApp: גררו לכל מקום שלא יפריע. לחצו כשאתם בתצוגת רשת הארון.",
+    "webviewSsoHint": "התחברות עם Google/Apple/Facebook חסומה בסורק המובנה. השתמשו באימייל וסיסמה כאן, או עברו ללשונית צילומי מסך / וידאו.",
+    "switchToScreenshotsBtn": "מעבר לצילומי מסך / וידאו",
+    "webviewLoginFirstTitle": "יש להתחבר תחילה",
+    "webviewLoginFirstDesc": "אנא השלימו את ההתחברות אל {{appName}} ופתחו את עמוד הארון שלכם לפני הלחיצה על \"סריקה וייבוא ארון\".",
+    "webviewSaveErrorDesc": "לא ניתן לשמור את הפריטים שנסרקו מ-{{appName}}. אנא בדקו את החיבור ונסו שוב.",
+    "webviewZeroFoundDesc": "לא נמצאו תמונות בגדים בעמוד זה של {{appName}}. פתחו את תצוגת הארון ונסו שוב, או השתמשו בצילומי מסך / וידאו."
   },
   "login_reminder": {
     "newTitle": "הארון שלכם ריק. הוסיפו את הפריט הראשון!",

@@ -5395,7 +5395,13 @@
     "scanningInProgressBtn": "Scannen...",
     "scanAndImportClosetBtn": "Scannen & Importieren",
     "itemsCountLabel": "{{count}}+ Teile",
-    "floaterTooltip": "DressApp Agent: Ziehen Sie ihn an eine freie Stelle. Tippen Sie darauf, sobald Sie sich in Ihrer Kleiderschrank-Übersicht befinden."
+    "floaterTooltip": "DressApp Agent: Ziehen Sie ihn an eine freie Stelle. Tippen Sie darauf, sobald Sie sich in Ihrer Kleiderschrank-Übersicht befinden.",
+    "webviewSsoHint": "Google-/Apple-/Facebook-Anmeldung ist im integrierten Scanner blockiert. Nutzen Sie hier E-Mail & Passwort oder wechseln Sie zu Screenshots / Video.",
+    "switchToScreenshotsBtn": "Screenshots / Video nutzen",
+    "webviewLoginFirstTitle": "Zuerst anmelden",
+    "webviewLoginFirstDesc": "Bitte melden Sie sich zuerst bei {{appName}} an und öffnen Sie Ihren Kleiderschrank, bevor Sie auf „Scannen & Importieren“ tippen.",
+    "webviewSaveErrorDesc": "Die gescannten Artikel aus {{appName}} konnten nicht gespeichert werden. Bitte prüfen Sie Ihre Verbindung.",
+    "webviewZeroFoundDesc": "Auf dieser Seite von {{appName}} wurden keine Kleidungsbilder gefunden. Öffnen Sie Ihren Kleiderschrank oder nutzen Sie Screenshots / Video."
   },
   "login_reminder": {
     "newTitle": "Ihr Kleiderschrank ist leer. Fügen Sie Ihren ersten Artikel hinzu!",

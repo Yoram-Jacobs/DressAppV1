@@ -5406,7 +5406,13 @@
     "scanningInProgressBtn": "Scannen...",
     "scanAndImportClosetBtn": "Scannen & importeren",
     "itemsCountLabel": "{{count}}+ items",
-    "floaterTooltip": "DressApp Agent: Sleep naar een vrije plek. Tik zodra je op je kledingkastrooster bent."
+    "floaterTooltip": "DressApp Agent: Sleep naar een vrije plek. Tik zodra je op je kledingkastrooster bent.",
+    "webviewSsoHint": "Inloggen met Google/Apple/Facebook is geblokkeerd in de ingebouwde scanner. Gebruik hier e-mail en wachtwoord of schakel over naar Screenshots / Video.",
+    "switchToScreenshotsBtn": "Screenshots / Video gebruiken",
+    "webviewLoginFirstTitle": "Log eerst in",
+    "webviewLoginFirstDesc": "Log eerst in bij {{appName}} en open uw kledingkast voordat u op \"Scannen en importeren\" tikt.",
+    "webviewSaveErrorDesc": "Kan de gescande items van {{appName}} niet opslaan. Controleer uw verbinding en probeer het opnieuw.",
+    "webviewZeroFoundDesc": "Geen kledingafbeeldingen gevonden op deze pagina van {{appName}}. Open uw kledingkast of gebruik Screenshots / Video."
   },
   "login_reminder": {
     "newTitle": "Je kast is leeg. Voeg je eerste item toe!",

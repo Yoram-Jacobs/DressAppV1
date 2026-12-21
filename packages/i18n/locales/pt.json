@@ -5402,7 +5402,13 @@
     "scanningInProgressBtn": "Escaneando...",
     "scanAndImportClosetBtn": "Escanear e importar",
     "itemsCountLabel": "{{count}}+ peças",
-    "floaterTooltip": "Agente DressApp: Arraste para onde não atrapalhe. Toque quando estiver na grade do guarda-roupa."
+    "floaterTooltip": "Agente DressApp: Arraste para onde não atrapalhe. Toque quando estiver na grade do guarda-roupa.",
+    "webviewSsoHint": "O login com Google/Apple/Facebook é bloqueado no scanner integrado. Use e-mail e senha aqui ou mude para Capturas / Vídeo.",
+    "switchToScreenshotsBtn": "Usar Capturas / Vídeo",
+    "webviewLoginFirstTitle": "Entre primeiro",
+    "webviewLoginFirstDesc": "Conclua o login em {{appName}} e abra seu guarda-roupa antes de tocar em \"Escanear e importar\".",
+    "webviewSaveErrorDesc": "Não foi possível salvar os itens escaneados de {{appName}}. Verifique sua conexão e tente novamente.",
+    "webviewZeroFoundDesc": "Nenhuma imagem de roupa encontrada nesta página de {{appName}}. Abra a grade do seu guarda-roupa ou use Capturas / Vídeo."
   },
   "login_reminder": {
     "newTitle": "Seu guarda-roupa está vazio. Adicione sua primeira peça!",

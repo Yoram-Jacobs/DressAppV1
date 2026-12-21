@@ -5395,7 +5395,13 @@
     "scanningInProgressBtn": "Analyse...",
     "scanAndImportClosetBtn": "Scanner et importer",
     "itemsCountLabel": "{{count}}+ articles",
-    "floaterTooltip": "Agent DressApp : Déplacez-le pour ne pas gêner. Appuyez dès que vous êtes sur la grille de votre garde-robe."
+    "floaterTooltip": "Agent DressApp : Déplacez-le pour ne pas gêner. Appuyez dès que vous êtes sur la grille de votre garde-robe.",
+    "webviewSsoHint": "La connexion Google/Apple/Facebook est bloquée dans le scanner intégré. Utilisez e-mail et mot de passe ici ou passez à Captures / Vidéo.",
+    "switchToScreenshotsBtn": "Utiliser Captures / Vidéo",
+    "webviewLoginFirstTitle": "Connectez-vous d’abord",
+    "webviewLoginFirstDesc": "Veuillez vous connecter à {{appName}} et ouvrir votre garde-robe avant d’appuyer sur « Scanner et importer ».",
+    "webviewSaveErrorDesc": "Impossible d’enregistrer les articles scannés depuis {{appName}}. Vérifiez votre connexion et réessayez.",
+    "webviewZeroFoundDesc": "Aucune image de vêtement n’a été trouvée sur cette page de {{appName}}. Ouvrez votre garde-robe ou utilisez Captures / Vidéo."
   },
   "login_reminder": {
     "newTitle": "Votre dressing est vide. Ajoutez votre premier article !",
