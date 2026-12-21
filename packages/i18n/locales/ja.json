@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "このまま更新する",
     "saveAsNewOutfit": "新規として保存",
     "emptyPlannerTitle": "まだアイテムが選択されていません",
-    "emptyPlannerDesc": "クローゼットにアイテムを追加するか、上でアイテムを選んでライブプレビューしましょう。"
+    "emptyPlannerDesc": "クローゼットにアイテムを追加するか、上でアイテムを選んでライブプレビューしましょう。",
+    "addItemToOutfit": "アイテムを追加",
+    "addItemModalTitle": "コーデにアイテムを追加",
+    "addItemModalDesc": "クローゼットからこのコーデに追加する服を選びます。",
+    "removeSelectedPieces": "選択を削除 ({{count}})",
+    "removePieceAria": "コーデから{{name}}を削除",
+    "cannotRemoveLastPiece": "コーデには少なくとも1つのアイテムが必要です。",
+    "alreadyInOutfit": "追加済み",
+    "searchClosetPlaceholder": "クローゼットを検索..."
   },
   "outfitCompletion": {
     "cta": "コーデを完成",

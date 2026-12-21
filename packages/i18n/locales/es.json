@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "Actualizar de todos modos",
     "saveAsNewOutfit": "Guardar como nuevo",
     "emptyPlannerTitle": "Aún no hay prendas seleccionadas",
-    "emptyPlannerDesc": "Añade prendas a tu armario o selecciona piezas arriba para ver la vista previa en vivo."
+    "emptyPlannerDesc": "Añade prendas a tu armario o selecciona piezas arriba para ver la vista previa en vivo.",
+    "addItemToOutfit": "Añadir prenda",
+    "addItemModalTitle": "Añadir prenda al conjunto",
+    "addItemModalDesc": "Elige prendas de tu armario para añadirlas a este look.",
+    "removeSelectedPieces": "Quitar seleccionados ({{count}})",
+    "removePieceAria": "Quitar {{name}} del conjunto",
+    "cannotRemoveLastPiece": "Un conjunto debe incluir al menos una prenda.",
+    "alreadyInOutfit": "En el conjunto",
+    "searchClosetPlaceholder": "Buscar en tu armario..."
   },
   "outfitCompletion": {
     "cta": "Completar el look",

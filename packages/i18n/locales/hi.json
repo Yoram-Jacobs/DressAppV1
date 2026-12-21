@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "फिर भी अपडेट करें",
     "saveAsNewOutfit": "नए रूप में सहेजें",
     "emptyPlannerTitle": "अभी तक कोई परिधान नहीं चुना गया है",
-    "emptyPlannerDesc": "अपने क्लोसेट में आइटम जोड़ें या लाइव आउटफ़िट प्रीव्यू के लिए ऊपर से पीस चुनें।"
+    "emptyPlannerDesc": "अपने क्लोसेट में आइटम जोड़ें या लाइव आउटफ़िट प्रीव्यू के लिए ऊपर से पीस चुनें।",
+    "addItemToOutfit": "आइटम जोड़ें",
+    "addItemModalTitle": "आउटफिट में आइटम जोड़ें",
+    "addItemModalDesc": "इस लुक में जोड़ने के लिए अपनी अलमारी से कपड़े चुनें।",
+    "removeSelectedPieces": "चयनित हटाएँ ({{count}})",
+    "removePieceAria": "आउटफिट से {{name}} हटाएँ",
+    "cannotRemoveLastPiece": "एक आउटफिट में कम से कम एक आइटम होना चाहिए।",
+    "alreadyInOutfit": "आउटफिट में",
+    "searchClosetPlaceholder": "अपनी अलमारी खोजें..."
   },
   "outfitCompletion": {
     "cta": "आउटफ़िट पूरा करें",

@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "تحديث الإطلالة على أي حال",
     "saveAsNewOutfit": "حفظ كإطلالة جديدة",
     "emptyPlannerTitle": "لم يتم اختيار أي ملابس بعد",
-    "emptyPlannerDesc": "أضف قطعاً إلى خزانتك أو اختر قطعاً أعلاه لمعاينة إطلالتك مباشرة."
+    "emptyPlannerDesc": "أضف قطعاً إلى خزانتك أو اختر قطعاً أعلاه لمعاينة إطلالتك مباشرة.",
+    "addItemToOutfit": "إضافة قطعة",
+    "addItemModalTitle": "إضافة قطعة إلى الإطلالة",
+    "addItemModalDesc": "اختر قطعاً من خزانتك لإضافتها إلى هذه الإطلالة.",
+    "removeSelectedPieces": "إزالة المحدد ({{count}})",
+    "removePieceAria": "إزالة {{name}} من الإطلالة",
+    "cannotRemoveLastPiece": "يجب أن تتضمن الإطلالة قطعة واحدة على الأقل.",
+    "alreadyInOutfit": "في الإطلالة",
+    "searchClosetPlaceholder": "ابحث في خزانتك..."
   },
   "outfitCompletion": {
     "cta": "أكمل الإطلالة",

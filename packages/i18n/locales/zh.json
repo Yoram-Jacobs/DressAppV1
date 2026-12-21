@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "仍然更新",
     "saveAsNewOutfit": "另存为新穿搭",
     "emptyPlannerTitle": "尚未选择衣物",
-    "emptyPlannerDesc": "请先向衣橱添加单品，或在上方选择单品以实时预览穿搭。"
+    "emptyPlannerDesc": "请先向衣橱添加单品，或在上方选择单品以实时预览穿搭。",
+    "addItemToOutfit": "添加单品",
+    "addItemModalTitle": "添加单品到穿搭",
+    "addItemModalDesc": "从衣橱中选择要添加到此造型的衣物。",
+    "removeSelectedPieces": "移除所选 ({{count}})",
+    "removePieceAria": "从穿搭中移除{{name}}",
+    "cannotRemoveLastPiece": "一套穿搭至少需要包含一件单品。",
+    "alreadyInOutfit": "已在穿搭中",
+    "searchClosetPlaceholder": "搜索衣橱..."
   },
   "outfitCompletion": {
     "cta": "完成搭配",

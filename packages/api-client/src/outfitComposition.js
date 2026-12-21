@@ -6,6 +6,8 @@
  * (including lockedItemIds for Style Sandbox marketplace anchors), and save/update payload builders.
  */
 
+import { resolveEffectiveCategoryKey, isMidLayerGarment as isMidLayerTaxonomy } from './taxonomy.js';
+
 export const ACCESSORY_ROLES = new Set([
   'bag',
   'headwear',
@@ -575,4 +577,144 @@ export function buildDailyProposalUpdatePayload(garments = [], { title, descript
     payload.description = description;
   }
   return payload;
+}
+
+const _DRAFT_LAYER_ORDER = {
+  bottom: 10,
+  dress: 15,
+  top: 20,
+  outerwear_mid: 30,
+  outerwear_shell: 35,
+  shoes: 40,
+  headwear: 50,
+  glasses: 51,
+  earrings: 52,
+  scarf: 53,
+  belt: 54,
+  watch: 55,
+  gloves: 56,
+  bag: 57,
+  accessory: 58,
+};
+
+function _draftSortOrder(entry) {
+  const role = String(entry?.role || '').toLowerCase();
+  if (role === 'outerwear') {
+    return isMidLayerTaxonomy(entry) ? _DRAFT_LAYER_ORDER.outerwear_mid : _DRAFT_LAYER_ORDER.outerwear_shell;
+  }
+  return _DRAFT_LAYER_ORDER[role] ?? 60;
+}
+
+/**
+ * Append a closet item to an outfit draft without replacing existing pieces in the same slot
+ * (cold-weather layering allows multiple Base Layers, Bottoms, Mid Layers, Outer Shells, etc.).
+ * Deduplicates strictly by exact `closet_item_id` / `id`.
+ * Keeps Mid Layer items ordered before Outer Layer / Shell items within `outerwear`.
+ */
+export function addGarmentToDraft(garments = [], closetItem, opts = {}) {
+  const {
+    bestImage = defaultBestImage,
+    resolveUrl = defaultResolveUrl,
+    detectAccessoryRoleFn = null,
+  } = opts;
+  const list = Array.isArray(garments) ? garments.filter(Boolean) : [];
+  if (!closetItem) {
+    return { nextGarments: [...list], added: false, entry: null };
+  }
+  const cid = String(closetItem.closet_item_id || closetItem.id || closetItem._id || '').trim();
+  if (!cid) {
+    return { nextGarments: [...list], added: false, entry: null };
+  }
+  if (list.some((g) => String(g?.closet_item_id || g?.id || '').trim() === cid)) {
+    return { nextGarments: [...list], added: false, entry: null };
+  }
+
+  const eff = resolveEffectiveCategoryKey(closetItem);
+  let role;
+  if (eff === 'outer_layer' || eff === 'mid_layer') role = 'outerwear';
+  else if (eff === 'base_layer') role = 'top';
+  else if (eff === 'full_body' || eff === 'dress') role = 'dress';
+  else if (eff === 'bottom') role = 'bottom';
+  else if (eff === 'footwear' || eff === 'shoes') role = 'shoes';
+  else if (detectAccessoryRoleFn) role = detectAccessoryRoleFn(closetItem);
+  else role = resolveGarmentSlot(closetItem.role, closetItem.category, closetItem.name || closetItem.title, closetItem);
+
+  const rawImg = bestImage(closetItem) || closetItem.clean_image_url || closetItem.image_url || '';
+  const resolvedImg = resolveUrl(rawImg);
+  const displayName = closetItem.title || closetItem.name || 'Garment';
+  const entry = {
+    closet_item_id: cid,
+    id: cid,
+    role,
+    category: closetItem.category || role,
+    sub_category: closetItem.sub_category || closetItem.subcategory || '',
+    item_type: closetItem.item_type || '',
+    title: displayName,
+    name: closetItem.name || displayName,
+    image_url: resolvedImg,
+    clean_image_url: resolveUrl(closetItem.clean_image_url || rawImg),
+    color:
+      closetItem.color ||
+      (Array.isArray(closetItem.colors) && (typeof closetItem.colors[0] === 'string' ? closetItem.colors[0] : closetItem.colors[0]?.name)) ||
+      null,
+  };
+
+  // Append without replacing any existing piece in the same slot; if adding a Mid Layer
+  // while an Outer Layer / Shell is already present, place Mid Layer before Outer Shell for 3D layering.
+  const nextGarments = [...list];
+  if (role === 'outerwear' && isMidLayerTaxonomy(entry)) {
+    const firstShellIdx = nextGarments.findIndex(
+      (g) => String(g?.role || '').toLowerCase() === 'outerwear' && !isMidLayerTaxonomy(g)
+    );
+    if (firstShellIdx !== -1) {
+      nextGarments.splice(firstShellIdx, 0, entry);
+      return { nextGarments, added: true, entry };
+    }
+  }
+  nextGarments.push(entry);
+  // Ensure existing mid-layers never sit after an outer shell if a shell was appended before a mid-layer
+  if (role === 'outerwear' && !isMidLayerTaxonomy(entry)) {
+    const lastMidIdx = nextGarments.reduce(
+      (acc, g, idx) => (String(g?.role || '').toLowerCase() === 'outerwear' && isMidLayerTaxonomy(g) ? idx : acc),
+      -1
+    );
+    const selfIdx = nextGarments.length - 1;
+    if (lastMidIdx > selfIdx) {
+      nextGarments.sort((a, b) => _draftSortOrder(a) - _draftSortOrder(b));
+    }
+  }
+  return { nextGarments, added: true, entry };
+}
+
+/**
+ * Remove one or more garments from an outfit draft by index or `pieceKey` (`"${idx}:..."`).
+ * Guarantees at least 1 garment remains in the outfit.
+ */
+export function removeGarmentsFromDraft(garments = [], indicesOrKeys = []) {
+  const list = Array.isArray(garments) ? garments.filter(Boolean) : [];
+  if (list.length === 0) {
+    return { nextGarments: [], removedCount: 0, blockedLastItem: true };
+  }
+  const indexSet = new Set();
+  const iterable = indicesOrKeys instanceof Set ? Array.from(indicesOrKeys) : (Array.isArray(indicesOrKeys) ? indicesOrKeys : [indicesOrKeys]);
+  iterable.forEach((val) => {
+    if (typeof val === 'number' && Number.isInteger(val)) {
+      indexSet.add(val);
+    } else if (typeof val === 'string') {
+      const parsed = parseInt(val.split(':')[0], 10);
+      if (Number.isInteger(parsed)) indexSet.add(parsed);
+    }
+  });
+  if (indexSet.size === 0) {
+    return { nextGarments: [...list], removedCount: 0, blockedLastItem: false };
+  }
+  const nextGarments = list.filter((_, idx) => !indexSet.has(idx));
+  if (nextGarments.length === 0) {
+    return { nextGarments: [...list], removedCount: 0, blockedLastItem: true };
+  }
+  return {
+    nextGarments,
+    removedCount: list.length - nextGarments.length,
+    blockedLastItem: false,
+  };
 }

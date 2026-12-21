@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "Toch bijwerken",
     "saveAsNewOutfit": "Opslaan als nieuw",
     "emptyPlannerTitle": "Nog geen kledingstukken geselecteerd",
-    "emptyPlannerDesc": "Voeg items toe aan je kast of selecteer hierboven kledingstukken voor een livevoorbeeld."
+    "emptyPlannerDesc": "Voeg items toe aan je kast of selecteer hierboven kledingstukken voor een livevoorbeeld.",
+    "addItemToOutfit": "Item toevoegen",
+    "addItemModalTitle": "Item aan outfit toevoegen",
+    "addItemModalDesc": "Kies kledingstukken uit je kast om aan deze look toe te voegen.",
+    "removeSelectedPieces": "Selectie verwijderen ({{count}})",
+    "removePieceAria": "{{name}} uit outfit verwijderen",
+    "cannotRemoveLastPiece": "Een outfit moet minstens één item bevatten.",
+    "alreadyInOutfit": "In outfit",
+    "searchClosetPlaceholder": "Zoek in je kast..."
   },
   "outfitCompletion": {
     "cta": "Maak de outfit compleet",

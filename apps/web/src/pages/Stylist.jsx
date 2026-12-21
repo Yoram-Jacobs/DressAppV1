@@ -9,6 +9,8 @@ import {
   extractOutfitDetailColors,
   proposalToOutfit as buildProposalOutfit,
   replaceOutfitPiece,
+  addGarmentToDraft,
+  removeGarmentsFromDraft,
 } from '@/lib/outfitComposition';
 import { PieceThumbnail, OutfitMetricsPanel } from '@/components/stylist/OutfitDetailShared';
 import { useTranslation } from 'react-i18next';
@@ -87,6 +89,7 @@ import ShareOutfitModal from '@/components/stylist/ShareOutfitModal';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import DressMeShuffler, { detectAccessoryRole, isOuterShellGarment } from '@/components/stylist/DressMeShuffler';
 import OutfitPlannerPane from '@/components/stylist/OutfitPlannerPane';
+import OutfitAddItemModal from '@/components/stylist/OutfitAddItemModal';
 import StylistGuidedTour from '@/components/stylist/StylistGuidedTour';
 import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import {
@@ -701,10 +704,14 @@ export default function Stylist() {
   }, [setActiveTab]);
 
   const [selectedSwapKeys, setSelectedSwapKeys] = useState([]);
+  const [editDraftGarments, setEditDraftGarments] = useState(null);
+  const [addItemModalOpen, setAddItemModalOpen] = useState(false);
   const [detailSubTab, setDetailSubTab] = useState('pieces');
 
   useEffect(() => {
     setSelectedSwapKeys([]);
+    setEditDraftGarments(null);
+    setAddItemModalOpen(false);
   }, [selectedOutfitForDetail?.id, selectedSavedOutfit?.id]);
 
   useEffect(() => {
@@ -944,9 +951,11 @@ export default function Stylist() {
     try {
       if (target.isDailyProposal && updateDailyProposalAction) {
         const proposalId = target.proposal_raw?.id || target.id;
-        const currentGarments = (Array.isArray(target.garments) && target.garments.length > 0)
-          ? target.garments
-          : (target.items || []);
+        const currentGarments = (Array.isArray(editDraftGarments) && editDraftGarments.length > 0)
+          ? editDraftGarments
+          : ((Array.isArray(target.garments) && target.garments.length > 0)
+            ? target.garments
+            : (target.items || []));
         const updatedProp = await updateDailyProposalAction(
           proposalId,
           buildDailyProposalUpdatePayload(currentGarments, {
@@ -959,14 +968,32 @@ export default function Stylist() {
         }
         setIsEditingOutfit(false);
         setSelectedSwapKeys([]);
+        setEditDraftGarments(null);
+        setAddItemModalOpen(false);
         toast.success(t('stylist.dailyProposalUpdated', { defaultValue: 'Daily suggestion updated!' }));
         return;
       }
 
-      upsert({ ...target, name: editOutfitName, description: editOutfitDescription });
+      const nextGarmentsPayload = (Array.isArray(editDraftGarments) && editDraftGarments.length > 0)
+        ? editDraftGarments.map((g) => ({
+            closet_item_id: g.closet_item_id || g.id,
+            id: g.closet_item_id || g.id,
+            role: g.role,
+            title: g.title || g.name || 'Garment',
+            image_url: g.image_url,
+          }))
+        : undefined;
+      const optimisticPatch = {
+        ...target,
+        name: editOutfitName,
+        description: editOutfitDescription,
+        ...(nextGarmentsPayload ? { garments: nextGarmentsPayload, items: nextGarmentsPayload } : {}),
+      };
+      upsert(optimisticPatch);
       const updated = await api.updateSavedOutfit(target.id, {
         name: editOutfitName,
-        description: editOutfitDescription
+        description: editOutfitDescription,
+        ...(nextGarmentsPayload ? { garments: nextGarmentsPayload } : {}),
       });
       const finalOutfit = updated?.outfit || updated;
       upsert(finalOutfit);
@@ -977,6 +1004,9 @@ export default function Stylist() {
         setSelectedOutfitForDetail(finalOutfit);
       }
       setIsEditingOutfit(false);
+      setSelectedSwapKeys([]);
+      setEditDraftGarments(null);
+      setAddItemModalOpen(false);
       setSelectedSwapKeys([]);
       toast.success(t('outfits.editSuccess', { defaultValue: 'Outfit updated successfully!' }));
     } catch {
@@ -2473,11 +2503,54 @@ export default function Stylist() {
     const detailMetrics = extractEvaluationMetrics(resolvedDetailEval);
     const overallMatchingGrade = calculateOverallMatchingGrade(detailMetrics);
 
-    const rawGarments = Array.isArray(targetOutfit?.garments) && targetOutfit.garments.length > 0
+    const baseGarments = Array.isArray(targetOutfit?.garments) && targetOutfit.garments.length > 0
       ? targetOutfit.garments
       : (Array.isArray(targetOutfit?.items) ? targetOutfit.items : []);
+    const rawGarments = (isEditingOutfit && Array.isArray(editDraftGarments))
+      ? editDraftGarments
+      : baseGarments;
+    const displayOutfit = (isEditingOutfit && Array.isArray(editDraftGarments))
+      ? { ...targetOutfit, garments: editDraftGarments, items: editDraftGarments }
+      : targetOutfit;
 
     const detailColors = extractOutfitDetailColors(rawGarments, closetItems);
+
+    const handleRemoveSingleDraftPiece = (idx) => {
+      const { nextGarments, blockedLastItem } = removeGarmentsFromDraft(rawGarments, [idx]);
+      if (blockedLastItem) {
+        toast.info(t('stylist.cannotRemoveLastPiece', { defaultValue: 'An outfit must include at least one item.' }));
+        return;
+      }
+      setEditDraftGarments(nextGarments);
+      setSelectedSwapKeys([]);
+    };
+
+    const handleRemoveSelectedDraftPieces = () => {
+      const { nextGarments, blockedLastItem } = removeGarmentsFromDraft(rawGarments, selectedSwapKeys);
+      if (blockedLastItem) {
+        toast.info(t('stylist.cannotRemoveLastPiece', { defaultValue: 'An outfit must include at least one item.' }));
+        return;
+      }
+      setEditDraftGarments(nextGarments);
+      setSelectedSwapKeys([]);
+    };
+
+    const handleAddDraftPiece = (closetItem) => {
+      const { nextGarments, added, entry } = addGarmentToDraft(rawGarments, closetItem, {
+        bestImage: bestImageUrl,
+        resolveUrl: resolveMediaUrl,
+        detectAccessoryRoleFn: detectAccessoryRole,
+      });
+      if (added) {
+        setEditDraftGarments(nextGarments);
+        toast.success(
+          t('aesthetics.itemAddedSuccess', {
+            name: entry?.title || entry?.name || '',
+            defaultValue: 'Added {{name}} to this outfit!',
+          })
+        );
+      }
+    };
 
     const isDaily = Boolean(targetOutfit.isDailyProposal);
     const todayDateStr = formatLocalDate(new Date());
@@ -2577,6 +2650,9 @@ export default function Stylist() {
                 setSelectedOutfitForDetail(null);
               }
               setIsEditingOutfit(false);
+              setSelectedSwapKeys([]);
+              setEditDraftGarments(null);
+              setAddItemModalOpen(false);
             }}
             className="rounded-full h-auto text-xs font-semibold inline-flex items-center gap-1 px-5 py-[5px] leading-[22px] !shadow-none p-0 !text-[var(--dark-color)] hover:!text-[var(--primary-color)]"
           >
@@ -2620,11 +2696,14 @@ export default function Stylist() {
                     if (isEditingOutfit) {
                       setIsEditingOutfit(false);
                       setSelectedSwapKeys([]);
+                      setEditDraftGarments(null);
+                      setAddItemModalOpen(false);
                     } else {
                       setEditOutfitName(targetOutfit.name || targetOutfit.title || '');
                       setEditOutfitDescription(targetOutfit.description || targetOutfit.prompt || '');
                       setDetailSubTab('pieces');
                       setSelectedSwapKeys([]);
+                      setEditDraftGarments(baseGarments);
                       setIsEditingOutfit(true);
                     }
                   }}
@@ -2681,11 +2760,14 @@ export default function Stylist() {
                     if (isEditingOutfit) {
                       setIsEditingOutfit(false);
                       setSelectedSwapKeys([]);
+                      setEditDraftGarments(null);
+                      setAddItemModalOpen(false);
                     } else {
                       setEditOutfitName(targetOutfit.name || targetOutfit.title || '');
                       setEditOutfitDescription(targetOutfit.description || targetOutfit.prompt || '');
                       setDetailSubTab('pieces');
                       setSelectedSwapKeys([]);
+                      setEditDraftGarments(baseGarments);
                       setIsEditingOutfit(true);
                     }
                   }}
@@ -2742,7 +2824,7 @@ export default function Stylist() {
                 skinColor={user?.skin_tone}
                 hair={user?.hair}
                 sex={user?.gender || user?.sex || 'female'}
-                outfitItems={getOutfitPiecesMap(targetOutfit, closetItems)}
+                outfitItems={getOutfitPiecesMap(displayOutfit, closetItems)}
                 weather={targetOutfit?.weather || null}
                 occasion={targetOutfit?.occasion || targetOutfit?.prompt || 'daily'}
                 closetItems={closetItems}
@@ -2790,6 +2872,8 @@ export default function Stylist() {
                         onClick={() => {
                           setIsEditingOutfit(false);
                           setSelectedSwapKeys([]);
+                          setEditDraftGarments(null);
+                          setAddItemModalOpen(false);
                         }}
                         className="rounded-full h-auto text-xs font-semibold inline-flex items-center gap-2 px-5 py-[5px] leading-[22px] !shadow-none border border-[#666] hover:!border-[var(--primary-color)] hover:!text-[var(--primary-color)]"
                       >
@@ -2872,9 +2956,29 @@ export default function Stylist() {
                       </div>
                       {isEditingOutfit && (
                         <div className="flex items-center gap-2 flex-wrap" data-testid="piece-selection-action-bar">
-                          <span className="text-xs font-medium text-[var(--primary-color)]">
-                            {t('stylist.selectPiecesToSwapHint', { defaultValue: 'Tap one or more pieces to swap:' })}
-                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            data-testid="edit-add-item-btn"
+                            onClick={() => setAddItemModalOpen(true)}
+                            className="h-7 px-3 rounded-full text-xs font-semibold border-[var(--primary-color)] text-[var(--primary-color)] hover:bg-[var(--primary-shadow)] inline-flex items-center gap-1"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>{t('stylist.addItemToOutfit', { defaultValue: 'Add Item' })}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={selectedSwapKeys.length === 0 || selectedSwapKeys.length >= rawGarments.length}
+                            data-testid="confirm-remove-pieces-btn"
+                            onClick={handleRemoveSelectedDraftPieces}
+                            className="h-7 px-3 rounded-full text-xs font-semibold border-destructive/50 text-destructive hover:bg-destructive/10 inline-flex items-center gap-1"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>{t('stylist.removeSelectedPieces', { count: selectedSwapKeys.length, defaultValue: `Remove Selected (${selectedSwapKeys.length})` })}</span>
+                          </Button>
                           <Button
                             type="button"
                             size="sm"
@@ -2921,8 +3025,10 @@ export default function Stylist() {
                                 .filter(Boolean);
                               setIsEditingOutfit(false);
                               setSelectedSwapKeys([]);
+                              setEditDraftGarments(null);
+                              setAddItemModalOpen(false);
                               handleEditProposalInPlanner(
-                                targetOutfit,
+                                displayOutfit,
                                 outfitDateStr,
                                 swapTargets,
                                 { name: editOutfitName, description: editOutfitDescription }
@@ -2982,25 +3088,56 @@ export default function Stylist() {
                               </div>
                             </div>
                             {isEditingOutfit ? (
-                              <span
-                                data-testid={`piece-select-circle-${idx}`}
-                                aria-checked={isSelectedForSwap}
-                                role="checkbox"
-                                className={cn(
-                                  "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors",
-                                  isSelectedForSwap
-                                    ? "bg-[var(--primary-color)] border-[var(--primary-color)] text-white"
-                                    : "bg-white border-[#b9b4aa]"
-                                )}
-                              >
-                                {isSelectedForSwap && <Check className="w-3 h-3 stroke-[3]" />}
-                              </span>
+                              <div className="flex items-center gap-1.5 flex-shrink-0">
+                                <button
+                                  type="button"
+                                  data-testid={`piece-remove-btn-${idx}`}
+                                  disabled={rawGarments.length <= 1}
+                                  aria-label={t('stylist.removePieceAria', {
+                                    name: g.title || g.description || closetItem?.title || closetItem?.name || t('addItem.preflight.untitled', { defaultValue: 'Garment' }),
+                                    defaultValue: 'Remove item from outfit',
+                                  })}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRemoveSingleDraftPiece(idx);
+                                  }}
+                                  className="min-w-[24px] min-h-[24px] w-6 h-6 rounded-full border border-destructive/40 bg-white text-destructive hover:bg-destructive hover:text-white flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                                <span
+                                  data-testid={`piece-select-circle-${idx}`}
+                                  aria-checked={isSelectedForSwap}
+                                  role="checkbox"
+                                  className={cn(
+                                    "w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors",
+                                    isSelectedForSwap
+                                      ? "bg-[var(--primary-color)] border-[var(--primary-color)] text-white"
+                                      : "bg-white border-[#6b655c]"
+                                  )}
+                                >
+                                  {isSelectedForSwap && <Check className="w-3 h-3 stroke-[3]" />}
+                                </span>
+                              </div>
                             ) : (
                               <ChevronRight className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0 transition-all duration-180 group-hover:text-[var(--primary-color)] group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
                             )}
                           </div>
                         );
                       })}
+                      {isEditingOutfit && (
+                        <button
+                          type="button"
+                          data-testid="edit-add-item-card"
+                          onClick={() => setAddItemModalOpen(true)}
+                          className="bg-stone-50/70 rounded-[12px] p-3.5 flex items-center justify-center gap-2 cursor-pointer transition-all duration-180 border-2 border-dashed border-[var(--primary-color)]/40 text-[var(--primary-color)] hover:bg-[var(--primary-shadow)] hover:border-[var(--primary-color)] min-h-[78px]"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span className="text-xs font-bold">
+                            {t('stylist.addItemToOutfit', { defaultValue: 'Add Item' })}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </TabsContent>
                   <TabsContent value="metrics" className="w-full">
@@ -3016,7 +3153,14 @@ export default function Stylist() {
             </div>
           </div>
         </div>
-        <ShareOutfitModal open={shareDetailModalOpen} onOpenChange={setShareDetailModalOpen} outfit={targetOutfit} />
+        <ShareOutfitModal open={shareDetailModalOpen} onOpenChange={setShareDetailModalOpen} outfit={displayOutfit} />
+        <OutfitAddItemModal
+          open={addItemModalOpen}
+          onOpenChange={setAddItemModalOpen}
+          closetItems={closetItems}
+          currentGarments={rawGarments}
+          onAddItem={handleAddDraftPiece}
+        />
         {detailDressingRoomOpen && targetOutfit && (
           <DressingRoom3D
             open={detailDressingRoomOpen}

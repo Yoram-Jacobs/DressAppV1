@@ -1566,7 +1566,15 @@
     "updateSavedOutfitAnyway": "עדכון הלוק בכל זאת",
     "saveAsNewOutfit": "שמירה כלוק חדש",
     "emptyPlannerTitle": "טרם נבחרו פריטי לבוש",
-    "emptyPlannerDesc": "הוסיפו פריטים לארון או בחרו פריטים למעלה כדי לראות תצוגה מקדימה חיה של הלוק."
+    "emptyPlannerDesc": "הוסיפו פריטים לארון או בחרו פריטים למעלה כדי לראות תצוגה מקדימה חיה של הלוק.",
+    "addItemToOutfit": "הוסף פריט",
+    "addItemModalTitle": "הוספת פריט ללוק",
+    "addItemModalDesc": "בחרו פריטים מהארון כדי להוסיף ללוק הזה.",
+    "removeSelectedPieces": "הסר נבחרים ({{count}})",
+    "removePieceAria": "הסר את {{name}} מהלוק",
+    "cannotRemoveLastPiece": "לוק חייב לכלול לפחות פריט אחד.",
+    "alreadyInOutfit": "בלוק",
+    "searchClosetPlaceholder": "חיפוש בארון..."
   },
   "outfitCompletion": {
     "cta": "השלם את הלוק",

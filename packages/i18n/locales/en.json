@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "Update Outfit Anyway",
     "saveAsNewOutfit": "Save as New",
     "emptyPlannerTitle": "No garments selected yet",
-    "emptyPlannerDesc": "Add items to your closet or select pieces above to preview your outfit live."
+    "emptyPlannerDesc": "Add items to your closet or select pieces above to preview your outfit live.",
+    "addItemToOutfit": "Add Item",
+    "addItemModalTitle": "Add Item to Outfit",
+    "addItemModalDesc": "Choose garments from your closet to add to this look.",
+    "removeSelectedPieces": "Remove Selected ({{count}})",
+    "removePieceAria": "Remove {{name}} from outfit",
+    "cannotRemoveLastPiece": "An outfit must include at least one item.",
+    "alreadyInOutfit": "In outfit",
+    "searchClosetPlaceholder": "Search your closet..."
   },
   "outfitCompletion": {
     "cta": "Complete the outfit",

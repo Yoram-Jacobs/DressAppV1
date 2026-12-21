@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "Всё равно обновить",
     "saveAsNewOutfit": "Сохранить как новый",
     "emptyPlannerTitle": "Вещи пока не выбраны",
-    "emptyPlannerDesc": "Добавьте вещи в гардероб или выберите их выше для живого предпросмотра образа."
+    "emptyPlannerDesc": "Добавьте вещи в гардероб или выберите их выше для живого предпросмотра образа.",
+    "addItemToOutfit": "Добавить вещь",
+    "addItemModalTitle": "Добавить вещь в образ",
+    "addItemModalDesc": "Выберите вещи из гардероба, чтобы добавить их в этот образ.",
+    "removeSelectedPieces": "Удалить выбранные ({{count}})",
+    "removePieceAria": "Удалить {{name}} из образа",
+    "cannotRemoveLastPiece": "Образ должен содержать хотя бы одну вещь.",
+    "alreadyInOutfit": "В образе",
+    "searchClosetPlaceholder": "Поиск по гардеробу..."
   },
   "outfitCompletion": {
     "cta": "Завершить образ",

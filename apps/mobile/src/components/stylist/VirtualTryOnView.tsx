@@ -18,6 +18,7 @@ import {
   Share,
   TextInput,
   Modal,
+  FlatList,
   I18nManager,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -26,7 +27,15 @@ import { useNavigation } from '@react-navigation/native';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
-import { buildDailyProposalUpdatePayload, isMidLayerGarment, replaceOutfitPiece, resolveGarmentSlot } from '@dressapp/api-client';
+import {
+  addGarmentToDraft,
+  buildDailyProposalUpdatePayload,
+  isMidLayerGarment,
+  removeGarmentsFromDraft,
+  replaceOutfitPiece,
+  resolveEffectiveCategoryKey,
+  resolveGarmentSlot,
+} from '@dressapp/api-client';
 import { evaluateMobileOutfit } from '@mobile/hooks/useOutfitEvaluation';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { FittedAvatarStage } from '@mobile/components/stylist/FittedAvatarStage';
@@ -283,14 +292,22 @@ export function VirtualTryOnView({
   }, [activeOutfit, outfitData, closetItems, t]);
 
   const [localGarments, setLocalGarments] = useState<TryOnItem[] | null>(null);
+  const [editDraftGarments, setEditDraftGarments] = useState<TryOnItem[] | null>(null);
+  const [addItemModalOpen, setAddItemModalOpen] = useState(false);
+  const [addItemLayerFilter, setAddItemLayerFilter] = useState<string>('all');
+  const [addItemSearchQuery, setAddItemSearchQuery] = useState('');
   const [evaluatedAesthetics, setEvaluatedAesthetics] = useState<any>(null);
 
   useEffect(() => {
     setLocalGarments(null);
+    setEditDraftGarments(null);
+    setAddItemModalOpen(false);
     setEvaluatedAesthetics(outfitData?.aesthetic_evaluation || null);
   }, [outfitData?.id]);
 
-  const effectiveGarmentList = localGarments || garmentList;
+  const effectiveGarmentList = (isEditingOutfit && editDraftGarments)
+    ? editDraftGarments
+    : (localGarments || garmentList);
 
   useEffect(() => {
     if (!effectiveGarmentList || effectiveGarmentList.length < 2) return;
@@ -375,10 +392,10 @@ export function VirtualTryOnView({
   }, [effectiveGarmentList, closetItems]);
 
   const paletteColors = useMemo(() => {
-    return garmentList.map((g: TryOnItem) => ({
+    return effectiveGarmentList.map((g: TryOnItem) => ({
       name: g.color || 'Neutral',
     }));
-  }, [garmentList]);
+  }, [effectiveGarmentList]);
 
   const modalOutfitItems = useMemo(() => {
     const map: Record<string, any> = {};
@@ -427,7 +444,7 @@ export function VirtualTryOnView({
 
   const handleShare = async () => {
     try {
-      const piecesNames = garmentList.map((g: TryOnItem) => `• ${g.name}`).join('\n');
+      const piecesNames = effectiveGarmentList.map((g: TryOnItem) => `• ${g.name}`).join('\n');
       await Share.share({
         message: `${currentName}\n\n${t('stylist.outfitPieces', { defaultValue: 'Outfit Pieces' })}:\n${piecesNames}\n\nCurated with DressApp`,
       });
@@ -464,33 +481,115 @@ export function VirtualTryOnView({
     );
   };
 
+  const normalizeAddLayerKey = (item: any): string => {
+    const eff = resolveEffectiveCategoryKey(item);
+    if (eff === 'outer_layer' || eff === 'mid_layer' || eff === 'base_layer') return eff;
+    if (eff === 'full_body' || eff === 'dress') return 'full_body';
+    if (eff === 'bottom') return 'bottom';
+    if (eff === 'footwear' || eff === 'shoes') return 'shoes';
+    return 'accessory';
+  };
+
+  const handleAddDraftItem = (closetItem: any) => {
+    const { nextGarments, added } = addGarmentToDraft(effectiveGarmentList, closetItem, {
+      bestImage: (it: any) => (it ? getItemImageUrl(it) : '') || '',
+      resolveUrl: resolveImageUrl,
+    });
+    if (added) {
+      setEditDraftGarments(nextGarments as TryOnItem[]);
+    }
+  };
+
+  const handleRemoveSingleDraftItem = (idx: number) => {
+    const { nextGarments, blockedLastItem } = removeGarmentsFromDraft(effectiveGarmentList, [idx]);
+    if (blockedLastItem) {
+      Alert.alert(
+        t('common.notice', { defaultValue: 'Notice' }),
+        t('stylist.cannotRemoveLastPiece', { defaultValue: 'An outfit must include at least one item.' })
+      );
+      return;
+    }
+    setEditDraftGarments(nextGarments as TryOnItem[]);
+    setSelectedSwapKeys([]);
+  };
+
+  const handleRemoveSelectedDraftItems = () => {
+    const { nextGarments, blockedLastItem } = removeGarmentsFromDraft(effectiveGarmentList, selectedSwapKeys);
+    if (blockedLastItem) {
+      Alert.alert(
+        t('common.notice', { defaultValue: 'Notice' }),
+        t('stylist.cannotRemoveLastPiece', { defaultValue: 'An outfit must include at least one item.' })
+      );
+      return;
+    }
+    setEditDraftGarments(nextGarments as TryOnItem[]);
+    setSelectedSwapKeys([]);
+  };
+
+  const addItemPresentIds = useMemo(() => {
+    const s = new Set<string>();
+    effectiveGarmentList.forEach((g: any) => {
+      const cid = String(g.closet_item_id || g.id || '').trim();
+      if (cid) s.add(cid);
+    });
+    return s;
+  }, [effectiveGarmentList]);
+
+  const filteredAddClosetItems = useMemo(() => {
+    const needle = addItemSearchQuery.trim().toLowerCase();
+    return (closetItems || []).filter((item: any) => {
+      if (!item) return false;
+      if (addItemLayerFilter !== 'all' && normalizeAddLayerKey(item) !== addItemLayerFilter) return false;
+      if (!needle) return true;
+      const tagsStr = Array.isArray(item.tags) ? item.tags.join(' ') : '';
+      const hay = `${item.title || ''} ${item.name || ''} ${item.brand || ''} ${item.color || ''} ${item.sub_category || ''} ${tagsStr}`.toLowerCase();
+      return hay.includes(needle);
+    });
+  }, [closetItems, addItemLayerFilter, addItemSearchQuery]);
+
   const handleSaveOutfitEdits = async () => {
     const newName = editNameInput.trim() || currentName;
     const newDesc = editDescInput.trim();
+    const garmentsToSave = editDraftGarments || effectiveGarmentList;
     setSavingEdits(true);
     try {
       if (isDailyProposal) {
         const proposalId = outfitData?.proposal_raw?.id || outfitData?.id;
         if (proposalId) {
-          const payload = buildDailyProposalUpdatePayload(effectiveGarmentList, {
+          const payload = buildDailyProposalUpdatePayload(garmentsToSave, {
             title: newName,
             description: newDesc,
           });
           await dailySuggestionsStore.update(proposalId, payload);
         }
       } else if (outfitData?.id) {
+        const garmentsPayload = editDraftGarments
+          ? editDraftGarments.map((g) => ({
+              closet_item_id: g.closet_item_id || g.id,
+              role: g.role,
+              title: g.name || 'Garment',
+              image_url: g.image_url,
+            }))
+          : undefined;
         const updated = await api.updateSavedOutfit(outfitData.id, {
           name: newName,
           description: newDesc,
+          ...(garmentsPayload ? { garments: garmentsPayload } : {}),
         });
         if (updated) {
           outfitStore.upsert(updated);
+          if (updated.aesthetic_evaluation) setEvaluatedAesthetics(updated.aesthetic_evaluation);
         }
+      }
+      if (editDraftGarments) {
+        setLocalGarments(editDraftGarments);
       }
       setCurrentName(newName);
       setCurrentDescription(newDesc);
       setIsEditingOutfit(false);
       setSelectedSwapKeys([]);
+      setEditDraftGarments(null);
+      setAddItemModalOpen(false);
     } catch (err: any) {
       Alert.alert(
         t('common.error', { defaultValue: 'Error' }),
@@ -521,7 +620,7 @@ export function VirtualTryOnView({
     const swapTargets = selectedSwapKeys
       .map((pieceKey) => {
         const idx = parseInt(pieceKey.split(':')[0], 10);
-        const g = garmentList[idx];
+        const g = effectiveGarmentList[idx];
         if (!g) return null;
         const cid = g.closet_item_id || g.id;
         const cItem: any = closetItems.find(
@@ -554,6 +653,8 @@ export function VirtualTryOnView({
 
     setIsEditingOutfit(false);
     setSelectedSwapKeys([]);
+    setEditDraftGarments(null);
+    setAddItemModalOpen(false);
     onEditInPlanner(payloadOutfit, targetDateStr, swapTargets, {
       name: editNameInput.trim() || currentName,
       description: editDescInput,
@@ -743,6 +844,8 @@ export function VirtualTryOnView({
                 onPress={() => {
                   setIsEditingOutfit(false);
                   setSelectedSwapKeys([]);
+                  setEditDraftGarments(null);
+                  setAddItemModalOpen(false);
                 }}
               accessibilityRole="button" >
                 <Text style={[styles.modalBtnText, { color: colors.foreground }]}>
@@ -777,6 +880,7 @@ export function VirtualTryOnView({
                   setEditDescInput(currentDescription);
                   setSubTab('pieces');
                   setSelectedSwapKeys([]);
+                  setEditDraftGarments([...effectiveGarmentList]);
                   setIsEditingOutfit(true);
                 }}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -859,7 +963,7 @@ export function VirtualTryOnView({
               {t('stylist.fittingLayers', { defaultValue: 'Outfit Fitting Layers' })}
             </Text>
 
-            {isEditingOutfit && onEditInPlanner && garmentList.length > 0 && (
+            {isEditingOutfit && effectiveGarmentList.length > 0 && (
               <View
                 style={[
                   styles.swapSelectionBar,
@@ -867,35 +971,71 @@ export function VirtualTryOnView({
                 ]}
                 testID="piece-selection-action-bar"
               >
-                <Text style={[styles.swapSelectionHint, { color: colors.accent }]}>
-                  {t('stylist.selectPiecesToSwapHint', { defaultValue: 'Tap one or more pieces to swap:' })}
-                </Text>
+                <TouchableOpacity
+                  style={[styles.addItemActionBtn, { borderColor: colors.primary, backgroundColor: colors.card }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('stylist.addItemToOutfit', { defaultValue: 'Add Item' })}
+                  onPress={() => {
+                    setAddItemLayerFilter('all');
+                    setAddItemSearchQuery('');
+                    setAddItemModalOpen(true);
+                  }}
+                  testID="edit-add-item-btn"
+                >
+                  <Lucide.Plus size={14} color={colors.primary} />
+                  <Text style={[styles.addItemActionBtnText, { color: colors.primary }]}>
+                    {t('stylist.addItemToOutfit', { defaultValue: 'Add Item' })}
+                  </Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   style={[
-                    styles.swapConfirmBtn,
+                    styles.removeConfirmBtn,
                     {
-                      backgroundColor: selectedSwapKeys.length > 0 ? colors.primary : colors.muted,
-                      opacity: selectedSwapKeys.length > 0 ? 1 : 0.55,
+                      borderColor: selectedSwapKeys.length > 0 && selectedSwapKeys.length < effectiveGarmentList.length ? '#DC2626' : colors.border,
+                      opacity: selectedSwapKeys.length > 0 && selectedSwapKeys.length < effectiveGarmentList.length ? 1 : 0.45,
                     },
                   ]}
-                  disabled={selectedSwapKeys.length === 0}
+                  disabled={selectedSwapKeys.length === 0 || selectedSwapKeys.length >= effectiveGarmentList.length}
                   accessibilityRole="button"
-                  accessibilityState={{ disabled: selectedSwapKeys.length === 0 }}
-                  onPress={handleConfirmSwapSelected}
-                  testID="confirm-swap-pieces-btn"
+                  accessibilityLabel={t('stylist.removeSelectedPieces', { count: selectedSwapKeys.length, defaultValue: `Remove Selected (${selectedSwapKeys.length})` })}
+                  onPress={handleRemoveSelectedDraftItems}
+                  testID="confirm-remove-pieces-btn"
                 >
-                  <Text style={styles.swapConfirmBtnText}>
-                    {t('stylist.swapSelectedPieces', {
+                  <Text style={[styles.removeConfirmBtnText, { color: '#DC2626' }]}>
+                    {t('stylist.removeSelectedPieces', {
                       count: selectedSwapKeys.length,
-                      defaultValue: `Swap Selected (${selectedSwapKeys.length})`,
+                      defaultValue: `Remove Selected (${selectedSwapKeys.length})`,
                     })}
                   </Text>
                 </TouchableOpacity>
+                {Boolean(onEditInPlanner) && (
+                  <TouchableOpacity
+                    style={[
+                      styles.swapConfirmBtn,
+                      {
+                        backgroundColor: selectedSwapKeys.length > 0 ? colors.primary : colors.muted,
+                        opacity: selectedSwapKeys.length > 0 ? 1 : 0.55,
+                      },
+                    ]}
+                    disabled={selectedSwapKeys.length === 0}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: selectedSwapKeys.length === 0 }}
+                    onPress={handleConfirmSwapSelected}
+                    testID="confirm-swap-pieces-btn"
+                  >
+                    <Text style={styles.swapConfirmBtnText}>
+                      {t('stylist.swapSelectedPieces', {
+                        count: selectedSwapKeys.length,
+                        defaultValue: `Swap Selected (${selectedSwapKeys.length})`,
+                      })}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )}
 
             <View style={styles.layersList}>
-              {garmentList.map((g: TryOnItem, idx: number) => {
+              {effectiveGarmentList.map((g: TryOnItem, idx: number) => {
                 const targetId = g.closet_item_id || g.id;
                 const closetItem: any = closetItems.find(
                   (it: any) => it && (it.id === targetId || it._id === targetId || String(it.id) === String(targetId))
@@ -968,19 +1108,41 @@ export function VirtualTryOnView({
                       </Text>
                     </TouchableOpacity>
 
-                    {/* Right: Selection circle in Edit Mode OR Toggle visibility */}
+                    {/* Right: Remove + Selection circle in Edit Mode OR Toggle visibility */}
                     {isEditingOutfit ? (
-                      <View
-                        style={[
-                          styles.pieceSelectCircle,
-                          {
-                            backgroundColor: isSelectedForSwap ? colors.primary : colors.card,
-                            borderColor: isSelectedForSwap ? colors.primary : colors.mutedFg,
-                          },
-                        ]}
-                        testID={`piece-select-circle-${idx}`}
-                      >
-                        {isSelectedForSwap && <Lucide.Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                      <View style={[styles.editRowActions, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                        <TouchableOpacity
+                          style={[
+                            styles.pieceRemoveBtn,
+                            {
+                              borderColor: effectiveGarmentList.length > 1 ? '#DC2626' : colors.border,
+                              backgroundColor: colors.card,
+                              opacity: effectiveGarmentList.length > 1 ? 1 : 0.35,
+                            },
+                          ]}
+                          disabled={effectiveGarmentList.length <= 1}
+                          onPress={() => handleRemoveSingleDraftItem(idx)}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('stylist.removePieceAria', {
+                            name: g.name || 'Garment',
+                            defaultValue: `Remove ${g.name || 'item'} from outfit`,
+                          })}
+                          testID={`piece-remove-btn-${idx}`}
+                        >
+                          <Lucide.X size={13} color="#DC2626" />
+                        </TouchableOpacity>
+                        <View
+                          style={[
+                            styles.pieceSelectCircle,
+                            {
+                              backgroundColor: isSelectedForSwap ? colors.primary : colors.card,
+                              borderColor: isSelectedForSwap ? colors.primary : colors.mutedFg,
+                            },
+                          ]}
+                          testID={`piece-select-circle-${idx}`}
+                        >
+                          {isSelectedForSwap && <Lucide.Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                        </View>
                       </View>
                     ) : (
                       <TouchableOpacity
@@ -997,6 +1159,24 @@ export function VirtualTryOnView({
                   </TouchableOpacity>
                 );
               })}
+              {isEditingOutfit && (
+                <TouchableOpacity
+                  style={[styles.addItemRowCard, { borderColor: colors.primary, backgroundColor: colors.secondary }]}
+                  onPress={() => {
+                    setAddItemLayerFilter('all');
+                    setAddItemSearchQuery('');
+                    setAddItemModalOpen(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('stylist.addItemToOutfit', { defaultValue: 'Add Item' })}
+                  testID="edit-add-item-card"
+                >
+                  <Lucide.Plus size={16} color={colors.primary} />
+                  <Text style={[styles.addItemRowText, { color: colors.primary }]}>
+                    {t('stylist.addItemToOutfit', { defaultValue: 'Add Item' })}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         )}
@@ -1113,6 +1293,150 @@ export function VirtualTryOnView({
         occasion={outfitData?.occasion || 'daily'}
         weather={outfitData?.weather || undefined}
       />
+
+      <Modal
+        visible={addItemModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAddItemModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.addModalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.addModalHeader, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+                  {t('stylist.addItemModalTitle', { defaultValue: 'Add Item to Outfit' })}
+                </Text>
+                <Text style={{ fontSize: fontSizes.xs, color: colors.mutedFg, fontFamily: fonts.body }}>
+                  {t('stylist.addItemModalDesc', { defaultValue: 'Choose garments from your closet to add to this look.' })}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setAddItemModalOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Lucide.X size={20} color={colors.foreground} />
+              </TouchableOpacity>
+            </View>
+
+            <TextInput
+              style={[styles.modalInput, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.background }]}
+              value={addItemSearchQuery}
+              onChangeText={setAddItemSearchQuery}
+              placeholder={t('stylist.searchClosetPlaceholder', { defaultValue: 'Search your closet...' })}
+              placeholderTextColor={colors.mutedFg}
+              accessibilityLabel={t('stylist.searchClosetPlaceholder', { defaultValue: 'Search your closet...' })}
+            />
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.addFilterRow}
+            >
+              {[
+                { key: 'all', label: t('common.all', { defaultValue: 'All' }) },
+                { key: 'outer_layer', label: t('taxonomy.categories.outer_layer', { defaultValue: 'Outer Layer / Shell' }) },
+                { key: 'mid_layer', label: t('taxonomy.categories.mid_layer', { defaultValue: 'Mid Layer' }) },
+                { key: 'base_layer', label: t('taxonomy.categories.base_layer', { defaultValue: 'Base Layer' }) },
+                { key: 'full_body', label: t('taxonomy.categories.full_body', { defaultValue: 'Full Body' }) },
+                { key: 'bottom', label: t('taxonomy.categories.bottom', { defaultValue: 'Bottom' }) },
+                { key: 'shoes', label: t('taxonomy.categories.shoes', { defaultValue: 'Shoes' }) },
+                { key: 'accessory', label: t('taxonomy.categories.accessory', { defaultValue: 'Accessories' }) },
+              ].map((tab) => {
+                const active = addItemLayerFilter === tab.key;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setAddItemLayerFilter(tab.key)}
+                    style={[
+                      styles.addFilterPill,
+                      {
+                        backgroundColor: active ? colors.primary : colors.secondary,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: fontSizes.xs, fontFamily: fonts.bodySemiBold, color: active ? '#FFF' : colors.foreground }}>
+                      {tab.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <FlatList
+              data={filteredAddClosetItems}
+              keyExtractor={(it: any, i: number) => String(it.id || it._id || i)}
+              style={{ maxHeight: 320 }}
+              renderItem={({ item }: { item: any }) => {
+                const cid = String(item.id || item._id || '');
+                const already = addItemPresentIds.has(cid);
+                const img = resolveImageUrl(getItemImageUrl(item) || item.image_url);
+                const layerKey = normalizeAddLayerKey(item);
+                const itemName = item.title || item.name || t('common.garment', { defaultValue: 'Garment' });
+                return (
+                  <TouchableOpacity
+                    disabled={already}
+                    accessibilityRole="button"
+                    accessibilityLabel={already ? `${itemName} (${t('stylist.alreadyInOutfit', { defaultValue: 'In outfit' })})` : `${t('stylist.addItemToOutfit', { defaultValue: 'Add Item' })} ${itemName}`}
+                    onPress={() => handleAddDraftItem(item)}
+                    style={[
+                      styles.addListRow,
+                      {
+                        backgroundColor: already ? colors.secondary : colors.card,
+                        borderColor: already ? colors.primary : colors.border,
+                        opacity: already ? 0.72 : 1,
+                        flexDirection: isRtl ? 'row-reverse' : 'row',
+                      },
+                    ]}
+                  >
+                    <View style={[styles.layerIconBox, { backgroundColor: colors.secondary }]}>
+                      {img ? (
+                        <Image source={{ uri: img }} style={styles.layerThumb} resizeMode="contain" />
+                      ) : (
+                        <Lucide.Shirt size={20} color={colors.mutedFg} />
+                      )}
+                    </View>
+                    <View style={styles.layerInfoCol}>
+                      <Text style={[styles.layerRole, { color: colors.accent }]}>
+                        {labelForRole(layerKey, t, item).toUpperCase()}
+                      </Text>
+                      <Text style={[styles.layerName, { color: colors.foreground }]} numberOfLines={1}>
+                        {itemName}
+                      </Text>
+                    </View>
+                    {already ? (
+                      <View style={[styles.addRowBadge, { backgroundColor: colors.primary }]}>
+                        <Lucide.Check size={12} color="#FFF" />
+                        <Text style={{ fontSize: 10, color: '#FFF', fontFamily: fonts.bodyBold }}>
+                          {t('stylist.alreadyInOutfit', { defaultValue: 'In outfit' })}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Lucide.Plus size={18} color={colors.primary} />
+                    )}
+                  </TouchableOpacity>
+                );
+              }}
+            />
+
+            <TouchableOpacity
+              style={[styles.modalBtn, { backgroundColor: colors.primary, marginTop: spacing.xs }]}
+              onPress={() => setAddItemModalOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.done', { defaultValue: 'Done' })}
+            >
+              <Text style={[styles.modalBtnText, { color: '#FFF' }]}>
+                {t('common.done', { defaultValue: 'Done' })}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -1479,11 +1803,103 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
   },
   pieceSelectCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  editRowActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pieceRemoveBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addItemActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+    borderWidth: 1,
+  },
+  addItemActionBtnText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs,
+  },
+  removeConfirmBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+    borderWidth: 1,
+  },
+  removeConfirmBtnText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs,
+  },
+  addItemRowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: spacing.md,
+    borderRadius: radii.xl,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+  },
+  addItemRowText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.sm,
+  },
+  addModalCard: {
+    width: '100%',
+    maxHeight: '82%',
+    borderRadius: radii.xl,
+    padding: spacing.md,
+    borderWidth: 1,
+    gap: spacing.sm,
+    ...shadows.lg,
+  },
+  addModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  addFilterRow: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 4,
+  },
+  addFilterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+    borderWidth: 1,
+  },
+  addListRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  addRowBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radii.full,
   },
 });

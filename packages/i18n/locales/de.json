@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "Trotzdem aktualisieren",
     "saveAsNewOutfit": "Als neu speichern",
     "emptyPlannerTitle": "Noch keine Kleidungsstücke ausgewählt",
-    "emptyPlannerDesc": "Füge Teile zu deinem Kleiderschrank hinzu oder wähle oben Artikel für eine Live-Vorschau aus."
+    "emptyPlannerDesc": "Füge Teile zu deinem Kleiderschrank hinzu oder wähle oben Artikel für eine Live-Vorschau aus.",
+    "addItemToOutfit": "Artikel hinzufügen",
+    "addItemModalTitle": "Artikel zum Outfit hinzufügen",
+    "addItemModalDesc": "Wähle Kleidungsstücke aus deinem Schrank aus, um sie diesem Look hinzuzufügen.",
+    "removeSelectedPieces": "Auswahl entfernen ({{count}})",
+    "removePieceAria": "{{name}} aus dem Outfit entfernen",
+    "cannotRemoveLastPiece": "Ein Outfit muss mindestens einen Artikel enthalten.",
+    "alreadyInOutfit": "Im Outfit",
+    "searchClosetPlaceholder": "Schrank durchsuchen..."
   },
   "outfitCompletion": {
     "cta": "Outfit vervollständigen",

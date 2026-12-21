@@ -173,6 +173,8 @@ export {
   proposalToOutfit,
   resolveOutfitPieceIndex,
   replaceOutfitPiece,
+  addGarmentToDraft,
+  removeGarmentsFromDraft,
   filterCompatibleClosetCandidates,
   buildOutfitSavePayload,
   buildDailyProposalUpdatePayload,

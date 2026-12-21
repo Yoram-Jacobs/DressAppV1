@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "Mettre à jour quand même",
     "saveAsNewOutfit": "Enregistrer comme nouvelle",
     "emptyPlannerTitle": "Aucun vêtement sélectionné pour le moment",
-    "emptyPlannerDesc": "Ajoutez des articles à votre garde-robe ou sélectionnez des pièces ci-dessus pour un aperçu en direct."
+    "emptyPlannerDesc": "Ajoutez des articles à votre garde-robe ou sélectionnez des pièces ci-dessus pour un aperçu en direct.",
+    "addItemToOutfit": "Ajouter un article",
+    "addItemModalTitle": "Ajouter un article à la tenue",
+    "addItemModalDesc": "Choisissez des vêtements de votre garde-robe à ajouter à ce look.",
+    "removeSelectedPieces": "Retirer la sélection ({{count}})",
+    "removePieceAria": "Retirer {{name}} de la tenue",
+    "cannotRemoveLastPiece": "Une tenue doit contenir au moins un article.",
+    "alreadyInOutfit": "Dans la tenue",
+    "searchClosetPlaceholder": "Rechercher dans votre garde-robe..."
   },
   "outfitCompletion": {
     "cta": "Compléter la tenue",

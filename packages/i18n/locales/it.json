@@ -1556,7 +1556,15 @@
     "updateSavedOutfitAnyway": "Aggiorna comunque",
     "saveAsNewOutfit": "Salva come nuovo",
     "emptyPlannerTitle": "Nessun capo selezionato al momento",
-    "emptyPlannerDesc": "Aggiungi capi al tuo armadio o seleziona i pezzi sopra per un’anteprima live del look."
+    "emptyPlannerDesc": "Aggiungi capi al tuo armadio o seleziona i pezzi sopra per un’anteprima live del look.",
+    "addItemToOutfit": "Aggiungi capo",
+    "addItemModalTitle": "Aggiungi capo all'outfit",
+    "addItemModalDesc": "Scegli i capi dal tuo armadio da aggiungere a questo look.",
+    "removeSelectedPieces": "Rimuovi selezionati ({{count}})",
+    "removePieceAria": "Rimuovi {{name}} dall'outfit",
+    "cannotRemoveLastPiece": "Un outfit deve includere almeno un capo.",
+    "alreadyInOutfit": "Nell'outfit",
+    "searchClosetPlaceholder": "Cerca nel tuo armadio..."
   },
   "outfitCompletion": {
     "cta": "Completa l'outfit",
