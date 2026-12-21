@@ -325,3 +325,53 @@ def test_migration_dedup_and_alpha_preservation():
     rgba_raw = _make_asym_image(mode="RGBA", size=(60, 60))
     norm_bytes, _ = _normalize_crop_bytes(rgba_raw)
     assert Image.open(io.BytesIO(norm_bytes)).mode == "RGBA"
+
+
+def test_is_truncated_split_mask_rejects_edge_slivers():
+    # Bottom-truncated cargo shorts (24% height at bottom edge)
+    m_shorts = np.zeros((1000, 1000), dtype=np.uint8)
+    m_shorts[759:998, 307:705] = 255
+    assert closet_ingestion._is_truncated_split_mask(m_shorts, "Bottom") is True
+
+    # Thin horizontal hem/collar strip ("White Leather Belt")
+    m_strip = np.zeros((1000, 1000), dtype=np.uint8)
+    m_strip[19:109, 73:917] = 255
+    assert closet_ingestion._is_truncated_split_mask(m_strip, "Top") is True
+
+    # Full-height pants mask should be kept
+    m_full = np.zeros((1000, 1000), dtype=np.uint8)
+    m_full[40:820, 160:820] = 255
+    assert closet_ingestion._is_truncated_split_mask(m_full, "Bottom") is False
+
+
+def test_strip_flatlay_dark_backdrop_removes_collar_shadow_and_graphic_towel():
+    # 1. White polo with dark charcoal shadow rectangle behind top collar
+    im1 = Image.new("RGBA", (120, 160), (0, 0, 0, 0))
+    for y in range(15, 60):
+        for x in range(20, 100):
+            im1.putpixel((x, y), (45, 45, 45, 255))
+    for y in range(35, 145):
+        for x in range(20, 100):
+            im1.putpixel((x, y), (195, 195, 195, 255))
+    b1 = io.BytesIO()
+    im1.save(b1, format="PNG")
+    out1 = Image.open(io.BytesIO(GarmentVisuals.strip_flatlay_dark_backdrop(b1.getvalue(), category="Top"))).convert("RGBA")
+    assert out1.getpixel((25, 20))[3] == 0
+    assert out1.getpixel((60, 100))[3] == 255
+
+    # 2. White graphic tee (red/black card graphic in center) on dark grey towel
+    im2 = Image.new("RGBA", (120, 160), (0, 0, 0, 0))
+    for y in range(10, 150):
+        for x in range(10, 110):
+            im2.putpixel((x, y), (70, 70, 70, 255))
+    for y in range(60, 140):
+        for x in range(25, 95):
+            im2.putpixel((x, y), (190, 190, 190, 255))
+    for y in range(80, 125):
+        for x in range(42, 78):
+            im2.putpixel((x, y), (180, 30, 30, 255))
+    b2 = io.BytesIO()
+    im2.save(b2, format="PNG")
+    out2 = Image.open(io.BytesIO(GarmentVisuals.strip_flatlay_dark_backdrop(b2.getvalue(), category="Top"))).convert("RGBA")
+    assert out2.getpixel((20, 20))[3] == 0
+    assert out2.getpixel((60, 100))[3] == 255

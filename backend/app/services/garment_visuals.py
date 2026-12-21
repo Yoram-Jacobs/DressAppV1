@@ -287,8 +287,11 @@ class GarmentVisuals:
             ring_sat = sat[ring]
             if len(ring_luma) < 60:
                 return png_bytes
-            grey_ring_mask = (ring_luma >= 40.0) & (ring_luma <= 165.0) & (ring_sat <= 0.20)
-            if float(grey_ring_mask.mean()) < 0.50:
+            grey_ring_mask = (ring_luma >= 10.0) & (ring_luma <= 165.0) & (ring_sat <= 0.20)
+            dark_ring_mask = (ring_luma >= 8.0) & (ring_luma <= 95.0) & (ring_sat <= 0.20)
+            grey_ring_frac = float(grey_ring_mask.mean())
+            dark_ring_frac = float(dark_ring_mask.mean())
+            if grey_ring_frac < 0.50 and dark_ring_frac < 0.15:
                 return png_bytes
 
             # Evaluate white/light garment fabric across top, mid, or bottom bands
@@ -305,25 +308,36 @@ class GarmentVisuals:
                     continue
                 b_luma = luma[by0:by1, cx0:cx1][b_solid]
                 b_sat = sat[by0:by1, cx0:cx1][b_solid]
-                band_fracs.append(float(((b_luma >= 168.0) & (b_sat <= 0.18)).mean()))
+                band_fracs.append(float(((b_luma >= 168.0) & (b_sat <= 0.22)).mean()))
             if not band_fracs:
                 return png_bytes
             white_core_frac = max(band_fracs)
-            if white_core_frac < 0.45:
+
+            # Three safe triggers (ALL require substantial bright white cotton so dark/grey shirts are never touched):
+            #   1. Plain white shirt surrounded by grey towel (ring_grey >= 50%, white_band >= 45%)
+            #   2. White graphic shirt surrounded by grey towel (ring_grey >= 65%, white_band >= 24%)
+            #   3. Residual dark-charcoal towel shadow touching a bright white shirt (dark_ring >= 15%, white_band >= 65%)
+            is_plain_white_on_towel = grey_ring_frac >= 0.50 and white_core_frac >= 0.45
+            is_graphic_white_on_towel = grey_ring_frac >= 0.65 and white_core_frac >= 0.24
+            is_white_with_dark_shadow = dark_ring_frac >= 0.15 and white_core_frac >= 0.65
+            if not (is_plain_white_on_towel or is_graphic_white_on_towel or is_white_with_dark_shadow):
                 return png_bytes
 
-            # Towel color estimate from the dark/mid grey perimeter pixels
-            towel_rgb = np.median(rgb[ring][(ring_luma >= 40.0) & (ring_luma <= 165.0) & (ring_sat <= 0.20)], axis=0)
-            towel_luma = float(0.299 * towel_rgb[0] + 0.587 * towel_rgb[1] + 0.114 * towel_rgb[2])
-            if towel_luma > 150.0:
-                return png_bytes
-            dist = np.sqrt(np.sum((rgb - towel_rgb) ** 2, axis=2))
-            luma_cap = min(160.0, towel_luma + 42.0)
-            cand_bg = solid & (luma <= luma_cap) & (sat <= 0.18) & (dist <= 75.0)
+            if is_plain_white_on_towel or is_graphic_white_on_towel:
+                # Any border-connected neutral grey/charcoal pixel (from deep shadow 10 up to mid-grey 162)
+                towel_rgb = np.median(rgb[ring][grey_ring_mask], axis=0)
+                towel_luma = float(0.299 * towel_rgb[0] + 0.587 * towel_rgb[1] + 0.114 * towel_rgb[2])
+                if towel_luma > 152.0:
+                    return png_bytes
+                luma_cap = min(162.0, max(130.0, towel_luma + 48.0))
+                cand_bg = solid & (luma >= 0.0) & (luma <= luma_cap) & (sat <= 0.18)
+            else:
+                # Residual dark charcoal shadow behind collar/shoulders of an already-stripped white shirt
+                cand_bg = solid & (luma <= 95.0) & (sat <= 0.20)
             if not cand_bg.any():
                 return png_bytes
 
-            # Keep only towel components connected to the outer foreground ring
+            # Keep only towel/shadow components connected to the outer foreground ring
             labeled, n_lbl = ndimage.label(cand_bg)
             if n_lbl <= 0:
                 return png_bytes
@@ -334,13 +348,18 @@ class GarmentVisuals:
             remove_mask = np.isin(labeled, seed_lbls)
             removed_px = int(remove_mask.sum())
             solid_px = int(solid.sum())
-            # Safety guard: never strip more than 78% of the foreground or leave < 12%
-            if removed_px < int(0.05 * solid_px) or removed_px > int(0.78 * solid_px):
+            # Safety guard: never strip more than 80% of the foreground or leave < 12%
+            if removed_px < int(0.02 * solid_px) or removed_px > int(0.80 * solid_px):
                 return png_bytes
 
-            # Gently feather 1px edge touching removed towel
+            # Remove the connected towel + 1px dark anti-aliased fringe around the white fabric
             arr[remove_mask, 3] = 0
             arr[remove_mask, :3] = 0
+            remain_solid = arr[:, :, 3] >= 128
+            fringe = ndimage.binary_dilation(remove_mask, iterations=1) & remain_solid & (luma <= 145.0) & (sat <= 0.18)
+            if fringe.any():
+                arr[fringe, 3] = 0
+                arr[fringe, :3] = 0
             out = Image.fromarray(arr, mode="RGBA")
             try:
                 from app.services.background_matting import drop_disconnected_islands

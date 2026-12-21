@@ -541,8 +541,12 @@ async def detect_garment_orientation(
         except Exception:
             return 0
     try:
+        from app.services.vision.image import _shrink_for_vision
         from app.services.vision.llm import _extract_json
 
+        # Always composite transparent RGBA cutouts over white before sending to Gemini
+        # so dark garments (e.g. black polo shirts) are never black-on-black!
+        orient_bytes = _shrink_for_vision(raw_bytes, max_side=512, q=88)
         prompt = (
             "Look ONLY at the orientation of this garment or shoe photo. "
             "Where is the TOP of the item (collar/neckline/shoulders for tops, "
@@ -552,26 +556,36 @@ async def detect_garment_orientation(
             "top_is_at='bottom' and rotation_degrees=180. "
             'Return ONLY JSON: {"top_is_at": "top"|"bottom"|"left"|"right", "rotation_degrees": 0|90|180|270}'
         )
-        res_text = await gem.vision(
-            user_parts=[prompt, (raw_bytes, "image/png" if raw_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg")],
-            response_mime_type="application/json",
-            temperature=0.0,
-            max_tokens=128,
-        )
-        parsed = _extract_json(res_text or "")
-        if isinstance(parsed, dict):
-            deg = _normalize_rotation_degrees(parsed.get("rotation_degrees"))
-            if deg in (90, 180, 270):
-                return deg
-            top_at = str(parsed.get("top_is_at") or "").strip().lower()
-            if top_at == "bottom":
-                return 180
-            if top_at == "left":
-                return 90
-            if top_at == "right":
-                return 270
+        for attempt in range(2):
+            try:
+                res_text = await gem.vision(
+                    user_parts=[prompt, (orient_bytes, "image/jpeg")],
+                    response_mime_type="application/json",
+                    temperature=0.0,
+                    max_tokens=128,
+                )
+                parsed = _extract_json(res_text or "")
+                if isinstance(parsed, dict):
+                    deg = _normalize_rotation_degrees(parsed.get("rotation_degrees"))
+                    if deg in (90, 180, 270):
+                        return deg
+                    top_at = str(parsed.get("top_is_at") or "").strip().lower()
+                    if top_at == "bottom":
+                        return 180
+                    if top_at == "left":
+                        return 90
+                    if top_at == "right":
+                        return 270
+                    return 0
+            except Exception as inner_exc:
+                if attempt == 0:
+                    import asyncio as _asyncio
+
+                    await _asyncio.sleep(0.5)
+                    continue
+                logger.warning("detect_garment_orientation failed after retry: %s", inner_exc)
     except Exception as exc:
-        logger.debug("detect_garment_orientation skipped: %s", exc)
+        logger.warning("detect_garment_orientation skipped: %s", exc)
     return 0
 
 
@@ -630,6 +644,40 @@ def _should_split_multi_garment(
     return len(sig_kinds) >= 2 and not (sig_kinds <= {"footwear", "bottom"})
 
 
+def _is_truncated_split_mask(mask: Any, category: str) -> bool:
+    """Reject secondary masks cut off at the frame border or collapsed into thin strips.
+
+    Prevents cropped full-body outfit photos from spawning cut-off cargo shorts
+    (only top 22% of shorts at bottom edge) or horizontal collar/hem strips
+    misclassified as a "White Leather Belt".
+    """
+    try:
+        import numpy as np
+
+        arr = np.asarray(mask) > 0
+        if arr.ndim != 2 or not arr.any():
+            return True
+        H, W = arr.shape
+        ys, xs = np.where(arr)
+        y0, y1 = int(ys.min()), int(ys.max())
+        x0, x1 = int(xs.min()), int(xs.max())
+        bh = y1 - y0 + 1
+        bw = x1 - x0 + 1
+        cat_l = (category or "").strip().lower()
+        if cat_l in ("bottom", "pants", "shorts", "skirt", "top", "outerwear", "full body", "dress"):
+            if bh < 0.30 * H:
+                return True
+            if bw > bh * 2.8:
+                return True
+        if cat_l in ("bottom", "pants", "shorts", "skirt") and y1 >= H - 5 and bh < 0.38 * H:
+            return True
+        if cat_l in ("top", "outerwear") and y0 <= 5 and bh < 0.30 * H:
+            return True
+        return False
+    except Exception:
+        return False
+
+
 async def _split_secondary_garments(
     *,
     db: Any,
@@ -681,6 +729,13 @@ async def _split_secondary_garments(
 
         sec_kind = str(g.get("category") or "").strip().lower()
         sec_cat = _SEG_KIND_TO_CATEGORY.get(sec_kind, "Top")
+        if _is_truncated_split_mask(mask, sec_cat):
+            logger.info(
+                "Skipping truncated secondary split mask (kind=%s, source=%s)",
+                sec_kind,
+                source_item.get("id"),
+            )
+            continue
         cutout = await GarmentVisuals.generate_clean_cutout(
             upright_raw,
             category=sec_cat,
@@ -696,12 +751,13 @@ async def _split_secondary_garments(
             continue
 
         sec_raw = await reader(cutout.clean_image_url) or upright_raw
-        # Guard against shredded / empty split cutouts (< 4% solid alpha on 900x1200 card).
+        # Guard against shredded / empty split cutouts (< 10% solid alpha for apparel).
         try:
             from app.services.vision.image import _solid_alpha_coverage
 
             cov = _solid_alpha_coverage(sec_raw)
-            if cov is not None and cov < 0.04:
+            min_cov = 0.10 if sec_cat in ("Top", "Bottom", "Outerwear", "Full Body") else 0.04
+            if cov is not None and cov < min_cov:
                 continue
         except Exception:
             pass
@@ -841,11 +897,18 @@ async def reanalyze_items_batch(
                     or (matte_missing_clean and rotation_deg in (90, 180, 270))
                 )
                 # Dedicated lightweight orientation check when the 17-field pass returned 0.
+                # Guarded by analyze_lock so concurrent save-crops batches never 429 each other.
                 if needs_matte and rotation_deg == 0:
                     try:
-                        orient_deg = await detect_garment_orientation(
-                            raw, vision_service=vision_service
-                        )
+                        if analyze_lock is not None:
+                            async with analyze_lock:
+                                orient_deg = await detect_garment_orientation(
+                                    raw, vision_service=vision_service
+                                )
+                        else:
+                            orient_deg = await detect_garment_orientation(
+                                raw, vision_service=vision_service
+                            )
                         if orient_deg in (90, 180, 270):
                             rotation_deg = orient_deg
                             logger.info(
@@ -853,8 +916,8 @@ async def reanalyze_items_batch(
                                 item_id,
                                 rotation_deg,
                             )
-                    except Exception:
-                        pass
+                    except Exception as o_exc:
+                        logger.warning("Batch reanalyze orientation check failed for %s: %s", item_id, o_exc)
 
                 cutout_patch: dict[str, Any] = {}
                 upright_raw = raw
