@@ -109,6 +109,19 @@ function normalizeRole(rawRole) {
   if (!low) return undefined;
   const clean = low.replace(/_\d+$/, '');
   if (clean === 'footwear') return 'shoes';
+  if (
+    clean === 'mid_layer' ||
+    clean === 'midlayer' ||
+    clean === 'mid' ||
+    clean === 'outer_layer' ||
+    clean === 'outer_layer_shell' ||
+    clean === 'outer_shell' ||
+    clean === 'outerwear_shell' ||
+    clean === 'shell' ||
+    clean === 'shell_layer'
+  ) {
+    return 'outerwear';
+  }
   if (VALID_ROLES.has(clean)) return clean;
   return clean;
 }

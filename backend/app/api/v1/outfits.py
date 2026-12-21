@@ -858,6 +858,7 @@ async def update_saved_outfit(
         update_doc["usage"] = usage
 
     if payload.garments is not None:
+        old_garments = list(existing.get("garments") or existing.get("items") or [])
         hydrated_garments: list[dict[str, Any]] = []
         eval_inputs: list[dict[str, Any]] = []
         for g in payload.garments:
@@ -908,12 +909,13 @@ async def update_saved_outfit(
         update_doc["garments"] = hydrated_garments
         update_doc["items"] = hydrated_garments
 
+        usage_ctx = update_doc.get("usage") or existing.get("usage") or {}
+        all_closet: list[dict[str, Any]] = []
         # Re-evaluate against the user's closet so returned outfit has fresh scores & replacement chips
         try:
             from app.services.outfit_aesthetics import evaluate_outfit_aesthetics
 
             all_closet = await db.closet_items.find({"user_id": user["id"]}, {"_id": 0}).to_list(length=500)
-            usage_ctx = update_doc.get("usage") or existing.get("usage") or {}
             event_name = usage_ctx.get("event_name")
             events = [{"title": event_name}] if event_name else None
             fresh_eval = evaluate_outfit_aesthetics(
@@ -930,6 +932,59 @@ async def update_saved_outfit(
             logger.warning("Failed to re-evaluate updated outfit %s: %s", outfit_id, eval_exc)
             if payload.aesthetic_evaluation is not None:
                 update_doc["aesthetic_evaluation"] = payload.aesthetic_evaluation
+
+        # Reconcile outfit caption/description whenever garments were swapped, added, or removed
+        try:
+            old_by_id = {
+                str(it.get("closet_item_id") or it.get("id") or ""): dict(it)
+                for it in old_garments
+                if isinstance(it, dict) and (it.get("closet_item_id") or it.get("id"))
+            }
+            new_ids = {
+                str(it.get("closet_item_id") or it.get("id") or "")
+                for it in hydrated_garments
+                if isinstance(it, dict) and (it.get("closet_item_id") or it.get("id"))
+            }
+            closet_by_id = {str(d.get("id")): d for d in all_closet if isinstance(d, dict) and d.get("id")}
+            removed_items = [
+                {**closet_by_id.get(cid, {}), **it}
+                for cid, it in old_by_id.items()
+                if cid not in new_ids
+            ]
+            added_items = [
+                it
+                for it in eval_inputs
+                if str(it.get("closet_item_id") or it.get("id") or "") not in old_by_id
+            ]
+            if removed_items or added_items:
+                from app.services.outfit_guardrails import reconcile_outfit_narrative
+
+                user_lang = str(
+                    existing.get("language") or user.get("preferred_language") or "en"
+                ).lower().split("-")[0]
+                sync_rec = {
+                    "why": (
+                        payload.description
+                        if payload.description is not None
+                        else existing.get("description")
+                    )
+                    or ""
+                }
+                reconcile_outfit_narrative(
+                    sync_rec,
+                    eval_inputs,
+                    ["User replaced items in Outfit Planner"] if removed_items else [],
+                    str(existing.get("occasion") or existing.get("prompt") or ""),
+                    lang=user_lang,
+                    removed_items=removed_items,
+                    added_items=added_items,
+                    weather=existing.get("weather"),
+                    location=usage_ctx.get("location"),
+                )
+                if sync_rec.get("why"):
+                    update_doc["description"] = sync_rec["why"]
+        except Exception as nar_exc:
+            logger.warning("Failed to reconcile description for updated outfit %s: %s", outfit_id, nar_exc)
     elif payload.aesthetic_evaluation is not None:
         update_doc["aesthetic_evaluation"] = payload.aesthetic_evaluation
 

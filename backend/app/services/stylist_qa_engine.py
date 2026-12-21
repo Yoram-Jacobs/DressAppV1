@@ -1801,6 +1801,11 @@ _BARE_LIST_PREFIX_RE = re.compile(
     flags=re.IGNORECASE,
 )
 
+_CAREFULLY_STYLED_TEMPLATE_RE = re.compile(
+    r"^A\s+carefully\s+styled\s+combination\s+featuring\s+.+$",
+    flags=re.IGNORECASE | re.DOTALL,
+)
+
 
 def _extract_item_role(item: dict[str, Any]) -> str:
     role = str(item.get("role") or "").strip().lower()
@@ -1808,6 +1813,20 @@ def _extract_item_role(item: dict[str, Any]) -> str:
         return "shoes"
     if role in ("accessory", "headwear", "hat"):
         return "accessory"
+    if role in (
+        "outerwear",
+        "outer_layer",
+        "outer_layer_/_shell",
+        "outer_layer_shell",
+        "outer_shell",
+        "outerwear_shell",
+        "shell",
+        "shell_layer",
+        "mid_layer",
+        "midlayer",
+        "mid",
+    ):
+        return "outerwear"
     return role
 
 
@@ -2050,6 +2069,23 @@ def synchronize_outfit_why_narrative(
         why = re.sub(r"וקז'ואל", "ומכובד", why)
     if is_church and "וקז'ואל" in why:
         why = re.sub(r"וקז'ואל", "ומכובד", why)
+
+    # Case 0b: Deterministic "A carefully styled combination featuring <items>..." planner template.
+    # Rebuild the exact item list whenever garments change so added/removed/swapped pieces stay accurate
+    # while keeping the canonical pattern localized by formatOutfitDescription() across all 13 locales.
+    if (removed_items or added_items) and _CAREFULLY_STYLED_TEMPLATE_RE.match(why):
+        item_titles = [
+            str(it.get("title") or it.get("name") or "").strip()
+            for it in valid_items
+            if isinstance(it, dict) and str(it.get("title") or it.get("name") or "").strip()
+        ]
+        if item_titles:
+            rebuilt_tpl = (
+                f"A carefully styled combination featuring {', '.join(item_titles)}. "
+                "Perfect for a coordinated and comfortable look."
+            )
+            rec["why"] = sanitize_stylist_text(rebuilt_tpl, lang=lang)
+            return
 
     # Attempt surgical in-place name substitution for matched-role swaps before dropping any sentences
     removed_list = [r for r in (removed_items or []) if isinstance(r, dict)]

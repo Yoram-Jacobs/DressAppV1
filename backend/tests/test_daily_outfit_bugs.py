@@ -745,3 +745,101 @@ def test_save_outfit_in_accepts_optional_weather_occasion_and_evaluation():
     assert enriched.weather == {"temp_c": 14, "condition": "Clear", "city": "Tel Aviv"}
     assert enriched.occasion == "daily"
     assert enriched.aesthetic_evaluation["harmony_score"] == 94
+
+
+def test_synchronize_why_narrative_rebuilds_carefully_styled_template_on_swap():
+    """Swapping a mid-layer hoodie must rebuild 'A carefully styled combination featuring ...' without stale items."""
+    from app.services.stylist_qa_engine import synchronize_outfit_why_narrative
+
+    rec = {
+        "why": (
+            "A carefully styled combination featuring קפוצ'ון עם רוכסן אפור, Brown Satin Bomber Jacket, "
+            "ג'ינס כחול קלאסי בגזרה ישרה, סניקרס נמוכות בלבן וכחול נייבי, חולצת טריקו לבנה קלאסית מכותנה עם צווארון עגול. "
+            "Perfect for a coordinated and comfortable look."
+        )
+    }
+    valid_items = [
+        {"closet_item_id": "mid-purple", "role": "outerwear", "title": "קפוצ'ון סגול"},
+        {"closet_item_id": "shell-brown", "role": "outerwear", "title": "Brown Satin Bomber Jacket"},
+        {"closet_item_id": "bot-1", "role": "bottom", "title": "ג'ינס כחול קלאסי בגזרה ישרה"},
+        {"closet_item_id": "shoe-1", "role": "shoes", "title": "סניקרס נמוכות בלבן וכחול נייבי"},
+        {"closet_item_id": "top-1", "role": "top", "title": "חולצת טריקו לבנה קלאסית מכותנה עם צווארון עגול"},
+    ]
+    synchronize_outfit_why_narrative(
+        rec,
+        valid_items,
+        ["User replaced items in Outfit Planner"],
+        "casual",
+        lang="en",
+        removed_items=[{"closet_item_id": "mid-gray", "role": "mid_layer", "title": "קפוצ'ון עם רוכסן אפור"}],
+        added_items=[valid_items[0]],
+    )
+    assert "קפוצ'ון עם רוכסן אפור" not in rec["why"]
+    assert "קפוצ'ון סגול" in rec["why"]
+    assert "Brown Satin Bomber Jacket" in rec["why"]
+    assert rec["why"].startswith("A carefully styled combination featuring ")
+
+
+def test_update_saved_outfit_reconciles_stale_caption_on_garment_swap(monkeypatch):
+    """PATCH /outfits/{id} must reassess the caption when garments change even if caller sends the old description."""
+    import asyncio
+    from unittest.mock import AsyncMock, MagicMock
+
+    import app.api.v1.outfits as outfits_mod
+    from app.api.v1.outfits import GarmentItemIn, UpdateOutfitIn, update_saved_outfit
+
+    old_desc = (
+        "A carefully styled combination featuring קפוצ'ון עם רוכסן אפור, Brown Satin Bomber Jacket. "
+        "Perfect for a coordinated and comfortable look."
+    )
+    existing_doc = {
+        "id": "out-1",
+        "user_id": "u-1",
+        "name": "Classic Daily Hangout",
+        "description": old_desc,
+        "occasion": "casual",
+        "garments": [
+            {"closet_item_id": "mid-gray", "id": "mid-gray", "role": "mid_layer", "title": "קפוצ'ון עם רוכסן אפור"},
+            {"closet_item_id": "shell-brown", "id": "shell-brown", "role": "outerwear", "title": "Brown Satin Bomber Jacket"},
+        ],
+    }
+    closet_map = {
+        "mid-gray": {"id": "mid-gray", "title": "קפוצ'ון עם רוכסן אפור", "category": "Mid Layer", "sub_category": "hoodie"},
+        "mid-purple": {"id": "mid-purple", "title": "קפוצ'ון סגול", "category": "Mid Layer", "sub_category": "hoodie"},
+        "shell-brown": {"id": "shell-brown", "title": "Brown Satin Bomber Jacket", "category": "Outerwear", "sub_category": "bomber"},
+    }
+    captured_set: dict = {}
+
+    async def fake_find_one_outfit(query, *_args, **_kwargs):
+        return {**existing_doc, **captured_set}
+
+    async def fake_update_one(_query, update_doc):
+        captured_set.update(update_doc.get("$set") or {})
+
+    async def fake_find_one_closet(query, *_args, **_kwargs):
+        return closet_map.get(query.get("id"))
+
+    fake_cursor = MagicMock()
+    fake_cursor.to_list = AsyncMock(return_value=list(closet_map.values()))
+
+    fake_db = MagicMock()
+    fake_db.outfits.find_one = AsyncMock(side_effect=fake_find_one_outfit)
+    fake_db.outfits.update_one = AsyncMock(side_effect=fake_update_one)
+    fake_db.closet_items.find_one = AsyncMock(side_effect=fake_find_one_closet)
+    fake_db.closet_items.find = MagicMock(return_value=fake_cursor)
+
+    monkeypatch.setattr(outfits_mod, "get_db", lambda: fake_db)
+    monkeypatch.setattr("app.services.sync_service.broadcast_sync_event", AsyncMock())
+
+    payload = UpdateOutfitIn(
+        name="Classic Daily Hangout",
+        description=old_desc,
+        garments=[
+            GarmentItemIn(closet_item_id="mid-purple", role="outerwear", title="קפוצ'ון סגול"),
+            GarmentItemIn(closet_item_id="shell-brown", role="outerwear", title="Brown Satin Bomber Jacket"),
+        ],
+    )
+    res = asyncio.run(update_saved_outfit("out-1", payload, user={"id": "u-1", "preferred_language": "en"}))
+    assert "קפוצ'ון עם רוכסן אפור" not in res["description"]
+    assert "קפוצ'ון סגול" in res["description"]
+    assert "Brown Satin Bomber Jacket" in res["description"]

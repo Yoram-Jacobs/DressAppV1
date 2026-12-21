@@ -2827,7 +2827,10 @@ export default function Stylist() {
                 outfitItems={getOutfitPiecesMap(displayOutfit, closetItems)}
                 weather={targetOutfit?.weather || null}
                 occasion={targetOutfit?.occasion || targetOutfit?.prompt || 'daily'}
+                location={targetOutfit?.usage?.location || null}
+                eventName={targetOutfit?.usage?.event_name || null}
                 closetItems={closetItems}
+                initialEvaluation={isEditingOutfit && Array.isArray(editDraftGarments) ? null : (targetOutfit?.aesthetic_evaluation || null)}
                 onReplaceItem={handleReplaceDetailOutfitItem}
                 interactive={true}
                 enable3DTryOn={false}
@@ -3174,6 +3177,7 @@ export default function Stylist() {
             shapeParams={user?.avatar_shape_params || {}}
             weather={targetOutfit?.weather || null}
             occasion={targetOutfit?.occasion || targetOutfit?.prompt || 'daily'}
+            location={targetOutfit?.usage?.location || null}
             closetItems={closetItems}
             onReplaceItem={handleReplaceDetailOutfitItem}
           />

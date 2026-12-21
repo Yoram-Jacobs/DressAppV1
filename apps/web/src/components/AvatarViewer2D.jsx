@@ -1429,6 +1429,7 @@ export default function AvatarViewer2D({
   weather = null,
   occasion = 'daily',
   location = null,
+  eventName = null,
   closetItems = null,
   onReplaceItem = null,
   showAestheticNotice = true,
@@ -1519,10 +1520,11 @@ export default function AvatarViewer2D({
     () => closetItems || closetStore.getSnapshot?.().items || [],
     [closetItems]
   );
-  const aestheticEval = useOutfitEvaluation(garments, {
+  const aestheticEval = useOutfitEvaluation(garmentsFor3D, {
     weather,
     occasion,
     location,
+    eventName,
     closetItems: evalClosetItems,
     initialEvaluation,
   });
@@ -1971,7 +1973,7 @@ export default function AvatarViewer2D({
       </div>
 
       {/* Aesthetic / Layering Warning Overlay — pinned at bottom above all z-[50] garment/headwear layers */}
-      {showAestheticNotice && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
+      {showAestheticNotice && aestheticEval && ((Array.isArray(aestheticEval.issues) && aestheticEval.issues.length > 0) || aestheticEval.wardrobe_gap_note) && (
         <div
           className="absolute bottom-2.5 start-2.5 end-2.5 z-[60] max-h-[85%] overflow-y-auto pointer-events-auto"
           onPointerDown={(e) => e.stopPropagation()}
@@ -1980,7 +1982,7 @@ export default function AvatarViewer2D({
           <OutfitAestheticNotice
             evaluation={aestheticEval}
             compact={true}
-            outfitItems={garments}
+            outfitItems={garmentsFor3D}
             closetItems={evalClosetItems}
             onReplaceItem={onReplaceItem}
           />

@@ -291,4 +291,68 @@ describe('Dedicated Coat Layer Mesh in 3D Try-On', () => {
     expect(owCards[0]).toHaveTextContent('Olive Graphic Hoodie');
     expect(owCards[1]).toHaveTextContent('Waterproof Rain Jacket');
   });
+
+  test('AvatarViewer2D renders Outfit Needs Attention warning for layered outfits', async () => {
+    const layeredOutfit = {
+      top_0: {
+        id: 'tee-1',
+        closet_item_id: 'tee-1',
+        name: 'White Crew Tee',
+        url: 'https://example.com/tee.png',
+        category: 'top',
+        role: 'top',
+      },
+      outerwear_1: {
+        id: 'hoodie-purple',
+        closet_item_id: 'hoodie-purple',
+        name: 'Purple Hoodie',
+        url: 'https://example.com/purple.png',
+        category: 'mid_layer',
+        role: 'mid_layer',
+      },
+      outerwear_2: {
+        id: 'bomber-brown',
+        closet_item_id: 'bomber-brown',
+        name: 'Brown Satin Bomber Jacket',
+        url: 'https://example.com/bomber.png',
+        category: 'outerwear',
+        role: 'outerwear',
+      },
+    };
+    const initialEval = {
+      harmony_score: 77,
+      is_aesthetic_pass: false,
+      issues: [
+        {
+          code: 'weather_thermal_mismatch',
+          title: 'Weather & Layering Mismatch',
+          message: 'One or more garments do not match the forecast.',
+          action: 'Adjust layers to match the forecast.',
+          affected_roles: ['outerwear'],
+          affected_item_ids: ['bomber-brown'],
+          severity: 'warning',
+        },
+      ],
+    };
+
+    render(
+      <AvatarViewer2D
+        interactive={true}
+        enable3DTryOn={false}
+        outfitItems={layeredOutfit}
+        measurements={baseMeasurements}
+        sex="male"
+        initialEvaluation={initialEval}
+      />
+    );
+
+    const badge = await screen.findByTestId('outfit-aesthetic-badge');
+    expect(badge).toBeInTheDocument();
+    expect(badge).toHaveTextContent('Needs Attention');
+
+    fireEvent.click(badge);
+    const notice = await screen.findByTestId('outfit-aesthetic-notice');
+    expect(notice).toHaveTextContent('Outfit Needs Attention');
+    expect(notice).toHaveTextContent('Brown Satin Bomber Jacket');
+  });
 });
