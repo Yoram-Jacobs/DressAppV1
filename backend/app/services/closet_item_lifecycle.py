@@ -435,10 +435,19 @@ async def save_closet_item_document(
             )
             user_gender = resolve_garment_gender(user)
             retail_locked = ["brand", "size", "price_cents", "currency", "category"]
+            if not doc.get("state"):
+                doc["state"] = "new"
+            if not doc.get("condition"):
+                doc["condition"] = "excellent"
+            if "state" not in retail_locked:
+                retail_locked.append("state")
+            if "condition" not in retail_locked:
+                retail_locked.append("condition")
             title_low = str(payload.title or "").strip().lower()
             is_junk_title = (
                 not title_low
                 or "product summary" in title_low
+                or "סיכום המוצר" in title_low
                 or "shared size chart" in title_low
                 or title_low in ("store item", "retail garment", "unknown")
             )

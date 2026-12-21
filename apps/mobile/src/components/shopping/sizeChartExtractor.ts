@@ -332,7 +332,7 @@ export function buildAutoFindSizeChartScript(preferredUnits: 'cm' | 'in' = 'cm')
   }
 
   function pickProductTitle() {
-    var badRe = /^(product summary|skip to|main content|menu|search|home|cart|bag)/i;
+    var badRe = /^(product summary|skip to|main content|menu|search|home|cart|bag|סיכום המוצר|דלג אל|תוכן ראשי)/i;
     var candidates = [
       document.querySelector('#productTitle'),
       document.querySelector('[data-testid="product-title"]'),

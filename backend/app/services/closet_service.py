@@ -583,7 +583,12 @@ async def run_background_matte_and_analyze(
             continue
         if key == "title" and isinstance(current, str):
             low_t = current.strip().lower()
-            if "product summary" in low_t or "shared size chart" in low_t or low_t in ("store item", "retail garment"):
+            if (
+                "product summary" in low_t
+                or "סיכום המוצר" in low_t
+                or "shared size chart" in low_t
+                or low_t in ("store item", "retail garment")
+            ):
                 current = None
         if current or current == 0:
             continue
