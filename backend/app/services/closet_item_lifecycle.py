@@ -229,7 +229,7 @@ async def save_closet_item_document(
         formality=payload.formality,
         cultural_tags=payload.cultural_tags,
         tags=tags_list,
-        original_image_url=payload.original_image_url,
+        original_image_url=payload.original_image_url or payload.image_url,
         clean_image_url=payload.clean_image_url,
         clean_image_status=payload.clean_image_status,
         purchase_price_cents=payload.purchase_price_cents,

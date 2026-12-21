@@ -279,13 +279,63 @@ export function buildAutoFindSizeChartScript(preferredUnits: 'cm' | 'in' = 'cm')
     } catch (e) {}
   }
 
+  function normalizeUrl(u) {
+    if (!u) return '';
+    u = String(u).trim();
+    if (u.indexOf('//') === 0) return 'https:' + u;
+    return /^https?:\\/\\//i.test(u) ? u : '';
+  }
+
+  function isJunkProductImg(url, alt) {
+    if (!url) return true;
+    var blob = (url + ' ' + (alt || '')).toLowerCase();
+    if (/\\.(svg|gif)(\\?|$)/i.test(url)) return true;
+    return /(logo|favicon|sprite|icon|badge|avatar|placeholder|size[-_ ]?chart|size[-_ ]?guide|sizechart|sizeguide|payment|visa|mastercard|paypal|qrcode|qr[-_]?code|app[-_]?store|play[-_]?store|shein[-_]?share|default[-_]?share|blank|1x1|pixel|loading)/i.test(blob);
+  }
+
+  function pickProductImage() {
+    var ogEl = document.querySelector('meta[property="og:image"]');
+    var twEl = document.querySelector('meta[name="twitter:image"]');
+    var ogUrl = normalizeUrl((ogEl && ogEl.getAttribute('content')) || (twEl && twEl.getAttribute('content')) || '');
+
+    // Prefer a real visible product hero photo over og:image (SHEIN/Temu often set og:image to their brand logo!)
+    var bestImg = '';
+    var bestScore = 0;
+    var imgs = document.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      if (!isVisible(img)) continue;
+      if (isInModalOrDialog(img)) continue;
+      var src = normalizeUrl(img.currentSrc || img.src || img.getAttribute('data-src') || img.getAttribute('data-original') || '');
+      if (!src || isJunkProductImg(src, img.alt || img.title || '')) continue;
+      var r = img.getBoundingClientRect();
+      var natW = img.naturalWidth || r.width || 0;
+      var natH = img.naturalHeight || r.height || 0;
+      if (r.width < 140 || r.height < 140 || natW < 220 || natH < 220) continue;
+      var ratio = natW / Math.max(natH, 1);
+      if (ratio < 0.35 || ratio > 1.8) continue;
+
+      var cls = (typeof img.className === 'string' ? img.className : '') + ' ' + (img.alt || '') + ' ' + ((img.parentElement && typeof img.parentElement.className === 'string') ? img.parentElement.className : '');
+      var sc = Math.min(r.width * r.height, 250000) / 5000;
+      if (/product|goods|gallery|carousel|swiper|slider|main[-_]?img|hero|detail|crop/i.test(cls)) sc += 40;
+      if (ratio >= 0.55 && ratio <= 1.15) sc += 20;
+      if (r.top >= -150 && r.top <= window.innerHeight * 1.4) sc += 15;
+      if (img.naturalWidth >= 400) sc += 15;
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestImg = src;
+      }
+    }
+    if (bestImg) return bestImg;
+    return isJunkProductImg(ogUrl, '') ? '' : ogUrl;
+  }
+
   function buildMeta() {
-    var ogImgEl = document.querySelector('meta[property="og:image"]');
     var h1El = document.querySelector('h1');
     return {
       url: window.location.href,
       pageTitle: cleanCell((h1El && h1El.innerText) || document.title || '').slice(0, 140),
-      productImage: (ogImgEl && ogImgEl.getAttribute('content')) || '',
+      productImage: pickProductImage(),
       garmentType: inferGarmentType()
     };
   }

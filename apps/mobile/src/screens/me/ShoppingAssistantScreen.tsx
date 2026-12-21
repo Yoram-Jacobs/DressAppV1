@@ -341,6 +341,7 @@ export function ShoppingAssistantScreen() {
         currency: product.currency || 'USD',
         source: 'Retail',
         marketplace_intent: 'own',
+        original_image_url: product.image_url || undefined,
         image_url: product.image_url || undefined,
       });
       setAddedItem(created);

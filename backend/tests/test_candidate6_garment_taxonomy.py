@@ -131,3 +131,28 @@ def test_validation_emits_canonical_full_body_and_canonical_women_gender():
         language="he",
     )
     assert he_skirt["gender"] == "women"
+
+
+def test_retail_two_piece_sets_and_unknown_category_mapping():
+    from app.services.garment_taxonomy import canonicalize_category
+
+    assert canonicalize_category("set") == "Full Body"
+    assert canonicalize_category("two-piece") == "Full Body"
+    assert canonicalize_category("2 piece") == "Full Body"
+    assert canonicalize_category("tracksuit") == "Full Body"
+    assert canonicalize_category("חליפה") == "Full Body"
+    assert canonicalize_category("unknown", default="Top") == "Top"
+    assert canonicalize_category("item", default="Top") == "Top"
+
+
+def test_create_item_in_preserves_image_url_alias():
+    from app.api.v1.closet.common import CreateItemIn
+
+    payload = CreateItemIn(
+        title="SHEIN Grey Pants",
+        category="pants",
+        source="Retail",
+        image_url="https://img.ltwebstatic.com/images3_pi/2025/01/01/item.webp",
+    )
+    assert payload.image_url == "https://img.ltwebstatic.com/images3_pi/2025/01/01/item.webp"
+    assert payload.category == "Bottom"

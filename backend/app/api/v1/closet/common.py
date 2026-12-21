@@ -108,6 +108,7 @@ class CreateItemIn(BaseModel):
     tags: list[str] = Field(default_factory=list)
     # Media
     original_image_url: str | None = None
+    image_url: str | None = None
     image_base64: str | None = None
     crop_base64: str | None = None
     clean_image_url: str | None = None

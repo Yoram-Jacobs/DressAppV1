@@ -269,7 +269,9 @@ def norm_category(cat: Any) -> str:
         "dress", "dresses", "jumpsuit", "jumpsuits", "suit", "suits", "overall",
         "overalls", "dungaree", "dungarees", "full_body", "full_body_suit",
         "romper", "gown", "tracksuit", "bodysuit", "unitard",
-        "שמלה", "שמלות", "אוברול", "סרבל", "فستان",
+        "set", "sets", "two_piece", "two_pieces", "2_piece", "2_pieces",
+        "co_ord", "coords", "matching_set", "outfit", "outfit_set", "playsuit",
+        "שמלה", "שמלות", "אוברול", "סרבל", "חליפה", "חליפות", "סט", "فستان",
     ):
         return "dress"
     if s in (
@@ -302,6 +304,8 @@ def canonicalize_category(raw: Any, default: str | None = None) -> str | None:
         return default
 
     low = text.lower().replace("-", "_").replace(" ", "_")
+    if low in ("unknown", "other", "none", "n/a", "na", "item", "garment"):
+        return default
     if low in (
         "base_layer", "baselayer", "first_layer",
         "שכבת_בסיס", "طبقة_أساسية", "basisschicht", "capa_base", "couche_de_base",
