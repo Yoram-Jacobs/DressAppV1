@@ -6680,7 +6680,11 @@
     "heuristicFoot": "Smarte Passform: Ihre Fußlänge ({{val}} cm) passt zu Größe {{size}}.",
     "heuristicShoe": "Smarte Passform: Größe {{size}} entspricht Ihrer üblichen Schuhgröße ({{usual}}).",
     "heuristicUsual": "Smarte Passform: Größe {{size}} entspricht Ihrer üblichen Größe ({{usual}}).",
-    "heuristicAllFit": "Smarte Passform: Ihre Maße passen zur Zeile {{size}}."
+    "heuristicAllFit": "Smarte Passform: Ihre Maße passen zur Zeile {{size}}.",
+    "colShoeSize": "Schuhgröße",
+    "colUsualSize": "Übliche Größe",
+    "colWaistExtended": "Taille (gedehnt)",
+    "colHipExtended": "Hüfte (gedehnt)"
   },
   "migrationHub": {
     "title": "Garderoben-Migrationszentrale",

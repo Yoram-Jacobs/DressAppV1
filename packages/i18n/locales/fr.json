@@ -6680,7 +6680,11 @@
     "heuristicFoot": "Ajustement intelligent : la longueur de votre pied ({{val}} cm) correspond à la taille {{size}}.",
     "heuristicShoe": "Ajustement intelligent : la taille {{size}} correspond à votre pointure habituelle ({{usual}}).",
     "heuristicUsual": "Ajustement intelligent : la taille {{size}} correspond à votre taille habituelle ({{usual}}).",
-    "heuristicAllFit": "Ajustement intelligent : vos mensurations correspondent à la ligne {{size}}."
+    "heuristicAllFit": "Ajustement intelligent : vos mensurations correspondent à la ligne {{size}}.",
+    "colShoeSize": "Pointure",
+    "colUsualSize": "Taille habituelle",
+    "colWaistExtended": "Taille (étirée)",
+    "colHipExtended": "Hanches (étirées)"
   },
   "migrationHub": {
     "title": "Hub de migration de garde-robe",

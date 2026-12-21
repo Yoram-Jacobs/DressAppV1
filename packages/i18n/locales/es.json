@@ -6684,7 +6684,11 @@
     "heuristicFoot": "Ajuste inteligente: la longitud de tu pie ({{val}} cm) corresponde a la talla {{size}}.",
     "heuristicShoe": "Ajuste inteligente: la talla {{size}} coincide con tu talla de calzado habitual ({{usual}}).",
     "heuristicUsual": "Ajuste inteligente: la talla {{size}} coincide con tu talla habitual ({{usual}}).",
-    "heuristicAllFit": "Ajuste inteligente: tus medidas encajan en la fila {{size}}."
+    "heuristicAllFit": "Ajuste inteligente: tus medidas encajan en la fila {{size}}.",
+    "colShoeSize": "Talla de calzado",
+    "colUsualSize": "Talla habitual",
+    "colWaistExtended": "Cintura (estirada)",
+    "colHipExtended": "Cadera (estirada)"
   },
   "migrationHub": {
     "title": "Centro de Migración de Armario",

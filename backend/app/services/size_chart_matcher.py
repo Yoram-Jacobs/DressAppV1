@@ -196,6 +196,27 @@ def _expand_measurement_aliases(
     return expanded
 
 
+_LANG_NAMES = {
+    "en": "English", "he": "Hebrew", "iw": "Hebrew", "ar": "Arabic",
+    "de": "German", "es": "Spanish", "fr": "French", "hi": "Hindi",
+    "it": "Italian", "ja": "Japanese", "nl": "Dutch", "pt": "Portuguese",
+    "ru": "Russian", "zh": "Simplified Chinese",
+}
+
+
+def _output_lang_instruction(language: str | None) -> str:
+    code = str(language or "en").strip().lower().split("-")[0]
+    if not code or code == "en":
+        return ""
+    name = _LANG_NAMES.get(code)
+    if not name:
+        return ""
+    return (
+        f"OUTPUT LANGUAGE: Write the 'reasoning' and 'warnings' strings in {name} "
+        f"(natural, friendly tone). Keep JSON keys, 'recommended_size', and 'alternatives[].size'/'fit' tokens in English."
+    )
+
+
 def _build_user_prompt(
     *,
     measurements: dict[str, Any],
@@ -204,6 +225,7 @@ def _build_user_prompt(
     page_title: str | None,
     user_preferred_units: str,
     chart_text: str | None,
+    language: str | None = None,
 ) -> str:
     """Render the user-message text. Body measurements first
     (highest priority for the model), then context, then any
@@ -276,6 +298,9 @@ def _build_user_prompt(
         ctx_lines.append(f"garment type hint: {garment_type}")
     ctx_lines.append(f"user prefers units: {user_preferred_units}")
     parts.append("CONTEXT:\n" + "\n".join(ctx_lines))
+    lang_inst = _output_lang_instruction(language)
+    if lang_inst:
+        parts.append(lang_inst)
 
     if chart_text:
         # Light hint — not authoritative. The image is the ground
@@ -285,6 +310,10 @@ def _build_user_prompt(
             "rely on the image for ground truth):\n"
             + chart_text.strip()[:4000]
         )
+
+    lang_inst = _output_lang_instruction(language)
+    if lang_inst:
+        parts.append(lang_inst)
 
     parts.append(
         "Read the size chart in the attached image and emit the JSON object only."
@@ -300,6 +329,7 @@ def _build_user_text_only_prompt(
     page_title: str | None,
     user_preferred_units: str,
     chart_text: str,
+    language: str | None = None,
 ) -> str:
     expanded = _expand_measurement_aliases(measurements)
     _CLOTHING_SIZE_KEYS = {
@@ -359,6 +389,9 @@ def _build_user_text_only_prompt(
         ctx_lines.append(f"garment type hint: {garment_type}")
     ctx_lines.append(f"user prefers units: {user_preferred_units}")
     parts.append("CONTEXT:\n" + "\n".join(ctx_lines))
+    lang_inst = _output_lang_instruction(language)
+    if lang_inst:
+        parts.append(lang_inst)
 
     parts.append(
         "SIZE CHART TEXT DATA:\n" + chart_text.strip()[:8000]

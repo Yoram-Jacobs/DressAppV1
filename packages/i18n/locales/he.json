@@ -6710,7 +6710,11 @@
     "heuristicFoot": "התאמה חכמה: אורך כף הרגל שלך ({{val}} ס\"מ) מתאים למידה {{size}}.",
     "heuristicShoe": "התאמה חכמה: מידה {{size}} תואמת למידת הנעליים הקבועה שלך ({{usual}}).",
     "heuristicUsual": "התאמה חכמה: מידה {{size}} תואמת למידה הקבועה שלך ({{usual}}).",
-    "heuristicAllFit": "התאמה חכמה: המידות שלך מתאימות לשורת מידה {{size}}."
+    "heuristicAllFit": "התאמה חכמה: המידות שלך מתאימות לשורת מידה {{size}}.",
+    "colShoeSize": "מידת נעליים",
+    "colUsualSize": "מידה קבועה",
+    "colWaistExtended": "מותן (מתוח)",
+    "colHipExtended": "ירך (מתוח)"
   },
   "migrationHub": {
     "title": "מרכז העברת מלתחה",

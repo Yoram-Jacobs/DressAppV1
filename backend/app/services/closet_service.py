@@ -117,6 +117,18 @@ def pick_segformer_mask_for_category(
 
     if target_kind:
         matches = [g for g in garments if g.get("category") == target_kind]
+        # For standalone footwear product photos (no human body detected), SegFormer ATR
+        # often shreds boots/shoes into shorts/vest + sole fragments — defer to rembg!
+        if target_kind == "footwear":
+            if not matches:
+                return None, None
+            best_fw = max(matches, key=_area)
+            hm_fw = best_fw.get("_human_mask_full")
+            if hm_fw is None or not bool(np.any(hm_fw)):
+                return None, None
+            if _area(best_fw) > 0:
+                return best_fw.get("mask"), hm_fw
+            return None, None
         # For Outerwear/Mid Layer (e.g. sweaters/hoodies), fall back to "top" if SegFormer emitted no outerwear mask.
         if not matches and target_kind == "outerwear":
             matches = [g for g in garments if g.get("category") == "top"]

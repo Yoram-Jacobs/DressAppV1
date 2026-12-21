@@ -6687,7 +6687,11 @@
     "heuristicFoot": "Abbinamento intelligente: la lunghezza del piede ({{val}} cm) corrisponde alla taglia {{size}}.",
     "heuristicShoe": "Abbinamento intelligente: la taglia {{size}} corrisponde al tuo numero abituale ({{usual}}).",
     "heuristicUsual": "Abbinamento intelligente: la taglia {{size}} corrisponde alla tua taglia abituale ({{usual}}).",
-    "heuristicAllFit": "Abbinamento intelligente: le tue misure corrispondono alla riga {{size}}."
+    "heuristicAllFit": "Abbinamento intelligente: le tue misure corrispondono alla riga {{size}}.",
+    "colShoeSize": "Numero scarpe",
+    "colUsualSize": "Taglia abituale",
+    "colWaistExtended": "Vita (estesa)",
+    "colHipExtended": "Fianchi (estesi)"
   },
   "migrationHub": {
     "title": "Hub di Migrazione Guardaroba",

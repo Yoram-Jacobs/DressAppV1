@@ -6687,7 +6687,11 @@
     "heuristicFoot": "智能匹配：您的脚长（{{val}} 厘米）适合 {{size}} 码。",
     "heuristicShoe": "智能匹配：{{size}} 码与您常穿的鞋码（{{usual}}）一致。",
     "heuristicUsual": "智能匹配：{{size}} 码与您常穿的尺码（{{usual}}）一致。",
-    "heuristicAllFit": "智能匹配：您的尺寸对应 {{size}} 码。"
+    "heuristicAllFit": "智能匹配：您的尺寸对应 {{size}} 码。",
+    "colShoeSize": "鞋码",
+    "colUsualSize": "常穿尺码",
+    "colWaistExtended": "腰围（拉伸）",
+    "colHipExtended": "臀围（拉伸）"
   },
   "migrationHub": {
     "title": "衣橱数据迁移中心",

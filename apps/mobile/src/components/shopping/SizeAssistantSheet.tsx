@@ -110,7 +110,7 @@ export function SizeAssistantSheet({
   runAutoFindChart,
   getViewportSnapshot,
 }: SizeAssistantSheetProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const isRtl = I18nManager.isRTL;
@@ -185,6 +185,7 @@ export function SizeAssistantSheet({
           page_url: dom.url || currentUrl || store?.url,
           page_title: dom.pageTitle || undefined,
           user_preferred_units: units,
+          language: i18n.language,
         });
         if (runId !== autoRunIdRef.current) return;
         setResult({
@@ -218,6 +219,7 @@ export function SizeAssistantSheet({
             page_url: dom.url || currentUrl || store?.url,
             page_title: dom.pageTitle || undefined,
             user_preferred_units: units,
+            language: i18n.language,
           });
           if (runId !== autoRunIdRef.current) return;
           setResult({
@@ -249,6 +251,7 @@ export function SizeAssistantSheet({
           page_url: dom.url || currentUrl || store?.url,
           page_title: dom.pageTitle || undefined,
           user_preferred_units: units,
+          language: i18n.language,
         });
         if (runId !== autoRunIdRef.current) return;
         if (chartRes?.recommended_size) {
@@ -353,6 +356,7 @@ export function SizeAssistantSheet({
         page_url: currentUrl || store.url,
         page_title: pageMeta.title || undefined,
         user_preferred_units: units,
+        language: i18n.language,
       });
       setResult({
         product: {
@@ -405,6 +409,7 @@ export function SizeAssistantSheet({
             page_url: currentUrl || store.url,
             page_title: pageMeta.title || undefined,
             user_preferred_units: units,
+            language: i18n.language,
           });
           setResult({
             product: {

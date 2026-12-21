@@ -6687,7 +6687,11 @@
     "heuristicFoot": "Combinação inteligente: o comprimento do pé ({{val}} cm) corresponde ao tamanho {{size}}.",
     "heuristicShoe": "Combinação inteligente: o tamanho {{size}} corresponde ao seu número habitual ({{usual}}).",
     "heuristicUsual": "Combinação inteligente: o tamanho {{size}} corresponde ao seu tamanho habitual ({{usual}}).",
-    "heuristicAllFit": "Combinação inteligente: suas medidas se encaixam na linha {{size}}."
+    "heuristicAllFit": "Combinação inteligente: suas medidas se encaixam na linha {{size}}.",
+    "colShoeSize": "Tamanho de calçado",
+    "colUsualSize": "Tamanho habitual",
+    "colWaistExtended": "Cintura (esticada)",
+    "colHipExtended": "Quadril (esticado)"
   },
   "migrationHub": {
     "title": "Central de Migração de Guarda-Roupa",

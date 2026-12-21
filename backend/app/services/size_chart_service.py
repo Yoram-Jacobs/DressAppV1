@@ -460,8 +460,10 @@ class SizeChartService:
         store: str | None = None,
         page_title: str | None = None,
         user_preferred_units: str = "cm",
+        language: str | None = None,
     ) -> dict[str, Any]:
         t0 = time.time()
+        eff_lang = language or (user or {}).get("preferred_language") or "en"
         measurements, has_measurements = _extract_user_measurements(user)
         user_api_key = self.ports.api_key_resolver(user) if self.ports.api_key_resolver else None
         model = self.ports.model or DEFAULT_SIZE_CHART_MODEL
@@ -488,6 +490,7 @@ class SizeChartService:
                 page_title=page_title,
                 user_preferred_units=user_preferred_units,
                 chart_text=text_plain or None,
+                language=eff_lang,
             )
             t_vision = time.time()
             try:
@@ -548,6 +551,7 @@ class SizeChartService:
                     page_title=page_title,
                     user_preferred_units=user_preferred_units,
                     chart_text=combined_text,
+                    language=eff_lang,
                 )
                 t_text = time.time()
                 try:
@@ -608,8 +612,10 @@ class SizeChartService:
         url: str,
         title: str | None = None,
         user_preferred_units: str = "cm",
+        language: str | None = None,
     ) -> dict[str, Any]:
         t0 = time.time()
+        eff_lang = language or (user or {}).get("preferred_language") or "en"
         measurements, has_measurements = _extract_user_measurements(user)
         user_api_key = self.ports.api_key_resolver(user) if self.ports.api_key_resolver else None
         model = self.ports.model or DEFAULT_SIZE_CHART_MODEL
@@ -641,6 +647,7 @@ class SizeChartService:
                     page_title=product.get("title"),
                     user_preferred_units=user_preferred_units,
                     chart_text=chart_text,
+                    language=eff_lang,
                 )
                 raw = await self.ports.text_fn(
                     system_prompt=_SYSTEM_PROMPT,

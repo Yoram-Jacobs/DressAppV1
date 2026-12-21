@@ -48,7 +48,7 @@ type ShoppingAssistantParams = {
 };
 
 export function ShoppingAssistantScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<{ ShoppingAssistant: ShoppingAssistantParams }, 'ShoppingAssistant'>>();
@@ -100,6 +100,7 @@ export function ShoppingAssistantScreen() {
           url: clean,
           title: targetTitle || route.params?.initialTitle || undefined,
           user_preferred_units: units,
+          language: i18n.language,
         });
         setResult(data);
       } catch (err: any) {
@@ -237,6 +238,7 @@ export function ShoppingAssistantScreen() {
         store: result?.product?.brand || route.params?.initialStore || undefined,
         page_url: inputUrl || undefined,
         user_preferred_units: units,
+        language: i18n.language,
       });
 
       setResult((prev) => ({

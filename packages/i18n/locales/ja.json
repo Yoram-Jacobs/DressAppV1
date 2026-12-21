@@ -6688,7 +6688,11 @@
     "heuristicFoot": "スマート判定：足長（{{val}} cm）はサイズ {{size}} に適合します。",
     "heuristicShoe": "スマート判定：サイズ {{size}} は普段の靴サイズ（{{usual}}）と一致します。",
     "heuristicUsual": "スマート判定：サイズ {{size}} は普段のサイズ（{{usual}}）と一致します。",
-    "heuristicAllFit": "スマート判定：ご登録の寸法はサイズ {{size}} の行に適合します。"
+    "heuristicAllFit": "スマート判定：ご登録の寸法はサイズ {{size}} の行に適合します。",
+    "colShoeSize": "靴サイズ",
+    "colUsualSize": "普段のサイズ",
+    "colWaistExtended": "ウエスト（伸ばした状態）",
+    "colHipExtended": "ヒップ（伸ばした状態）"
   },
   "migrationHub": {
     "title": "ワードローブ移行ハブ",

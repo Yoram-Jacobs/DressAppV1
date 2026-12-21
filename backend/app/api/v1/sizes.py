@@ -29,6 +29,7 @@ class AnalyzeChartIn(BaseModel):
     page_url: str | None = None
     page_title: str | None = None
     user_preferred_units: str = Field(default="cm", pattern="^(cm|in)$")
+    language: str | None = None
 
 
 class AnalyzeChartOut(BaseModel):
@@ -50,6 +51,7 @@ class AnalyzeUrlIn(BaseModel):
     title: str | None = None
     text: str | None = None
     user_preferred_units: str = Field(default="cm", pattern="^(cm|in)$")
+    language: str | None = None
 
 
 class ProductPreview(BaseModel):
@@ -121,6 +123,7 @@ async def analyze_chart(
         store=payload.store,
         page_title=payload.page_title,
         user_preferred_units=payload.user_preferred_units,
+        language=payload.language,
     )
     return AnalyzeChartOut(**res)
 
@@ -135,6 +138,7 @@ async def analyze_url(
         url=payload.url,
         title=payload.title,
         user_preferred_units=payload.user_preferred_units,
+        language=payload.language,
     )
     return AnalyzeUrlOut(
         product=ProductPreview(**res["product"]),

@@ -101,6 +101,10 @@ export function SizeResultCard({
       thigh: ['shoppingHub.colThigh', 'Thigh'],
       foot_length: ['shoppingHub.colFootLength', 'Foot Length'],
       foot: ['shoppingHub.colFootLength', 'Foot Length'],
+      shoe_size: ['shoppingHub.colShoeSize', 'Shoe Size'],
+      usual_size: ['shoppingHub.colUsualSize', 'Usual Size'],
+      waist_extended: ['shoppingHub.colWaistExtended', 'Waist (extended)'],
+      hip_extended: ['shoppingHub.colHipExtended', 'Hip (extended)'],
       neck: ['shoppingHub.colNeck', 'Neck'],
     };
     const entry = map[k];

@@ -133,3 +133,19 @@ def test_pick_segformer_mask_prefers_outerwear_jacket_over_inner_tshirt():
     # Top still prefers t-shirt over outerwear jacket
     picked_top, _ = closet_service.pick_segformer_mask_for_category(garments, "Top")
     assert picked_top is tshirt_mask
+
+
+def test_pick_segformer_mask_skips_standalone_footwear_without_human():
+    import numpy as np
+
+    shoe_mask = np.ones((80, 120), dtype=bool)
+    empty_human = np.zeros((200, 200), dtype=bool)
+    real_human = np.ones((200, 200), dtype=bool)
+
+    standalone = [{"label": "Shoes", "category": "footwear", "mask": shoe_mask, "_human_mask_full": empty_human}]
+    picked_s, hm_s = closet_service.pick_segformer_mask_for_category(standalone, "Footwear")
+    assert picked_s is None and hm_s is None
+
+    worn = [{"label": "Shoes", "category": "footwear", "mask": shoe_mask, "_human_mask_full": real_human}]
+    picked_w, hm_w = closet_service.pick_segformer_mask_for_category(worn, "Footwear")
+    assert picked_w is shoe_mask and hm_w is real_human

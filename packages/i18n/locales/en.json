@@ -6673,7 +6673,11 @@
     "heuristicFoot": "Smart match: your foot length ({{val}} cm) fits size {{size}}.",
     "heuristicShoe": "Smart match: size {{size}} matches your standard shoe size ({{usual}}).",
     "heuristicUsual": "Smart match: size {{size}} matches your usual size ({{usual}}).",
-    "heuristicAllFit": "Smart match: your measurements fit the {{size}} row."
+    "heuristicAllFit": "Smart match: your measurements fit the {{size}} row.",
+    "colShoeSize": "Shoe Size",
+    "colUsualSize": "Usual Size",
+    "colWaistExtended": "Waist (extended)",
+    "colHipExtended": "Hip (extended)"
   },
   "migrationHub": {
     "title": "Wardrobe Migration Hub",

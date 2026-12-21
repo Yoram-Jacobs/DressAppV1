@@ -6691,7 +6691,11 @@
     "heuristicFoot": "Slimme match: je voetlengte ({{val}} cm) past bij maat {{size}}.",
     "heuristicShoe": "Slimme match: maat {{size}} komt overeen met je gebruikelijke schoenmaat ({{usual}}).",
     "heuristicUsual": "Slimme match: maat {{size}} komt overeen met je gebruikelijke maat ({{usual}}).",
-    "heuristicAllFit": "Slimme match: je maten passen in rij {{size}}."
+    "heuristicAllFit": "Slimme match: je maten passen in rij {{size}}.",
+    "colShoeSize": "Schoenmaat",
+    "colUsualSize": "Gebruikelijke maat",
+    "colWaistExtended": "Taille (uitgerekt)",
+    "colHipExtended": "Heup (uitgerekt)"
   },
   "migrationHub": {
     "title": "Kledingkast Migratie Hub",

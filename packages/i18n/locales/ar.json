@@ -6687,7 +6687,11 @@
     "heuristicFoot": "مطابقة ذكية: طول قدمك ({{val}} سم) يناسب المقاس {{size}}.",
     "heuristicShoe": "مطابقة ذكية: المقاس {{size}} يطابق مقاس حذائك المعتاد ({{usual}}).",
     "heuristicUsual": "مطابقة ذكية: المقاس {{size}} يطابق مقاسك المعتاد ({{usual}}).",
-    "heuristicAllFit": "مطابقة ذكية: قياساتك تناسب صف المقاس {{size}}."
+    "heuristicAllFit": "مطابقة ذكية: قياساتك تناسب صف المقاس {{size}}.",
+    "colShoeSize": "مقاس الحذاء",
+    "colUsualSize": "المقاس المعتاد",
+    "colWaistExtended": "الخصر (ممدد)",
+    "colHipExtended": "الأرداف (ممدد)"
   },
   "migrationHub": {
     "title": "مركز نقل الخزانة",
