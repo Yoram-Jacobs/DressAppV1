@@ -291,24 +291,35 @@ class GarmentVisuals:
             if float(grey_ring_mask.mean()) < 0.50:
                 return png_bytes
 
-            # Central core of the garment bbox (white shirt lying on the towel)
-            cy0 = y0 + int(bh * 0.28)
-            cy1 = y0 + int(bh * 0.72)
-            cx0 = x0 + int(bw * 0.28)
-            cx1 = x0 + int(bw * 0.72)
-            core_solid = solid[cy0:cy1, cx0:cx1]
-            if int(core_solid.sum()) < 100:
+            # Evaluate white/light garment fabric across top, mid, or bottom bands
+            # (white shirts lying on a towel often sit in either half of the towel frame,
+            # and indoor shadow puts white cotton around luma 168-200 instead of pure 240).
+            cx0 = x0 + int(bw * 0.25)
+            cx1 = x0 + int(bw * 0.75)
+            band_fracs: list[float] = []
+            for f0, f1 in ((0.08, 0.48), (0.28, 0.72), (0.50, 0.90)):
+                by0 = y0 + int(bh * f0)
+                by1 = y0 + int(bh * f1)
+                b_solid = solid[by0:by1, cx0:cx1]
+                if int(b_solid.sum()) < 100:
+                    continue
+                b_luma = luma[by0:by1, cx0:cx1][b_solid]
+                b_sat = sat[by0:by1, cx0:cx1][b_solid]
+                band_fracs.append(float(((b_luma >= 168.0) & (b_sat <= 0.18)).mean()))
+            if not band_fracs:
                 return png_bytes
-            core_luma = luma[cy0:cy1, cx0:cx1][core_solid]
-            core_sat = sat[cy0:cy1, cx0:cx1][core_solid]
-            white_core_frac = float(((core_luma >= 185.0) & (core_sat <= 0.20)).mean())
-            if white_core_frac < 0.35:
+            white_core_frac = max(band_fracs)
+            if white_core_frac < 0.45:
                 return png_bytes
 
             # Towel color estimate from the dark/mid grey perimeter pixels
             towel_rgb = np.median(rgb[ring][(ring_luma >= 40.0) & (ring_luma <= 165.0) & (ring_sat <= 0.20)], axis=0)
+            towel_luma = float(0.299 * towel_rgb[0] + 0.587 * towel_rgb[1] + 0.114 * towel_rgb[2])
+            if towel_luma > 150.0:
+                return png_bytes
             dist = np.sqrt(np.sum((rgb - towel_rgb) ** 2, axis=2))
-            cand_bg = solid & (luma <= 178.0) & (sat <= 0.24) & (dist <= 52.0)
+            luma_cap = min(160.0, towel_luma + 42.0)
+            cand_bg = solid & (luma <= luma_cap) & (sat <= 0.18) & (dist <= 75.0)
             if not cand_bg.any():
                 return png_bytes
 
