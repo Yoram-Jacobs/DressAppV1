@@ -314,8 +314,9 @@ describe('DressMeShuffler Daily Proposal Editing', () => {
     expect(subfilterPills).toBeInTheDocument();
     expect(screen.queryByText('Silver Field Watch')).not.toBeInTheDocument();
 
-    // Outer Shell carousel row is already expanded when 2 outerwear layers load
+    // Both Outer Layer / Shell and Mid Layer carousel rows are always visible
     expect(screen.getByText('Outer Layer / Shell')).toBeInTheDocument();
+    expect(screen.getByText('Mid Layer')).toBeInTheDocument();
     expect(screen.queryByTestId('planner-add-shell-layer-btn')).not.toBeInTheDocument();
 
     // Save button initially offers Update Daily Look
@@ -605,5 +606,85 @@ describe('DressMeShuffler Daily Proposal Editing', () => {
       expect(lastPayload.garments).toHaveLength(0);
     });
     expect(screen.queryByTestId('planner-editing-proposal-banner')).not.toBeInTheDocument();
+  });
+
+  test('renders dedicated Outer Layer / Shell and Mid Layer carousels by default, isolates mid-layers from Base Layer, and emits mid layer before outer shell', async () => {
+    const onOutfitChange = jest.fn();
+
+    render(
+      <DressMeShuffler
+        closetItems={mockSampleItems}
+        onOutfitChange={onOutfitChange}
+      />
+    );
+
+    // Both layer rows render unconditionally without needing a toggle button
+    expect(await screen.findByText('Outer Layer / Shell')).toBeInTheDocument();
+    expect(screen.getByText('Mid Layer')).toBeInTheDocument();
+    expect(screen.queryByTestId('planner-add-shell-layer-btn')).not.toBeInTheDocument();
+
+    // mid-1 (hoodie tagged category: 'top') is routed to Mid Layer, NOT Base Layer
+    expect((await screen.findAllByTestId('carousel-select-circle-mid_layer-mid-1')).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('carousel-select-circle-top-mid-1')).not.toBeInTheDocument();
+    expect((await screen.findAllByTestId('carousel-select-circle-outerwear_shell-shell-1')).length).toBeGreaterThan(0);
+
+    // Select both Mid Layer and Outer Layer / Shell
+    const midCircles = await screen.findAllByTestId('carousel-select-circle-mid_layer-mid-1');
+    const shellCircles = await screen.findAllByTestId('carousel-select-circle-outerwear_shell-shell-1');
+    await act(async () => {
+      fireEvent.click(midCircles[0]);
+    });
+    await act(async () => {
+      fireEvent.click(shellCircles[0]);
+    });
+
+    await waitFor(() => {
+      const lastPayload = onOutfitChange.mock.calls[onOutfitChange.mock.calls.length - 1][0];
+      const ids = lastPayload.garments.map((g) => g.closet_item_id);
+      expect(ids).toEqual(['mid-1', 'shell-1']);
+    });
+    expect(screen.getByTestId('shuffler-save-btn')).not.toBeDisabled();
+  });
+
+  test('hydrates single outer shell proposal into Outer Layer / Shell only and single hoodie proposal into Mid Layer only', async () => {
+    shufflerUIStore.set({
+      editingProposal: {
+        id: 'prop-shell-only',
+        date: '2026-12-21',
+        title: 'Rain Shell Look',
+        items: [
+          { closet_item_id: 'top-1', role: 'top', name: 'White Cotton Crewneck Tee', category: 'top' },
+          { closet_item_id: 'shell-1', role: 'outerwear', name: 'Olive Waterproof Rain Coat', category: 'outerwear', sub_category: 'raincoat' },
+        ],
+        loadToken: Date.now() + 20,
+      },
+    });
+
+    const { unmount } = render(<DressMeShuffler closetItems={mockSampleItems} />);
+    await waitFor(() => {
+      expect(screen.getAllByTestId('carousel-select-circle-outerwear_shell-shell-1')[0]).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getAllByTestId('carousel-select-circle-mid_layer-mid-1')[0]).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    unmount();
+    shufflerUIStore.reset();
+    shufflerUIStore.set({
+      editingProposal: {
+        id: 'prop-mid-only',
+        date: '2026-12-21',
+        title: 'Hoodie Look',
+        items: [
+          { closet_item_id: 'top-1', role: 'top', name: 'White Cotton Crewneck Tee', category: 'top' },
+          { closet_item_id: 'mid-1', role: 'outerwear', name: 'Navy Knit Hoodie', category: 'top', sub_category: 'hoodie' },
+        ],
+        loadToken: Date.now() + 21,
+      },
+    });
+
+    render(<DressMeShuffler closetItems={mockSampleItems} />);
+    await waitFor(() => {
+      expect(screen.getAllByTestId('carousel-select-circle-mid_layer-mid-1')[0]).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getAllByTestId('carousel-select-circle-outerwear_shell-shell-1')[0]).toHaveAttribute('aria-pressed', 'false');
+    });
   });
 });

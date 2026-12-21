@@ -71,7 +71,7 @@ export function resolveStageGarmentSlot(roleName, itemObj, dbItem = null) {
   if (s === 'pants' || s === 'trousers' || s === 'skirt' || s === 'lower') s = 'bottom';
   if (s === 'shoe' || s === 'footwear') s = 'shoes';
   if (s === 'full_body' || s === 'one_piece' || s === 'dresses') s = 'dress';
-  if (s === 'jacket' || s === 'coat') s = 'outerwear';
+  if (s === 'jacket' || s === 'coat' || s === 'mid_layer' || s === 'outer_layer' || s === 'outer_shell' || s === 'outerwear_shell') s = 'outerwear';
 
   const category = dbItem?.category || itemObj?.category;
   const subCat = String(itemObj?.sub_category || dbItem?.sub_category || '').toLowerCase();

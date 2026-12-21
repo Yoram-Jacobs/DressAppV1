@@ -78,7 +78,7 @@ import AvatarViewer from '@/components/AvatarViewer2D';
 import OutfitPiecePreview from '@/components/OutfitPiecePreview';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import DressingRoom3D from '@/components/DressingRoom3D';
-import { labelForRole, labelForDressCode } from '@/lib/taxonomy';
+import { labelForRole, labelForDressCode, isMidLayerGarment } from '@/lib/taxonomy';
 import { formatOutfitTitle, formatOutfitDescription } from '@/lib/outfitLocalization';
 import { OutfitRecommendationCard } from '@/components/stylist/OutfitRecommendationCard';
 import { ItemFloater } from '@/components/stylist/ItemFloater';
@@ -2899,21 +2899,21 @@ export default function Stylist() {
                                   let slotType = rawRole;
                                   if (['footwear', 'shoes'].includes(rawRole)) slotType = 'shoes';
                                   else if (['accessory', 'headwear', 'hat', 'watch', 'glasses', 'bag', 'belt', 'scarf'].includes(rawRole)) slotType = 'accessory';
-                                  else if (rawRole === 'outerwear') {
+                                  else if (['outerwear', 'mid_layer', 'outer_layer', 'outer_shell'].includes(rawRole)) {
                                     if (owCount >= 2) {
                                       if (hasMixedOwLayers) {
-                                        slotType = isOuterShellGarment(cDoc) ? 'outerwear_shell' : 'outerwear';
+                                        slotType = (rawRole === 'mid_layer' || isMidLayerGarment(cDoc)) ? 'mid_layer' : 'outerwear_shell';
                                       } else {
-                                        const owIdx = rawGarments.filter((x, xi) => xi <= idx && String(x?.role || '').toLowerCase() === 'outerwear').length - 1;
-                                        slotType = owIdx >= 1 ? 'outerwear_shell' : 'outerwear';
+                                        const owIdx = rawGarments.filter((x, xi) => xi <= idx && ['outerwear', 'mid_layer', 'outer_layer', 'outer_shell'].includes(String(x?.role || '').toLowerCase())).length - 1;
+                                        slotType = owIdx >= 1 ? 'outerwear_shell' : 'mid_layer';
                                       }
                                     } else {
-                                      slotType = 'outerwear';
+                                      slotType = (rawRole === 'mid_layer' || isMidLayerGarment(cDoc)) ? 'mid_layer' : 'outerwear_shell';
                                     }
                                   }
                                   return {
                                     closet_item_id: itemCid,
-                                    role: slotType === 'outerwear_shell' ? 'outerwear' : slotType,
+                                    role: (slotType === 'outerwear_shell' || slotType === 'mid_layer') ? 'outerwear' : slotType,
                                     slotType,
                                     subRole: slotType === 'accessory' ? detectAccessoryRole(cDoc) : null,
                                   };

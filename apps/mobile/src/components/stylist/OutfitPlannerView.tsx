@@ -34,7 +34,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
-import { isMidLayerGarment, normalizeOutfitSlotRole } from '@dressapp/api-client';
+import { isMidLayerGarment, isOuterShellGarment, resolveEffectiveCategoryKey, normalizeOutfitSlotRole } from '@dressapp/api-client';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api, share as shareApi } from '@mobile/lib/api';
 import { useClosetStore, useOutfitStore, outfitStore, useUserStore, userStore, dailySuggestionsStore } from '@mobile/lib/stores';
@@ -73,8 +73,9 @@ interface OutfitPlannerViewProps {
 }
 
 const INITIAL_SLOT_DEFS = [
-  { key: 'outerwear', role: 'Outerwear', icon: Lucide.Layers },
-  { key: 'top', role: 'Top', icon: Lucide.Shirt },
+  { key: 'outerwear', role: 'Outer Layer / Shell', icon: Lucide.Layers },
+  { key: 'mid_layer', role: 'Mid Layer', icon: Lucide.Layers },
+  { key: 'top', role: 'Base Layer', icon: Lucide.Shirt },
   { key: 'bottom', role: 'Bottom', icon: Lucide.Sparkles },
   { key: 'footwear', role: 'Footwear', icon: Lucide.Footprints },
   { key: 'accessories', role: 'Accessories', icon: Lucide.Watch },
@@ -95,11 +96,14 @@ function matchesSlotCategory(item: any, slotKey: string): boolean {
   if (!item) return false;
   const c = String(item.category || '').toLowerCase().trim();
   const target = slotKey.toLowerCase();
-  if (target === 'top') {
-    return c === 'top' || c === 'tops' || c === 'base layer' || c === 'mid layer' || c === 'full body' || c === 'dress';
+  if (target === 'mid_layer') {
+    return resolveEffectiveCategoryKey(item) === 'mid_layer';
   }
   if (target === 'outerwear') {
-    return c === 'outerwear' || c === 'outer layer / shell' || c === 'outer layer' || c === 'jacket' || c === 'coat';
+    return resolveEffectiveCategoryKey(item) === 'outer_layer';
+  }
+  if (target === 'top') {
+    return resolveEffectiveCategoryKey(item) === 'base_layer' || c === 'full body' || c === 'dress';
   }
   if (target === 'bottom') {
     return c === 'bottom' || c === 'bottoms';
@@ -536,8 +540,12 @@ export function OutfitPlannerView({
     if (!cid) return;
     const matchedCloset = closetItems.find((i: any) => i && (i.id === cid || i._id === cid));
     const normRole = normalizeOutfitSlotRole(targetRole);
+    const repDoc = matchedCloset || rep;
+    const effRep = repDoc ? resolveEffectiveCategoryKey(repDoc) : '';
     const slotKey =
-      normRole === 'outerwear' || normRole === 'top' || normRole === 'bottom'
+      String(targetRole || '').toLowerCase() === 'mid_layer' || (normRole === 'outerwear' && effRep === 'mid_layer')
+        ? 'mid_layer'
+        : normRole === 'outerwear' || normRole === 'top' || normRole === 'bottom'
         ? normRole
         : normRole === 'shoes'
         ? 'footwear'
@@ -561,14 +569,14 @@ export function OutfitPlannerView({
     };
     setSlots((prev) => {
       const topSlot = prev.find((s) => s.key === 'top');
-      const outerSlot = prev.find((s) => s.key === 'outerwear');
-      const shouldPromoteTopToOuter =
+      const midSlot = prev.find((s) => s.key === 'mid_layer');
+      const shouldPromoteTopToMid =
         isBaseLayerAdd &&
         topSlot?.item &&
-        !outerSlot?.item &&
+        !midSlot?.item &&
         isMidLayerGarment(topSlot.item, closetItems);
       return prev.map((slot) => {
-        if (shouldPromoteTopToOuter && slot.key === 'outerwear' && topSlot?.item) {
+        if (shouldPromoteTopToMid && slot.key === 'mid_layer' && topSlot?.item) {
           return { ...slot, item: topSlot.item };
         }
         if (slot.key === slotKey) {
@@ -591,12 +599,20 @@ export function OutfitPlannerView({
     const role = String(g?.role || g?.category || closetItem?.category || '').toLowerCase();
     const nameBlob = `${role} ${closetItem?.category || ''} ${closetItem?.sub_category || ''} ${g?.name || g?.title || ''}`.toLowerCase();
     if (/(footwear|shoe|sneaker|boot|sandal|heel|loafer|נעליים|סניקרס|حذاء)/.test(nameBlob)) return 'footwear';
-    if (/(outerwear|outer_layer|coat|jacket|blazer|parka|trench|cardigan|hoodie|mid_layer|מעיל|ז'קט|ג'קט|معطف|جاكيت)/.test(nameBlob)) {
-      return 'outerwear';
-    }
     if (/(bottom|pant|short|jean|skirt|trouser|מכנסיים|חצאית|ג'ינס|بنطال)/.test(nameBlob)) return 'bottom';
     if (/(headwear|hat|cap|beanie|glasses|sunglass|belt|bag|accessory|accessories|כובע|משקפ|חגור|תיק|قبعة|حزام)/.test(nameBlob)) {
       return 'accessories';
+    }
+    const targetDoc = closetItem || g;
+    const eff = resolveEffectiveCategoryKey(targetDoc);
+    if (role === 'mid_layer' || eff === 'mid_layer' || (targetDoc && isMidLayerGarment(targetDoc, closetItems))) {
+      return 'mid_layer';
+    }
+    if (role === 'outer_layer' || role === 'outerwear' || eff === 'outer_layer' || (targetDoc && isOuterShellGarment(targetDoc))) {
+      return 'outerwear';
+    }
+    if (/(outerwear|outer_layer|coat|jacket|blazer|parka|trench|cardigan|hoodie|mid_layer|מעיל|ז'קט|ג'קט|معطف|جاكيت)/.test(nameBlob)) {
+      return 'outerwear';
     }
     return 'top';
   };
@@ -612,6 +628,7 @@ export function OutfitPlannerView({
     const rawItems = editingProposal.items || editingProposal.garments || [];
     const bySlot: Record<string, PlannerSlotItem | null> = {
       outerwear: null,
+      mid_layer: null,
       top: null,
       bottom: null,
       footwear: null,
@@ -661,12 +678,14 @@ export function OutfitPlannerView({
     const top = closetItems.find((i) => matchesSlotCategory(i, 'top')) || closetItems[0];
     const bottom = closetItems.find((i) => matchesSlotCategory(i, 'bottom')) || closetItems[1] || closetItems[0];
     const shoes = closetItems.find((i) => matchesSlotCategory(i, 'footwear')) || closetItems[2] || closetItems[0];
+    const mid = closetItems.find((i) => matchesSlotCategory(i, 'mid_layer')) || null;
     const outer = closetItems.find((i) => matchesSlotCategory(i, 'outerwear')) || null;
     const acc = closetItems.find((i) => matchesSlotCategory(i, 'accessories')) || null;
 
     setSlots([
-      { key: 'outerwear', role: 'Outerwear', icon: Lucide.Layers, item: outer ? toSlotItem(outer, 'Outerwear') : null, locked: false },
-      { key: 'top', role: 'Top', icon: Lucide.Shirt, item: top ? toSlotItem(top, 'Top') : null, locked: false },
+      { key: 'outerwear', role: 'Outer Layer / Shell', icon: Lucide.Layers, item: outer ? toSlotItem(outer, 'Outer Layer / Shell') : null, locked: false },
+      { key: 'mid_layer', role: 'Mid Layer', icon: Lucide.Layers, item: mid ? toSlotItem(mid, 'Mid Layer') : null, locked: false },
+      { key: 'top', role: 'Base Layer', icon: Lucide.Shirt, item: top ? toSlotItem(top, 'Base Layer') : null, locked: false },
       { key: 'bottom', role: 'Bottom', icon: Lucide.Sparkles, item: bottom ? toSlotItem(bottom, 'Bottom') : null, locked: false },
       { key: 'footwear', role: 'Footwear', icon: Lucide.Footprints, item: shoes ? toSlotItem(shoes, 'Footwear') : null, locked: false },
       { key: 'accessories', role: 'Accessories', icon: Lucide.Watch, item: acc ? toSlotItem(acc, 'Accessories') : null, locked: false },
@@ -689,8 +708,8 @@ export function OutfitPlannerView({
 
           const matching = closetItems.filter((it) => matchesSlotCategory(it, slot.key));
 
-          // Outerwear and Accessories are optional during random rolls
-          if ((slot.key === 'outerwear' || slot.key === 'accessories') && Math.random() < 0.35) {
+          // Outerwear, Mid Layer, and Accessories are optional during random rolls
+          if ((slot.key === 'outerwear' || slot.key === 'mid_layer' || slot.key === 'accessories') && Math.random() < 0.35) {
             return { ...slot, item: null };
           }
 
@@ -785,22 +804,27 @@ export function OutfitPlannerView({
       description: t('stylist.assembledViaCanvas', {
         defaultValue: 'Assembled via Outfit Planner Canvas',
       }),
-      garments: activeSlotEntries.map(({ slot, closetItem }) => {
-        const it = slot.item!;
-        const resolvedUrl = resolveImageUrl(it.image_url) || resolveSlotItemImage(closetItem);
-        return {
-          ...(closetItem || {}),
-          id: it.id,
-          closet_item_id: it.id,
-          role: slot.key === 'footwear' ? 'shoes' : slot.key === 'accessories' ? 'accessory' : slot.key,
-          category: it.category,
-          name: it.name,
-          title: it.name,
-          color: extractItemColor(closetItem) || it.color,
-          image_url: resolvedUrl,
-          clean_image_url: resolveImageUrl(closetItem?.clean_image_url) || resolvedUrl,
-        };
-      }),
+      garments: [...activeSlotEntries]
+        .sort((a, b) => {
+          const order: Record<string, number> = { bottom: 0, top: 1, mid_layer: 2, outerwear: 3, footwear: 4, accessories: 5 };
+          return (order[a.slot.key] ?? 9) - (order[b.slot.key] ?? 9);
+        })
+        .map(({ slot, closetItem }) => {
+          const it = slot.item!;
+          const resolvedUrl = resolveImageUrl(it.image_url) || resolveSlotItemImage(closetItem);
+          return {
+            ...(closetItem || {}),
+            id: it.id,
+            closet_item_id: it.id,
+            role: slot.key === 'footwear' ? 'shoes' : slot.key === 'accessories' ? 'accessory' : slot.key === 'mid_layer' ? 'outerwear' : slot.key,
+            category: it.category,
+            name: it.name,
+            title: it.name,
+            color: extractItemColor(closetItem) || it.color,
+            image_url: resolvedUrl,
+            clean_image_url: resolveImageUrl(closetItem?.clean_image_url) || resolvedUrl,
+          };
+        }),
     };
   }, [activeSlots.length, activeSlotEntries, liveOutfitTitle, t]);
 
@@ -813,6 +837,7 @@ export function OutfitPlannerView({
       let targetKey = slot.key;
       if (slot.key === 'footwear') targetKey = 'shoes';
       else if (slot.key === 'accessories') targetKey = resolveAccessoryLayer(it, closetItem);
+      else if (slot.key === 'mid_layer') targetKey = map['outerwear'] ? 'outerwear_mid' : 'outerwear';
       else if (slot.key === 'top' && isDressGarment(it, closetItem)) targetKey = 'dress';
 
       map[targetKey] = {
@@ -852,18 +877,23 @@ export function OutfitPlannerView({
     if (saving) return;
     setSaving(true);
     try {
-      const itemsPayload = activeSlotEntries.map(({ slot, closetItem }) => {
-        const it = slot.item!;
-        return {
-          closet_item_id: it.id,
-          id: it.id,
-          role: slot.key === 'footwear' ? 'shoes' : slot.key === 'accessories' ? 'accessory' : slot.key,
-          category: closetItem?.category || it.category,
-          name: it.name,
-          title: it.name,
-          image_url: resolveImageUrl(it.image_url) || it.image_url || '',
-        };
-      });
+      const itemsPayload = [...activeSlotEntries]
+        .sort((a, b) => {
+          const order: Record<string, number> = { bottom: 0, top: 1, mid_layer: 2, outerwear: 3, footwear: 4, accessories: 5 };
+          return (order[a.slot.key] ?? 9) - (order[b.slot.key] ?? 9);
+        })
+        .map(({ slot, closetItem }) => {
+          const it = slot.item!;
+          return {
+            closet_item_id: it.id,
+            id: it.id,
+            role: slot.key === 'footwear' ? 'shoes' : slot.key === 'accessories' ? 'accessory' : slot.key === 'mid_layer' ? 'outerwear' : slot.key,
+            category: closetItem?.category || it.category,
+            name: it.name,
+            title: it.name,
+            image_url: resolveImageUrl(it.image_url) || it.image_url || '',
+          };
+        });
 
       if (isEditingDailyProposal && saveMode !== 'as_new') {
         await dailySuggestionsStore.update(editingProposal.id, {
@@ -1134,7 +1164,7 @@ export function OutfitPlannerView({
 
                 <View style={[styles.slotInfoCol, { alignItems: isRtl ? 'flex-end' : 'flex-start' }]}>
                   <Text style={[styles.slotRoleText, { color: isNone ? colors.mutedFg : colors.accent }]}>
-                    {labelForRole(slot.key, t, slot.item).toUpperCase()}
+                    {labelForRole(slot.key === 'outerwear' ? 'outer_layer' : slot.key, t).toUpperCase()}
                   </Text>
                   <Text
                     style={[
@@ -1149,9 +1179,9 @@ export function OutfitPlannerView({
                     {isNone
                       ? t('stylist.tapToChooseSlot', {
                           defaultValue: 'Tap to choose {{role}}',
-                          role: labelForRole(slot.key, t),
+                          role: labelForRole(slot.key === 'outerwear' ? 'outer_layer' : slot.key, t),
                         })
-                      : slot.item?.brand || labelForRole(slot.key, t, slot.item)}
+                      : slot.item?.brand || labelForRole(slot.key === 'outerwear' ? 'outer_layer' : slot.key, t, slot.item)}
                   </Text>
                 </View>
               </TouchableOpacity>

@@ -26,7 +26,7 @@ import { useNavigation } from '@react-navigation/native';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
-import { buildDailyProposalUpdatePayload, replaceOutfitPiece, resolveGarmentSlot } from '@dressapp/api-client';
+import { buildDailyProposalUpdatePayload, isMidLayerGarment, replaceOutfitPiece, resolveGarmentSlot } from '@dressapp/api-client';
 import { evaluateMobileOutfit } from '@mobile/hooks/useOutfitEvaluation';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { FittedAvatarStage } from '@mobile/components/stylist/FittedAvatarStage';
@@ -501,10 +501,17 @@ export function VirtualTryOnView({
     }
   };
 
-  const toPlannerSlotType = (resolvedSlot: string): string => {
+  const toPlannerSlotType = (resolvedSlot: string, garment?: any, closetItem?: any): string => {
     if (resolvedSlot === 'shoes') return 'footwear';
     if (resolvedSlot === 'dress' || resolvedSlot === 'top') return 'top';
-    if (resolvedSlot === 'outerwear') return 'outerwear';
+    if (resolvedSlot === 'outerwear') {
+      const targetDoc = closetItem || garment;
+      const roleLow = String(garment?.role || '').toLowerCase();
+      if (roleLow === 'mid_layer' || (targetDoc && isMidLayerGarment(targetDoc, closetItems))) {
+        return 'mid_layer';
+      }
+      return 'outerwear';
+    }
     if (resolvedSlot === 'bottom') return 'bottom';
     return 'accessories';
   };
@@ -520,7 +527,7 @@ export function VirtualTryOnView({
         const cItem: any = closetItems.find(
           (it: any) => it && (it.id === cid || it._id === cid || String(it.id) === String(cid))
         );
-        const slotType = toPlannerSlotType(resolveSlot(g.role, g.category, g.name, cItem));
+        const slotType = toPlannerSlotType(resolveSlot(g.role, g.category, g.name, cItem), g, cItem);
         return {
           slotType,
           closetItemId: cid ? String(cid) : undefined,

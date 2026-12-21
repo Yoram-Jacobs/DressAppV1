@@ -27,7 +27,7 @@ import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { bestImageUrl } from '@/lib/itemImage';
 import { generateDescriptiveOutfitTitle, generateDescriptiveOutfitDescription } from '@/lib/outfitLocalization';
-import { labelForRole, labelForDressCode } from '@/lib/taxonomy';
+import { labelForRole, labelForDressCode, isMidLayerGarment, isOuterShellGarment, resolveEffectiveCategoryKey } from '@/lib/taxonomy';
 import {
   Carousel,
   CarouselContent,
@@ -76,19 +76,8 @@ export function detectAccessoryRole(item) {
   return 'accessory';
 }
 
-export function isMidLayerOrHoodie(it) {
-  if (!it) return false;
-  const blob = `${it.category || ''} ${it.sub_category || ''} ${it.item_type || ''} ${it.title || ''} ${it.name || ''}`.toLowerCase();
-  return /\b(hoodie|sweatshirt|sweater|cardigan|fleece|pullover|overshirt|shacket|vest|waistcoat)\b/.test(blob)
-    || /(קפוצ'ון|סווטשירט|סוודר|קרדיגן|פליז|וסט|אפודה|שכבת ביניים)/.test(blob);
-}
-
-export function isOuterShellGarment(it) {
-  if (!it) return false;
-  const blob = `${it.category || ''} ${it.sub_category || ''} ${it.item_type || ''} ${it.title || ''} ${it.name || ''}`.toLowerCase();
-  return /\b(coat|raincoat|rain\s*jacket|jacket|blazer|parka|trench|windbreaker|anorak|overcoat|puffer|shell)\b/.test(blob)
-    || /(מעיל גשם|מעיל רוח|מעיל|ז'קט|ג'קט|בלייזר|פארקה|שכבה חיצונית)/.test(blob);
-}
+export const isMidLayerOrHoodie = isMidLayerGarment;
+export { isOuterShellGarment };
 
 export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, onSavedOutfitUpdateSuccess, onOpenCalendar, onOutfitChange }) {
   const { t, i18n } = useTranslation();
@@ -146,7 +135,13 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     return new Set(targets.map((t) => String(t?.slotType || t?.role || '').toLowerCase()).filter(Boolean));
   }, [editingProposal]);
 
-  const showSwapSlot = (slotKey) => !swapTargetSlots || showAllSwapLayers || swapTargetSlots.has(slotKey);
+  const showSwapSlot = (slotKey) => {
+    if (!swapTargetSlots || showAllSwapLayers) return true;
+    if (swapTargetSlots.has(slotKey)) return true;
+    if (slotKey === 'mid_layer' && swapTargetSlots.has('outerwear')) return true;
+    if (slotKey === 'outerwear_shell' && swapTargetSlots.has('outer_layer')) return true;
+    return false;
+  };
 
   // Active item detail floater
   const [activeFloaterItemId, setActiveFloaterItemId] = useStoreState(shufflerUIStore, 'activeFloaterItemId');
@@ -232,13 +227,11 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     return catList.some(target => c === target.toLowerCase());
   };
 
-  const outerwears = items.filter(it =>
-    isMatchCategory(it, ['outerwear', 'jacket', 'coat', 'blazer', 'cardigan', 'mid layer', 'outer layer', 'outer layer / shell'])
-    || isMidLayerOrHoodie(it)
-  );
-  const outerwearShells = outerwears.filter(it => isOuterShellGarment(it) || !isMidLayerOrHoodie(it));
-  const fullBodies = items.filter(it => isMatchCategory(it, ['full body', 'dress', 'dresses', 'one piece', 'sari', 'saree', 'jumpsuit', 'kaftan', 'abaya']));
-  const tops = items.filter(it => isMatchCategory(it, ['top', 'tops', 'base layer']) && !isMatchCategory(it, ['outerwear', 'full body', 'dress']));
+  const fullBodyCats = ['full body', 'dress', 'dresses', 'one piece', 'sari', 'saree', 'jumpsuit', 'kaftan', 'abaya'];
+  const outerwearShells = items.filter(it => resolveEffectiveCategoryKey(it) === 'outer_layer');
+  const midLayers = items.filter(it => resolveEffectiveCategoryKey(it) === 'mid_layer');
+  const fullBodies = items.filter(it => isMatchCategory(it, fullBodyCats));
+  const tops = items.filter(it => resolveEffectiveCategoryKey(it) === 'base_layer' && !isMatchCategory(it, fullBodyCats));
   const bottoms = items.filter(it => isMatchCategory(it, ['bottom', 'bottoms']));
   const shoes = items.filter(it => isMatchCategory(it, ['footwear', 'shoes', 'shoe']));
   const accessories = items.filter(it => isMatchCategory(it, ['accessories', 'accessory', 'headwear', 'jewelry', 'belt', 'watch', 'hat', 'glasses']));
@@ -249,8 +242,8 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     return true;
   });
 
-  const filteredOuterwears = filterByPrefs(outerwears);
-  const filteredOuterwearShells = filterByPrefs(outerwearShells.length > 0 ? outerwearShells : outerwears);
+  const filteredMidLayers = filterByPrefs(midLayers);
+  const filteredOuterwearShells = filterByPrefs(outerwearShells);
   const filteredFullBodies = filterByPrefs(fullBodies);
   const filteredTops = filterByPrefs(tops);
   const filteredBottoms = filterByPrefs(bottoms);
@@ -279,7 +272,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     return duplicated;
   };
 
-  const duplicatedOuterwears = getDuplicatedList(filteredOuterwears);
+  const duplicatedMidLayers = getDuplicatedList(filteredMidLayers);
   const duplicatedOuterwearShells = getDuplicatedList(filteredOuterwearShells);
   const duplicatedFullBodies = getDuplicatedList(filteredFullBodies);
   const duplicatedTops = getDuplicatedList(filteredTops);
@@ -312,7 +305,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       setAccessorySelectedIdx(null);
       setActiveFloaterItemId(null);
 
-      if (outerwearApi && filteredOuterwears.length > 0) outerwearApi.scrollTo(0, false);
+      if (outerwearApi && filteredMidLayers.length > 0) outerwearApi.scrollTo(0, false);
       if (outerwearShellApi && filteredOuterwearShells.length > 0) outerwearShellApi.scrollTo(0, false);
       if (topApi && filteredTops.length > 0) topApi.scrollTo(0, false);
       if (fullBodyApi && filteredFullBodies.length > 0) fullBodyApi.scrollTo(0, false);
@@ -325,7 +318,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
   }, [
     selectedStyle, selectedTag,
     outerwearApi, outerwearShellApi, topApi, fullBodyApi, bottomApi, shoeApi, accessoryApi,
-    filteredOuterwears.length, filteredOuterwearShells.length, filteredTops.length, filteredFullBodies.length,
+    filteredMidLayers.length, filteredOuterwearShells.length, filteredTops.length, filteredFullBodies.length,
     filteredBottoms.length, filteredShoes.length, filteredAccessories.length
   ]);
 
@@ -376,12 +369,12 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
 
   // Keep newly mounted / sub-filtered carousels scrolled to focused indices
   useEffect(() => {
-    if (outerwearApi && duplicatedOuterwears.length > 0 && outerwearFocusIdx != null) {
+    if (outerwearApi && duplicatedMidLayers.length > 0 && outerwearFocusIdx != null) {
       if (outerwearApi.selectedScrollSnap() !== outerwearFocusIdx) {
         outerwearApi.scrollTo(outerwearFocusIdx, true);
       }
     }
-  }, [outerwearApi, outerwearFocusIdx, duplicatedOuterwears.length]);
+  }, [outerwearApi, outerwearFocusIdx, duplicatedMidLayers.length]);
 
   useEffect(() => {
     if (outerwearShellApi && duplicatedOuterwearShells.length > 0 && outerwearShellFocusIdx != null) {
@@ -467,19 +460,28 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       return items.find((c) => c && (c.id === cid || c._id === cid)) || null;
     };
 
-    const rawOuterwears = items.filter(it =>
-      isMatchCategory(it, ['outerwear', 'jacket', 'coat', 'blazer', 'cardigan', 'mid layer', 'outer layer', 'outer layer / shell'])
-      || isMidLayerOrHoodie(it)
-    );
-    const rawShellPool = rawOuterwears.filter(it => isOuterShellGarment(it) || !isMidLayerOrHoodie(it));
-    const rawFullBodies = items.filter(it => isMatchCategory(it, ['full body', 'dress', 'dresses', 'one piece', 'sari', 'saree', 'jumpsuit', 'kaftan', 'abaya']));
-    const rawTops = items.filter(it => isMatchCategory(it, ['top', 'tops', 'base layer']) && !isMatchCategory(it, ['outerwear', 'full body', 'dress']));
+    const rawFullBodyCats = ['full body', 'dress', 'dresses', 'one piece', 'sari', 'saree', 'jumpsuit', 'kaftan', 'abaya'];
+    const rawOuterShells = items.filter(it => resolveEffectiveCategoryKey(it) === 'outer_layer');
+    const rawMidLayers = items.filter(it => resolveEffectiveCategoryKey(it) === 'mid_layer');
+    const rawFullBodies = items.filter(it => isMatchCategory(it, rawFullBodyCats));
+    const rawTops = items.filter(it => resolveEffectiveCategoryKey(it) === 'base_layer' && !isMatchCategory(it, rawFullBodyCats));
     const rawBottoms = items.filter(it => isMatchCategory(it, ['bottom', 'bottoms']));
     const rawShoes = items.filter(it => isMatchCategory(it, ['footwear', 'shoes', 'shoe']));
     const rawAccessories = items.filter(it => isMatchCategory(it, ['accessories', 'accessory', 'headwear', 'jewelry', 'belt', 'watch', 'hat', 'glasses']));
 
-    const propOw = propItems.filter((it) => ['outerwear', 'mid_layer', 'outer_layer', 'outer_shell', 'shell', 'coat', 'jacket'].includes(String(it?.role || '').toLowerCase()));
-    const propTop = propItems.find((it) => ['top', 'base_layer', 'shirt', 'tops'].includes(String(it?.role || '').toLowerCase()));
+    const propOw = propItems.filter((it) => {
+      const roleLow = String(it?.role || '').toLowerCase();
+      if (['outerwear', 'mid_layer', 'outer_layer', 'outer_shell', 'shell', 'coat', 'jacket'].includes(roleLow)) return true;
+      const doc = resolveDoc(it);
+      const eff = doc ? resolveEffectiveCategoryKey(doc) : '';
+      return eff === 'mid_layer' || eff === 'outer_layer';
+    });
+    const propTop = propItems.find((it) => {
+      if (!['top', 'base_layer', 'shirt', 'tops'].includes(String(it?.role || '').toLowerCase())) return false;
+      const doc = resolveDoc(it);
+      const eff = doc ? resolveEffectiveCategoryKey(doc) : 'base_layer';
+      return eff !== 'mid_layer' && eff !== 'outer_layer';
+    });
     const propDress = propItems.find((it) => ['dress', 'full_body', 'one_piece'].includes(String(it?.role || '').toLowerCase()));
     const propBot = propItems.find((it) => ['bottom', 'bottoms'].includes(String(it?.role || '').toLowerCase()));
     const propShoes = propItems.find((it) => ['shoes', 'footwear'].includes(String(it?.role || '').toLowerCase()));
@@ -526,51 +528,45 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       }
     }
 
-    // Load 1 or 2 outerwear layers (Mid Layer + Outer Shell) cleanly
-    if (propOw.length === 0) {
-      setIncludeOuterwear(false);
-      setIncludeOuterwearShell(false);
-    } else if (propOw.length === 1) {
-      const owDoc = resolveDoc(propOw[0]);
+    // Load 0, 1, or 2 outerwear layers (Mid Layer + Outer Layer / Shell) cleanly
+    let midDoc = null;
+    let shellDoc = null;
+    propOw.forEach((pItem) => {
+      const doc = resolveDoc(pItem);
+      const eff = doc ? resolveEffectiveCategoryKey(doc) : String(pItem?.role || '').toLowerCase();
+      if (eff === 'mid_layer' && !midDoc) {
+        midDoc = doc;
+      } else if (!shellDoc) {
+        shellDoc = doc;
+      } else if (!midDoc) {
+        midDoc = doc;
+      }
+    });
+
+    if (midDoc) {
       setIncludeOuterwear(true);
-      setIncludeOuterwearShell(false);
-      if (owDoc) {
-        const idx = rawOuterwears.findIndex((c) => c.id === owDoc.id);
-        if (idx !== -1) {
-          setOuterwearFocusIdx(idx);
-          setOuterwearSelectedIdx(idx);
-          outerwearApi?.scrollTo(idx, false);
-        }
+      const midIdx = rawMidLayers.findIndex((c) => c.id === midDoc.id);
+      if (midIdx !== -1) {
+        setOuterwearFocusIdx(midIdx);
+        setOuterwearSelectedIdx(midIdx);
+        outerwearApi?.scrollTo(midIdx, false);
       }
     } else {
-      const docA = resolveDoc(propOw[0]);
-      const docB = resolveDoc(propOw[1]);
-      // Put mid-layer hoodie in first slot and outer weather shell in shell slot
-      let midDoc = docA;
-      let shellDoc = docB;
-      if (docA && docB && isOuterShellGarment(docA) && !isOuterShellGarment(docB)) {
-        midDoc = docB;
-        shellDoc = docA;
-      }
-      setIncludeOuterwear(true);
+      setIncludeOuterwear(false);
+      setOuterwearSelectedIdx(null);
+    }
+
+    if (shellDoc) {
       setIncludeOuterwearShell(true);
-      if (midDoc) {
-        const midIdx = rawOuterwears.findIndex((c) => c.id === midDoc.id);
-        if (midIdx !== -1) {
-          setOuterwearFocusIdx(midIdx);
-          setOuterwearSelectedIdx(midIdx);
-          outerwearApi?.scrollTo(midIdx, false);
-        }
+      const shIdx = rawOuterShells.findIndex((c) => c.id === shellDoc.id);
+      if (shIdx !== -1) {
+        setOuterwearShellFocusIdx(shIdx);
+        setOuterwearShellSelectedIdx(shIdx);
+        outerwearShellApi?.scrollTo(shIdx, false);
       }
-      if (shellDoc) {
-        const shellList = rawShellPool.length > 0 ? rawShellPool : rawOuterwears;
-        const shIdx = shellList.findIndex((c) => c.id === shellDoc.id);
-        if (shIdx !== -1) {
-          setOuterwearShellFocusIdx(shIdx);
-          setOuterwearShellSelectedIdx(shIdx);
-          outerwearShellApi?.scrollTo(shIdx, false);
-        }
-      }
+    } else {
+      setIncludeOuterwearShell(false);
+      setOuterwearShellSelectedIdx(null);
     }
 
     if (propAcc) {
@@ -615,10 +611,16 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
 
   // Sync State -> Carousel API scrollTo
   useEffect(() => {
-    if (outerwearApi && duplicatedOuterwears.length > 0 && outerwearSelectedIdx !== null) {
+    if (outerwearApi && duplicatedMidLayers.length > 0 && outerwearSelectedIdx !== null) {
       if (outerwearApi.selectedScrollSnap() !== outerwearSelectedIdx) outerwearApi.scrollTo(outerwearSelectedIdx, isSpinning);
     }
-  }, [outerwearSelectedIdx, outerwearApi, duplicatedOuterwears.length, isSpinning]);
+  }, [outerwearSelectedIdx, outerwearApi, duplicatedMidLayers.length, isSpinning]);
+
+  useEffect(() => {
+    if (outerwearShellApi && duplicatedOuterwearShells.length > 0 && outerwearShellSelectedIdx !== null) {
+      if (outerwearShellApi.selectedScrollSnap() !== outerwearShellSelectedIdx) outerwearShellApi.scrollTo(outerwearShellSelectedIdx, isSpinning);
+    }
+  }, [outerwearShellSelectedIdx, outerwearShellApi, duplicatedOuterwearShells.length, isSpinning]);
 
   useEffect(() => {
     if (topApi && duplicatedTops.length > 0 && topSelectedIdx !== null) {
@@ -660,7 +662,8 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     setAiRationaleOutfitKey('');
 
     const spinTimer = setInterval(() => {
-      if (duplicatedOuterwears.length > 1) outerwearApi?.scrollTo(Math.floor(Math.random() * duplicatedOuterwears.length), true);
+      if (duplicatedOuterwearShells.length > 1) outerwearShellApi?.scrollTo(Math.floor(Math.random() * duplicatedOuterwearShells.length), true);
+      if (duplicatedMidLayers.length > 1) outerwearApi?.scrollTo(Math.floor(Math.random() * duplicatedMidLayers.length), true);
       if (duplicatedTops.length > 1) topApi?.scrollTo(Math.floor(Math.random() * duplicatedTops.length), true);
       if (duplicatedFullBodies.length > 1) fullBodyApi?.scrollTo(Math.floor(Math.random() * duplicatedFullBodies.length), true);
       if (duplicatedBottoms.length > 1) bottomApi?.scrollTo(Math.floor(Math.random() * duplicatedBottoms.length), true);
@@ -734,14 +737,44 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
         }
       }
 
-      if (res.outerwear_id) {
-        setIncludeOuterwear(true);
-        let oIdx = filteredOuterwears.findIndex(it => it.id === res.outerwear_id);
-        if (oIdx === -1) oIdx = outerwears.findIndex(it => it.id === res.outerwear_id);
-        if (oIdx !== -1) {
-          setOuterwearFocusIdx(oIdx);
-          setOuterwearSelectedIdx(oIdx);
-          outerwearApi?.scrollTo(oIdx, true);
+      setOuterwearSelectedIdx(null);
+      setOuterwearShellSelectedIdx(null);
+      setIncludeOuterwear(false);
+      setIncludeOuterwearShell(false);
+
+      const applyMidLayerId = (targetId) => {
+        if (!targetId) return false;
+        let mIdx = filteredMidLayers.findIndex(it => it.id === targetId);
+        if (mIdx === -1) mIdx = midLayers.findIndex(it => it.id === targetId);
+        if (mIdx !== -1) {
+          setIncludeOuterwear(true);
+          setOuterwearFocusIdx(mIdx);
+          setOuterwearSelectedIdx(mIdx);
+          outerwearApi?.scrollTo(mIdx, true);
+          return true;
+        }
+        return false;
+      };
+
+      const applyOuterShellId = (targetId) => {
+        if (!targetId) return false;
+        let shIdx = filteredOuterwearShells.findIndex(it => it.id === targetId);
+        if (shIdx === -1) shIdx = outerwearShells.findIndex(it => it.id === targetId);
+        if (shIdx !== -1) {
+          setIncludeOuterwearShell(true);
+          setOuterwearShellFocusIdx(shIdx);
+          setOuterwearShellSelectedIdx(shIdx);
+          outerwearShellApi?.scrollTo(shIdx, true);
+          return true;
+        }
+        return false;
+      };
+
+      if (res.mid_layer_id) applyMidLayerId(res.mid_layer_id);
+      if (res.outer_layer_id) applyOuterShellId(res.outer_layer_id);
+      if (res.outerwear_id && res.outerwear_id !== res.mid_layer_id && res.outerwear_id !== res.outer_layer_id) {
+        if (!applyMidLayerId(res.outerwear_id)) {
+          applyOuterShellId(res.outerwear_id);
         }
       }
 
@@ -792,13 +825,13 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
   const currentOutfitPieces = useMemo(() => {
     const list = [];
 
-    // Outerwear (Mid Layer / primary outerwear)
-    if (includeOuterwear && outerwearSelectedIdx != null && filteredOuterwears.length > 0) {
-      const it = filteredOuterwears[outerwearSelectedIdx % filteredOuterwears.length];
+    // Mid Layer (1st outerwear layer)
+    if (includeOuterwear && outerwearSelectedIdx != null && filteredMidLayers.length > 0) {
+      const it = filteredMidLayers[outerwearSelectedIdx % filteredMidLayers.length];
       if (it) list.push({ item: it, role: 'outerwear', roleKey: 'outerwear' });
     }
 
-    // Outer Layer / Shell (optional 2nd outerwear layer, e.g. raincoat/coat over hoodie)
+    // Outer Layer / Shell (2nd outerwear layer, e.g. raincoat/coat over mid layer)
     if (includeOuterwearShell && outerwearShellSelectedIdx != null && filteredOuterwearShells.length > 0) {
       const shellIt = filteredOuterwearShells[outerwearShellSelectedIdx % filteredOuterwearShells.length];
       const alreadySame = list.some((p) => p.role === 'outerwear' && p.item?.id === shellIt?.id);
@@ -841,7 +874,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
 
     return list;
   }, [
-    includeOuterwear, filteredOuterwears, outerwearSelectedIdx,
+    includeOuterwear, filteredMidLayers, outerwearSelectedIdx,
     includeOuterwearShell, filteredOuterwearShells, outerwearShellSelectedIdx,
     isFullBodyMode, filteredFullBodies, fullBodySelectedIdx,
     filteredTops, topSelectedIdx,
@@ -934,15 +967,21 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       return false;
     };
 
-    if (targetRole === 'outerwear') {
-      setIncludeOuterwear(true);
-      if (!selectFromList(filteredOuterwears, setOuterwearFocusIdx, setOuterwearSelectedIdx, outerwearApi)) {
-        setIncludeOuterwearShell(true);
-        selectFromList(filteredOuterwearShells, setOuterwearShellFocusIdx, setOuterwearShellSelectedIdx, outerwearShellApi);
+    if (targetRole === 'mid_layer' || targetRole === 'outerwear' || targetRole === 'outerwear_shell' || targetRole === 'outer_layer') {
+      const preferMid = targetRole === 'mid_layer' || (targetRole === 'outerwear' && isMidLayerGarment(replacementItem));
+      if (preferMid) {
+        if (selectFromList(filteredMidLayers, setOuterwearFocusIdx, setOuterwearSelectedIdx, outerwearApi)) {
+          setIncludeOuterwear(true);
+        } else if (selectFromList(filteredOuterwearShells, setOuterwearShellFocusIdx, setOuterwearShellSelectedIdx, outerwearShellApi)) {
+          setIncludeOuterwearShell(true);
+        }
+      } else {
+        if (selectFromList(filteredOuterwearShells, setOuterwearShellFocusIdx, setOuterwearShellSelectedIdx, outerwearShellApi)) {
+          setIncludeOuterwearShell(true);
+        } else if (selectFromList(filteredMidLayers, setOuterwearFocusIdx, setOuterwearSelectedIdx, outerwearApi)) {
+          setIncludeOuterwear(true);
+        }
       }
-    } else if (targetRole === 'outerwear_shell') {
-      setIncludeOuterwearShell(true);
-      selectFromList(filteredOuterwearShells, setOuterwearShellFocusIdx, setOuterwearShellSelectedIdx, outerwearShellApi);
     } else if (targetRole === 'top') {
       setIsFullBodyMode(false);
       selectFromList(filteredTops, setTopFocusIdx, setTopSelectedIdx, topApi);
@@ -1103,6 +1142,8 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
 
   const rowIcons = {
     outerwear: <Layers className="shuffler-icon-sm shuffler-icon-accent" />,
+    outerwear_shell: <Layers className="shuffler-icon-sm shuffler-icon-accent" />,
+    mid_layer: <Layers className="shuffler-icon-sm shuffler-icon-accent" />,
     top: <Shirt className="shuffler-icon-sm shuffler-icon-accent" />,
     full_body: <Sparkle className="shuffler-icon-sm shuffler-icon-accent" />,
     bottom: <Layers className="shuffler-icon-sm shuffler-icon-accent" />,
@@ -1588,11 +1629,11 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
           </div>
           )}
 
-          {/* 6+ Carousels */}
+          {/* 7 Dedicated Carousels */}
           <div className="flex flex-col gap-3.5 w-full" data-testid="shuffler-carousels-container">
-            {/* 1a. Outer Layer / Shell Carousel (shown when included or toggled) */}
-            {includeOuterwearShell && showSwapSlot('outerwear_shell') && renderRow(
-              'outerwear',
+            {/* 1a. Outer Layer / Shell Carousel */}
+            {showSwapSlot('outerwear_shell') && renderRow(
+              'outerwear_shell',
               t('taxonomy.categories.outer_layer', { defaultValue: 'Outer Layer / Shell' }),
               filteredOuterwearShells,
               outerwearShellFocusIdx,
@@ -1607,13 +1648,11 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
               }
             )}
 
-            {/* 1b. Outerwear / Mid Layer Carousel */}
-            {showSwapSlot('outerwear') && renderRow(
-              'outerwear',
-              includeOuterwearShell
-                ? t('taxonomy.categories.mid_layer', { defaultValue: 'Mid Layer / Outerwear' })
-                : labelForRole('outerwear', t),
-              filteredOuterwears,
+            {/* 1b. Mid Layer Carousel */}
+            {showSwapSlot('mid_layer') && renderRow(
+              'mid_layer',
+              t('taxonomy.categories.mid_layer', { defaultValue: 'Mid Layer' }),
+              filteredMidLayers,
               outerwearFocusIdx,
               outerwearSelectedIdx,
               setOuterwearSelectedIdx,
@@ -1623,16 +1662,6 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
                 isOptional: true,
                 isIncluded: includeOuterwear,
                 onToggleInclude: setIncludeOuterwear,
-                headerExtra: !includeOuterwearShell && filteredOuterwearShells.length > 0 && (!swapTargetSlots || showAllSwapLayers) ? (
-                  <button
-                    type="button"
-                    onClick={() => setIncludeOuterwearShell(true)}
-                    className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-[var(--primary-color)]/40 text-[var(--primary-color)] bg-white hover:bg-[var(--primary-shadow)] transition-colors cursor-pointer"
-                    data-testid="planner-add-shell-layer-btn"
-                  >
-                    + {t('stylist.addOuterShell', { defaultValue: 'Outer Shell' })}
-                  </button>
-                ) : null,
               }
             )}
 
