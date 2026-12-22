@@ -96,6 +96,10 @@ export function MobileFooter() {
 
   const navLinks: Array<{ label: string; onPress: () => void }> = [
     {
+      label: t('nav.home', { defaultValue: 'Home' }),
+      onPress: () => navigation.navigate('Home'),
+    },
+    {
       label: t('footer.aboutUs', { defaultValue: 'About Us' }),
       onPress: () => navigation.navigate('AboutUs'),
     },
@@ -141,9 +145,16 @@ export function MobileFooter() {
     >
       {/* Brand Row */}
       <View style={[styles.brandRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
-        <Text style={[styles.wordmark, { color: colors.foreground }]}>
-          Dress<Text style={{ color: colors.primary }}>App</Text>
-        </Text>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Home')}
+          accessibilityRole="button"
+          accessibilityLabel={t('nav.home', { defaultValue: 'Home' })}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Text style={[styles.wordmark, { color: colors.foreground }]}>
+            Dress<Text style={{ color: colors.primary }}>App</Text>
+          </Text>
+        </TouchableOpacity>
         <View style={[styles.socialRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
           {SOCIAL_ITEMS.map(({ key, label, icon }) => {
             const url = socialLinks[key];

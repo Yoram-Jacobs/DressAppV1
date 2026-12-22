@@ -51,6 +51,7 @@ export type MarketStackParamList = {
 // ── Me (Profile) Stack ────────────────────────────────────────────────────
 export type MeStackParamList = {
   Profile: undefined;
+  Home: undefined;
   WardrobeStats: undefined;
   Stats: undefined;
   Outfits: undefined;
