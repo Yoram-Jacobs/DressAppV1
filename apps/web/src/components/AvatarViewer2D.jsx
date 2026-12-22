@@ -973,6 +973,7 @@ export default function AvatarViewer2D({
   occasion = 'daily',
   location = null,
   eventName = null,
+  targetDate = null,
   closetItems = null,
   onReplaceItem = null,
   showAestheticNotice = true,
@@ -1076,6 +1077,7 @@ export default function AvatarViewer2D({
     occasion,
     location,
     eventName,
+    targetDate,
     closetItems: evalClosetItems,
     initialEvaluation,
   });
@@ -1430,10 +1432,13 @@ export default function AvatarViewer2D({
         const xWr = cx + 0.5 * (wWrIn + wWrOut);
         const wristThickness = Math.max(4, Math.abs(wWrOut - wWrIn));
         const wWatchPct = Math.max(6.5, Math.min(9.5, ((wristThickness * 1.35) / W) * 100));
+        const effAr = imgAspect || 0.75;
+        const hWatchPct = Math.max(2.6, Math.min(6.0, aspectRatioToHPct(wWatchPct, effAr)));
         dynamicStyle = {
-          top: `${((yWr / H) * 100).toFixed(2)}%`,
+          top: `${(((yWr / H) * 100) - hWatchPct * 0.5).toFixed(2)}%`,
           left: `${((xWr / W) * 100).toFixed(2)}%`,
           width: `${wWatchPct.toFixed(2)}%`,
+          height: `${hWatchPct.toFixed(2)}%`,
         };
       } else if (roleKey === 'gloves') {
         const yWr = (liveAnatomy.yWrist || 231) - 2.0;

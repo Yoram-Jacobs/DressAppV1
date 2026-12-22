@@ -653,10 +653,24 @@ export function resolveGarmentLength({
 
   if (isOuterwearSlot) {
     const isBolero = hasUnicodeTerm(cutText, /\b(?:bolero|shrug)\b|בולרו|עליונית קצרה/i);
+    const hasExplicitLongCoat = hasUnicodeTerm(cutText, RE_EXPLICIT_LONG_COAT);
+    const hasCoatWord = hasExplicitLongCoat || hasUnicodeTerm(metaText, RE_COAT_OUTER_CUT);
+    const hasLongArchetype =
+      hasExplicitLongCoat ||
+      hasCoatWord ||
+      hasUnicodeTerm(hemCutText, RE_ROBE_ARCHETYPE) ||
+      hasUnicodeTerm(hemCutText, RE_KURTA_ARCHETYPE) ||
+      hasUnicodeTerm(hemCutText, RE_TUNIC_CUT);
+    const isHoodieOrSweatshirt = !hasLongArchetype && hasUnicodeTerm(hemCutText, RE_HOODIE_SWEATSHIRT_CUT);
 
-    // 1. Image-first shoulder-anchored cutout measurement (generic garment words never bypass this)
+    // 1. Image-first shoulder-anchored cutout measurement (generic garment words never bypass this).
+    // For hoodies/sweatshirts without a coat/robe/kurta/tunic archetype, ignore unanchored legacy
+    // heightToTorsoRatio fallbacks so a distorted profile never turns a hoodie into a floor-length dress.
     const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'outerwear', isSkirt: false, garment, garmentText }) : null);
-    const outerRatio = Number.isFinite(prof?.heightToShoulderRatio) ? prof.heightToShoulderRatio : prof?.heightToTorsoRatio;
+    const hasShoulderRatio = Number.isFinite(prof?.heightToShoulderRatio);
+    const outerRatio = hasShoulderRatio
+      ? prof.heightToShoulderRatio
+      : (isHoodieOrSweatshirt ? null : prof?.heightToTorsoRatio);
     if (prof && Number.isFinite(outerRatio) && outerRatio > 0.45) {
       const minSlotY = isMale ? 0.16 : 0.14;
       const maxSlotY = isMale ? 1.24 : 1.20;
@@ -703,15 +717,6 @@ export function resolveGarmentLength({
     if (isKnee) {
       return { lengthType: 'knee_outerwear', yBottom: isMale ? 0.50 : 0.46, source: 'keyword' };
     }
-    const hasExplicitLongCoat = hasUnicodeTerm(cutText, RE_EXPLICIT_LONG_COAT);
-    const hasCoatWord = hasExplicitLongCoat || hasUnicodeTerm(metaText, RE_COAT_OUTER_CUT);
-    const hasLongArchetype =
-      hasExplicitLongCoat ||
-      hasCoatWord ||
-      hasUnicodeTerm(hemCutText, RE_ROBE_ARCHETYPE) ||
-      hasUnicodeTerm(hemCutText, RE_KURTA_ARCHETYPE) ||
-      hasUnicodeTerm(hemCutText, RE_TUNIC_CUT);
-    const isHoodieOrSweatshirt = !hasLongArchetype && hasUnicodeTerm(hemCutText, RE_HOODIE_SWEATSHIRT_CUT);
 
     if (anatomyY != null && (!isHoodieOrSweatshirt || anatomyY >= (isMale ? 0.80 : 0.76))) {
       return { lengthType: `${ga.hem_landmark}_outerwear`, yBottom: anatomyY, source: 'garment_anatomy' };
