@@ -302,7 +302,7 @@ export function resolveCompletedLookPieces(
     list.push({
       id: listingItem.id,
       title: listingItem.title || listingItem.name || 'Marketplace Item',
-      role: normalizeSandboxCategory(listingItem.category),
+      role: resolveSandboxSlot(listingItem),
       category: listingItem.category,
       image_url: getImageUrl(listingItem),
       is_listing: true,
@@ -348,7 +348,10 @@ export function buildCompletedLookPiecesMap(
 
   (look.items || []).forEach((it) => {
     const ci = items.find((x) => x.id === it.closet_item_id);
-    const slot = resolveSandboxSlot(ci || it, it.role || it.category);
+    const slot = resolveSandboxSlot(
+      it.is_listing && listingItem ? listingItem : (ci || it),
+      it.role || it.category
+    );
     const rawItImg = it.image_url ? resolveUrl(it.image_url) || it.image_url : null;
     const img = it.is_listing
       ? getImageUrl(listingItem) || rawItImg
@@ -370,7 +373,7 @@ export function buildCompletedLookPiecesMap(
   });
 
   if (listingItem) {
-    const listingSlot = normalizeSandboxCategory(listingItem.category);
+    const listingSlot = resolveSandboxSlot(listingItem);
     if (!map[listingSlot] || !map[listingSlot].is_listing) {
       const listingImg = getImageUrl(listingItem);
       const entry = {

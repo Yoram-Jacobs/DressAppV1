@@ -119,6 +119,7 @@ export {
 } from './shoppingCatalog.js';
 export {
   normalizeSandboxCategory,
+  resolveSandboxSlot,
   getListingSlotFlags,
   getDefaultSandboxTab,
   categorizeClosetForSandbox,

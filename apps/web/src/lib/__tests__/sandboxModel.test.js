@@ -1,5 +1,6 @@
 import {
   normalizeSandboxCategory,
+  resolveSandboxSlot,
   getListingSlotFlags,
   getDefaultSandboxTab,
   categorizeClosetForSandbox,
@@ -218,5 +219,22 @@ describe('sandboxModel (@dressapp/api-client)', () => {
     const map = buildCompletedLookPiecesMap(look, withLayers, coat);
     expect(map.mid_layer?.id).toBe('m1');
     expect(map.outerwear?.id).toBe('o2');
+
+    // Listing itself is a mid_layer hoodie: must stay under mid_layer without duplicating into outerwear
+    expect(resolveSandboxSlot(hoodie)).toBe('mid_layer');
+    const hoodieLook = {
+      name: 'Hoodie Listing Look',
+      items: [
+        { closet_item_id: 'm1', role: 'outerwear', title: 'Grey Hoodie', is_listing: true },
+        { closet_item_id: 'o2', role: 'outerwear', title: 'Rain Jacket' },
+      ],
+    };
+    const hoodieResolved = resolveCompletedLookPieces(hoodieLook, withLayers, hoodie);
+    expect(hoodieResolved.find((r) => r.id === 'm1')?.role).toBe('mid_layer');
+    const hoodieMap = buildCompletedLookPiecesMap(hoodieLook, withLayers, hoodie);
+    expect(hoodieMap.mid_layer?.id).toBe('m1');
+    expect(hoodieMap.mid_layer?.is_listing).toBe(true);
+    expect(hoodieMap.outerwear?.id).toBe('o2');
+    expect(hoodieMap.outerwear?.is_listing).toBe(false);
   });
 });
