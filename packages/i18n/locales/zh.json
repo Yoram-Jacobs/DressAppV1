@@ -6873,7 +6873,12 @@
     "fact1_value": "2019年12月",
     "fact2_value": "2026年4月",
     "fact3_value": "2026年9月",
-    "fact4_value": "网页版 • 移动端 • 浏览器扩展"
+    "fact4_value": "网页版 • 移动端 • 浏览器扩展",
+    "title": "关于我们",
+    "fact1_val": "2019年12月",
+    "fact2_val": "2026年4月",
+    "fact3_val": "2026年9月",
+    "fact4_val": "网页 • 移动端"
   },
   "aesthetics": {
     "needsAttention": "需要调整",

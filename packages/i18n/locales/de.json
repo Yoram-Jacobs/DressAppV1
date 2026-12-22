@@ -6866,7 +6866,12 @@
     "fact1_value": "Dezember 2019",
     "fact2_value": "April 2026",
     "fact3_value": "September 2026",
-    "fact4_value": "Web • Mobil • Erweiterung"
+    "fact4_value": "Web • Mobil • Erweiterung",
+    "title": "Über uns",
+    "fact1_val": "Dez. 2019",
+    "fact2_val": "Apr. 2026",
+    "fact3_val": "Sep. 2026",
+    "fact4_val": "Web • Mobil"
   },
   "aesthetics": {
     "needsAttention": "Prüfung empfohlen",

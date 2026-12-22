@@ -6873,7 +6873,12 @@
     "fact1_value": "Dezembro 2019",
     "fact2_value": "Abril 2026",
     "fact3_value": "Setembro 2026",
-    "fact4_value": "Web • Mobile • Extensão"
+    "fact4_value": "Web • Mobile • Extensão",
+    "title": "Sobre nós",
+    "fact1_val": "Dez 2019",
+    "fact2_val": "Abr 2026",
+    "fact3_val": "Set 2026",
+    "fact4_val": "Web • Mobile"
   },
   "aesthetics": {
     "needsAttention": "Requer atenção",

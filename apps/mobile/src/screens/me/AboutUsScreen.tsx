@@ -586,25 +586,33 @@ export function AboutUsScreen() {
               <Text style={[styles.factColLabel, { color: colors.mutedFg }]}>
                 {t('about.fact1_label', { defaultValue: 'Origin' })}
               </Text>
-              <Text style={[styles.factColVal, { color: colors.foreground }]}>Dec 2019</Text>
+              <Text style={[styles.factColVal, { color: colors.foreground }]}>
+                {t('about.fact1_val', { defaultValue: 'Dec 2019' })}
+              </Text>
             </View>
             <View style={styles.factCol}>
               <Text style={[styles.factColLabel, { color: colors.mutedFg }]}>
                 {t('about.fact2_label', { defaultValue: 'Inception' })}
               </Text>
-              <Text style={[styles.factColVal, { color: colors.foreground }]}>Apr 2026</Text>
+              <Text style={[styles.factColVal, { color: colors.foreground }]}>
+                {t('about.fact2_val', { defaultValue: 'Apr 2026' })}
+              </Text>
             </View>
             <View style={styles.factCol}>
               <Text style={[styles.factColLabel, { color: colors.mutedFg }]}>
                 {t('about.fact3_label', { defaultValue: 'Version 1.0' })}
               </Text>
-              <Text style={[styles.factColVal, { color: colors.foreground }]}>Sep 2026</Text>
+              <Text style={[styles.factColVal, { color: colors.foreground }]}>
+                {t('about.fact3_val', { defaultValue: 'Sep 2026' })}
+              </Text>
             </View>
             <View style={styles.factCol}>
               <Text style={[styles.factColLabel, { color: colors.mutedFg }]}>
                 {t('about.fact4_label', { defaultValue: 'Ecosystem' })}
               </Text>
-              <Text style={[styles.factColVal, { color: colors.foreground }]}>Web • Mobile</Text>
+              <Text style={[styles.factColVal, { color: colors.foreground }]}>
+                {t('about.fact4_val', { defaultValue: 'Web • Mobile' })}
+              </Text>
             </View>
           </View>
         </View>

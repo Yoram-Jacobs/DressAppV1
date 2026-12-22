@@ -6874,7 +6874,12 @@
     "fact1_value": "2019年12月",
     "fact2_value": "2026年4月",
     "fact3_value": "2026年9月",
-    "fact4_value": "Web・モバイル・拡張機能"
+    "fact4_value": "Web・モバイル・拡張機能",
+    "title": "私たちについて",
+    "fact1_val": "2019年12月",
+    "fact2_val": "2026年4月",
+    "fact3_val": "2026年9月",
+    "fact4_val": "Web • モバイル"
   },
   "aesthetics": {
     "needsAttention": "要調整",

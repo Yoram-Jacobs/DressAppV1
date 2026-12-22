@@ -6877,7 +6877,12 @@
     "fact1_value": "December 2019",
     "fact2_value": "April 2026",
     "fact3_value": "September 2026",
-    "fact4_value": "Web • Mobiel • Extensie"
+    "fact4_value": "Web • Mobiel • Extensie",
+    "title": "Over ons",
+    "fact1_val": "Dec 2019",
+    "fact2_val": "Apr 2026",
+    "fact3_val": "Sep 2026",
+    "fact4_val": "Web • Mobiel"
   },
   "aesthetics": {
     "needsAttention": "Aandacht nodig",
