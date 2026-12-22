@@ -3438,8 +3438,12 @@ export function normalizeFlatFootwearSpec(spec, garmentText = '') {
   const hasBuckle = Boolean(spec.hasBuckle) ||
     /(?:^|[^\p{L}\p{N}])(?:buckles?|buckled|[הו]?(?:אבזם|אבזמים))(?=$|[^\p{L}\p{N}])/iu.test(garmentText || '');
   const isBootieExplicit = /(?:^|[^\p{L}\p{N}])(?:booties?|chelsea|chukka|desert\s*boot|stiefeletten?|bottines?|bot[ií]n(?:es)?|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|מגפי\s*קרסול)(?=$|[^\p{L}\p{N}])/iu.test(garmentText || '');
-  const kind = (isBootieExplicit && spec.kind === 'boot') ? 'ankle_boot' : spec.kind;
-  const collar = (isBootieExplicit && spec.kind === 'boot') ? Math.min(spec.collar || 0.16, 0.16) : spec.collar;
+  const isExplicitTallBoot = /(?:^|[^\p{L}\p{N}])(?:over[-_\s]*the[-_\s]*knee|thigh[-_\s]*high|knee[-_\s]*high|tall\s*boots?|high\s*boots?|riding\s*boots?|wellington|cuissardes|[הו]?(?:עד\s*הברך|מגפי\s*ברך|מגפי\s*ירך|מגפ(?:יים|י)\s*(?:גבוה(?:ים|ות)|ברך|ירך)|מעל\s*הברך)|גבוה(?:ים|ות))(?=$|[^\p{L}\p{N}])|过膝|长靴|ロングブーツ|ニーハイ|롱부츠|싸이하이/iu.test(garmentText || '');
+  const curShaftAnatomy = String(spec?.footwearAnatomy?.shaft_height || '').toLowerCase();
+  const isExplicitTallAnatomy = curShaftAnatomy === 'knee' || curShaftAnatomy === 'knee_high' || curShaftAnatomy === 'over_the_knee' || curShaftAnatomy === 'thigh';
+  const downgradeToAnkle = isBootieExplicit && !isExplicitTallBoot && !isExplicitTallAnatomy && spec.kind === 'boot';
+  const kind = downgradeToAnkle ? 'ankle_boot' : spec.kind;
+  const collar = downgradeToAnkle ? Math.min(spec.collar || 0.16, 0.16) : spec.collar;
   return {
     ...spec,
     kind,
@@ -3507,7 +3511,7 @@ export function normalizeFootwearSpecWithLayout(spec, layout, garmentText = '') 
   const allowLayoutProportion =
     (layout.mode !== 'top' || hasTallInferredBoot || (Number.isFinite(layout.bootCollarRatio) && layout.bootCollarRatio >= 2.85)) &&
     !layout.hasOverheadCavity;
-  if (isBootieExplicit && (patch.kind || spec.kind) === 'boot') {
+  if (isBootieExplicit && !isExplicitTallBoot && !isExplicitTallAnatomy && !hasTallInferredBoot && (patch.kind || spec.kind) === 'boot') {
     patch.kind = 'ankle_boot';
     patch.collar = Math.min(spec.collar || 0.16, 0.16);
   } else if (layout.hasOverheadCavity && (patch.kind || spec.kind) === 'boot' && !isExplicitTallBoot && !isExplicitTallAnatomy && !hasTallInferredBoot) {
@@ -3535,7 +3539,8 @@ export function normalizeFootwearSpecWithLayout(spec, layout, garmentText = '') 
         ? layout.inferredBootCollarM
         : (layout.bootCollarRatio >= 4.05 ? 0.62 : (layout.bootCollarRatio >= 2.85 ? 0.48 : 0.36));
     const canPromoteFromShoe = (curKind === 'flat' || curKind === 'heel') && targetCollar >= 0.48 && !isBootieExplicit;
-    if ((curKind === 'ankle_boot' && !isBootieExplicit) || curKind === 'boot' || canPromoteFromShoe) {
+    const allowBootieOverride = isExplicitTallBoot || isExplicitTallAnatomy || hasTallInferredBoot;
+    if ((curKind === 'ankle_boot' && (!isBootieExplicit || allowBootieOverride)) || curKind === 'boot' || canPromoteFromShoe) {
       if (targetCollar >= 0.30) {
         patch.kind = 'boot';
         if ((spec.collar || 0) < targetCollar) {

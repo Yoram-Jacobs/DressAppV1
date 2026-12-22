@@ -1230,6 +1230,34 @@ describe('createRealisticFootwearGeometry', () => {
     expect(sideLayout.inferredBootTier).toBeDefined();
     expect(sideLayout.inferredBootCollarM).toBeGreaterThanOrEqual(0.16);
   });
+
+  test('explicit over-the-knee caption wins over mislabeled item_type="מגפונים" (live DB regression)', () => {
+    const item = {
+      name: 'מגפי עור שחורים',
+      title: 'מגפי עור שחורים',
+      caption: 'מגפי עור גבוהים מעל הברך עם עקב גבוה.',
+      category: 'Footwear',
+      sub_category: 'מגפיים',
+      item_type: 'מגפונים',
+    };
+    const fullText = `${item.name} ${item.title} ${item.caption} ${item.category} ${item.sub_category} ${item.item_type}`;
+    const raw = resolveFootwearSpec(item);
+    expect(raw.kind).toBe('boot');
+    expect(raw.collar).toBeCloseTo(0.62, 2);
+
+    const flat = normalizeFlatFootwearSpec(raw, fullText);
+    expect(flat.kind).toBe('boot');
+    expect(flat.collar).toBeCloseTo(0.62, 2);
+
+    const refined = normalizeFootwearSpecWithLayout(
+      flat,
+      { mode: 'pair', hasOverheadCavity: false, inferredBootTier: 'knee', inferredBootCollarM: 0.48, bootCollarRatio: 3.66 },
+      fullText
+    );
+    expect(refined.kind).toBe('boot');
+    expect(refined.collar).toBeCloseTo(0.62, 2);
+    expect(refined.heelHeight).toBeGreaterThanOrEqual(0.08);
+  });
 });
 
 describe('synthesizeShoeSurfaceBuffers', () => {
