@@ -286,4 +286,35 @@ describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
     expect(buf[(5 * W + 10) * 4 + 3]).toBe(0);
     expect(buf[(10 * W + 10) * 4 + 3]).toBe(255);
   });
+
+  test('clears thin top back-collar rim bridge above detected blazer interior opening without touching outer shoulders', () => {
+    const W = 120;
+    const H = 140;
+    const blazer = makeRgba(W, H, (x, y) => {
+      const dx = Math.abs(x - 60);
+      if (y < 2 || y > 132 || dx > 48) return [0, 0, 0, 0];
+      // Sloped shoulders start lower than the raised back-collar top rim (y = 2..4)
+      if (y < 20 && dx > 18 + y * 1.4) return [0, 0, 0, 0];
+      // Thin grey top back-collar rim spanning the top rows y = 2..4
+      if (y >= 2 && y <= 4) return [145, 148, 152, 255];
+      // White inner lining + black brand label inside V opening
+      if (y >= 5 && y <= 24 && dx <= 10) return [24, 26, 30, 255];
+      if (y >= 5 && y <= 46 && dx <= Math.max(0, 14 - (y - 5) * 0.34)) return [230, 232, 236, 255];
+      return [145, 148, 152, 255];
+    });
+
+    const opening = detectGarmentInteriorOpening(blazer, W, H, {
+      rawSlot: 'outerwear',
+      garmentText: 'Grey Single-Breasted Blazer',
+      topUvLayout: { uTorsoL: 0.14, uTorsoR: 0.86, uTorsoCenter: 0.50 },
+    });
+
+    expect(opening.hasInteriorOpening).toBe(true);
+    // Top center horizontal back-collar bridge (y = 2..4, x = 60) must be cleared
+    expect(opening.cavityMask[3 * W + 60]).toBe(1);
+    // Outer shoulders and chest below opening must remain untouched
+    expect(opening.cavityMask[22 * W + 24]).toBe(0);
+    expect(opening.cavityMask[22 * W + 96]).toBe(0);
+    expect(opening.cavityMask[80 * W + 60]).toBe(0);
+  });
 });

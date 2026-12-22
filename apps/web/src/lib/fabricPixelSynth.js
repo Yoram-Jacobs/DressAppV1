@@ -4890,6 +4890,21 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
         }
       }
     }
+    // Also clear any thin top horizontal back-collar bridge directly above the detected
+    // opening (strictly between the inner collar walls) so no stray horizontal rim line
+    // floats across the avatar's throat in 2D worn view.
+    if (yTopPx > 0 && yTopPx <= Math.round(h * 0.14) && xCueMax > xCueMin) {
+      const bL = Math.max(xLeftPx, xCueMin);
+      const bR = Math.min(xRightPx, xCueMax);
+      for (let y = 0; y < yTopPx; y++) {
+        const row = y * w;
+        for (let x = bL; x <= bR; x++) {
+          if (rgba[(row + x) * 4 + 3] >= 35) {
+            cavityMask[row + x] = 1;
+          }
+        }
+      }
+    }
   }
 
   return {
@@ -4937,10 +4952,15 @@ export function applyInteriorOpeningAlphaMask(canvas, opening, featherPx = 1.5) 
           px[o + 3] = 0;
           continue;
         }
-        // Check if on 1px boundary of cavityMask for soft anti-aliased edge
+        // Keep a soft anti-aliased edge strictly against opaque front garment fabric;
+        // never leave a faint 25% hairline floating at the open top edge across the throat.
+        const hasTopEdge = y === 0 || (!mask[idx - W] && px[(idx - W) * 4 + 3] < 35);
         const onBorder =
-          x === 0 || x === W - 1 || y === 0 || y === H - 1 ||
-          !mask[idx - 1] || !mask[idx + 1] || !mask[idx - W] || !mask[idx + W];
+          !hasTopEdge && (
+            (x > 0 && !mask[idx - 1] && px[(idx - 1) * 4 + 3] >= 35) ||
+            (x < W - 1 && !mask[idx + 1] && px[(idx + 1) * 4 + 3] >= 35) ||
+            (y < H - 1 && !mask[idx + W] && px[(idx + W) * 4 + 3] >= 35)
+          );
         px[o + 3] = onBorder ? Math.round(px[o + 3] * 0.25) : 0;
       }
     }

@@ -3,6 +3,7 @@ import {
   estimateTargetSleeveArmFrac,
   buildSleeveRetargetQuads,
   computeTorsoHalfBounds,
+  compute2DShoeYTop,
   stripProtrudingHoodFromCrop,
   getDefaultAvatarFitterGeometry,
   getGarmentAnatomicalEnvelope,
@@ -278,5 +279,65 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
     expect(res.hoodStripped).toBe(true);
     expect(res.yCut).toBeGreaterThanOrEqual(Math.floor(H * 0.35));
     expect(res.yCut).toBeLessThanOrEqual(Math.ceil(H * 0.41));
+  });
+
+  test('compute2DShoeYTop preserves proportional boot shaft heights while keeping sneakers low-cut', () => {
+    const g = { yKnees: 332, yAnkles: 410, yFeet: 430 };
+    const shoeW = 20;
+    const yBot0 = g.yFeet + 2.8;
+    const sneakerYTop = g.yAnkles - 2.5;
+
+    // Low-cut front/top-down sneaker (h/w ~ 1.75) stays at sneaker height
+    expect(
+      compute2DShoeYTop({ name: 'White Low-Top Sneaker', category: 'shoes' }, 100, 175, g, shoeW, yBot0, sneakerYTop)
+    ).toBe(sneakerYTop);
+
+    // Tall grey lace-up boots (מגפי עור אפורים, h/w ~ 2.4) render proportionally tall (never squashed)
+    const laceBootTop = compute2DShoeYTop(
+      { name: 'מגפי עור אפורים', category: 'shoes', sub_category: 'boot' },
+      96,
+      230,
+      g,
+      shoeW,
+      yBot0,
+      g.yAnkles - 6.5
+    );
+    expect(laceBootTop).toBeLessThan(g.yAnkles - 20);
+    expect(yBot0 - laceBootTop).toBeGreaterThan(44);
+
+    // Side-profile ankle boot still clears ankle bone cleanly
+    const ankleBootTop = compute2DShoeYTop(
+      { name: 'Chelsea Ankle Boot', category: 'shoes', sub_category: 'ankle boot' },
+      120,
+      115,
+      g,
+      shoeW,
+      yBot0,
+      g.yAnkles - 6.5
+    );
+    expect(ankleBootTop).toBeLessThanOrEqual(g.yAnkles - 12);
+
+    // Knee-high and over-the-knee boots scale proportionally up to/past the knee
+    const kneeBootTop = compute2DShoeYTop(
+      { name: 'Leather Knee-High Boot', category: 'shoes', sub_category: 'boot' },
+      80,
+      280,
+      g,
+      shoeW,
+      yBot0,
+      g.yAnkles - 6.5
+    );
+    expect(kneeBootTop).toBeLessThanOrEqual(g.yKnees + 32);
+
+    const otkBootTop = compute2DShoeYTop(
+      { name: 'Over-the-Knee Suede Boot', category: 'shoes', sub_category: 'boot' },
+      70,
+      320,
+      g,
+      shoeW,
+      yBot0,
+      g.yAnkles - 6.5
+    );
+    expect(otkBootTop).toBeLessThan(g.yKnees);
   });
 });
