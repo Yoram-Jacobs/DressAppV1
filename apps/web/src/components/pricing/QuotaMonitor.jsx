@@ -7,6 +7,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 
 export function QuotaMonitor({ quotaStatus, pricingData }) {
@@ -20,7 +21,7 @@ export function QuotaMonitor({ quotaStatus, pricingData }) {
   let quotaTitle = t('pricing.alerts.all_set', { defaultValue: 'All Set' });
   let needsUpgradeLink = false;
 
-  if (!quotaStatus.can_proceed) {
+  if (quotaStatus?.can_proceed === false) {
     quotaTitle = t('pricing.alerts.exhausted', { defaultValue: 'Limit Reached' });
     needsUpgradeLink = true;
   }
@@ -28,7 +29,7 @@ export function QuotaMonitor({ quotaStatus, pricingData }) {
   return (
     <div className="mt-4">
       {/* Quota Status Alert Banner */}
-      {!quotaStatus.can_proceed && (
+      {quotaStatus?.can_proceed === false && (
         <motion.div 
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -38,7 +39,7 @@ export function QuotaMonitor({ quotaStatus, pricingData }) {
             <ShieldAlert className="h-5 w-5 mt-0.5 shrink-0 text-rose-600" />
             <div>
               <h4 className="text-sm font-bold">{quotaTitle}</h4>
-              <p className="text-xs opacity-90 mt-1">{quotaStatus.message || t('pricing.limitReachedMsg', { defaultValue: 'Daily AI operation limit of 10 requests reached. Please upgrade to continue.' })}</p>
+              <p className="text-xs opacity-90 mt-1">{quotaStatus?.message || t('pricing.limitReachedMsg', { defaultValue: 'Daily AI operation limit of 10 requests reached. Please upgrade to continue.' })}</p>
             </div>
           </div>
           {needsUpgradeLink && (
