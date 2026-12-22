@@ -36,6 +36,7 @@ export function useOutfitEvaluation(
     occasion?: string;
     location?: string | null;
     eventName?: string | null;
+    targetDate?: string | null;
     closetItems?: any[] | null;
     includeReplacements?: boolean;
     initialEvaluation?: any;
@@ -48,6 +49,7 @@ export function useOutfitEvaluation(
     occasion = 'daily',
     location = null,
     eventName = null,
+    targetDate = null,
     closetItems = null,
     includeReplacements = true,
     initialEvaluation = null,
@@ -70,10 +72,11 @@ export function useOutfitEvaluation(
         occasion,
         location,
         eventName,
+        targetDate,
         includeReplacements,
         _preNormalized: true,
       }),
-    [normalizedItems, weather, occasion, location, eventName, includeReplacements]
+    [normalizedItems, weather, occasion, location, eventName, targetDate, includeReplacements]
   );
 
   const enrichedInitial = useMemo(() => {
@@ -120,6 +123,7 @@ export function useOutfitEvaluation(
         occasion,
         location,
         eventName,
+        targetDate,
         includeReplacements,
       }).then((res) => {
         if (cancelled || latestKeyRef.current !== reqKey) return;
@@ -142,6 +146,7 @@ export function useOutfitEvaluation(
     occasion,
     location,
     eventName,
+    targetDate,
     includeReplacements,
     debounceMs,
   ]);
