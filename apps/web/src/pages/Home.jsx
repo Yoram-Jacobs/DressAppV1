@@ -76,10 +76,6 @@ import added1 from "../assets/img/added1.jpg";
 import added2 from "../assets/img/added2.jpg";
 import added3 from "../assets/img/added3.jpg";
 import added4 from "../assets/img/added4.jpg";
-import expert1 from "../assets/img/expert1.jpg";
-import expert2 from "../assets/img/expert2.jpg";
-import expert3 from "../assets/img/expert3.jpg";
-import expert4 from "../assets/img/expert4.jpg";
 import market1 from "../assets/img/market1.jpg";
 import market2 from "../assets/img/market2.jpg";
 import market3 from "../assets/img/market3.jpg";
@@ -246,6 +242,7 @@ export default function Home() {
   };
 
   const [liveListings, setLiveListings] = useState([]);
+  const [liveExperts, setLiveExperts] = useState([]);
 
   useEffect(() => {
     (async () => {
@@ -261,6 +258,26 @@ export default function Home() {
         setCounts({ closet: closet.total || 0, market: 0 });
       }
     })();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const data = await api.listProfessionals?.({ limit: 4 });
+        const list = Array.isArray(data?.items)
+          ? data.items
+          : Array.isArray(data)
+            ? data
+            : [];
+        if (active) setLiveExperts(list.slice(0, 4));
+      } catch {
+        if (active) setLiveExperts([]);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -460,54 +477,6 @@ export default function Home() {
       };
     });
   }, [liveListings, t]);
-  const EXPERTS = [
-    {
-      id: "amelia-novak",
-      name: "Amelia Novak", // proper noun — not translated
-      image: expert1,
-      roleKey: "home.experts.roles.seniorFashionStylist",
-      roleDefault: "Senior Fashion Stylist",
-      bioKey: "home.experts.bios.ameliaNovak",
-      bioDefault:
-        "Editorial-ready looks for high-stakes professional settings.",
-      rating: 4.9,
-      sessions: 120,
-    },
-    {
-      id: "marcus-lee",
-      name: "Marcus Lee",
-      image: expert2,
-      roleKey: "home.experts.roles.menswearConsultant",
-      roleDefault: "Menswear Consultant",
-      bioKey: "home.experts.bios.marcusLee",
-      bioDefault: "Sharp, modern tailoring advice for the everyday gentleman.",
-      rating: 4.8,
-      sessions: 96,
-    },
-    {
-      id: "sofia-reyes",
-      name: "Sofia Reyes",
-      image: expert3,
-      roleKey: "home.experts.roles.sustainableFashionAdvisor",
-      roleDefault: "Sustainable Fashion Advisor",
-      bioKey: "home.experts.bios.sofiaReyes",
-      bioDefault:
-        "Building a conscious wardrobe without compromising on style.",
-      rating: 5.0,
-      sessions: 148,
-    },
-    {
-      id: "priya-sharma",
-      name: "Priya Sharma",
-      image: expert4,
-      roleKey: "home.experts.roles.occasionWearExpert",
-      roleDefault: "Occasion Wear Expert",
-      bioKey: "home.experts.bios.priyaSharma",
-      bioDefault: "Show-stopping looks for weddings, galas, and celebrations.",
-      rating: 4.9,
-      sessions: 87,
-    },
-  ];
   const STYLIST_PREVIEW_TABS = [
     { id: "chat", labelKey: "home.stylistPreview.tabs.chat", labelDefault: "Chat" },
     { id: "planner", labelKey: "home.stylistPreview.tabs.outfitPlanner", labelDefault: "Outfit Planner" },
@@ -2888,73 +2857,104 @@ export default function Home() {
             </motion.div>
           </div>
 
-          {/* Experts Grid */}
-          <motion.div
-            initial={{ opacity: 0, y: 40 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: false, amount: 0.2 }}
-            transition={{ duration: 0.7, delay: 0.2, ease: "easeOut" }}
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            {EXPERTS.map((expert, i) => (
-              <motion.div
-                key={expert.id}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: false, amount: 0.3 }}
-                transition={{ duration: 0.5, delay: i * 0.1, ease: "easeOut" }}
-              >
-                <div className="group h-full rounded-[18px] border border-border bg-white p-6 text-center shadow-[0_15px_35px_-18px_rgba(23,20,15,0.3)] transition-smooth hover:-translate-y-[5px] hover:shadow-[0_20px_45px_rgba(23,20,15,0.12)]">
-                  {/* Avatar */}
-                  <div className="relative mx-auto mb-5 h-[105px] w-[105px]">
-                    <img
-                      src={expert.image}
-                      alt={expert.name}
-                      className="h-full w-full rounded-full object-cover ring-4 ring-[var(--primary-shadow)]"
-                    />
+          {/* Real Approved Experts Grid (no mock professionals) */}
+          {liveExperts.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 40 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: false, amount: 0.2 }}
+              transition={{ duration: 0.7, delay: 0.2, ease: "easeOut" }}
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              {liveExperts.map((expert, i) => {
+                const avatarSrc = resolveMediaUrl(
+                  expert.face_photo_url || expert.avatar_url
+                );
+                const role =
+                  expert.professional?.profession ||
+                  expert.specialty ||
+                  t("home.experts.roles.seniorFashionStylist", {
+                    defaultValue: "Fashion Stylist",
+                  });
+                const bio =
+                  expert.professional?.business?.description ||
+                  expert.bio ||
+                  "";
+                const city =
+                  expert.location_summary?.city ||
+                  expert.address?.city ||
+                  expert.city ||
+                  "";
+                const country =
+                  expert.location_summary?.country ||
+                  expert.address?.country ||
+                  expert.country ||
+                  "";
+                const locationText = [city, country].filter(Boolean).join(", ");
 
-                    <span className="absolute bottom-0 end-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[var(--primary-color)] text-white shadow-[0_4px_10px_rgba(0,0,0,0.15)]">
-                      <i className="bi bi-patch-check-fill text-[13px]" />
-                    </span>
-                  </div>
-
-                  <h4 className="m-0 mb-2 text-[17px] font-black text-[var(--dark-color)]">
-                    {expert.name}
-                  </h4>
-
-                  <span className="inline-flex rounded-full bg-[var(--primary-shadow)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.05em] text-[var(--primary-color)]">
-                    {t(expert.roleKey, { defaultValue: expert.roleDefault })}
-                  </span>
-
-                  {/* Rating */}
-                  <div className="mt-4 flex items-center justify-center gap-1.5 text-[13px] font-bold text-[var(--dark-color)]">
-                    <i className="bi bi-star-fill text-[#d8a84e]" />
-                    <span>{expert.rating}</span>
-                    <span className="font-medium text-[var(--text-color)]">
-                      {t("home.experts.sessionsCount", {
-                        count: expert.sessions,
-                        defaultValue: "({{count}} sessions)",
-                      })}
-                    </span>
-                  </div>
-
-                  <p className="my-4 text-[13px] font-medium leading-[22px] text-[var(--text-color)]">
-                    {t(expert.bioKey, { defaultValue: expert.bioDefault })}
-                  </p>
-
-                  <Link
-                    to={user ? "/experts" : "/onboarding"}
-                    className="inline-flex items-center justify-center gap-2 rounded-[50px] border border-[var(--primary-color)] bg-white px-5 py-2.5 text-[12px] font-bold text-[var(--primary-color)] no-underline transition-smooth hover:-translate-y-[2px] hover:bg-[var(--primary-color)] hover:text-white"
+                return (
+                  <motion.div
+                    key={expert.id || i}
+                    initial={{ opacity: 0, y: 30 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: false, amount: 0.3 }}
+                    transition={{ duration: 0.5, delay: i * 0.1, ease: "easeOut" }}
                   >
-                    {t("home.experts.bookSession", {
-                      defaultValue: "Book Session",
-                    })}
-                    <i className="bi bi-arrow-right rtl:rotate-180" />
-                  </Link>
-                </div>
-              </motion.div>
-            ))}
-          </motion.div>
+                    <div className="group h-full rounded-[18px] border border-border bg-white p-6 text-center shadow-[0_15px_35px_-18px_rgba(23,20,15,0.3)] transition-smooth hover:-translate-y-[5px] hover:shadow-[0_20px_45px_rgba(23,20,15,0.12)]">
+                      {/* Avatar */}
+                      <div className="relative mx-auto mb-5 h-[105px] w-[105px]">
+                        {avatarSrc ? (
+                          <img
+                            src={avatarSrc}
+                            alt={expert.display_name || ""}
+                            className="h-full w-full rounded-full object-cover ring-4 ring-[var(--primary-shadow)]"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center rounded-full bg-[var(--primary-shadow)] text-2xl font-bold text-[var(--primary-color)] ring-4 ring-[var(--primary-shadow)]">
+                            {(expert.display_name || "?").charAt(0).toUpperCase()}
+                          </div>
+                        )}
+
+                        <span className="absolute bottom-0 end-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[var(--primary-color)] text-white shadow-[0_4px_10px_rgba(0,0,0,0.15)]">
+                          <i className="bi bi-patch-check-fill text-[13px]" />
+                        </span>
+                      </div>
+
+                      <h4 className="m-0 mb-2 text-[17px] font-black text-[var(--dark-color)]">
+                        {expert.display_name}
+                      </h4>
+
+                      <span className="inline-flex rounded-full bg-[var(--primary-shadow)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.05em] text-[var(--primary-color)]">
+                        {role}
+                      </span>
+
+                      {locationText && (
+                        <div className="mt-3 text-[12px] font-medium text-[var(--text-color)]">
+                          {locationText}
+                        </div>
+                      )}
+
+                      {bio && (
+                        <p className="my-4 text-[13px] font-medium leading-[22px] text-[var(--text-color)]">
+                          {bio}
+                        </p>
+                      )}
+
+                      <Link
+                        to={user ? "/experts" : "/onboarding"}
+                        className="mt-2 inline-flex items-center justify-center gap-2 rounded-[50px] border border-[var(--primary-color)] bg-white px-5 py-2.5 text-[12px] font-bold text-[var(--primary-color)] no-underline transition-smooth hover:-translate-y-[2px] hover:bg-[var(--primary-color)] hover:text-white"
+                      >
+                        {t("home.experts.bookSession", {
+                          defaultValue: "Book Session",
+                        })}
+                        <i className="bi bi-arrow-right rtl:rotate-180" />
+                      </Link>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+          )}
         </div>
       </section>
       {/* experts-section-end */}

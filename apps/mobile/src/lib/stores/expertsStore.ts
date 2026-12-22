@@ -48,6 +48,10 @@ export interface ExpertItem {
     city?: string;
     country?: string;
   };
+  location_summary?: {
+    city?: string;
+    country?: string;
+  };
 }
 
 export interface CampaignItem {

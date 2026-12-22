@@ -1098,9 +1098,11 @@ export default function HomeScreen() {
                     defaultValue: 'Fashion Stylist',
                   });
                 const location =
+                  expert.location_summary?.city ||
                   expert.city ||
                   expert.address?.city ||
                   expert.home_location?.city ||
+                  expert.location_summary?.country ||
                   expert.country ||
                   '';
 
