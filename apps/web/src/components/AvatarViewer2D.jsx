@@ -159,7 +159,7 @@ export function isStraplessGarment(garment) {
     text.includes('שמלת_צינור') ||
     text.includes('שמלת צינור') ||
     text.includes('בנדו') ||
-    text.includes('بدון حمالات') ||
+    text.includes('بدون حمالات') ||
     text.includes('سترابلس') ||
     text.includes('без бретелей') ||
     text.includes('trägerlos') ||
@@ -328,7 +328,16 @@ export function getTopTopography(garment, hasOuterwear = false) {
     text.includes('سترة') ||
     text.includes('ستره') ||
     text.includes('جيليه') ||
-    text.includes('جليكت')
+    text.includes('جليكت') ||
+    text.includes('weste') ||
+    text.includes('chaleco') ||
+    text.includes('colete') ||
+    text.includes('bodywarmer') ||
+    text.includes('жилет') ||
+    text.includes('马甲') ||
+    text.includes('背心') ||
+    text.includes('ベスト') ||
+    text.includes('वेस्ट')
   ) {
     return {
       classes: hasOuterwear
@@ -393,7 +402,16 @@ export function getOuterwearTopography(garment) {
     text.includes('ستره') ||
     text.includes('جيليه') ||
     text.includes('جليكت') ||
-    text.includes('بدون أكمام')
+    text.includes('بدون أكمام') ||
+    text.includes('weste') ||
+    text.includes('chaleco') ||
+    text.includes('colete') ||
+    text.includes('bodywarmer') ||
+    text.includes('жилет') ||
+    text.includes('马甲') ||
+    text.includes('背心') ||
+    text.includes('ベスト') ||
+    text.includes('वेस्ट')
   ) {
     return {
       classes: 'top-[22.5%] left-1/2 w-[72%] h-[34%] z-[30] drop-shadow-lg',

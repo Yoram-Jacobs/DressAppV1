@@ -6,7 +6,8 @@
  */
 
 const TOP_CATEGORIES = new Set([
-  'top', 'tops', 'shirt', 'shirts', 't_shirt', 'tshirt', 'tshirts',
+  'top', 'tops', 'base_layer', 'baselayer', 'first_layer', 'inner_layer',
+  'shirt', 'shirts', 't_shirt', 'tshirt', 'tshirts',
   'polo', 'sweater', 'sweaters', 'blouse', 'blouses', 'hoodie',
   'tank', 'tank_top', 'tanktop', 'crop_top', 'sweatshirt',
   'cardigan', 'knitwear', 'topwear',
@@ -30,8 +31,10 @@ const DRESS_CATEGORIES = new Set([
 ]);
 
 const OUTERWEAR_CATEGORIES = new Set([
-  'outerwear', 'jacket', 'jackets', 'coat', 'coats', 'blazer', 'blazers',
-  'parka', 'overcoat', 'vest',
+  'outerwear', 'mid_layer', 'midlayer', 'middle_layer', 'insulating_layer',
+  'outer_layer', 'outer_layer_/_shell', 'outer_layer_shell', 'outer_shell', 'shell', 'shell_layer',
+  'jacket', 'jackets', 'coat', 'coats', 'blazer', 'blazers',
+  'parka', 'overcoat', 'vest', 'waistcoat', 'gilet', 'سترة', 'جيليه', 'جليكت',
 ]);
 
 const HEADWEAR_CATEGORIES = new Set([

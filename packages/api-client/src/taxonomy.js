@@ -315,6 +315,40 @@ export const CANONICAL_CATEGORY_KEYS = {
   'hat': 'headwear',
   'glasses': 'glasses',
   'belt': 'belt',
+  // Multilingual exact locale labels (all 13 languages)
+  'قطعة سفلية': 'bottom', 'قطعة_سفلية': 'bottom', 'inferior': 'bottom', 'bas': 'bottom',
+  'unterteil': 'bottom', 'pantaloni e gonne': 'bottom', 'pantaloni_e_gonne': 'bottom',
+  'partes de baixo': 'bottom', 'partes_de_baixo': 'bottom', 'onderkleding': 'bottom',
+  'низ': 'bottom', '下装': 'bottom', 'ボトムス': 'bottom', 'बॉटम्स': 'bottom',
+  'فستان': 'dress', 'قطعة كاملة': 'full_body', 'قطعة_كاملة': 'full_body',
+  'vestido': 'dress', 'cuerpo entero': 'full_body', 'cuerpo_entero': 'full_body',
+  'robe': 'dress', 'corps entier': 'full_body', 'corps_entier': 'full_body',
+  'kleid': 'dress', 'ganzkörper': 'full_body', 'abito': 'dress',
+  'completi e abiti': 'full_body', 'completi_e_abiti': 'full_body',
+  'corpo inteiro': 'full_body', 'corpo_inteiro': 'full_body',
+  'jurk': 'dress', 'volledig lichaam': 'full_body', 'volledig_lichaam': 'full_body',
+  'платье': 'dress', 'полный образ / платья': 'full_body', 'полный_образ_/_платья': 'full_body',
+  '连衣裙': 'dress', '连体/套装': 'full_body', 'ドレス': 'dress',
+  'ワンピース/セットアップ': 'full_body', 'ड्रेस': 'dress', 'फुल बॉडी / ड्रेस': 'full_body',
+  'أحذية': 'footwear', 'calzado': 'footwear', 'zapatos': 'shoes',
+  'chaussure': 'footwear', 'chaussures': 'shoes', 'schuhwerk': 'footwear', 'schuhe': 'shoes',
+  'scarpe': 'footwear', 'calçados': 'footwear', 'sapatos': 'shoes', 'schoenen': 'footwear',
+  'обувь': 'footwear', 'туфли': 'shoes', '鞋履': 'footwear', '鞋子': 'shoes',
+  'シューズ': 'footwear', '靴': 'shoes', 'जूते': 'footwear',
+  'ملابس داخلية': 'underwear', 'ملابس_داخلية': 'underwear',
+  'ropa interior': 'underwear', 'ropa_interior': 'underwear',
+  'sous-vêtement': 'underwear', 'sous_vêtement': 'underwear', 'unterwäsche': 'underwear',
+  'intimo': 'underwear', 'roupa íntima': 'underwear', 'roupa_íntima': 'underwear',
+  'ondergoed': 'underwear', 'нижнее бельё': 'underwear', 'нижнее_бельё': 'underwear',
+  '内衣': 'underwear', 'アンダーウェア': 'underwear', 'अंडरवियर': 'underwear',
+  'إكسسوارات': 'accessories', 'إكسسوار': 'accessory',
+  'accesorios': 'accessories', 'accesorio': 'accessory',
+  'accessoires': 'accessories', 'accessoire': 'accessory',
+  'accessori': 'accessories', 'accessorio': 'accessory',
+  'acessórios': 'accessories', 'acessório': 'accessory',
+  'аксессуары': 'accessories', 'аксессуар': 'accessory',
+  '配饰': 'accessories', 'アクセサリー': 'accessories', '小物': 'accessory',
+  'एक्सेसरीज़': 'accessories', 'एक्सेसरी': 'accessory',
 };
 
 const _NON_UPPER_LAYER_KEYS = new Set([
@@ -323,7 +357,7 @@ const _NON_UPPER_LAYER_KEYS = new Set([
   'glasses', 'watch', 'necktie', 'scarf', 'jewelry', 'swimwear',
 ]);
 
-const _RE_MID_LAYER = /(?:^|[^\p{L}\p{N}])(?:overshirts?|shackets?|shirt\s*jackets?|chore\s*shirts?|surchemises?|sobrecamisas?|hemdjacke|sweaters?|knitwear|knit\s*top|knitted\s*top|pullovers?|jumpers?|cardigans?|hoodies?|sweatshirts?|fleece(?:\s*(?:jacket|pullover|top|zip))?|vests?|waistcoats?|gilets?|sweater\s*vests?|puffer\s*vests?|quilted\s*vests?|חולצה\s*עליונית|שאקט|סוודר(?:ים)?|סריג(?:ים)?|קרדיגן(?:ים)?|קפוצ['’׳]?ון(?:ים)?|סווטשירט(?:ים)?|סווטשרט(?:ים)?|פליז|ווסט(?:ים)?|וסט(?:ים)?|אפוד(?:ה|ות)|كنز(?:ة|ات)|سويتر|هودي|سويت\s*شيرت|كارديجان|صديري|strickjacke|kapuzenpullover|su[eé]ter|sudadera|chaleco|felpa|maglione|moletom|свитер|худи|толстовка|кардиган|жилет)(?=$|[^\p{L}\p{N}])|毛衣|卫衣|开衫|马甲|セーター|パーカー|カーディガン|ベスト|स्वेटर|हुडी|स्वेटशर्ट|कार्डिगन|니트|스웨터|후드|맨투맨|가디건|조끼/iu;
+const _RE_MID_LAYER = /(?:^|[^\p{L}\p{N}])(?:overshirts?|shackets?|shirt\s*jackets?|chore\s*shirts?|surchemises?|sobrecamisas?|hemdjacke|sweaters?|knitwear|knit\s*top|knitted\s*top|pullovers?|jumpers?|cardigans?|hoodies?|sweatshirts?|fleece(?:\s*(?:jacket|pullover|top|zip))?|vests?|waistcoats?|gilets?|sweater\s*vests?|puffer\s*vests?|quilted\s*vests?|חולצה\s*עליונית|שאקט|סוודר(?:ים)?|סריג(?:ים)?|קרדיגן(?:ים)?|קפוצ['’׳]?ון(?:ים)?|סווטשירט(?:ים)?|סווטשרט(?:ים)?|פליז|ווסט(?:ים)?|וסט(?:ים)?|אפוד(?:ה|ות)|كنز(?:ة|ات)|سويتر|هودي|سويت\s*شيرت|كارديجان|صديري|جيليه|جليكت|weste|strickjacke|kapuzenpullover|su[eé]ter|sudadera|chaleco|felpa|maglione|moletom|colete|bodywarmer|свитер|худи|толстовка|кардиган|жилет)(?=$|[^\p{L}\p{N}])|毛衣|卫衣|开衫|马甲|背心|セーター|パーカー|カーディガン|ベスト|वेस्ट|स्वेटर|हुडी|स्वेटशर्ट|कार्डिगन|니트|스웨터|후드|맨투맨|가디건|조끼/iu;
 
 const _RE_FITTED_TURTLENECK_BASE = /(?:^|[^\p{L}\p{N}])(?:turtlenecks?|turtle\s*necks?|mock\s*necks?|roll\s*necks?|גולף|חולצת\s*גולף|водолазка|高领|タートルネック)(?=$|[^\p{L}\p{N}])/iu;
 const _RE_CHUNKY_KNIT_EXCL = /chunky|cable|oversized|heavy\s*knit|cardigan|hoodie|sweatshirt|sweater|pullover|סוודר|אוברסייז|קפוצ['’׳]?ון|קרדיגן/iu;

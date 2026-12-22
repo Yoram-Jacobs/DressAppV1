@@ -255,14 +255,20 @@ def norm_category(cat: Any) -> str:
         "bottom", "bottoms", "pants", "shorts", "jeans", "skirt", "skirts",
         "trousers", "joggers", "leggings", "sweatpants", "chinos", "slacks",
         "bottomwear", "חלק_תחתון", "מכנסיים", "מכנס", "ג'ינס", "שורטס",
-        "חצאית", "תחתון", "טייץ", "טייטס", "ברמודה", "بنطلون", "سروال", "تنورة",
+        "חצאית", "תחתון", "טייץ", "טייטס", "ברמודה",
+        "بنطلون", "سروال", "تنورة", "قطعة_سفلية",
+        "inferior", "bas", "unterteil", "pantaloni_e_gonne", "partes_de_baixo",
+        "onderkleding", "низ", "下装", "ボトムス", "बॉटम्स",
     ):
         return "bottom"
     if s in (
         "footwear", "shoes", "shoe", "sneakers", "sneaker", "boots", "boot",
         "sandals", "sandal", "heels", "heel", "loafers", "loafer", "slides",
         "slippers", "flats", "נעליים", "נעל", "מגפיים", "סנדלים", "כפכפים",
-        "הנעלה", "מוקסינים", "حذاء", "صندل",
+        "הנעלה", "מוקסינים", "حذاء", "أحذية", "صندل",
+        "calzado", "zapatos", "chaussure", "chaussures", "schuhwerk", "schuhe",
+        "scarpe", "calçados", "calcados", "sapatos", "schoenen", "обувь", "туфли",
+        "鞋履", "鞋子", "シューズ", "靴", "जूते",
     ):
         return "shoes"
     if s in (
@@ -271,7 +277,12 @@ def norm_category(cat: Any) -> str:
         "romper", "gown", "tracksuit", "bodysuit", "unitard",
         "set", "sets", "two_piece", "two_pieces", "2_piece", "2_pieces",
         "co_ord", "coords", "matching_set", "outfit", "outfit_set", "playsuit",
-        "שמלה", "שמלות", "אוברול", "סרבל", "חליפה", "חליפות", "סט", "فستان",
+        "שמלה", "שמלות", "חלק_שלם", "אוברול", "סרבל", "חליפה", "חליפות", "סט",
+        "فستان", "قطعة_كاملة",
+        "vestido", "cuerpo_entero", "robe", "corps_entier", "kleid", "ganzkörper",
+        "abito", "completi_e_abiti", "corpo_inteiro", "jurk", "volledig_lichaam",
+        "платье", "полный_образ_/_платья", "连衣裙", "连体/套装", "ドレス",
+        "ワンピース/セットアップ", "ड्रेस", "फुल_बॉडी_/_ड्रेस",
     ):
         return "dress"
     if s in (
@@ -337,13 +348,40 @@ def canonicalize_category(raw: Any, default: str | None = None) -> str | None:
         "外层_/_防护壳", "外层",
     ):
         return "Outer Layer / Shell"
-    if low in ("underwear", "bra", "bras", "bralette", "lingerie", "boxer", "boxers", "הלבשה_תחתונה", "חזייה", "חזיה"):
+    if low in (
+        "underwear", "bra", "bras", "bralette", "lingerie", "boxer", "boxers",
+        "הלבשה_תחתונה", "חזייה", "חזיה",
+        "ملابس_داخلية", "ropa_interior", "sous_vêtement", "sous_vetement",
+        "unterwäsche", "unterwaesche", "intimo", "roupa_íntima", "roupa_intima",
+        "ondergoed", "нижнее_бельё", "нижнее_белье", "内衣", "アンダーウェア", "अंडरवियर",
+    ):
         return "Underwear"
-    if low in ("accessories", "accessory", "bag", "bags", "hat", "hats", "headwear", "belt", "belts", "scarf", "sunglasses", "jewelry", "watch", "אקססוריז", "אביזרים", "תיק", "תיקים", "כובע", "חגורה"):
+    if low in (
+        "accessories", "accessory", "bag", "bags", "hat", "hats", "headwear", "belt", "belts",
+        "scarf", "sunglasses", "jewelry", "watch", "אקססוריז", "אביזר", "אביזרים", "תיק", "תיקים", "כובע", "חגורה",
+        "إكسسوارات", "إكسسوار", "accesorios", "accesorio", "accessoires", "accessoire",
+        "accessori", "accessorio", "acessórios", "acessório", "acessorios", "acessorio",
+        "аксессуары", "аксессуар", "配饰", "アクセサリー", "小物", "एक्सेसरीज़", "एक्सेसरी",
+    ):
         return "Accessories"
-    if low in ("full_body", "fullbody", "one_piece", "dress", "dresses", "jumpsuit", "jumpsuits", "suit", "suits", "overall", "overalls", "dungaree", "dungarees", "romper", "gown", "שמלה", "שמלות", "גוף_מלא", "אוברול"):
+    if low in (
+        "full_body", "fullbody", "one_piece", "dress", "dresses", "jumpsuit", "jumpsuits",
+        "suit", "suits", "overall", "overalls", "dungaree", "dungarees", "romper", "gown",
+        "שמלה", "שמלות", "גוף_מלא", "חלק_שלם", "אוברול",
+        "فستان", "قطعة_كاملة", "vestido", "cuerpo_entero", "robe", "corps_entier",
+        "kleid", "ganzkörper", "abito", "completi_e_abiti", "corpo_inteiro",
+        "jurk", "volledig_lichaam", "платье", "полный_образ_/_платья",
+        "连衣裙", "连体/套装", "ドレス", "ワンピース/セットアップ", "ड्रेस", "फुल_बॉडी_/_ड्रेस",
+    ):
         return "Full Body"
-    if low in ("footwear", "shoes", "shoe", "sneaker", "sneakers", "boot", "boots", "sandal", "sandals", "heel", "heels", "loafer", "loafers", "flats", "slippers", "slides", "נעליים", "נעל", "מגפיים", "סנדלים"):
+    if low in (
+        "footwear", "shoes", "shoe", "sneaker", "sneakers", "boot", "boots",
+        "sandal", "sandals", "heel", "heels", "loafer", "loafers", "flats", "slippers", "slides",
+        "נעליים", "נעל", "הנעלה", "מגפיים", "סנדלים",
+        "حذاء", "أحذية", "calzado", "zapatos", "chaussure", "chaussures",
+        "schuhwerk", "schuhe", "scarpe", "calçados", "calcados", "sapatos",
+        "schoenen", "обувь", "туфли", "鞋履", "鞋子", "シューズ", "靴", "जूते",
+    ):
         return "Footwear"
 
     slot = norm_category(text)
