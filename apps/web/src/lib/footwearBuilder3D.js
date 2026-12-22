@@ -246,9 +246,8 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
     );
     const two = sortedBySize.slice(0, 2).sort((a, b) => a[0] - b[0]);
     rawBoxes = [tightenBox(two[0][0], two[0][1]), tightenBox(two[1][0], two[1][1])];
-  } else if (fgAspect >= 0.28 && fgAspect <= 1.38) {
-    // Check for overlapping pair split via middle valley or dual-peak V-notch
-    // (lower bound 0.28 catches tall knee-high / over-the-knee boot pairs touching at the toes).
+  } else if (fgAspect >= 0.52 && fgAspect <= 1.38) {
+    // Check for overlapping pair split via middle valley or dual-peak V-notch.
     const searchX0 = fgX0 + Math.floor(fgW * 0.25);
     const searchX1 = fgX0 + Math.floor(fgW * 0.75);
     let vx = Math.floor((fgX0 + fgX1) / 2);
@@ -2793,7 +2792,7 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
         0.64
       )
     : 0;
-  const shaftOff = isBootKind ? lerp(0.0055, 0.010, smoothstep(0.16, 0.34, yEnd)) : 0;
+  const shaftOff = isBootKind ? lerp(0.0055, 0.007, smoothstep(0.16, 0.34, yEnd)) : 0;
 
   const zLace = lerp(throatZ, toeApexZ, 0.42);
   const yTopC = (z) => computeCollarAndDorsalY(z, 0);
@@ -3004,14 +3003,14 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       };
     };
 
-    // Align ankle collar center with the foot's own centerline and lock onto true leg shaft by y=0.22m.
+    // Align ankle collar center with the foot's own centerline and prevent forward collar overhang.
     const alignShaftCenter = (yVal, sp) => {
-      const tallBlend = kind === 'ankle_boot' ? 0.15 : smoothstep(0.11, 0.22, yVal);
+      const tallBlend = kind === 'ankle_boot' ? 0.15 : smoothstep(0.14, 0.34, yVal);
       const spCx = side > 0 ? sp.cx : -sp.cx;
       const ankleCz = Math.min(sp.cz, stSplit.z + 0.018 - (sp.rz + shaftOff));
       return {
         cx: lerp(stSplit.cx, spCx, tallBlend),
-        cz: lerp(ankleCz, sp.cz, kind === 'ankle_boot' ? 0 : smoothstep(0.11, 0.22, yVal)),
+        cz: lerp(ankleCz, sp.cz, kind === 'ankle_boot' ? 0 : smoothstep(0.14, 0.34, yVal)),
       };
     };
 
@@ -3098,14 +3097,13 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
         let x = lerp(bot.x, top.x, sXZ);
         let z = lerp(bot.z, top.z, sXZ);
 
-        // Tall boot calf & knee/thigh contour above ankle (keyed by absolute height `y`,
-        // not `vT` fraction, so mid-calf, knee-high, and over-the-knee shafts all wrap the calf).
-        if (kind === 'boot' && y > ankleY + 0.015) {
+        // Tall boot calf & knee/thigh contour above ankle
+        if (kind === 'boot' && vT > 0.28) {
           const spY = sampleShaftAtY(y);
           const cY = alignShaftCenter(y, spY);
           const calfX = cY.cx + (spY.rx + shaftOff) * Math.sin(th);
           const calfZ = cY.cz + (spY.rz + shaftOff) * Math.cos(th);
-          const calfBlend = smoothstep(ankleY + 0.015, ankleY + 0.095, y);
+          const calfBlend = smoothstep(0.28, 0.72, vT);
           x = lerp(x, calfX, calfBlend);
           z = lerp(z, calfZ, calfBlend);
         }

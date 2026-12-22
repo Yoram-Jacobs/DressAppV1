@@ -173,12 +173,7 @@ export function analyzeShoeBoxOrientation(rgbaData, effW, effH, rb, isOpaque) {
       }
     }
   }
-  // A human foot viewed overhead is never >= 3.5x longer than wide (boxAspect <= 0.285);
-  // cutouts that tall are standing knee-high or over-the-knee boots, never overhead cavities.
-  const hasOverheadCavity =
-    boxAspect > 0.285 &&
-    cavityCheckedSlices >= 4 &&
-    cavityContrastSlices / cavityCheckedSlices >= 0.35;
+  const hasOverheadCavity = cavityCheckedSlices >= 4 && cavityContrastSlices / cavityCheckedSlices >= 0.35;
 
   // Front 3/4 perspective check: narrower collar end + vertical/slightly tilted box framing without overhead cavity.
   const collarTipSpan = toeUp ? botTip.avgSpan : topTip.avgSpan;
