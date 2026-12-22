@@ -393,9 +393,14 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
     analyzeShoeBoxOrientation(rgbaData, effW, effH, rb, isOpaque);
 
   // Determine side vs single-top vs pair.
-  if (rawBoxes.length < 2 && fgAspect > 1.25) {
-    // Side view shoe.
-    const rb = tightenBox(fgX0, fgX1);
+  // Also catch single-box side-L boots (e.g. tight-cropped combat boots fgAspect ≈ 0.85..1.25
+  // and tall side-profile mid-calf/knee boots) BEFORE analyzeShoeBoxOrientation can falsely
+  // classify them as overhead top-down cavities.
+  const singleRb = rawBoxes.length < 2 ? tightenBox(fgX0, fgX1) : null;
+  const singleSideGeo = singleRb ? measureSideBootGeometry(rgbaData, effW, isOpaque, singleRb) : null;
+  if (rawBoxes.length < 2 && (fgAspect > 1.25 || singleSideGeo?.isSideL)) {
+    // Side view shoe / boot.
+    const rb = singleRb;
     const w = rb.px1 - rb.px0 + 1;
     const leftTopMax = (() => {
       let minY = effH;
@@ -916,6 +921,63 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
 }
 
 /**
+ * Measures upper-shaft width, lower-foot p90 horizontal span, and lateral
+ * shaft-vs-foot offset to detect single-box side-L boot silhouettes reliably
+ * across ankle/combat (aspect ≈ 1.0..1.25), mid-calf, and tall knee-high boots.
+ */
+function measureSideBootGeometry(rgbaData, effW, isOpaque, rb) {
+  const bw = rb.bw ?? (rb.px1 - rb.px0 + 1);
+  const bh = rb.bh ?? (rb.py1 - rb.py0 + 1);
+  if (bw < 8 || bh < 16) return null;
+
+  const measureRowSpans = (yFrac0, yFrac1) => {
+    const spans = [];
+    const centers = [];
+    const yA = rb.py0 + Math.floor(bh * yFrac0);
+    const yB = rb.py0 + Math.floor(bh * yFrac1);
+    for (let y = yA; y <= yB; y += 2) {
+      let l = effW;
+      let r = -1;
+      const rowOff = y * effW;
+      for (let x = rb.px0; x <= rb.px1; x++) {
+        if (isOpaque((rowOff + x) * 4)) {
+          if (x < l) l = x;
+          if (x > r) r = x;
+        }
+      }
+      if (r >= l) {
+        spans.push(r - l + 1);
+        centers.push(0.5 * (l + r));
+      }
+    }
+    if (spans.length === 0) {
+      return { avg: bw, p90: bw, center: 0.5 * (rb.px0 + rb.px1), count: 0 };
+    }
+    const sorted = spans.slice().sort((a, b) => a - b);
+    const avg = spans.reduce((s, v) => s + v, 0) / spans.length;
+    const p90 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.90))];
+    const center = centers.reduce((s, v) => s + v, 0) / centers.length;
+    return { avg, p90, center, count: spans.length };
+  };
+
+  const shaftBand = measureRowSpans(0.18, 0.52);
+  const footBand = measureRowSpans(0.80, 0.98);
+  const shaftSpan = shaftBand.avg;
+  const footSpan = footBand.p90;
+  const centerShift = Math.abs(footBand.center - shaftBand.center) / Math.max(1, footSpan);
+  const aspectHOverW = bh / Math.max(1, bw);
+  const isSideL =
+    shaftBand.count >= 2 &&
+    footBand.count >= 1 &&
+    footSpan >= shaftSpan * 1.40 &&
+    centerShift >= 0.12 &&
+    aspectHOverW >= 0.45 &&
+    aspectHOverW <= 2.90;
+
+  return { shaftSpan, footSpan, centerShift, aspectHOverW, isSideL };
+}
+
+/**
  * Extracts silhouette cut cues (heel pillar style, open sandal arch/instep cutout,
  * pointed vs square vs round toe last, and boot shaft ratio) directly from the cutout alpha mask.
  */
@@ -936,6 +998,7 @@ function analyzePhotoSilhouetteCues(rgbaData, effW, effH, isOpaque, box, opts = 
   const boxAspect = box.boxAspect ?? (bw / Math.max(1, bh));
   if (bw < 14 || bh < 14) return empty;
   const { isSideMode = false, toeLeft = true } = opts;
+  const sideGeo = measureSideBootGeometry(rgbaData, effW, isOpaque, box);
 
   let splitRows = 0;
   let checkedHeelRows = 0;
@@ -988,7 +1051,13 @@ function analyzePhotoSilhouetteCues(rgbaData, effW, effH, isOpaque, box, opts = 
   let detectedHeelStyle = null;
   if (checkedHeelRows >= 4 && splitRows / checkedHeelRows >= 0.30) {
     detectedHeelStyle = narrowPostRows >= blockPostRows ? 'stiletto' : 'block';
-  } else if (isSideMode && bh >= bw * 0.62 && checkedHeelRows >= 4 && solidArchRows / checkedHeelRows >= 0.65) {
+  } else if (
+    isSideMode &&
+    !sideGeo?.isSideL &&
+    bh >= bw * 0.62 &&
+    checkedHeelRows >= 4 &&
+    solidArchRows / checkedHeelRows >= 0.65
+  ) {
     detectedHeelStyle = 'wedge';
   }
 
@@ -1061,74 +1130,104 @@ function analyzePhotoSilhouetteCues(rgbaData, effW, effH, isOpaque, box, opts = 
     }
   }
 
-  // 4. Boot proportion classifier: distinguish ankle, mid-calf, knee-high, and over-the-knee shafts
-  //    from width-to-height proportions calibrated separately for side-L silhouettes vs front silhouettes.
+  // 4. Boot proportion classifier: continuous image-first shaft height grounded in
+  //    avatar foot anatomy (footLengthM ≈ 0.265 m / forefoot width ≈ 0.104 m),
+  //    stripping thin top rear pull-loops/tabs before measuring effective shaft height.
   //    Skip overhead top-down collar cavity cutouts (`hasOverheadCavity`), whose height is foot length, not leg shaft.
   let bootCollarRatio = null;
   let inferredBootTier = null;
   let inferredBootCollarM = null;
   const aspectHOverW = bh / Math.max(1, bw);
   if (!opts.hasOverheadCavity && bh >= 16 && bw >= 8) {
-    const spanAtBand = (yFrac0, yFrac1) => {
-      let sum = 0;
-      let cnt = 0;
-      const yA = box.py0 + Math.floor(bh * yFrac0);
-      const yB = box.py0 + Math.floor(bh * yFrac1);
-      for (let y = yA; y <= yB; y += 2) {
-        let l = effW;
-        let r = -1;
-        const rowOff = y * effW;
-        for (let x = box.px0; x <= box.px1; x++) {
-          if (isOpaque((rowOff + x) * 4)) {
-            if (x < l) l = x;
-            if (x > r) r = x;
-          }
-        }
-        if (r >= l) {
-          sum += r - l + 1;
-          cnt++;
+    const interpAnchors = (x, anchors, lowSlope = 0) => {
+      if (x <= anchors[0][0]) {
+        return lowSlope > 0 ? anchors[0][1] - (anchors[0][0] - x) * lowSlope : anchors[0][1];
+      }
+      const last = anchors[anchors.length - 1];
+      if (x >= last[0]) return last[1];
+      for (let i = 0; i < anchors.length - 1; i++) {
+        const [x0, y0] = anchors[i];
+        const [x1, y1] = anchors[i + 1];
+        if (x >= x0 && x <= x1) {
+          return lerp(y0, y1, (x - x0) / Math.max(1e-6, x1 - x0));
         }
       }
-      return cnt > 0 ? sum / cnt : bw;
+      return last[1];
     };
 
-    const shaftSpan = spanAtBand(0.18, 0.52);
-    const footSpan = spanAtBand(0.78, 0.96);
-    const isSideBootProfile =
-      Boolean(opts.isSideMode) ||
-      (footSpan >= shaftSpan * 1.42 && aspectHOverW >= 0.72 && aspectHOverW < 2.75);
+    const shaftSpan = sideGeo ? sideGeo.shaftSpan : bw;
+    const footSpan = sideGeo ? sideGeo.footSpan : bw;
+
+    // Strip thin top rear pull-loops/tabs (scan downward up to 18% of bh for span < 0.28 * shaftSpan)
+    let effectivePy0 = box.py0;
+    const loopSpanThresh = 0.28 * shaftSpan;
+    const loopLimitY = box.py0 + Math.floor(bh * 0.18);
+    for (let y = box.py0; y <= loopLimitY; y++) {
+      let l = effW;
+      let r = -1;
+      const rowOff = y * effW;
+      for (let x = box.px0; x <= box.px1; x++) {
+        if (isOpaque((rowOff + x) * 4)) {
+          if (x < l) l = x;
+          if (x > r) r = x;
+        }
+      }
+      const span = r >= l ? r - l + 1 : 0;
+      if (span >= loopSpanThresh) {
+        effectivePy0 = y;
+        break;
+      }
+      effectivePy0 = y + 1;
+    }
+    const effectiveShaftBh = Math.max(1, box.py1 - Math.min(effectivePy0, box.py1) + 1);
+
+    const isSideBootProfile = Boolean(opts.isSideMode) || Boolean(sideGeo?.isSideL);
     const propRatio = isSideBootProfile
-      ? bh / Math.max(1, footSpan) // Side view: shaft height vs foot length (~26 cm)
-      : aspectHOverW;              // Front view: shaft height vs vamp width (~10.5 cm)
+      ? effectiveShaftBh / Math.max(1, footSpan) // Side view: shaft height vs foot length (~0.265 m)
+      : effectiveShaftBh / Math.max(1, bw);      // Front/3/4 view: shaft height vs forefoot width (~0.104 m)
 
     if (isSideBootProfile) {
-      if (propRatio < 0.88) {
-        inferredBootTier = 'ankle';
-        inferredBootCollarM = 0.16;
-      } else if (propRatio < 1.30) {
-        inferredBootTier = 'mid_calf';
-        inferredBootCollarM = 0.34;
-      } else if (propRatio < 1.80) {
-        inferredBootTier = 'knee';
-        inferredBootCollarM = 0.48;
-      } else {
-        inferredBootTier = 'over_the_knee';
-        inferredBootCollarM = 0.62;
-      }
+      inferredBootCollarM = clamp(
+        interpAnchors(
+          propRatio,
+          [
+            [0.55, 0.145],
+            [0.85, 0.22],
+            [1.15, 0.33],
+            [1.62, 0.48],
+            [2.05, 0.62],
+          ],
+          (0.22 - 0.145) / (0.85 - 0.55)
+        ),
+        0.105,
+        0.64
+      );
     } else if (propRatio >= 1.35) {
-      if (propRatio < 2.25) {
-        inferredBootTier = 'ankle';
-        inferredBootCollarM = 0.16;
-      } else if (propRatio < 2.85) {
-        inferredBootTier = 'mid_calf';
-        inferredBootCollarM = 0.36;
-      } else if (propRatio < 4.05) {
-        inferredBootTier = 'knee';
-        inferredBootCollarM = 0.48;
-      } else {
-        inferredBootTier = 'over_the_knee';
-        inferredBootCollarM = 0.62;
-      }
+      inferredBootCollarM = clamp(
+        interpAnchors(
+          propRatio,
+          [
+            [1.55, 0.145],
+            [1.85, 0.16],
+            [2.25, 0.225],
+            [2.75, 0.35],
+            [3.40, 0.48],
+            [4.40, 0.62],
+          ],
+          (0.16 - 0.145) / (1.85 - 1.55)
+        ),
+        0.105,
+        0.64
+      );
+    }
+
+    if (Number.isFinite(inferredBootCollarM)) {
+      inferredBootTier =
+        inferredBootCollarM < 0.185 ? 'ankle' :
+        inferredBootCollarM < 0.27 ? 'high_ankle' :
+        inferredBootCollarM < 0.41 ? 'mid_calf' :
+        inferredBootCollarM < 0.55 ? 'knee' :
+        'over_the_knee';
     }
 
     const minAspectForShaft = isSideBootProfile ? 1.30 : 2.25;
@@ -2668,28 +2767,33 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
   };
 
   const useBootAtlas = isBootKind && Boolean(layout?.hasBootAtlas);
-  const isTallSingleBootLayout =
+  const isSingleBootWithShaft =
     layout?.mode === 'top' &&
     !layout?.hasOverheadCavity &&
-    ((Number.isFinite(layout?.inferredBootCollarM) && layout.inferredBootCollarM >= 0.48) ||
+    ((Number.isFinite(layout?.inferredBootCollarM) && layout.inferredBootCollarM >= 0.20) ||
       (Number.isFinite(layout?.bootCollarRatio) && layout.bootCollarRatio >= 2.85));
   const photoBootHeight = isBootKind
     ? (
-        (layout?.mode !== 'top' || isTallSingleBootLayout) && !layout?.hasOverheadCavity && Number.isFinite(layout?.inferredBootCollarM)
+        (layout?.mode !== 'top' || isSingleBootWithShaft) && !layout?.hasOverheadCavity && Number.isFinite(layout?.inferredBootCollarM)
           ? layout.inferredBootCollarM
-          : (layout?.mode !== 'top' || isTallSingleBootLayout) && !layout?.hasOverheadCavity && Number.isFinite(layout?.bootCollarRatio)
+          : (layout?.mode !== 'top' || isSingleBootWithShaft) && !layout?.hasOverheadCavity && Number.isFinite(layout?.bootCollarRatio)
             ? (layout.bootCollarRatio >= 4.05 ? 0.62 : layout.bootCollarRatio >= 2.85 ? 0.48 : layout.bootCollarRatio >= 2.25 ? 0.36 : 0.16)
             : null
       )
     : null;
+  const resolvedCollar = Number.isFinite(spec?.collar)
+    ? spec.collar
+    : (Number.isFinite(photoBootHeight) ? photoBootHeight : (kind === 'ankle_boot' ? Math.max(0.148, ankleY + 0.068) : 0.22));
   const yEnd = isBootKind
-    ? (
+    ? clamp(
         kind === 'ankle_boot'
-          ? Math.max(0.148, ankleY + 0.068)
-          : Math.max(0.36, spec?.collar || 0.40, photoBootHeight || 0)
+          ? Math.max(0.148, ankleY + 0.068, Math.min(0.18, resolvedCollar))
+          : resolvedCollar,
+        0.135,
+        0.64
       )
     : 0;
-  const shaftOff = isBootKind ? (kind === 'ankle_boot' ? 0.0055 : 0.010) : 0;
+  const shaftOff = isBootKind ? lerp(0.0055, 0.010, smoothstep(0.16, 0.34, yEnd)) : 0;
 
   const zLace = lerp(throatZ, toeApexZ, 0.42);
   const yTopC = (z) => computeCollarAndDorsalY(z, 0);
@@ -2975,7 +3079,7 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       };
     };
 
-    const nyBoot = kind === 'boot' ? 34 : 22;
+    const nyBoot = Math.round(lerp(22, 36, clamp((yEnd - 0.14) / 0.48, 0, 1)));
     const nBootLoop = 36;
     const bootUpperGrid = buildGridPart(
       nyBoot,
@@ -3013,7 +3117,9 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
         z += frontAnkleEase - heelCup;
 
         if (kind === 'boot' && yEnd >= 0.34) {
-          const slouchEnv = smoothstep(0.11, 0.24, y) * (1 - smoothstep(0.42, yEnd - 0.04, y));
+          const slouchFadeStart = Math.min(0.42, yEnd - 0.09);
+          const slouchFadeEnd = Math.max(slouchFadeStart + 0.03, yEnd - 0.04);
+          const slouchEnv = smoothstep(0.11, 0.24, y) * (1 - smoothstep(slouchFadeStart, slouchFadeEnd, y));
           if (slouchEnv > 0.01) {
             const foldA = Math.sin(y * 34 + Math.cos(th) * 1.9 + 0.6 * Math.sin(th));
             const foldB = Math.sin(y * 58 - Math.sin(th) * 2.3 + 0.8 * Math.cos(2 * th));
@@ -3042,7 +3148,8 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
 
     // Rolled collar rim & recessed interior shaft lining (Group 2) continuing seamlessly from top collar loop.
     const wallThick = 0.0045;
-    const yInnerBot = Math.max(ankleY + 0.012, yEnd - (kind === 'ankle_boot' ? 0.052 : 0.10));
+    const innerDepth = lerp(0.052, 0.10, smoothstep(0.16, 0.34, yEnd));
+    const yInnerBot = Math.max(ankleY + 0.012, yEnd - innerDepth);
     const liningProfile = [
       { t: 0, dy: 0, inset: 0 },
       { t: 0.2, dy: 0.0022, inset: wallThick * 0.45 },
@@ -3438,7 +3545,7 @@ export function normalizeFlatFootwearSpec(spec, garmentText = '') {
   const hasBuckle = Boolean(spec.hasBuckle) ||
     /(?:^|[^\p{L}\p{N}])(?:buckles?|buckled|[הו]?(?:אבזם|אבזמים))(?=$|[^\p{L}\p{N}])/iu.test(garmentText || '');
   const isBootieExplicit = /(?:^|[^\p{L}\p{N}])(?:booties?|chelsea|chukka|desert\s*boot|stiefeletten?|bottines?|bot[ií]n(?:es)?|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|מגפי\s*קרסול)(?=$|[^\p{L}\p{N}])/iu.test(garmentText || '');
-  const isExplicitTallBoot = /(?:^|[^\p{L}\p{N}])(?:over[-_\s]*the[-_\s]*knee|thigh[-_\s]*high|knee[-_\s]*high|tall\s*boots?|high\s*boots?|riding\s*boots?|wellington|cuissardes|[הו]?(?:עד\s*הברך|מגפי\s*ברך|מגפי\s*ירך|מגפ(?:יים|י)\s*(?:גבוה(?:ים|ות)|ברך|ירך)|מעל\s*הברך)|גבוה(?:ים|ות))(?=$|[^\p{L}\p{N}])|过膝|长靴|ロングブーツ|ニーハイ|롱부츠|싸이하이/iu.test(garmentText || '');
+  const isExplicitTallBoot = /(?:^|[^\p{L}\p{N}])(?:over[-_\s]*the[-_\s]*knee|thigh[-_\s]*high|knee[-_\s]*high|riding\s*boots?|cuissardes|[הו]?(?:עד\s*הברך|מגפי\s*ברך|מגפי\s*ירך|מגפ(?:יים|י)\s*(?:ברך|ירך)|מעל\s*הברך))(?=$|[^\p{L}\p{N}])|过膝|ロングブーツ|ニーハイ|롱부츠|싸이하이/iu.test(garmentText || '');
   const curShaftAnatomy = String(spec?.footwearAnatomy?.shaft_height || '').toLowerCase();
   const isExplicitTallAnatomy = curShaftAnatomy === 'knee' || curShaftAnatomy === 'knee_high' || curShaftAnatomy === 'over_the_knee' || curShaftAnatomy === 'thigh';
   const downgradeToAnkle = isBootieExplicit && !isExplicitTallBoot && !isExplicitTallAnatomy && spec.kind === 'boot';
@@ -3503,43 +3610,51 @@ export function normalizeFootwearSpecWithLayout(spec, layout, garmentText = '') 
   }
 
   const isBootieExplicit = /(?:^|[^\p{L}\p{N}])(?:booties?|chelsea|chukka|desert\s*boot|stiefeletten?|bottines?|bot[ií]n(?:es)?|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|מגפי\s*קרסול)(?=$|[^\p{L}\p{N}])/iu.test(text);
-  const isExplicitTallBoot = /(?:^|[^\p{L}\p{N}])(?:over[-_\s]*the[-_\s]*knee|thigh[-_\s]*high|knee[-_\s]*high|tall\s*boots?|high\s*boots?|riding\s*boots?|wellington|cuissardes|[הו]?(?:עד\s*הברך|מגפי\s*ברך|מגפי\s*ירך|מגפ(?:יים|י)\s*(?:גבוה(?:ים|ות)|ברך|ירך)|מעל\s*הברך)|גבוה(?:ים|ות))(?=$|[^\p{L}\p{N}])|过膝|长靴|ロングブーツ|ニーハイ|롱부츠|싸이하이/iu.test(text);
+  const isExplicitOverTheKnee = /(?:^|[^\p{L}\p{N}])(?:over[-_\s]*the[-_\s]*knee|thigh[-_\s]*high|cuissardes|[הו]?מגפי\s*ירך|מעל\s*הברך)(?=$|[^\p{L}\p{N}])|过膝|ニーハイ|싸이하이/iu.test(text);
+  const isExplicitTallBoot = /(?:^|[^\p{L}\p{N}])(?:over[-_\s]*the[-_\s]*knee|thigh[-_\s]*high|knee[-_\s]*high|riding\s*boots?|cuissardes|[הו]?(?:עד\s*הברך|מגפי\s*ברך|מגפי\s*ירך|מגפ(?:יים|י)\s*(?:ברך|ירך)|מעל\s*הברך))(?=$|[^\p{L}\p{N}])|过膝|ロングブーツ|ニーハイ|롱부츠|싸이하이/iu.test(text);
   const curShaftAnatomy = String(spec?.footwearAnatomy?.shaft_height || '').toLowerCase();
   const isExplicitTallAnatomy = curShaftAnatomy === 'knee' || curShaftAnatomy === 'knee_high' || curShaftAnatomy === 'over_the_knee' || curShaftAnatomy === 'thigh';
   const hasTallInferredBoot =
-    Number.isFinite(layout.inferredBootCollarM) && layout.inferredBootCollarM >= 0.48;
+    Number.isFinite(layout.inferredBootCollarM) && layout.inferredBootCollarM >= 0.44;
+  const hasUsableInferredBoot =
+    !layout.hasOverheadCavity &&
+    Number.isFinite(layout.inferredBootCollarM) &&
+    (layout.mode !== 'top' || layout.inferredBootCollarM >= 0.20);
   const allowLayoutProportion =
     (layout.mode !== 'top' || hasTallInferredBoot || (Number.isFinite(layout.bootCollarRatio) && layout.bootCollarRatio >= 2.85)) &&
     !layout.hasOverheadCavity;
-  if (isBootieExplicit && !isExplicitTallBoot && !isExplicitTallAnatomy && !hasTallInferredBoot && (patch.kind || spec.kind) === 'boot') {
-    patch.kind = 'ankle_boot';
-    patch.collar = Math.min(spec.collar || 0.16, 0.16);
-  } else if (layout.hasOverheadCavity && (patch.kind || spec.kind) === 'boot' && !isExplicitTallBoot && !isExplicitTallAnatomy && !hasTallInferredBoot) {
+
+  const curKind = patch.kind || spec.kind;
+  if (layout.hasOverheadCavity && curKind === 'boot' && !isExplicitTallBoot && !isExplicitTallAnatomy && !hasTallInferredBoot) {
     // Overhead top-down collar cavity photos look straight down into ankle/combat boots,
     // never 40-62cm knee/thigh shafts -> prevent generic "boots"/"מגפי" from inflating to knee boots.
     patch.kind = 'ankle_boot';
     patch.collar = Math.min(spec.collar || 0.16, 0.16);
-  } else if (
-    layout.mode !== 'top' &&
-    !layout.hasOverheadCavity &&
-    (patch.kind || spec.kind) === 'boot' &&
-    !isExplicitTallBoot &&
-    !isExplicitTallAnatomy &&
-    layout.inferredBootTier === 'ankle'
-  ) {
-    patch.kind = 'ankle_boot';
-    patch.collar = 0.16;
-  } else if (
-    allowLayoutProportion &&
-    (Number.isFinite(layout.inferredBootCollarM) || Number.isFinite(layout.bootCollarRatio))
-  ) {
-    const curKind = patch.kind || spec.kind;
-    const targetCollar =
-      Number.isFinite(layout.inferredBootCollarM)
-        ? layout.inferredBootCollarM
-        : (layout.bootCollarRatio >= 4.05 ? 0.62 : (layout.bootCollarRatio >= 2.85 ? 0.48 : 0.36));
-    const canPromoteFromShoe = (curKind === 'flat' || curKind === 'heel') && targetCollar >= 0.48 && !isBootieExplicit;
+  } else if (hasUsableInferredBoot) {
+    const targetCollar = clamp(layout.inferredBootCollarM, 0.105, 0.64);
+    const canPromoteFromShoe = (curKind === 'flat' || curKind === 'heel') && targetCollar >= 0.44 && !isBootieExplicit;
     const allowBootieOverride = isExplicitTallBoot || isExplicitTallAnatomy || hasTallInferredBoot;
+    if ((curKind === 'ankle_boot' && (!isBootieExplicit || allowBootieOverride)) || curKind === 'boot' || canPromoteFromShoe) {
+      if ((isExplicitOverTheKnee || isExplicitTallBoot || isExplicitTallAnatomy) && targetCollar >= 0.44) {
+        // Explicit anatomical knee/OTK caption paired with a foreshortened 3/4 photo keeps full anatomical reach.
+        patch.kind = 'boot';
+        patch.collar = Math.max(spec.collar || (isExplicitOverTheKnee ? 0.62 : 0.48), targetCollar);
+      } else if (targetCollar < 0.185) {
+        patch.kind = 'ankle_boot';
+        patch.collar = Math.min(0.16, Math.max(0.135, targetCollar));
+      } else {
+        // Image-first continuous height: raises AND lowers erroneous text defaults.
+        patch.kind = 'boot';
+        patch.collar = targetCollar;
+      }
+    }
+  } else if (isBootieExplicit && !isExplicitTallBoot && !isExplicitTallAnatomy && !hasTallInferredBoot && curKind === 'boot') {
+    patch.kind = 'ankle_boot';
+    patch.collar = Math.min(spec.collar || 0.16, 0.16);
+  } else if (allowLayoutProportion && Number.isFinite(layout.bootCollarRatio)) {
+    const targetCollar = layout.bootCollarRatio >= 4.05 ? 0.62 : (layout.bootCollarRatio >= 2.85 ? 0.48 : 0.36);
+    const canPromoteFromShoe = (curKind === 'flat' || curKind === 'heel') && targetCollar >= 0.48 && !isBootieExplicit;
+    const allowBootieOverride = isExplicitTallBoot || isExplicitTallAnatomy;
     if ((curKind === 'ankle_boot' && (!isBootieExplicit || allowBootieOverride)) || curKind === 'boot' || canPromoteFromShoe) {
       if (targetCollar >= 0.30) {
         patch.kind = 'boot';

@@ -271,8 +271,84 @@ export function extractBagPhotoLayout(rgbaData, effW, effH, dominantHex = '#3b2f
     strapColor: dominantHex || '#2b221e',
     accentDark: '#1c1917',
     widthRatio: 1.0,
+    bodyScale: 1.0,
+    bodyAspect: 1.0,
   };
   if (!rgbaData || effW < 8 || effH < 8) return fallback;
+
+  // Separate thin top handles/straps from the dense main bag body using per-row opaque counts & runs
+  const rowOpaque = new Int32Array(effH);
+  const rowMinX = new Int32Array(effH).fill(-1);
+  const rowMaxX = new Int32Array(effH).fill(-1);
+  const rowRuns = new Int32Array(effH);
+  let maxRowOpaque = 0;
+
+  for (let y = 0; y < effH; y++) {
+    const rowOff = y * effW * 4;
+    let cnt = 0;
+    let l = -1;
+    let r = -1;
+    let inRun = false;
+    let runs = 0;
+    let gapLen = 0;
+    for (let x = 0; x < effW; x++) {
+      const a = rgbaData[rowOff + x * 4 + 3];
+      const pr = rgbaData[rowOff + x * 4];
+      const pg = rgbaData[rowOff + x * 4 + 1];
+      const pb = rgbaData[rowOff + x * 4 + 2];
+      const fg = a > 120 && !(a < 230 && pr > 246 && pg > 246 && pb > 246);
+      if (fg) {
+        cnt++;
+        if (l < 0) l = x;
+        r = x;
+        if (!inRun) {
+          inRun = true;
+          runs++;
+        }
+        gapLen = 0;
+      } else if (inRun) {
+        gapLen++;
+        if (gapLen >= Math.max(2, Math.round(effW * 0.04))) {
+          inRun = false;
+        }
+      }
+    }
+    rowOpaque[y] = cnt;
+    rowMinX[y] = l;
+    rowMaxX[y] = r;
+    rowRuns[y] = runs;
+    if (cnt > maxRowOpaque) maxRowOpaque = cnt;
+  }
+
+  let bodyMinY = effH;
+  let bodyMaxY = -1;
+  let bodyMinX = effW;
+  let bodyMaxX = -1;
+  const denseThresh = Math.max(3, maxRowOpaque * 0.52);
+  for (let y = 0; y < effH; y++) {
+    const spanW = rowMaxX[y] >= rowMinX[y] ? rowMaxX[y] - rowMinX[y] + 1 : 0;
+    const fillDensity = spanW > 0 ? rowOpaque[y] / spanW : 0;
+    // Ignore upper split handle arches or thin single-strap rows
+    const isUpperHandleRow = y < effH * 0.48 && rowRuns[y] >= 2 && fillDensity < 0.62;
+    if (rowOpaque[y] >= denseThresh && !isUpperHandleRow) {
+      if (y < bodyMinY) bodyMinY = y;
+      if (y > bodyMaxY) bodyMaxY = y;
+      if (rowMinX[y] >= 0 && rowMinX[y] < bodyMinX) bodyMinX = rowMinX[y];
+      if (rowMaxX[y] > bodyMaxX) bodyMaxX = rowMaxX[y];
+    }
+  }
+
+  let bodyAspect = 1.0;
+  let bodyScale = 1.0;
+  if (bodyMaxY > bodyMinY + 2 && bodyMaxX > bodyMinX + 2) {
+    const bodyW = bodyMaxX - bodyMinX + 1;
+    const bodyH = bodyMaxY - bodyMinY + 1;
+    bodyAspect = Number(clamp(bodyW / Math.max(1, bodyH), 0.45, 2.2).toFixed(3));
+    const normW = bodyW / effW;
+    const normH = bodyH / effH;
+    // Normalized visual mass factor anchored around a canonical mid-size bag (~0.72 x 0.68)
+    bodyScale = Number(clamp(Math.sqrt((normW * normH) / (0.72 * 0.68)), 0.78, 1.28).toFixed(3));
+  }
 
   const rBins = [];
   const gBins = [];
@@ -280,8 +356,10 @@ export function extractBagPhotoLayout(rgbaData, effW, effH, dominantHex = '#3b2f
   let rowWidths = 0;
   let rowSamples = 0;
   const stride = Math.max(1, Math.floor(Math.min(effW, effH) / 48));
+  const sampleY0 = bodyMaxY > bodyMinY ? bodyMinY : Math.floor(effH * 0.28);
+  const sampleY1 = bodyMaxY > bodyMinY ? bodyMaxY : Math.floor(effH * 0.88);
 
-  for (let y = Math.floor(effH * 0.28); y < Math.floor(effH * 0.88); y += stride) {
+  for (let y = sampleY0; y < sampleY1; y += stride) {
     let minX = effW;
     let maxX = -1;
     const rowOff = y * effW * 4;
@@ -306,7 +384,7 @@ export function extractBagPhotoLayout(rgbaData, effW, effH, dominantHex = '#3b2f
     }
   }
 
-  if (rBins.length === 0) return fallback;
+  if (rBins.length === 0) return { ...fallback, bodyScale, bodyAspect };
   rBins.sort((a, b) => a - b);
   gBins.sort((a, b) => a - b);
   bBins.sort((a, b) => a - b);
@@ -322,7 +400,7 @@ export function extractBagPhotoLayout(rgbaData, effW, effH, dominantHex = '#3b2f
   const accentDark = toHex(mr * 0.62, mg * 0.62, mb * 0.62);
   const widthRatio = rowSamples > 0 ? clamp(rowWidths / rowSamples, 0.45, 1.0) : 1.0;
 
-  return { bodyColor, strapColor, accentDark, widthRatio };
+  return { bodyColor, strapColor, accentDark, widthRatio, bodyScale, bodyAspect };
 }
 
 /**
@@ -927,13 +1005,16 @@ function buildShoulderSaddleStations({ xAbs, sideSign, clearance, isMale, halfWi
   });
 }
 
-function buildBackpackGeometry({ isMale, spec, layerOffset, standalone, shellMask }) {
+function buildBackpackGeometry({ isMale, spec, layerOffset, standalone, shellMask, bagLayout = null }) {
   const c = createCollector();
   const profileInfo = extractBagSilhouetteProfile(shellMask, 'backpack', spec.aspect);
-  const effAspect = profileInfo ? profileInfo.bodyAspect : spec.aspect;
+  const effAspect = profileInfo
+    ? profileInfo.bodyAspect
+    : (Number.isFinite(bagLayout?.bodyAspect) ? bagLayout.bodyAspect : spec.aspect);
+  const photoScale = Number.isFinite(bagLayout?.bodyScale) ? clamp(bagLayout.bodyScale, 0.80, 1.24) : 1.0;
   const aspectScaleW = clamp(0.88 + (effAspect - 0.78) * 0.34, 0.76, 1.15);
-  const width = (isMale ? 0.30 : 0.275) * aspectScaleW;
-  const height = isMale ? 0.375 : 0.350;
+  const width = (isMale ? 0.30 : 0.275) * aspectScaleW * photoScale;
+  const height = (isMale ? 0.375 : 0.350) * clamp(0.88 + 0.12 * photoScale, 0.86, 1.16);
   // Weighted bottom under gravity, tapering gently toward upper shoulder pull
   const depth = isMale ? 0.145 : 0.134;
   const profileSlices = profileInfo
@@ -1144,11 +1225,15 @@ function buildBackpackGeometry({ isMale, spec, layerOffset, standalone, shellMas
   return c.buildGeometry();
 }
 
-function buildBeltBagGeometry({ isMale, spec, layerOffset, standalone, shellMask }) {
+function buildBeltBagGeometry({ isMale, spec, layerOffset, standalone, shellMask, bagLayout = null }) {
   const c = createCollector();
   const profileInfo = extractBagSilhouetteProfile(shellMask, 'belt_bag', spec.aspect);
-  const width = isMale ? 0.22 : 0.20;
-  const height = 0.105;
+  const photoScale = Number.isFinite(bagLayout?.bodyScale) ? clamp(bagLayout.bodyScale, 0.82, 1.22) : 1.0;
+  const effAspect = profileInfo
+    ? profileInfo.bodyAspect
+    : (Number.isFinite(bagLayout?.bodyAspect) ? bagLayout.bodyAspect : spec.aspect);
+  const width = (isMale ? 0.22 : 0.20) * photoScale;
+  const height = clamp(width / clamp(effAspect, 1.35, 2.4), 0.088, 0.132);
   const depth = 0.068;
   const profileSlices = profileInfo
     ? profileInfo.slices
@@ -1273,11 +1358,16 @@ function buildBeltBagGeometry({ isMale, spec, layerOffset, standalone, shellMask
 /**
  * Shared builder for side-hung bags: crossbody, shoulder, tote, handbag, clutch.
  */
-function buildSideBagGeometry({ isMale, spec, layerOffset, standalone, shellMask }) {
+function buildSideBagGeometry({ isMale, spec, layerOffset, standalone, shellMask, bagLayout = null }) {
   const c = createCollector();
   const { kind } = spec;
   const profileInfo = extractBagSilhouetteProfile(shellMask, kind, spec.aspect);
-  const aspect = profileInfo ? profileInfo.bodyAspect : spec.aspect;
+  const aspect = profileInfo
+    ? profileInfo.bodyAspect
+    : (Number.isFinite(bagLayout?.bodyAspect) ? bagLayout.bodyAspect : spec.aspect);
+  const photoScale = Number.isFinite(bagLayout?.bodyScale) ? clamp(bagLayout.bodyScale, 0.82, 1.22) : 1.0;
+  const torsoWidthRatio = sampleTorso(isMale ? 1.30 : 1.25, isMale).rx / 0.172;
+  const sizeMult = clamp(photoScale * (0.94 + 0.06 * torsoWidthRatio), 0.80, 1.26);
   const handleSpanFrac = profileInfo ? profileInfo.handleAnchorHalfSpan : 0.24;
 
   let width = 0.20;
@@ -1288,32 +1378,32 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone, shellMask
   let hoboDip = 0.0;
 
   if (kind === 'crossbody') {
-    width = clamp(0.18 + (aspect - 0.85) * 0.06, 0.16, 0.24);
-    height = clamp(width / clamp(aspect, 0.75, 1.3), 0.14, 0.22);
+    width = clamp((0.18 + (aspect - 0.85) * 0.06) * sizeMult, 0.15, 0.26);
+    height = clamp(width / clamp(aspect, 0.72, 1.45), 0.13, 0.24);
     depth = 0.072;
     topWidthRatio = 0.95;
   } else if (kind === 'shoulder') {
-    width = clamp(0.22 + (aspect - 0.95) * 0.06, 0.19, 0.27);
-    height = spec.isHobo ? 0.165 : clamp(width / clamp(aspect, 0.85, 1.45), 0.14, 0.21);
+    width = clamp((0.22 + (aspect - 0.95) * 0.06) * sizeMult, 0.18, 0.29);
+    height = spec.isHobo ? 0.165 * clamp(sizeMult, 0.88, 1.15) : clamp(width / clamp(aspect, 0.80, 1.50), 0.13, 0.23);
     depth = 0.078;
     topWidthRatio = spec.isHobo ? 1.08 : 0.96;
     hoboDip = spec.isHobo && !profileInfo ? 0.024 : 0.0;
   } else if (kind === 'tote') {
-    width = clamp(0.27 + (aspect - 1.0) * 0.07, 0.24, 0.34);
-    height = clamp(width / clamp(aspect, 0.78, 1.45), 0.20, 0.30);
+    width = clamp((0.27 + (aspect - 1.0) * 0.07) * sizeMult, 0.23, 0.37);
+    height = clamp(width / clamp(aspect, 0.72, 1.50), 0.19, 0.33);
     depth = 0.105;
     topWidthRatio = 1.14;
     topDepthRatio = 0.72;
   } else if (kind === 'handbag') {
-    width = clamp(0.23 + (aspect - 0.95) * 0.06, 0.20, 0.29);
-    height = clamp(width / clamp(aspect, 0.80, 1.38), 0.16, 0.23);
+    width = clamp((0.23 + (aspect - 0.95) * 0.06) * sizeMult, 0.19, 0.31);
+    height = clamp(width / clamp(aspect, 0.76, 1.45), 0.15, 0.25);
     depth = 0.092;
     topWidthRatio = 0.86;
     topDepthRatio = 0.68;
   } else {
     // clutch
-    width = clamp(0.22 + (aspect - 1.2) * 0.05, 0.19, 0.26);
-    height = clamp(width / clamp(aspect, 1.15, 1.90), 0.105, 0.145);
+    width = clamp((0.22 + (aspect - 1.2) * 0.05) * sizeMult, 0.17, 0.27);
+    height = clamp(width / clamp(aspect, 1.10, 2.10), 0.095, 0.155);
     depth = 0.038;
     topWidthRatio = 0.98;
     topDepthRatio = 0.75;
@@ -1578,7 +1668,16 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone, shellMask
     c.appendRibbonPath({ stations, matIdx: 2 });
   }
 
-  return c.buildGeometry();
+  const geo = c.buildGeometry();
+  geo.userData = {
+    ...(geo.userData || {}),
+    bagKind: kind,
+    bagWidth: Number(width.toFixed(4)),
+    bagHeight: Number(height.toFixed(4)),
+    bodyScale: Number(photoScale.toFixed(3)),
+    bodyAspect: Number(aspect.toFixed(3)),
+  };
+  return geo;
 }
 
 /**
@@ -1594,13 +1693,14 @@ export function createRealisticBagGeometry({
   layerOffset = 0.016,
   standalone = false,
   shellMask = null,
+  bagLayout = null,
 } = {}) {
   const effectiveSpec = spec || resolveBagSpec(null, 0.85);
   if (effectiveSpec.kind === 'backpack') {
-    return buildBackpackGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone, shellMask });
+    return buildBackpackGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone, shellMask, bagLayout });
   }
   if (effectiveSpec.kind === 'belt_bag') {
-    return buildBeltBagGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone, shellMask });
+    return buildBeltBagGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone, shellMask, bagLayout });
   }
-  return buildSideBagGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone, shellMask });
+  return buildSideBagGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone, shellMask, bagLayout });
 }

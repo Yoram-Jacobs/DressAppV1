@@ -1566,13 +1566,35 @@ export function estimateTargetSleeveArmFrac(garment = {}, sleeveInfo = null) {
   if (anatomySleeve === 'sleeveless') return 0;
   const text = `${garment.name || ''} ${garment.title || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.sleeve_length || ''} ${anatomySleeve}`.toLowerCase();
 
+  const hasMeasuredSleeves = Boolean(
+    sleeveInfo?.needsSleeveRetarget &&
+    Number.isFinite(sleeveInfo?.lenToTorsoW) &&
+    sleeveInfo.lenToTorsoW > 0
+  );
+
+  // Respect explicit sleeveless metadata unless the segmented photo itself clearly shows extended sleeves.
   if (
     /(?:(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|vests?|waistcoats?|gilets?|camisole|cami|halter|strapless|tube\s*top|bandeau|muscle\s*tee|[הו]?(?:גופייה|גופיה|גופיית|גופיות|וסט|אפודה)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام|سترة|ستره|جيليه|جليكت|weste|chaleco|colete|bodywarmer|жилет|वेस्ट)(?=$|[^\p{L}\p{N}])|无袖|马甲|背心|ノースリーブ|ベスト|민소매)/iu.test(
       text
     ) &&
-    !/(?:long[\s_-]*sleeve|short[\s_-]*sleeve|שרוול\s*(?:ארוך|קצר)|كم\s*طويل|كم\s*قصير)/iu.test(text)
+    !/(?:long[\s_-]*sleeve|short[\s_-]*sleeve|שרוול\s*(?:ארוך|קצר)|كم\s*طويل|كم\s*قصير)/iu.test(text) &&
+    (!hasMeasuredSleeves || sleeveInfo.lenToTorsoW < 0.45)
   ) {
     return 0;
+  }
+
+  // Image-first sleeve reach: when separated sleeve wings are measured from the cutout,
+  // drive reach (0.22..0.96) directly from lenToTorsoW instead of letting generic words override the photo.
+  if (hasMeasuredSleeves) {
+    const lenW = sleeveInfo.lenToTorsoW;
+    if (lenW < 0.36) {
+      return Number(Math.max(0.22, Math.min(0.42, 0.28 + (lenW / 0.36) * 0.12)).toFixed(3));
+    }
+    if (lenW < 0.62) {
+      const t = (lenW - 0.36) / (0.62 - 0.36);
+      return Number((0.56 + t * 0.22).toFixed(3));
+    }
+    return 0.95;
   }
 
   if (
@@ -1597,22 +1619,23 @@ export function estimateTargetSleeveArmFrac(garment = {}, sleeveInfo = null) {
       text
     )
   ) {
-    if (lenToTorsoW >= 0.72 || lenToTorsoH >= 0.65) {
+    if (lenToTorsoW >= 0.62 || lenToTorsoH >= 0.62) {
       return 0.95;
     }
-    return 0.38;
+    return 0.36;
   }
 
-  if (lenToTorsoW >= 0.68 || lenToTorsoH >= 0.62) {
+  if (lenToTorsoW >= 0.62 || lenToTorsoH >= 0.62) {
     return 0.95;
   }
-  if (lenToTorsoW >= 0.50) {
-    return 0.72;
+  if (lenToTorsoW >= 0.36) {
+    const t = (lenToTorsoW - 0.36) / (0.62 - 0.36);
+    return Number((0.56 + t * 0.22).toFixed(3));
   }
   if (lenToTorsoW <= 0) {
     return 0;
   }
-  return Math.max(0.26, Math.min(0.45, lenToTorsoW * 0.98));
+  return Number(Math.max(0.22, Math.min(0.42, 0.28 + (lenToTorsoW / 0.36) * 0.12)).toFixed(3));
 }
 
 /**
@@ -1809,36 +1832,304 @@ function drawTexturedTriangle(ctx, img, s0, s1, s2, d0, d1, d2) {
   ctx.restore();
 }
 
-export function compute2DShoeYTop(garment, singleW, singleH, g, shoeWidthSvg, yBot0, defaultYTop0) {
-  const text = `${garment?.name || ''} ${garment?.title || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.category || ''}`.toLowerCase();
-  const isExplicitBoot = /(?:^|[^\p{L}\p{N}])(?:boot|bootie|chelsea|combat|chukka|ankle\s*boot|mid[\s-]*calf|knee[\s-]*high|thigh[\s-]*high|over[\s-]*the[\s-]*knee|[הו]?(?:מגפיים|מגפי|מגפונים)|بوت|ботильон|сапог|stiefel|botas?|bottes?)(?=$|[^\p{L}\p{N}])/iu.test(text);
-  const isOverKnee = /(?:over[\s-]*the[\s-]*knee|thigh[\s-]*high|מעל\s*הברך|ירך)/iu.test(text);
-  const isKneeHigh = !isOverKnee && /(?:knee[\s-]*high|riding\s*boot|עד\s*הברך)/iu.test(text);
-  const hOverW = Math.max(0.2, (singleH || 0) / Math.max(1, singleW || 1));
+const SIDE_FOOTWEAR_COLLAR_ANCHORS = [
+  [0.55, 0.145],
+  [0.85, 0.22],
+  [1.15, 0.33],
+  [1.62, 0.48],
+  [2.05, 0.62],
+];
 
-  // Treat as a boot when metadata declares a boot OR when a front-view cutout is clearly
-  // tall-shafted (h/w >= 2.35), keeping low-cut front/top-down sneakers at ankle height.
-  const treatAsBoot = isExplicitBoot || hOverW >= 2.35;
-  if (!treatAsBoot) {
-    return defaultYTop0;
+const FRONT_FOOTWEAR_COLLAR_ANCHORS = [
+  [1.35, 0.11],
+  [1.85, 0.16],
+  [2.25, 0.225],
+  [2.75, 0.35],
+  [3.40, 0.48],
+  [4.40, 0.62],
+];
+
+function interpAnchorCurve(x, anchors) {
+  if (!anchors || anchors.length === 0) return 0;
+  if (x <= anchors[0][0]) return anchors[0][1];
+  for (let i = 0; i < anchors.length - 1; i++) {
+    const [x0, y0] = anchors[i];
+    const [x1, y1] = anchors[i + 1];
+    if (x <= x1) {
+      const t = (x - x0) / Math.max(1e-6, x1 - x0);
+      return y0 + t * (y1 - y0);
+    }
+  }
+  return anchors[anchors.length - 1][1];
+}
+
+/**
+ * Measures an individual footwear cutout box with thin top pull-loop trimming
+ * (`width < 0.28 * midShaftWidth` ignored at top), mid-shaft vs lower-foot horizontal spans,
+ * and side-profile vs front/3/4 classification.
+ */
+export function measureFootwearBoxMetrics(croppedAlpha, cropW, cropH, box = null, isPaired = false) {
+  const bx0 = box ? Math.max(0, Math.floor(box.x)) : 0;
+  const by0 = box ? Math.max(0, Math.floor(box.y)) : 0;
+  const bw = box ? Math.max(1, Math.min(cropW - bx0, Math.floor(box.w))) : Math.max(1, cropW);
+  const bh = box ? Math.max(1, Math.min(cropH - by0, Math.floor(box.h))) : Math.max(1, cropH);
+
+  if (!croppedAlpha || cropW < 4 || cropH < 4 || bw < 4 || bh < 4) {
+    return {
+      bw,
+      bh,
+      effTopRy: 0,
+      effBotRy: bh - 1,
+      effectiveH: bh,
+      midShaftWidth: bw,
+      footSpanPx: bw,
+      isSideProfile: !isPaired && bw / Math.max(1, bh) >= 0.78,
+      isPaired: Boolean(isPaired),
+    };
   }
 
-  const naturalH = Math.max(1, shoeWidthSvg) * hOverW;
-  const naturalYTop = yBot0 - naturalH;
-  const maxYTopAnkle = g.yAnkles - 12.0;
-  const isOverKneeMatch = isOverKnee || hOverW >= 3.9;
-  const isKneeHighMatch = !isOverKneeMatch && (isKneeHigh || hOverW >= 2.85);
-  const minYTopCap = isOverKneeMatch
-    ? g.yKnees - 28.0
-    : isKneeHighMatch
-      ? g.yKnees + 4.0
-      : g.yKnees + 18.0;
-  const targetYTop = isOverKneeMatch
-    ? Math.min(naturalYTop, g.yKnees - 12.0)
-    : isKneeHighMatch
-      ? Math.min(naturalYTop, g.yKnees + 18.0)
-      : naturalYTop;
-  return Math.max(minYTopCap, Math.min(maxYTopAnkle, targetYTop));
+  const rowSpans = new Float64Array(bh);
+  let lastOpaqueRy = -1;
+  for (let ry = 0; ry < bh; ry++) {
+    const rowOff = (by0 + ry) * cropW;
+    let minX = -1;
+    let maxX = -1;
+    for (let x = bx0; x < bx0 + bw; x++) {
+      if (croppedAlpha[rowOff + x] > 40) {
+        if (minX === -1) minX = x;
+        maxX = x;
+      }
+    }
+    if (minX !== -1 && maxX >= minX) {
+      rowSpans[ry] = maxX - minX + 1;
+      lastOpaqueRy = ry;
+    }
+  }
+
+  // Sample mid-shaft width in [28%..56%] of raw box height so thin pull-loops never inflate height.
+  const midSamples = [];
+  const midY0 = Math.floor(bh * 0.28);
+  const midY1 = Math.max(midY0, Math.floor(bh * 0.56));
+  for (let ry = midY0; ry <= midY1; ry++) {
+    if (rowSpans[ry] > 0) midSamples.push(rowSpans[ry]);
+  }
+  const midShaftWidth = medianNumber(midSamples, bw * 0.5);
+  const pullLoopThresh = midShaftWidth * 0.28;
+
+  let effTopRy = 0;
+  const maxTrimRy = Math.floor(bh * 0.30);
+  const reqConsec = bh >= 30 ? 2 : 1;
+  let consec = 0;
+  for (let ry = 0; ry <= maxTrimRy; ry++) {
+    if (rowSpans[ry] >= pullLoopThresh) {
+      consec++;
+      if (consec >= reqConsec) {
+        effTopRy = ry - consec + 1;
+        break;
+      }
+    } else {
+      consec = 0;
+    }
+  }
+  const effBotRy = lastOpaqueRy > effTopRy ? lastOpaqueRy : bh - 1;
+  const effectiveH = Math.max(1, effBotRy - effTopRy + 1);
+
+  const bandSpan = (f0, f1, fallback) => {
+    const samples = [];
+    const r0 = effTopRy + Math.floor(effectiveH * f0);
+    const r1 = Math.min(effBotRy, Math.max(r0, effTopRy + Math.floor(effectiveH * f1)));
+    for (let ry = r0; ry <= r1; ry++) {
+      if (rowSpans[ry] > 0) samples.push(rowSpans[ry]);
+    }
+    return samples.length > 0 ? medianNumber(samples, fallback) : fallback;
+  };
+
+  const shaftBandSpan = bandSpan(0.18, 0.52, midShaftWidth);
+  const footSpanPx = bandSpan(0.78, 0.96, bw);
+
+  const isSideProfile =
+    (!isPaired && bw / Math.max(1, effectiveH) >= 0.78) ||
+    (shaftBandSpan > 0 && footSpanPx >= 1.40 * shaftBandSpan && bw / Math.max(1, effectiveH) >= 0.45);
+
+  return {
+    bw,
+    bh,
+    effTopRy,
+    effBotRy,
+    effectiveH,
+    midShaftWidth: shaftBandSpan,
+    footSpanPx,
+    isSideProfile,
+    isPaired: Boolean(isPaired),
+  };
+}
+
+/**
+ * Maps a physical boot collar height in meters (`collarM`) smoothly onto the 2D
+ * avatar leg landmarks (`feet=0m`, `ankle=0.085m`, `knee=0.49m`, `crotch=0.78m`).
+ */
+export function mapCollarMetersTo2DLegY(collarM, g) {
+  const feetY = Number.isFinite(g?.yFeet) ? g.yFeet : (Number.isFinite(g?.yAnkles) ? g.yAnkles + 18.5 : 412);
+  const ankleY = Number.isFinite(g?.yAnkles) ? g.yAnkles : 394;
+  const kneeY = Number.isFinite(g?.yKnees) ? g.yKnees : 316;
+  const crotchY = Number.isFinite(g?.yCrotch) ? g.yCrotch : (kneeY - (ankleY - kneeY) * 0.97);
+  const m = Math.max(0.03, Math.min(0.68, Number(collarM) || 0.085));
+
+  if (m <= 0.085) {
+    const t = m / 0.085;
+    return feetY + (ankleY - feetY) * t;
+  }
+  if (m <= 0.49) {
+    const t = (m - 0.085) / (0.49 - 0.085);
+    return ankleY + (kneeY - ankleY) * t;
+  }
+  const t = Math.min(1, (m - 0.49) / (0.78 - 0.49));
+  return kneeY + (crotchY - kneeY) * t;
+}
+
+export function compute2DShoeYTop(garment, singleW, singleH, g, shoeWidthSvg, yBot0, defaultYTop0, shoeMetrics = null) {
+  const text = `${garment?.name || ''} ${garment?.title || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.category || ''}`.toLowerCase();
+  const isExplicitBoot = /(?:^|[^\p{L}\p{N}])(?:boot|bootie|chelsea|combat|chukka|ankle\s*boot|mid[\s-]*calf|knee[\s-]*high|thigh[\s-]*high|over[\s-]*the[\s-]*knee|[הו]?(?:מגפיים|מגפי|מגפונים)|بوت|ботильон|сапог|stiefel|botas?|bottes?)(?=$|[^\p{L}\p{N}])/iu.test(text);
+
+  // Overhead top-down cavity: vertical pixels represent foot length, not leg shaft.
+  if (shoeMetrics?.hasOverheadCavity) {
+    return g.yAnkles - (isExplicitBoot ? 8.0 : 2.5);
+  }
+
+  let effectiveH = Math.max(1, singleH || 1);
+  let footSpanPx = Math.max(1, singleW || 1);
+  let isPaired = Boolean(shoeMetrics?.isPaired);
+  let isSideProfile = false;
+
+  if (shoeMetrics && Number.isFinite(shoeMetrics.effectiveH) && shoeMetrics.effectiveH > 0) {
+    effectiveH = shoeMetrics.effectiveH;
+    footSpanPx = Math.max(1, shoeMetrics.footSpanPx || singleW || 1);
+    isSideProfile = Boolean(shoeMetrics.isSideProfile);
+  } else if (shoeMetrics?.croppedAlpha && shoeMetrics.cropW > 0 && shoeMetrics.cropH > 0) {
+    const measured = measureFootwearBoxMetrics(
+      shoeMetrics.croppedAlpha,
+      shoeMetrics.cropW,
+      shoeMetrics.cropH,
+      shoeMetrics.box || null,
+      isPaired
+    );
+    effectiveH = measured.effectiveH;
+    footSpanPx = Math.max(1, measured.footSpanPx);
+    isSideProfile = measured.isSideProfile;
+  } else {
+    isSideProfile = !isPaired && (singleW || 1) / effectiveH >= 0.78;
+  }
+
+  const propRatio = isSideProfile
+    ? effectiveH / Math.max(1, footSpanPx)
+    : effectiveH / Math.max(1, singleW || 1);
+
+  // Keep non-boot low-cut sneakers anchored at sneaker collar height.
+  if (!isExplicitBoot) {
+    if (isSideProfile && propRatio < 0.72) {
+      return Number.isFinite(defaultYTop0) ? defaultYTop0 : g.yAnkles - 2.5;
+    }
+    if (!isSideProfile && propRatio < 2.05) {
+      return Number.isFinite(defaultYTop0) ? defaultYTop0 : g.yAnkles - 2.5;
+    }
+  }
+
+  const collarM = isSideProfile
+    ? interpAnchorCurve(propRatio, SIDE_FOOTWEAR_COLLAR_ANCHORS)
+    : interpAnchorCurve(propRatio, FRONT_FOOTWEAR_COLLAR_ANCHORS);
+
+  const mappedYTop = mapCollarMetersTo2DLegY(collarM, g);
+  const maxYTop = Number.isFinite(g?.yAnkles) ? g.yAnkles - 2.5 : mappedYTop;
+  return Math.min(maxYTop, mappedYTop);
+}
+
+/**
+ * Image-first bottom proportion estimator anchored to the avatar's waist/pelvis width.
+ * Measures top waistband span `waistPx` (rows 3%..14%) and bottom hem span `hemPx` (86%..97%),
+ * derives `yBotPhoto` from `cropH / waistPx`, and computes lower-leg/hem flare scaling.
+ */
+export function computeBottomPhotoProportions(
+  croppedAlpha,
+  cropW,
+  cropH,
+  yTop0,
+  yCrotchTarget,
+  g,
+  bottomMetrics
+) {
+  if (!croppedAlpha || cropW < 8 || cropH < 8 || !g || !bottomMetrics) {
+    return null;
+  }
+
+  const measureBandSpan = (f0, f1) => {
+    const y0 = Math.max(0, Math.floor(cropH * f0));
+    const y1 = Math.min(cropH - 1, Math.max(y0, Math.floor(cropH * f1)));
+    const spans = [];
+    for (let y = y0; y <= y1; y++) {
+      const rowOff = y * cropW;
+      let minX = -1;
+      let maxX = -1;
+      for (let x = 0; x < cropW; x++) {
+        if (croppedAlpha[rowOff + x] > 55) {
+          if (minX === -1) minX = x;
+          maxX = x;
+        }
+      }
+      if (minX !== -1 && maxX >= minX) {
+        const span = maxX - minX + 1;
+        if (span >= Math.max(4, cropW * 0.12)) {
+          spans.push(span);
+        }
+      }
+    }
+    return medianNumber(spans, 0);
+  };
+
+  const waistPx = measureBandSpan(0.03, 0.14);
+  const hemPx = measureBandSpan(0.86, 0.97) || waistPx;
+  if (waistPx < 8) {
+    return null;
+  }
+
+  const waistHalfSvg = bottomMetrics.avatarPelvisHalfWidthAtY(yTop0);
+  const kBottomScale = 1.50;
+  const heightToWaistRatio = cropH / Math.max(8, waistPx);
+  const yBotPhotoRaw = yTop0 + heightToWaistRatio * (2 * waistHalfSvg) * kBottomScale;
+  const yBotPhoto = Math.max(yCrotchTarget + 1.5, Math.min(g.yAnkles + 3.5, yBotPhotoRaw));
+  const hemRatio = hemPx / Math.max(8, waistPx);
+  const hemFlareScale = Math.max(0.85, Math.min(1.48, hemRatio / 1.10));
+
+  return {
+    waistPx,
+    hemPx,
+    waistHalfSvg,
+    heightToWaistRatio,
+    yBotPhoto,
+    hemRatio,
+    hemFlareScale,
+  };
+}
+
+/**
+ * Image-first upper-garment / dress length estimator anchored to the avatar's
+ * isolated shoulder width (`2 * g.wShoulders * easeMult`).
+ */
+export function computeUpperGarmentPhotoYBot({
+  yTop0,
+  activeBodyH,
+  shoulderCorePx,
+  g,
+  easeMult = 1.04,
+  kTopScale = 1.14,
+}) {
+  if (!g || !Number.isFinite(activeBodyH) || activeBodyH < 8 || !Number.isFinite(shoulderCorePx) || shoulderCorePx < 12) {
+    return null;
+  }
+  const anchorW = 2 * g.wShoulders * easeMult;
+  const rawYBot = yTop0 + (activeBodyH / Math.max(12, shoulderCorePx)) * anchorW * kTopScale;
+  const minYBot = Math.max(yTop0 + 18, (g.yChest || yTop0 + 40) + 8);
+  const maxYBot = (g.yAnkles || 394) + 4.0;
+  return Math.max(minYBot, Math.min(maxYBot, rawYBot));
 }
 
 /**
@@ -1871,31 +2162,62 @@ function warpRealGarmentPhotoToDefaultCanvas(
   // Special handling for Footwear: map exactly ONE shoe per foot
   if (roleKey === 'shoes') {
     const shoeAnalysis = analyzeFootwearCutout(croppedAlpha, cropW, cropH);
+    const cropRgba =
+      options.cropRgba ||
+      cropCanvas.getContext('2d', { willReadFrequently: true })?.getImageData(0, 0, cropW, cropH)?.data ||
+      null;
+    const orientation = detectFootwear2DOrientation(cropRgba, cropW, cropH, shoeAnalysis, garment);
+    const hasOverheadCavity = Boolean(orientation.boxes?.some((b) => b?.hasOverheadCavity));
+
     const footIn = Math.max(2.0, Math.min(g.wInnerAnkle, g.wFootHeel || g.wInnerAnkle) - 2.0);
     const footOut = g.wFootTip + 2.2;
-    const shoeW = (footOut - footIn) * SCALE;
-    const dxLeft = (g.x0 - footOut) * SCALE;
-    const dxRight = (g.x0 + footIn) * SCALE;
+    const shoeWidthSvg = footOut - footIn;
 
-    // Preserve true vertical boot proportions from the individual shoe's height/width ratio
-    // so ankle, mid-calf, knee-high, and over-the-knee boots never squash into sneakers.
+    // Preserve true vertical boot proportions from the trimmed individual shoe cutout
+    // anchored to foot length (side profile) or vamp width (front/3/4 profile).
+    const singleBox = shoeAnalysis.isPaired ? shoeAnalysis.leftBox : { x: 0, y: 0, w: cropW, h: cropH };
     const singleW = shoeAnalysis.isPaired
       ? 0.5 * (shoeAnalysis.leftBox.w + shoeAnalysis.rightBox.w)
       : cropW;
     const singleH = shoeAnalysis.isPaired
       ? 0.5 * (shoeAnalysis.leftBox.h + shoeAnalysis.rightBox.h)
       : cropH;
-    const shoeWidthSvg = footOut - footIn;
-    const effectiveYTop0 = compute2DShoeYTop(garment, singleW, singleH, g, shoeWidthSvg, yBot0, yTop0);
+    const leftMetrics = measureFootwearBoxMetrics(croppedAlpha, cropW, cropH, shoeAnalysis.leftBox, shoeAnalysis.isPaired);
+    const rightMetrics = shoeAnalysis.isPaired
+      ? measureFootwearBoxMetrics(croppedAlpha, cropW, cropH, shoeAnalysis.rightBox, true)
+      : leftMetrics;
+    const avgMetrics = {
+      effTopRy: Math.round(0.5 * (leftMetrics.effTopRy + rightMetrics.effTopRy)),
+      effectiveH: 0.5 * (leftMetrics.effectiveH + rightMetrics.effectiveH),
+      footSpanPx: 0.5 * (leftMetrics.footSpanPx + rightMetrics.footSpanPx),
+      isSideProfile: leftMetrics.isSideProfile || rightMetrics.isSideProfile,
+      isPaired: shoeAnalysis.isPaired,
+      hasOverheadCavity,
+      box: singleBox,
+    };
+    const effectiveYTop0 = compute2DShoeYTop(garment, singleW, singleH, g, shoeWidthSvg, yBot0, yTop0, avgMetrics);
 
-    const dy = effectiveYTop0 * SCALE;
-    const dh = Math.max(8, (yBot0 - effectiveYTop0) * SCALE);
+    // Draw the trimmed shaft span into [effectiveYTop0 .. yBot0] while keeping any thin top
+    // pull-loop visible just above effectiveYTop0 without inflating the collar line.
+    const collarHeightSvg = Math.max(4, yBot0 - effectiveYTop0);
+    const fullToEffH = Math.max(1, singleH / Math.max(1, avgMetrics.effectiveH));
+    const dh = collarHeightSvg * fullToEffH * SCALE;
+    const dy = Math.max(0, yBot0 * SCALE - dh);
 
-    const cropRgba =
-      options.cropRgba ||
-      cropCanvas.getContext('2d', { willReadFrequently: true })?.getImageData(0, 0, cropW, cropH)?.data ||
-      null;
-    const orientation = detectFootwear2DOrientation(cropRgba, cropW, cropH, shoeAnalysis, garment);
+    // Avoid horizontally crushing side-profile toe-to-heel cutouts when singleW > singleH.
+    const effAspect = singleW / Math.max(1, avgMetrics.effectiveH);
+    let drawWSvg = shoeWidthSvg;
+    if (!hasOverheadCavity && (avgMetrics.isSideProfile || effAspect > 1.0) && effAspect > 0.72) {
+      const footCenterOffset = 0.5 * (footIn + footOut);
+      const maxNonOverlapW = 2 * Math.max(shoeWidthSvg * 0.5, footCenterOffset - 3.5);
+      const naturalW = collarHeightSvg * Math.min(effAspect, 1.35);
+      drawWSvg = Math.max(shoeWidthSvg, Math.min(naturalW, shoeWidthSvg * 1.85, maxNonOverlapW));
+    }
+    const extraW = Math.max(0, drawWSvg - shoeWidthSvg);
+    const rightInnerX = Math.max(g.x0 + 3.0, g.x0 + footIn - extraW * 0.35);
+    const shoeW = drawWSvg * SCALE;
+    const dxRight = rightInnerX * SCALE;
+    const dxLeft = (2 * g.x0 - rightInnerX - drawWSvg) * SCALE;
 
     const drawOrientedShoe = (sx, sy, sw, sh, dstX, dstY, dstW, dstH, flipX = false, flipY = false) => {
       if (!flipX && !flipY) {
@@ -1960,6 +2282,14 @@ function warpRealGarmentPhotoToDefaultCanvas(
     bottomMetrics &&
     !bottomMetrics.isSkirt &&
     !bottomMetrics.isBriefOrBikini;
+
+  // Image-first 2D Bottoms Proportions anchored to avatar waist/pelvis width (waist/2)
+  const bottomPhotoProps = roleKey === 'bottom'
+    ? computeBottomPhotoProportions(croppedAlpha, cropW, cropH, yTop0, yCrotchTarget, g, bottomMetrics)
+    : null;
+  if (bottomPhotoProps) {
+    yBot0 = bottomPhotoProps.yBotPhoto;
+  }
 
   // Detect photo crotch ("crunch") split ratio for pants/shorts so we can map
   // [0..vCrotchPhoto] -> [yTop0..yCrotchTarget] and [vCrotchPhoto..1] -> [yCrotchTarget..yBot0]
@@ -2209,6 +2539,43 @@ function warpRealGarmentPhotoToDefaultCanvas(
     const sleeveInfo = detectTopTorsoAndSleeves(croppedAlpha, cropW, cropH, topCenterU);
     const targetArmFrac = estimateTargetSleeveArmFrac(garment, sleeveInfo);
 
+    // Precompute isolated torso bounds when sleeves are separated so both length estimation
+    // and Pass 2 rendering share the exact same torso core dimensions.
+    let preTorsoMidX = midPhotoX;
+    let preLeftBounds = null;
+    let preRightBounds = null;
+    if (sleeveInfo.needsSleeveRetarget && sleeveInfo.torsoWidth >= 12) {
+      const coreMidX = Math.round(0.5 * (sleeveInfo.torsoLeftX + sleeveInfo.torsoRightX));
+      const midJitterPx = Math.round(sleeveInfo.torsoWidth * 0.06);
+      const centeredMidX = Math.max(coreMidX - midJitterPx, Math.min(coreMidX + midJitterPx, midPhotoX));
+      preTorsoMidX = Math.max(
+        sleeveInfo.torsoLeftX + 2,
+        Math.min(sleeveInfo.torsoRightX - 2, centeredMidX)
+      );
+      preLeftBounds = computeTorsoHalfBounds(croppedAlpha, cropW, cropH, sleeveInfo.torsoLeftX, preTorsoMidX);
+      preRightBounds = computeTorsoHalfBounds(croppedAlpha, cropW, cropH, preTorsoMidX, sleeveInfo.torsoRightX);
+    }
+
+    // Image-first 2D upper-garment / dress length anchored to isolated shoulder width.
+    const shoulderCorePx =
+      sleeveInfo.needsSleeveRetarget && sleeveInfo.torsoWidth >= 12
+        ? sleeveInfo.torsoWidth
+        : coreShoulderSpanU * cropW;
+    const activeBodyH =
+      preLeftBounds && preRightBounds
+        ? Math.max(8, 0.5 * ((preLeftBounds.botV - preLeftBounds.topV) + (preRightBounds.botV - preRightBounds.topV)) * cropH)
+        : (isHoodieUpper ? cropH * 0.79 : cropH);
+    const yBotPhoto = computeUpperGarmentPhotoYBot({
+      yTop0,
+      activeBodyH,
+      shoulderCorePx,
+      g,
+      easeMult: env.easeMult,
+    });
+    if (Number.isFinite(yBotPhoto)) {
+      yBot0 = yBotPhoto;
+    }
+
     if (
       sleeveInfo.needsSleeveRetarget &&
       targetArmFrac > 0.15 &&
@@ -2242,23 +2609,17 @@ function warpRealGarmentPhotoToDefaultCanvas(
 
       // Pass 2: Draw ONLY the clean central torso core onto the canonical torso envelope,
       // lifting any slumped shoulder independently per side and eliminating upper-shoulder cutouts.
-      const coreMidX = Math.round(0.5 * (sleeveInfo.torsoLeftX + sleeveInfo.torsoRightX));
-      const midJitterPx = Math.round(sleeveInfo.torsoWidth * 0.06);
-      const centeredMidX = Math.max(coreMidX - midJitterPx, Math.min(coreMidX + midJitterPx, midPhotoX));
-      const torsoMidX = Math.max(
-        sleeveInfo.torsoLeftX + 2,
-        Math.min(sleeveInfo.torsoRightX - 2, centeredMidX)
-      );
+      const torsoMidX = preTorsoMidX;
       const leftTorsoSrcW = Math.max(1, torsoMidX - sleeveInfo.torsoLeftX);
       const rightTorsoSrcW = Math.max(1, sleeveInfo.torsoRightX - torsoMidX);
-      const leftBounds = computeTorsoHalfBounds(
+      const leftBounds = preLeftBounds || computeTorsoHalfBounds(
         croppedAlpha,
         cropW,
         cropH,
         sleeveInfo.torsoLeftX,
         torsoMidX
       );
-      const rightBounds = computeTorsoHalfBounds(
+      const rightBounds = preRightBounds || computeTorsoHalfBounds(
         croppedAlpha,
         cropW,
         cropH,
@@ -2505,10 +2866,17 @@ function warpRealGarmentPhotoToDefaultCanvas(
 
     const sliceSpanU = Math.max(0.22, smoothU1[s] - smoothU0[s]);
     const sliceCenterU = 0.5 * (smoothU0[s] + smoothU1[s]);
-    const targetHalfW = halfWidthAtY(ySvgMid);
+    let targetHalfW = halfWidthAtY(ySvgMid);
+    // Scale lower-leg/hem flare proportionally from the cutout's measured hemPx / waistPx ratio.
+    if (bottomPhotoProps && ySvgMid > g.yHip) {
+      const uHem = Math.max(0, Math.min(1, (ySvgMid - g.yHip) / Math.max(1, yBot0 - g.yHip)));
+      const flareFactor = 1.0 + (bottomPhotoProps.hemFlareScale - 1.0) * Math.pow(uHem, 0.85);
+      targetHalfW = Math.max(g.wHip * 0.55, targetHalfW * flareFactor);
+    }
+    const maxSliceWidth = bottomPhotoProps && bottomPhotoProps.hemFlareScale > 1.15 ? 176 : 156;
     const envelopeFullSvgWidth = Math.max(
       40,
-      Math.min(156, (2 * targetHalfW) / sliceSpanU)
+      Math.min(maxSliceWidth, (2 * targetHalfW) / sliceSpanU)
     );
 
     let fullSliceSvgWidth = envelopeFullSvgWidth;
@@ -3161,7 +3529,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v14::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v15::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }

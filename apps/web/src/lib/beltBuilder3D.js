@@ -34,12 +34,16 @@ function parseHexRgb(hex) {
  * Resolves belt structural proportions, surface finish, and buckle style
  * from item title, category metadata, and material descriptors.
  */
-export function resolveBeltSpec(garment = null, garmentText = '') {
+export function resolveBeltSpec(garment = null, garmentText = '', beltLayout = null) {
   const fullText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.material || ''} ${garment?.description || ''}`.toLowerCase();
 
   const isWide = RE_WIDE_BELT.test(fullText);
   const isSlim = !isWide && RE_SLIM_BELT.test(fullText);
-  const halfH = isWide ? 0.023 : (isSlim ? 0.013 : 0.017);
+  let halfH = isWide ? 0.023 : (isSlim ? 0.013 : 0.017);
+  if (!isWide && !isSlim && Number.isFinite(beltLayout?.measuredStrapRatio) && beltLayout.measuredStrapRatio > 0) {
+    // Baseline strap thickness / span ~ 0.045 -> 0.017m; modulate smoothly across 0.011..0.027m
+    halfH = clamp(0.017 + (beltLayout.measuredStrapRatio - 0.045) * 0.24, 0.011, 0.027);
+  }
 
   const isSash = RE_SASH.test(fullText) && !/(?:leather|buckle|עור|אבזם)/i.test(fullText);
   const isBraided = RE_BRAIDED.test(fullText);
@@ -95,9 +99,73 @@ export function extractBeltPhotoLayout(rgbaData, effW, effH, dominantHex = '#1c1
     liningHex: '#231f1d',
     hardwareTone: fallbackTone,
     hardwareHex: hardwareMap[fallbackTone],
+    measuredStrapRatio: null,
   };
 
   if (!rgbaData || effW < 8 || effH < 8) return fallback;
+
+  const isOpaqueBeltPx = (x, y) => {
+    const idx = (y * effW + x) * 4;
+    if (rgbaData[idx + 3] < 180) return false;
+    const r = rgbaData[idx];
+    const g = rgbaData[idx + 1];
+    const b = rgbaData[idx + 2];
+    return !(r > 246 && g > 246 && b > 246);
+  };
+
+  // Measure foreground strap thickness / horizontal span ratio (handles both flat & coiled belts)
+  let minBX = effW;
+  let maxBX = -1;
+  let minBY = effH;
+  let maxBY = -1;
+  const geomStride = Math.max(1, Math.floor(Math.min(effW, effH) / 64));
+  for (let y = 0; y < effH; y += geomStride) {
+    for (let x = 0; x < effW; x += geomStride) {
+      if (isOpaqueBeltPx(x, y)) {
+        if (x < minBX) minBX = x;
+        if (x > maxBX) maxBX = x;
+        if (y < minBY) minBY = y;
+        if (y > maxBY) maxBY = y;
+      }
+    }
+  }
+  let measuredStrapRatio = null;
+  if (maxBX > minBX + 4 && maxBY >= minBY) {
+    const spanW = maxBX - minBX + 1;
+    const spanH = maxBY - minBY + 1;
+    const isFlatHorizontal = spanW / Math.max(1, spanH) >= 2.2;
+    const colStart = minBX + Math.floor(spanW * (isFlatHorizontal ? 0.22 : 0.34));
+    const colEnd = minBX + Math.ceil(spanW * (isFlatHorizontal ? 0.78 : 0.66));
+    const runSamples = [];
+    for (let x = colStart; x <= colEnd; x += Math.max(1, Math.floor((colEnd - colStart + 1) / 14))) {
+      let curRun = 0;
+      const runs = [];
+      for (let y = minBY; y <= maxBY; y++) {
+        if (isOpaqueBeltPx(x, y)) {
+          curRun++;
+        } else if (curRun > 0) {
+          runs.push(curRun);
+          curRun = 0;
+        }
+      }
+      if (curRun > 0) runs.push(curRun);
+      if (runs.length > 0) {
+        if (isFlatHorizontal) {
+          runSamples.push(Math.max(...runs));
+        } else {
+          // Coiled belt shows upper & lower strap arcs; take the slimmer strap wall rather than whole coil height
+          const validWalls = runs.filter((r) => r >= 2);
+          if (validWalls.length > 0) runSamples.push(Math.min(...validWalls));
+        }
+      }
+    }
+    if (runSamples.length > 0) {
+      runSamples.sort((a, b) => a - b);
+      const medThick = runSamples[Math.floor(runSamples.length * 0.5)];
+      const effLen = isFlatHorizontal ? spanW : spanW * 2.2;
+      measuredStrapRatio = Number(clamp(medThick / Math.max(1, effLen), 0.015, 0.14).toFixed(4));
+    }
+  }
 
   const strapR = [];
   const strapG = [];
@@ -192,6 +260,7 @@ export function extractBeltPhotoLayout(rgbaData, effW, effH, dominantHex = '#1c1
     liningHex,
     hardwareTone,
     hardwareHex: hardwareMap[hardwareTone] || hardwareMap.silver,
+    measuredStrapRatio,
   };
 }
 
@@ -360,13 +429,22 @@ export function createRealisticBeltGeometry({
   garmentText = '',
   garment = null,
   beltSpec: providedSpec = null,
+  beltLayout = null,
 } = {}) {
   const geo = new THREE.BufferGeometry();
-  const beltSpec = providedSpec || resolveBeltSpec(garment, garmentText);
+  const beltSpec = providedSpec || resolveBeltSpec(garment, garmentText, beltLayout);
 
   // Female centered at 1.05 (matches dressingRoom3D waistline test), male centered across trouser waist 1.072
   const yBelt = isMale ? 1.072 : 1.048;
-  const halfH = beltSpec.halfH;
+  let halfH = beltSpec.halfH;
+  if (
+    !beltSpec.isWide &&
+    !beltSpec.isSlim &&
+    Number.isFinite(beltLayout?.measuredStrapRatio) &&
+    beltLayout.measuredStrapRatio > 0
+  ) {
+    halfH = clamp(0.017 + (beltLayout.measuredStrapRatio - 0.045) * 0.24, 0.011, 0.027);
+  }
   const slice = typeof getTorsoSlice === 'function'
     ? getTorsoSlice(yBelt, isMale)
     : { rx: isMale ? 0.149 : 0.136, cz: isMale ? 0.036 : 0.048, rz: isMale ? 0.108 : 0.098 };

@@ -1102,12 +1102,12 @@ describe('createRealisticFootwearGeometry', () => {
     expect(sideKneeLayout.inferredBootTier).toBe('knee');
     expect(sideKneeLayout.inferredBootCollarM).toBeCloseTo(0.48, 2);
 
-    // 2. Front-view knee-high boot pair (`H/W ≈ 3.4` per boot, not over-the-knee `>= 4.05`)
+    // 2. Front-view knee-high boot pair (`H/W = 3.40` per boot, not over-the-knee `>= 4.05`)
     const frontKneeBuf = makeImageBuffer(240, 320, (x, y) => {
-      if (y < 20 || y > 292) return [0, 0, 0, 0];
+      if (y < 20 || y >= 292) return [0, 0, 0, 0];
       for (const cx of [66, 174]) {
-        // 80px wide x 272px tall -> H/W = 3.40 -> knee-high (~0.48m), NOT over-the-knee (0.62m)
-        if (Math.abs(x - cx) <= 40) return [32, 30, 30, 255];
+        // Exact 80px wide x 272px tall -> H/W = 3.40 -> knee-high (0.48m), NOT over-the-knee (0.62m)
+        if (x >= cx - 40 && x < cx + 40) return [32, 30, 30, 255];
       }
       return [0, 0, 0, 0];
     });
@@ -1213,7 +1213,169 @@ describe('createRealisticFootwearGeometry', () => {
       'Black Leather Shoes'
     );
     expect(refined.kind).toBe('boot');
-    expect(refined.collar).toBeCloseTo(0.48, 2);
+    // Continuous interpolation between 3.40->0.48m and 4.40->0.62m: H/W ≈ 3.88 -> ~0.55m (knee tier)
+    expect(refined.collar).toBeCloseTo(0.55, 2);
+  });
+
+  test('Dr. Martens side-view high combat boot ("מגפי עור שחורים גבוהים") strips pull-loop and resolves continuously to ~0.20-0.24m', () => {
+    const meta = {
+      name: 'מגפי עור שחורים גבוהים',
+      title: 'מגפי עור שחורים גבוהים',
+      caption: 'מגפי עור שחורים קלאסיים עם שרוכים וסוליה עבה.',
+      category: 'Footwear',
+    };
+    const fullText = `${meta.name} ${meta.caption}`;
+
+    // 1. Bare "high boots" / "tall boots" / "גבוהים" without photo layout stays ~0.22m, NOT knee-high 0.48m
+    for (const phrase of ['מגפי עור שחורים גבוהים', 'מגפיים גבוהים', 'high boots', 'tall boots']) {
+      const base = resolveFootwearSpec({ name: phrase, category: 'Footwear' });
+      expect(base.kind).toBe('boot');
+      expect(base.collar).toBeCloseTo(0.22, 2);
+    }
+
+    // Explicit anatomical landmarks still resolve to knee (0.48m) / OTK (0.62m)
+    expect(resolveFootwearSpec({ name: 'knee-high riding boots' }).collar).toBeCloseTo(0.48, 2);
+    expect(resolveFootwearSpec({ name: 'מגפי ברך' }).collar).toBeCloseTo(0.48, 2);
+    expect(resolveFootwearSpec({ name: 'over-the-knee boots' }).collar).toBeCloseTo(0.62, 2);
+    expect(resolveFootwearSpec({ name: 'מגפי עור מעל הברך' }).collar).toBeCloseTo(0.62, 2);
+
+    // 2. Side-view Dr. Martens cutout: footLen=210px (x=40..249), shaft width=84px (x=46..129),
+    //    effective shaft height=176px (y=60..235 -> H/L=0.838 ≈ 0.217m),
+    //    plus thin 28px rear pull-loop sticking up above cuff (y=32..59, width=12px < 0.28 * 84px).
+    const w = 290;
+    const h = 260;
+    const dmBuf = makeImageBuffer(w, h, (x, y) => {
+      // Thin rear pull-loop tab
+      if (y >= 32 && y < 60 && x >= 44 && x < 56) return [24, 24, 26, 255];
+      // Vertical 8-eyelet shaft
+      if (y >= 60 && y < 185 && x >= 46 && x < 130) return [18, 18, 20, 255];
+      // Foot + thick lug sole (210px long)
+      if (y >= 185 && y < 236 && x >= 40 && x < 250) {
+        return y >= 216 ? [74, 58, 38, 255] : [18, 18, 20, 255];
+      }
+      return [0, 0, 0, 0];
+    });
+
+    const layout = extractShoePhotoLayout(dmBuf, w, h);
+    expect(layout.hasOverheadCavity).toBe(false);
+    expect(layout.inferredBootTier).toBe('high_ankle');
+    expect(layout.inferredBootCollarM).toBeGreaterThanOrEqual(0.20);
+    expect(layout.inferredBootCollarM).toBeLessThanOrEqual(0.24);
+
+    // 3. Image-first precedence lowers even an erroneous 0.48m text spec down to ~0.22m
+    const lowered = normalizeFootwearSpecWithLayout(
+      { ...resolveFootwearSpec(meta), kind: 'boot', collar: 0.48 },
+      layout,
+      fullText
+    );
+    expect(lowered.kind).toBe('boot');
+    expect(lowered.collar).toBeGreaterThanOrEqual(0.20);
+    expect(lowered.collar).toBeLessThanOrEqual(0.24);
+
+    // 4. Continuous 3D loft matches ~0.20-0.24m (no Math.max(0.36, ...) dead-zone cliff!)
+    const geo = createRealisticFootwearGeometry({ isMale: true, spec: lowered, layout, standalone: false });
+    assertValidGeometry(geo);
+    expect(geo.boundingBox.max.y).toBeGreaterThanOrEqual(0.19);
+    expect(geo.boundingBox.max.y).toBeLessThanOrEqual(0.26);
+    geo.dispose?.();
+  });
+
+  test('tight-cropped side-L combat boot (aspect≈1.14, glossy edge highlights) routes to mode=side without false overhead cavity, and tall side-L boots (H/L=1.15, 1.62) use p90 footSpan', () => {
+    // 1. Tight-cropped 270x236 (aspect = 1.14) Dr. Martens with glossy white collar/edge highlights
+    //    (triggers false cavity if sent to analyzeShoeBoxOrientation instead of side-L detection!)
+    const cw = 290;
+    const ch = 256;
+    const tightDmBuf = makeImageBuffer(cw, ch, (x, y) => {
+      const bx = x - 10;
+      const by = y - 10;
+      if (bx < 0 || bx >= 270 || by < 0 || by >= 236) return [0, 0, 0, 0];
+      // Thin rear pull-loop (top 30px, width 16px)
+      if (by < 30 && bx >= 6 && bx < 22) return [22, 22, 24, 255];
+      // Vertical shaft (y=30..176 -> 108px wide) with glossy edge highlights flanking dark interior
+      if (by >= 30 && by < 176 && bx >= 8 && bx < 116) {
+        if (by < 90 && (bx < 24 || bx > 96)) return [120, 120, 126, 255];
+        return [18, 18, 22, 255];
+      }
+      // Foot + lug sole (270px wide, bottom 60px -> H_eff/L = 206/270 = 0.763 -> ~0.198m)
+      if (by >= 176 && by < 236) {
+        return by >= 210 ? [82, 64, 42, 255] : [20, 20, 24, 255];
+      }
+      return [0, 0, 0, 0];
+    });
+    const tightLayout = extractShoePhotoLayout(tightDmBuf, cw, ch);
+    expect(tightLayout.mode).toBe('side');
+    expect(tightLayout.hasOverheadCavity).toBe(false);
+    expect(tightLayout.detectedHeelStyle).toBeNull();
+    expect(tightLayout.inferredBootTier).toBe('high_ankle');
+    expect(tightLayout.inferredBootCollarM).toBeGreaterThanOrEqual(0.19);
+    expect(tightLayout.inferredBootCollarM).toBeLessThanOrEqual(0.24);
+    const tightSpec = normalizeFootwearSpecWithLayout(
+      normalizeFlatFootwearSpec(resolveFootwearSpec({ name: 'מגפי עור שחורים גבוהים' }), 'מגפי עור שחורים גבוהים'),
+      tightLayout,
+      'מגפי עור שחורים גבוהים'
+    );
+    expect(tightSpec.heelHeight).toBeLessThanOrEqual(0.025);
+
+    // 2. Side-L mid-calf (H/L = 1.15, footLen=150, shaftH=172) and knee-high (H/L = 1.62, footLen=150, shaftH=243)
+    for (const [shaftH, footH, expectedTier, expectedM, tol] of [
+      [172, 26, 'mid_calf', 0.33, 0.02],
+      [243, 28, 'knee', 0.48, 0.02],
+    ]) {
+      const footLen = 150;
+      const shaftW = 60;
+      const tw = footLen + 24;
+      const th = shaftH + 24;
+      const buf = makeImageBuffer(tw, th, (x, y) => {
+        const bx = x - 12;
+        const by = y - 12;
+        if (bx < 0 || bx >= footLen || by < 0 || by >= shaftH) return [0, 0, 0, 0];
+        if (by < shaftH - footH) return bx < shaftW ? [34, 28, 26, 255] : [0, 0, 0, 0];
+        return [34, 28, 26, 255];
+      });
+      const layout = extractShoePhotoLayout(buf, tw, th);
+      expect(layout.mode).toBe('side');
+      expect(layout.hasOverheadCavity).toBe(false);
+      expect(layout.detectedHeelStyle).toBeNull();
+      expect(layout.inferredBootTier).toBe(expectedTier);
+      expect(Math.abs(layout.inferredBootCollarM - expectedM)).toBeLessThanOrEqual(tol);
+    }
+  });
+
+  test('front-view continuous anchors accurately scale high-ankle (0.225m), mid-calf (0.35m), knee (0.48m), and OTK (0.62m)', () => {
+    const cases = [
+      { bw: 80, bh: 180, expectedTier: 'high_ankle', expectedM: 0.225 }, // H/W = 2.25
+      { bw: 80, bh: 220, expectedTier: 'mid_calf', expectedM: 0.35 },    // H/W = 2.75
+      { bw: 80, bh: 272, expectedTier: 'knee', expectedM: 0.48 },        // H/W = 3.40
+      { bw: 80, bh: 352, expectedTier: 'over_the_knee', expectedM: 0.62 }, // H/W = 4.40
+    ];
+    for (const c of cases) {
+      const w = 240;
+      const h = c.bh + 40;
+      const buf = makeImageBuffer(w, h, (x, y) => {
+        if (y < 20 || y >= 20 + c.bh) return [0, 0, 0, 0];
+        for (const cx of [65, 175]) {
+          if (x >= cx - c.bw / 2 && x < cx + c.bw / 2) return [28, 26, 26, 255];
+        }
+        return [0, 0, 0, 0];
+      });
+      const layout = extractShoePhotoLayout(buf, w, h);
+      expect(layout.hasOverheadCavity).toBe(false);
+      expect(layout.inferredBootTier).toBe(c.expectedTier);
+      expect(layout.inferredBootCollarM).toBeCloseTo(c.expectedM, 2);
+
+      // Image-first overrides both low (ankle_boot 0.135m) and tall (0.55m) non-landmark defaults
+      const spec = normalizeFootwearSpecWithLayout(
+        { kind: 'boot', collar: 0.40, heelHeight: 0 },
+        layout,
+        'מגפי עור'
+      );
+      expect(spec.collar).toBeCloseTo(c.expectedM, 2);
+
+      const geo = createRealisticFootwearGeometry({ isMale: false, spec, layout, standalone: false });
+      assertValidGeometry(geo);
+      expect(Math.abs(geo.boundingBox.max.y - c.expectedM)).toBeLessThan(0.03);
+      geo.dispose?.();
+    }
   });
 
   test('side-view tall boot cutout carries inferredBootTier and inferredBootCollarM into layout', () => {

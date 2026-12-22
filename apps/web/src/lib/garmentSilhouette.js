@@ -1,4 +1,8 @@
-import { resolveGarmentLength } from './garmentLengthProfile.js';
+import {
+  resolveGarmentLength,
+  extractApparelSilhouetteProfile,
+  resolveBottomPhotoLength,
+} from './garmentLengthProfile.js';
 import { buildUnicodeTermRegex, hasUnicodeTerm } from './unicodeMatch.js';
 
 /**
@@ -210,6 +214,7 @@ export function resolveBottomLength({
   isMale = false,
   isSkirt = false,
   shellMask = null,
+  silhouetteProfile = null,
 } = {}) {
   const g = garment || {};
   const metaText = `${g.length || ''} ${g.bottom_length || ''} ${g.item_length || ''} ${g.metadata?.length || ''} ${garmentText}`.toLowerCase();
@@ -221,12 +226,29 @@ export function resolveBottomLength({
       slot: 'bottom',
       isSkirt: true,
       shellMask,
+      silhouetteProfile,
       aspect,
       isMale,
     });
   }
 
-  // Bottoms (pants, shorts, culottes, etc.) across all 13 languages with Unicode word boundaries
+  // 1. Image-first waist-anchored cutout measurement BEFORE text presets whenever shellMask is valid
+  const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({
+    shellMask,
+    aspect,
+    rawSlot: 'bottom',
+    isSkirt: false,
+    garment: g,
+    garmentText,
+  }) : null);
+  const ratio = Number.isFinite(prof?.bottomHeightToWaistRatio)
+    ? prof.bottomHeightToWaistRatio
+    : prof?.heightToWaistRatio;
+  if (prof && Number.isFinite(ratio) && ratio > 0.35) {
+    return resolveBottomPhotoLength(ratio, isMale, false);
+  }
+
+  // 2. Bottoms text keyword fallback (pants, shorts, culottes, etc.) when no valid cutout is present
   const isMiniShorts = hasUnicodeTerm(metaText, RE_BOTTOM_MINI_SHORTS);
   const isBermudaOrKnee = hasUnicodeTerm(metaText, RE_BOTTOM_BERMUDA);
   const isShortsText = hasUnicodeTerm(metaText, RE_BOTTOM_SHORTS);
@@ -234,6 +256,7 @@ export function resolveBottomLength({
   const isFullPantsExplicit = hasUnicodeTerm(metaText, RE_BOTTOM_FULL_PANTS);
 
   let lengthType = 'full';
+  let source = 'keyword';
   if (isMiniShorts) {
     lengthType = 'mini_shorts';
   } else if (isBermudaOrKnee) {
@@ -247,6 +270,7 @@ export function resolveBottomLength({
     // Explicit pants/trousers/chinos must stay full-length even if the cutout photo has spread legs or wide framing!
     lengthType = 'full';
   } else {
+    source = 'aspect';
     // Physical cutout aspect ratio fallback (only when no explicit pants/shorts keywords exist):
     // Full trousers: aspect ~ 0.35..0.58
     // Capri / 7/8: aspect ~ 0.58..0.72
@@ -271,7 +295,7 @@ export function resolveBottomLength({
     full: isMale ? 0.11 : 0.10,    // Ankle length
   };
 
-  return { lengthType, yBottom: yBottomMap[lengthType] };
+  return { lengthType, yBottom: yBottomMap[lengthType], source };
 }
 
 const VALID_FITS = new Set(['slim', 'regular', 'loose', 'oversized', 'flared']);

@@ -23,7 +23,7 @@ const SATIN_REGEX =
 /**
  * Resolves anatomical and material properties for a glove/mitten garment.
  */
-export function resolveGloveSpec(garment = null) {
+export function resolveGloveSpec(garment = null, layout = null) {
   const parts = [
     garment?.role,
     garment?.category,
@@ -66,6 +66,16 @@ export function resolveGloveSpec(garment = null) {
     cuffLengthM = 0.045;
   } else if (hasRibbedCuff) {
     cuffLengthM = 0.068;
+  }
+
+  const measuredBoxAspect =
+    layout?.leftHandBox?.boxAspect ??
+    layout?.rightHandBox?.boxAspect ??
+    layout?.boxAspect ??
+    null;
+  if (Number.isFinite(measuredBoxAspect) && measuredBoxAspect > 0) {
+    const scaledCuff = Math.max(0.035, Math.min(0.24, 0.035 + (measuredBoxAspect - 1.85) * 0.068));
+    cuffLengthM = style === 'opera' ? Math.max(0.18, scaledCuff) : scaledCuff;
   }
 
   return {
@@ -438,6 +448,8 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
         idx === 4 && !visibleThumb ? palmSafeU : clampSpanToFg(sp, idx === 4 ? 0.72 : 0.79)
       );
       const fingerUs = fingerSpans.map(([a, b]) => (a + b) * 0.5);
+      const palmW = Math.max(1, pLc - pFc);
+      const boxAspect = Number((heightR / palmW).toFixed(3));
 
       return {
         uMin,
@@ -452,6 +464,7 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
         fingerUs,
         palmSafeU,
         rowSpans,
+        boxAspect,
       };
     };
 
@@ -556,6 +569,11 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
     ? rgbToHex(median(cuffR), median(cuffG), median(cuffB))
     : dominantHex;
 
+  const boxAspect =
+    leftHandBox?.boxAspect ??
+    rightHandBox?.boxAspect ??
+    null;
+
   return {
     isPair,
     leftBox,
@@ -566,6 +584,7 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
     thumbVisible,
     dominantHex,
     cuffHex,
+    boxAspect,
   };
 }
 
@@ -771,12 +790,27 @@ export function createRealisticGlovesGeometry({
   standalone = false,
   garment = null,
 } = {}) {
-  const resolvedSpec = spec || resolveGloveSpec(garment || {});
+  const resolvedSpec = spec || resolveGloveSpec(garment || {}, layout);
   const photoLayout = layout || extractGlovePhotoLayout(null, 0, 0);
+  const measuredBoxAspect =
+    photoLayout?.leftHandBox?.boxAspect ??
+    photoLayout?.rightHandBox?.boxAspect ??
+    photoLayout?.boxAspect ??
+    null;
+  let effectiveCuffLengthM = resolvedSpec.cuffLengthM;
+  if (Number.isFinite(measuredBoxAspect) && measuredBoxAspect > 0) {
+    const scaledCuff = Math.max(0.035, Math.min(0.24, 0.035 + (measuredBoxAspect - 1.85) * 0.068));
+    effectiveCuffLengthM = resolvedSpec.style === 'opera'
+      ? Math.max(0.18, scaledCuff)
+      : scaledCuff;
+  }
   const tuckedThumb = standalone && photoLayout.thumbVisible === false;
   const handSpec = standalone
     ? getStandaloneHandSpec({ tuckedThumb })
     : getAnatomicalHandSpec(isMale);
+  const maxAllowedCuffY = effectiveCuffLengthM > 0.20
+    ? Math.max(handSpec.forearm[0].y, handSpec.wristY + effectiveCuffLengthM)
+    : handSpec.forearm[0].y;
 
   const verts = [];
   const uvs = [];
@@ -863,15 +897,15 @@ export function createRealisticGlovesGeometry({
     };
 
     const cuffTopY = Math.min(
-      handSpec.forearm[0].y,
-      handSpec.wristY + resolvedSpec.cuffLengthM
+      maxAllowedCuffY,
+      handSpec.wristY + effectiveCuffLengthM
     );
     const wristY = handSpec.wristY;
     const knuckleY = handSpec.knuckleY;
     const clear = Math.max(0.0028, layerOffset + 0.0008);
 
     // ─── 1. WRIST CUFF / FOREARM SLEEVE + PALM SHELL ───
-    const cuffRings = resolvedSpec.style === 'opera' ? 14 : 7;
+    const cuffRings = (resolvedSpec.style === 'opera' || effectiveCuffLengthM > 0.13) ? 14 : 7;
     const palmRings = 8;
     const nCirc = 28;
     const shellRows = [];
@@ -952,7 +986,7 @@ export function createRealisticGlovesGeometry({
 
     // ─── 1b. ROLLED INNER CUFF LINING WALL (materialIndex = 1) ───
     const topProfile = sampleProfileAtY(handSpec.forearm, cuffTopY);
-    const liningDepth = Math.min(0.028, resolvedSpec.cuffLengthM * 0.5);
+    const liningDepth = Math.min(0.028, effectiveCuffLengthM * 0.5);
     const innerTopR = [];
     const innerBotR = [];
     const botProfile = sampleProfileAtY(handSpec.forearm, cuffTopY - liningDepth);
@@ -1203,6 +1237,7 @@ export function createRealisticGlovesGeometry({
   geo.addGroup(outerIndices.length, liningIndices.length, 1);
   geo.computeVertexNormals();
   geo.userData.gloveStyle = resolvedSpec.style;
-  geo.userData.gloveCuffTopY = Math.min(handSpec.forearm[0].y, handSpec.wristY + resolvedSpec.cuffLengthM);
+  geo.userData.gloveCuffLengthM = Number(effectiveCuffLengthM.toFixed(4));
+  geo.userData.gloveCuffTopY = Math.min(maxAllowedCuffY, handSpec.wristY + effectiveCuffLengthM);
   return geo;
 }
