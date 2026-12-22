@@ -208,7 +208,8 @@ describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
       // 1. Front center neckline dips cleanly BELOW the side/shoulder line (no flat red-ellipse slit!)
       expect(pos.getY(midFrontIdx)).toBeLessThan(pos.getY(sideIdx) - 0.025);
 
-      // 2. Front chest torso UVs stay strictly at or below vFrontCollarRim (0.74) so inner label never renders!
+      // 2. Front chest torso UVs stay strictly BELOW vFrontCollarRim (0.74) so neither inner label
+      //    nor the flat U-shaped collar band from the photo is painted onto the chest!
       const frontGroup = geo.groups[0];
       const idxArr = geo.index.array;
       const torsoVertCount = geo.userData?.armscyeMeta?.torsoVertCount ?? (29 * 45);
@@ -219,10 +220,12 @@ describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
         const v = uv.getY(vi);
         if (v > maxFrontUvY) maxFrontUvY = v;
       }
-      expect(maxFrontUvY).toBeLessThanOrEqual(0.745);
+      expect(maxFrontUvY).toBeLessThanOrEqual(0.68);
 
-      // 3. Bomber jacket uses rounded neck carving, NOT open tailored blazer lapels
+      // 3. Bomber jacket uses a true 3D ribbed collar encircling the neck (Group 3), NOT flat lapels
       expect(geo.userData.hasLapelOuterwear).toBe(false);
+      expect(geo.userData.hasRibbedCollar).toBe(true);
+      expect(geo.groups.length).toBeGreaterThanOrEqual(3);
     }
   });
 

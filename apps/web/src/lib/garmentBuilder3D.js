@@ -21,6 +21,7 @@ import {
   RE_BLAZER_JACKET_CUT,
   RE_EXPLICIT_LONG_COAT,
   RE_SKIRT_TERMS,
+  isSleevelessVestText,
 } from './garmentClassifier';
 export {
   DEFAULT_TORSO_FEMALE,
@@ -2670,6 +2671,7 @@ export function createRealisticTopGeometry({
   sleeveCutStyle = 'standard',
   hasBottom = false,
   hasOuterwear = false,
+  hasSleevedOuterwear = hasOuterwear,
   isTucked = false,
   isHooded = false,
   hoodMode = 'off',
@@ -2769,8 +2771,7 @@ export function createRealisticTopGeometry({
   const effSleeveCutStyle = resolveNormalizedSleeveCutStyle(sleeveCutStyle, garment);
   const isOpenRobeFront = (isOuterwear || isRobe) && (effHasFrontOpening && (effClosureStyle === 'open_front' || effClosureStyle === 'wrap' || ga?.has_front_opening === true || isRobe));
   const resolvedNeckFinal = ((isTailoredBlazer || isOpenRobeFront) && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
-  const isVest = /(?:^|[^\p{L}\p{N}])(?:vest|waistcoat|gilet|ווסט|אפודה)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
-    !/(?:long sleeve|שרוול ארוך)/iu.test(fullText);
+  const isVest = isSleevelessVestText(fullText);
   const effectiveIsHooded = Boolean(isHooded) || hasUnicodeTerm(fullText, RE_HOODED_ITEM);
   const effectiveHoodOn = effectiveIsHooded && hoodMode === 'on';
 
@@ -2782,7 +2783,7 @@ export function createRealisticTopGeometry({
     !isStraplessTop &&
     !isVest &&
     !isExplicitSleevelessTop &&
-    !hasOuterwear &&
+    !hasSleevedOuterwear &&
     resolvedNeck !== 'halter' &&
     (anatomySleeveFactor != null
       ? anatomySleeveFactor > 0.05
@@ -2966,6 +2967,8 @@ export function createRealisticTopGeometry({
   );
   // Keep clean chest/placket pixels on collared shirts and exclude protruding hood dome / interior
   // (plus detected inner back lining, hanger loops & inner brand labels) from 3D front chest UVs.
+  // For ribbed/crew-neck jackets, drop past the photo's flat U-shaped collar band so the chest
+  // starts cleanly at the jacket body/zipper while a true 3D ribbed collar encircles the neck.
   const hoodTopV = Number.isFinite(topUvLayout?.vHoodCollarTop)
     ? topUvLayout.vHoodCollarTop
     : Math.min(topUvLayout?.vCleanYokeTop ?? 0.74, 0.74);
@@ -2979,8 +2982,12 @@ export function createRealisticTopGeometry({
       ? Math.min(rawTopVTop, topUvLayout?.vCleanYokeTop ?? 0.815)
       : (isTailoredBlazer ? Math.min(rawTopVTop, 0.915) : rawTopVTop);
   if (interiorRimV !== null && !effectiveHoodOn) {
-    topVTop = Math.min(topVTop, interiorRimV);
+    const collarBandDrop = isRibbedOrCrewJacket ? 0.068 : 0.0;
+    topVTop = Math.min(topVTop, Math.max(0.60, interiorRimV - collarBandDrop));
+  } else if (isRibbedOrCrewJacket && !effectiveHoodOn) {
+    topVTop = Math.min(topVTop, 0.79);
   }
+  const hasRibbedJacketCollar = Boolean(isRibbedOrCrewJacket && !effectiveHoodOn && !isCollaredShirt);
   const isRoundNeckTop = Boolean(
     (!isOuterwear || effectiveHoodOn || isRibbedOrCrewJacket) &&
     !isCollaredShirt &&
@@ -2991,27 +2998,28 @@ export function createRealisticTopGeometry({
   const isOpenCutRoundNeck = !effectiveHoodOn && (
     resolvedNeckFinal === 'v_neck' || resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'square'
   );
+  const innerUnderOuter = !isOuterwear && hasOuterwear;
   const crewNeckBackY = effectiveHoodOn
     ? (isMale ? 1.534 : 1.447)
     : resolvedNeckFinal === 'high_neck'
       ? (isMale ? 1.540 : 1.454)
       : isOpenCutRoundNeck
         ? (isMale ? 1.523 : 1.440)
-        : (isMale ? (hasOuterwear ? 1.525 : 1.533) : (hasOuterwear ? 1.438 : 1.446));
+        : (isMale ? (innerUnderOuter ? 1.506 : 1.533) : (innerUnderOuter ? 1.419 : 1.446));
   const crewNeckSideY = effectiveHoodOn
     ? (isMale ? 1.531 : 1.444)
     : resolvedNeckFinal === 'high_neck'
       ? (isMale ? 1.536 : 1.450)
       : isOpenCutRoundNeck
         ? (isMale ? 1.520 : 1.437)
-        : (isMale ? (hasOuterwear ? 1.521 : 1.530) : (hasOuterwear ? 1.435 : 1.443));
+        : (isMale ? (innerUnderOuter ? 1.502 : 1.530) : (innerUnderOuter ? 1.416 : 1.443));
   const crewNeckFrontY = effectiveHoodOn
     ? (isMale ? 1.488 : 1.421)
     : resolvedNeckFinal === 'high_neck'
       ? (isMale ? 1.518 : 1.434)
       : resolvedNeckFinal === 'boat_neck'
         ? (isMale ? 1.498 : 1.426)
-        : (isMale ? 1.480 : 1.415);
+        : (isMale ? (innerUnderOuter ? 1.460 : 1.480) : (innerUnderOuter ? 1.396 : 1.415));
   const crewNeckRimY = (cosT) => {
     if (cosT <= 0) {
       const tBack = smoothstep(-1.0, 0.0, cosT);
@@ -3167,7 +3175,7 @@ export function createRealisticTopGeometry({
           const trapPad = hasOuterwear
             ? 0
             : Math.sin(neckBlend * Math.PI) * (isMale ? 0.010 : 0.010) * (1 - smoothstep(-0.05, 0.55, cosT));
-          const outerFloorRx = (isOuterwear && !effectiveHoodOn && !isRibbedOrCrewJacket) ? (torso.rx + localOff) : 0;
+          const outerFloorRx = (isOuterwear && !effectiveHoodOn) ? (torso.rx + localOff) : 0;
           targetRx = Math.max(
             outerFloorRx,
             anatAtY.rx,
@@ -3932,10 +3940,9 @@ export function createRealisticTopGeometry({
           const edgeClear = 0.0065;
           const zDrape = zOuterSurf - edgeClear - Math.max(0, collarRoll + bodyLoft - centerCrease);
 
-          // At v=0, start at the nape neck ring (hugging the neck over the jacket collar);
-          // on the lateral collar sides (|s| -> 1), stay outside zOuterSurf so the jacket shoulder
-          // slope never notches the hood's upper corners.
-          const zNape = Math.min(neckPt.z - 0.005, zOuterSurf + 0.012 * (1 - absS) - 0.002 * absS);
+          // At v=0, start at the nape neck ring strictly BEHIND any outer ribbed jacket collar
+          // so the pulled-out hood never clips through the jacket collar walls from front/top views.
+          const zNape = Math.min(neckPt.z - 0.012, zOuterSurf + 0.004 * (1 - absS) - 0.004 * absS);
           const zH = zNape * (1 - exitSmooth) + zDrape * exitSmooth;
 
           verts.push(xH, yH, zH);
@@ -4239,6 +4246,92 @@ export function createRealisticTopGeometry({
         }
       }
     }
+  } else if (hasRibbedJacketCollar) {
+    // True 3D double-walled ribbed bomber/track-jacket collar encircling the avatar's neck.
+    // Welds seamlessly onto the jacket torso neckline (row i=0), rises ~2.2-2.6 cm around the
+    // anatomical neck cylinder with a softly rolled knit crest, and tucks down inside the neck
+    // opening so the collar reads as a distinct 3D neckband from every camera angle (never a flat
+    // U-shaped circle printed on the chest!).
+    const nxRib = nx;
+    const ribRows = 5; // 0: outer seam base, 1: mid outer, 2: crest top outer, 3: crest inner, 4: inner lining base
+    const ribH = isMale ? 0.024 : 0.021;
+    const ribThick = isMale ? 0.0055 : 0.0048;
+    const ribNeckClear = isMale ? 0.011 : 0.009;
+    collarVertStart = verts.length / 3;
+    while (clothArcs.length < collarVertStart * 2) {
+      const vi = clothArcs.length / 2;
+      clothArcs.push((uvs[vi * 2] || 0) * 0.45, (uvs[vi * 2 + 1] || 0) * 0.08);
+    }
+
+    for (let r = 0; r < ribRows; r++) {
+      // r=0: torso neckline seam | r=1: 55% up outer | r=2: 100% top crest | r=3: top inner | r=4: tucked inside base
+      const vRibTex = r === 0 ? 0.04 : (r === 1 ? 0.28 : (r === 2 ? 0.50 : (r === 3 ? 0.62 : 0.90)));
+      for (let j = 0; j <= nxRib; j++) {
+        const uFrac = j / nxRib;
+        const theta = -Math.PI + uFrac * 2 * Math.PI;
+        const sinT = (j === 0 || j === nxRib) ? 0 : Math.sin(theta);
+        const cosT = Math.cos(theta);
+        // Sample exact welded torso row i=0 seam position
+        const bx = verts[j * 3];
+        const by = verts[j * 3 + 1];
+        const bz = verts[j * 3 + 2];
+
+        // Target snug anatomical neck ring around the collar height (uniform standing rib band)
+        const hScale = 0.84 + 0.16 * (1 - smoothstep(-0.3, 0.9, cosT));
+        const hHere = ribH * hScale;
+        const neckTop = sampleAnatomicalNeckRing(by + hHere, theta, isMale, ribNeckClear + ribThick);
+        const neckInner = sampleAnatomicalNeckRing(by + hHere, theta, isMale, ribNeckClear);
+        const neckBaseIn = sampleAnatomicalNeckRing(by + 0.002, theta, isMale, ribNeckClear - 0.002);
+
+        let px, py, pz;
+        if (r === 0) {
+          // Sit flush on torso neckline row (1 mm radial lift to prevent z-fighting with chest seam)
+          const rLen = Math.hypot(bx, bz) || 1;
+          px = bx + (bx / rLen) * 0.0012;
+          py = by;
+          pz = bz + (bz / rLen) * 0.0012;
+        } else if (r === 1) {
+          // Rise crisply around the neck ring (not sloping flat across the chest)
+          px = bx * 0.22 + neckTop.x * 0.78;
+          py = by + hHere * 0.56;
+          pz = bz * 0.22 + neckTop.z * 0.78;
+        } else if (r === 2) {
+          // Outer rounded top crest encircling the neck
+          px = neckTop.x * 0.92 + neckInner.x * 0.08;
+          py = by + hHere;
+          pz = neckTop.z * 0.92 + neckInner.z * 0.08;
+        } else if (r === 3) {
+          // Inner top crest lip rolling gently into the neck opening
+          px = neckInner.x;
+          py = by + hHere * 0.95;
+          pz = neckInner.z;
+        } else {
+          // Inner collar wall tucking cleanly down toward the neck base
+          px = neckBaseIn.x;
+          py = by + 0.002;
+          pz = neckBaseIn.z;
+        }
+
+        // Preserve exact seam continuity at theta = -PI / +PI
+        if (j === 0 || j === nxRib) px = 0;
+
+        verts.push(px, py, pz);
+        uvs.push(clamp(uFrac, 0.02, 0.98), clamp(vRibTex, 0.02, 0.96));
+        deformWeights.push(1.0);
+        lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
+        clothArcs.push(uFrac * 0.42, (r / (ribRows - 1)) * 0.03);
+      }
+    }
+    for (let r = 0; r < ribRows - 1; r++) {
+      for (let j = 0; j < nxRib; j++) {
+        const a = collarVertStart + r * (nxRib + 1) + j;
+        const b = a + 1;
+        const c = a + (nxRib + 1);
+        const d = c + 1;
+        // Outward normals point away from neck center
+        collarIndices.push(a, b, c, b, d, c);
+      }
+    }
   }
 
   let allIndices = tileIndices.length > 0
@@ -4342,6 +4435,7 @@ export function createRealisticTopGeometry({
     isOuterwear: Boolean(isOuterwear),
     isInnerLayer: Boolean(!isOuterwear && hasOuterwear),
     hasStandingCollar: Boolean(isCollaredShirt),
+    hasRibbedCollar: Boolean(hasRibbedJacketCollar),
     hasCollarLapels: Boolean(isCollaredShirt),
     hasLapelOuterwear: isLapelOuterwear,
     hasTurnedUnderHem: !isTucked,
