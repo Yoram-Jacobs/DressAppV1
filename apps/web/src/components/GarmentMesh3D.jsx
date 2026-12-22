@@ -115,6 +115,8 @@ const DEFAULT_GARMENT_TEXTURE_STATE = {
   texture: null,
   opaqueTexture: null,
   filledTexture: null,
+  wornFilledTexture: null,
+  interiorOpening: null,
   dominantColor: '#CBD5E1',
   hasSleeves: true,
   aspect: 1.0,
@@ -143,6 +145,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
   const synthMode = backSynthOptions?.mode || 'auto';
   const synthSlot = backSynthOptions?.rawSlot || 'top';
   const synthPreserve = Boolean(backSynthOptions?.preserveSurface);
+  const synthGarmentText = backSynthOptions?.garmentText || '';
 
   const [data, setData] = useState(() => {
     if (!url) {
@@ -175,6 +178,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
       mode: synthMode,
       rawSlot: synthSlot,
       preserveSurface: synthPreserve,
+      garmentText: synthGarmentText,
     };
     let mounted = true;
     if (!url) {
@@ -182,6 +186,8 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
         texture: null,
         opaqueTexture: null,
         filledTexture: null,
+        wornFilledTexture: null,
+        interiorOpening: null,
         dominantColor: '#CBD5E1',
         hasSleeves: true,
         aspect: 1.0,
@@ -366,7 +372,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
     return () => {
       mounted = false;
     };
-  }, [url, extraKey, extraMetaKey, patterned, synthMode, synthSlot, synthPreserve]);
+  }, [url, extraKey, extraMetaKey, patterned, synthMode, synthSlot, synthPreserve, synthGarmentText]);
 
   return data;
 }
@@ -488,7 +494,10 @@ export function GarmentMeshCore({
       'ring',
     ].includes(rawSlot);
   const backSynthProfile = useMemo(
-    () => resolveBackSynthesisProfile({ garmentText, rawSlot, patternLabel }),
+    () => ({
+      ...resolveBackSynthesisProfile({ garmentText, rawSlot, patternLabel }),
+      garmentText,
+    }),
     [garmentText, rawSlot, patternLabel]
   );
   const isPatterned = backSynthProfile.isExplicitPattern;
@@ -496,6 +505,8 @@ export function GarmentMeshCore({
     texture,
     opaqueTexture = null,
     filledTexture = null,
+    wornFilledTexture = null,
+    interiorOpening = null,
     dominantColor,
     hasSleeves: autoHasSleeves,
     aspect = 1.0,
@@ -666,6 +677,16 @@ export function GarmentMeshCore({
     if (!fabricTileMeta || !fabricTileTexture) return null;
     return resolveFabricTileInfo({ fabricTileMeta, topUvLayout, shellFit, isMale, rawSlot });
   }, [fabricTileMeta, fabricTileTexture, topUvLayout, shellFit, isMale, rawSlot]);
+
+  // Only strip/hide garment interiors when the avatar is visible (Standalone "Garment Only"
+  // mode preserves the original interior photo texture and UV range).
+  const activeTopUvLayout = useMemo(() => {
+    if (!topUvLayout) return null;
+    if (!isStandalone) return topUvLayout;
+    if (!topUvLayout.interiorOpening) return topUvLayout;
+    const { interiorOpening: _omit, ...rest } = topUvLayout;
+    return rest;
+  }, [topUvLayout, isStandalone]);
 
   // Build the appropriate 3D geometry matching this slot and garment type
   // (authored in the avatar's base, un-morphed coordinate space)
@@ -863,7 +884,7 @@ export function GarmentMeshCore({
         closureStyle,
         hasFrontOpening,
         graphicPlacement,
-        topUvLayout,
+        topUvLayout: activeTopUvLayout,
         fabricTileInfo,
         getTorsoSlice,
         getLegSlice,
@@ -930,7 +951,7 @@ export function GarmentMeshCore({
         closureStyle,
         hasFrontOpening,
         graphicPlacement,
-        topUvLayout,
+        topUvLayout: activeTopUvLayout,
         fabricTileInfo,
         getTorsoSlice,
         getLegSlice,
@@ -972,7 +993,7 @@ export function GarmentMeshCore({
         hasFrontOpening,
         pleated,
         graphicPlacement,
-        topUvLayout,
+        topUvLayout: activeTopUvLayout,
         fabricTileInfo,
         getTorsoSlice,
         getLegSlice,
@@ -1016,6 +1037,7 @@ export function GarmentMeshCore({
         hasFrontOpening,
         hasBootShoe,
         bootCollarY: hasBootShoe ? (Number(shoeCollar) || (shoeKind === 'boot' ? 0.40 : 0.15)) : 0,
+        interiorOpening: isStandalone ? null : interiorOpening,
         getTorsoSlice,
         getLegSlice,
       });
@@ -1102,7 +1124,7 @@ export function GarmentMeshCore({
       beltLayout,
       subtype: isJewelryNeckwearArchetype ? archetypeSubtype : undefined,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, bandanaStyle, hasHoodOn, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer, archetypeSubtype, isSocksArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, activeTopUvLayout, interiorOpening, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, bandanaStyle, hasHoodOn, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer, archetypeSubtype, isSocksArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory =
@@ -1294,17 +1316,18 @@ export function GarmentMeshCore({
       polygonOffsetUnits: totalBias,
       ...conflictEmissiveProps,
     };
+    const effectiveFilledTexture = (!isStandalone && wornFilledTexture) ? wornFilledTexture : filledTexture;
     const frontMap = (rawSlot === 'shoes'
-      ? (shoeTextures?.upperTexture || filledTexture || opaqueTexture || texture)
+      ? (shoeTextures?.upperTexture || effectiveFilledTexture || opaqueTexture || texture)
       : rawSlot === 'headwear'
-        ? ((isHijab && hijabTexture) || headwearAtlasTexture || filledTexture || opaqueTexture || texture)
+        ? ((isHijab && hijabTexture) || headwearAtlasTexture || effectiveFilledTexture || opaqueTexture || texture)
         : (isCoreClothing || isJewelryNeckwearArchetype || ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch', 'gloves', 'accessory'].includes(rawSlot))
-          ? (filledTexture || opaqueTexture || texture)
+          ? (effectiveFilledTexture || opaqueTexture || texture)
           : texture) || null;
     const frontCol = rawSlot === 'shoes'
       ? ((shoeTextures?.upperTexture || opaqueTexture || texture) ? '#FFFFFF' : (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#94A3B8'))
       : rawSlot === 'bag'
-        ? ((filledTexture || opaqueTexture || texture) ? '#FFFFFF' : (bagLayout?.bodyColor || dominantColor || '#3b2f2a'))
+        ? ((effectiveFilledTexture || opaqueTexture || texture) ? '#FFFFFF' : (bagLayout?.bodyColor || dominantColor || '#3b2f2a'))
         : rawSlot === 'gloves'
           ? (frontMap ? '#FFFFFF' : (gloveLayout?.dominantHex || dominantColor || '#4b5563'))
           : (frontMap ? '#FFFFFF' : dominantColor || '#CBD5E1');
@@ -1498,7 +1521,7 @@ export function GarmentMeshCore({
       }
     }
     return [frontMat, backMat, fabricTileMat, collarMat];
-  }, [filledTexture, opaqueTexture, texture, headwearAtlasTexture, hijabTexture, isHijab, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat, isSocksArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
+  }, [filledTexture, wornFilledTexture, isStandalone, opaqueTexture, texture, headwearAtlasTexture, hijabTexture, isHijab, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat, isSocksArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
 
   useEffect(() => {
     if (!hasActiveCollarShader) return;

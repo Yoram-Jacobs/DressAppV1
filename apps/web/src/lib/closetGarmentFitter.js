@@ -31,6 +31,10 @@ import {
   analyzeShoeBoxOrientation,
   resolvePairOrientationConsensus,
 } from './footwearOrientation';
+import {
+  detectGarmentInteriorOpening,
+  applyInteriorOpeningAlphaMask,
+} from './fabricPixelSynth';
 
 const SVG_W = 200;
 const SVG_H = 450;
@@ -3078,7 +3082,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v10::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v11::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
@@ -3160,6 +3164,50 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
             hoodStripped = stripped.hoodStripped;
           }
 
+          // Hide visible garment interior (back lining, hanger loop, inner brand label,
+          // rear waistband arc, or dark shoe heel/insole opening) in the 2D avatar view
+          // so the avatar's neck/underlayer/ankle shows through the real garment opening.
+          let maskedCropRgba = null;
+          if (['top', 'outerwear', 'dress', 'full_body', 'bottom', 'shoes'].includes(roleKey)) {
+            try {
+              const maskCanvas = document.createElement('canvas');
+              maskCanvas.width = activeCropW;
+              maskCanvas.height = activeCropH;
+              const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+              if (maskCtx) {
+                maskCtx.drawImage(activeCropCanvas, 0, 0);
+                const maskImg = maskCtx.getImageData(0, 0, activeCropW, activeCropH);
+                const slotForOpening = roleKey === 'full_body' ? 'dress' : roleKey;
+                const garmentText2d = `${garment.title || ''} ${garment.name || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.neckline || ''}`;
+                let shoeBoxes = null;
+                if (slotForOpening === 'shoes') {
+                  const sa = analyzeFootwearCutout(activeCroppedAlpha, activeCropW, activeCropH);
+                  shoeBoxes = sa?.isPaired ? [sa.leftBox, sa.rightBox] : [{ x: 0, y: 0, w: activeCropW, h: activeCropH }];
+                }
+                const isHoodedTop = (roleKey === 'top' || roleKey === 'outerwear') && isHoodieGarment(garment);
+                const opening = detectGarmentInteriorOpening(maskImg.data, activeCropW, activeCropH, {
+                  rawSlot: slotForOpening,
+                  garmentText: garmentText2d,
+                  collarStyle: garment?.neckline || garment?.garment_anatomy?.neckline || (isHoodedTop && hoodStripped ? 'crew' : undefined),
+                  shoeBoxes,
+                  allowGeometricFallback: !hoodStripped && slotForOpening !== 'shoes' && slotForOpening !== 'bottom',
+                });
+                if (opening?.hasInteriorOpening && applyInteriorOpeningAlphaMask(maskCanvas, opening, 1.5)) {
+                  const updatedData = maskCtx.getImageData(0, 0, activeCropW, activeCropH).data;
+                  const updatedAlpha = new Uint8ClampedArray(activeCropW * activeCropH);
+                  for (let pi = 0; pi < updatedAlpha.length; pi++) {
+                    updatedAlpha[pi] = updatedData[pi * 4 + 3];
+                  }
+                  activeCropCanvas = maskCanvas;
+                  activeCroppedAlpha = updatedAlpha;
+                  maskedCropRgba = updatedData;
+                }
+              }
+            } catch {
+              // Keep unmasked cutout if canvas readback fails
+            }
+          }
+
           const quality = assessPhotoContourQuality(activeCroppedAlpha, activeCropW, activeCropH, roleKey);
           if (quality.canWarpPhoto) {
             fullCanvas400x900 = warpRealGarmentPhotoToDefaultCanvas(
@@ -3172,7 +3220,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
               sex,
               {
                 hoodStripped,
-                cropRgba: activeCropCanvas === cropCanvas ? cropData : null,
+                cropRgba: maskedCropRgba || (activeCropCanvas === cropCanvas ? cropData : null),
               }
             );
             if (fullCanvas400x900) {

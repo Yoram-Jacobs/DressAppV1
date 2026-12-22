@@ -1,0 +1,286 @@
+import {
+  detectGarmentInteriorOpening,
+  applyInteriorOpeningAlphaMask,
+  inpaintInteriorOpeningPixels,
+} from '../fabricPixelSynth';
+import { createRealisticTopGeometry } from '../garmentBuilder3D';
+
+function makeRgba(w, h, fillFn) {
+  const buf = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const [r, g, b, a] = fillFn(x, y, w, h);
+      const o = (y * w + x) * 4;
+      buf[o] = r;
+      buf[o + 1] = g;
+      buf[o + 2] = b;
+      buf[o + 3] = a;
+    }
+  }
+  return buf;
+}
+
+describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
+  test('detects bomber jacket collar cavity with dark inner brand label while protecting outer collar, shoulders, and center zipper', () => {
+    const W = 120;
+    const H = 140;
+    // Synthetic Brown Satin Bomber Jacket mirroring user screenshot:
+    // - Warm brown satin body rgb(176, 108, 86)
+    // - Ribbed collar frame around upper-center opening
+    // - Transparent hanger gap at top center + dark navy inner brand label inside opening
+    // - Silver zipper starting right below front collar rim
+    const rgba = makeRgba(W, H, (x, y) => {
+      const cx = W * 0.5;
+      const dx = Math.abs(x - cx);
+      if (y < 6 || y > 132 || dx > 48) return [0, 0, 0, 0];
+      // Sloped outer shoulders
+      if (y < 22 && dx > 22 + y * 1.15) return [0, 0, 0, 0];
+      // Top transparent hanger gap right inside collar top
+      if (y >= 6 && y <= 12 && dx <= 10) return [0, 0, 0, 0];
+      // Dark navy inner brand label inside collar opening (y: 16..28, dx <= 9)
+      if (y >= 16 && y <= 28 && dx <= 9) return [24, 34, 52, 255];
+      // Recessed warm brown inner back lining inside collar opening (y: 12..32, dx <= 12)
+      if (y >= 12 && y <= 32 && dx <= 12) return [150, 90, 72, 255];
+      // Ribbed collar walls framing the opening
+      if (y >= 6 && y <= 36 && dx > 12 && dx <= 17) return [162, 98, 78, 255];
+      // Center silver zipper track starting right below front collar rim (y >= 36)
+      if (y >= 36 && dx <= 1) return [192, 196, 204, 255];
+      // Main brown satin body
+      return [176, 108, 86, 255];
+    });
+
+    const opening = detectGarmentInteriorOpening(rgba, W, H, {
+      rawSlot: 'outerwear',
+      garmentText: 'Brown Satin Bomber Jacket',
+      topUvLayout: { uTorsoL: 0.16, uTorsoR: 0.84, uTorsoCenter: 0.50 },
+    });
+
+    expect(opening.hasInteriorOpening).toBe(true);
+    expect(opening.source).toBe('detected_collar_cavity');
+    expect(opening.openingShape).toBe('zip_crew');
+    expect(opening.vFrontCollarRim).toBeGreaterThan(0.68);
+    expect(opening.vFrontCollarRim).toBeLessThan(0.84);
+
+    // 100% of dark navy inner brand label pixels must be marked inside cavityMask
+    for (let y = 17; y <= 27; y++) {
+      for (let x = 52; x <= 68; x++) {
+        expect(opening.cavityMask[y * W + x]).toBe(1);
+      }
+    }
+    // Chest fabric & lower zipper well below collar rim must NEVER be masked
+    expect(opening.cavityMask[70 * W + 60]).toBe(0);
+    expect(opening.cavityMask[70 * W + 35]).toBe(0);
+    expect(opening.cavityMask[110 * W + 60]).toBe(0);
+    // Outer shoulders must NEVER be masked
+    expect(opening.cavityMask[20 * W + 25]).toBe(0);
+    expect(opening.cavityMask[20 * W + 95]).toBe(0);
+
+    // Inpainting removes the dark navy inner label completely for worn 3D textures
+    const inpainted = new Uint8ClampedArray(rgba);
+    const didInpaint = inpaintInteriorOpeningPixels(inpainted, W, H, opening, [176, 108, 86]);
+    expect(didInpaint).toBe(true);
+    const labelCenterO = (22 * W + 60) * 4;
+    expect(inpainted[labelCenterO]).toBeGreaterThan(120);
+    expect(inpainted[labelCenterO + 3]).toBe(255);
+  });
+
+  test('falls back to conservative collar-style geometric curve for solid low-contrast tops matching crew vs V-neck vs lapels', () => {
+    const W = 120;
+    const H = 140;
+    // Completely uniform solid white tee (zero inner label, zero shadow, zero alpha keyhole)
+    const solidTee = makeRgba(W, H, (x, y) => {
+      const dx = Math.abs(x - 60);
+      if (y < 8 || y > 130 || dx > 42) return [0, 0, 0, 0];
+      return [240, 240, 240, 255];
+    });
+
+    const crewOpening = detectGarmentInteriorOpening(solidTee, W, H, {
+      rawSlot: 'top',
+      garmentText: 'Solid White Crewneck Tee',
+      allowGeometricFallback: true,
+    });
+    const vOpening = detectGarmentInteriorOpening(solidTee, W, H, {
+      rawSlot: 'top',
+      garmentText: 'Solid White V-Neck Tee',
+      allowGeometricFallback: true,
+    });
+    const lapelOpening = detectGarmentInteriorOpening(solidTee, W, H, {
+      rawSlot: 'outerwear',
+      garmentText: 'Tailored White Blazer',
+      allowGeometricFallback: true,
+    });
+    const highNeckOpening = detectGarmentInteriorOpening(solidTee, W, H, {
+      rawSlot: 'top',
+      garmentText: 'White Turtleneck Sweater',
+      allowGeometricFallback: true,
+    });
+
+    expect(crewOpening.hasInteriorOpening).toBe(true);
+    expect(crewOpening.source).toBe('geometric_fallback');
+    expect(crewOpening.openingShape).toBe('round');
+
+    expect(vOpening.hasInteriorOpening).toBe(true);
+    expect(vOpening.source).toBe('geometric_fallback');
+    expect(vOpening.openingShape).toBe('v_neck');
+    // V-neck geometric opening dips deeper than crew neck opening
+    expect(vOpening.bounds.y1).toBeGreaterThan(crewOpening.bounds.y1);
+
+    expect(lapelOpening.hasInteriorOpening).toBe(true);
+    expect(lapelOpening.openingShape).toBe('v_neck');
+    expect(lapelOpening.bounds.y1).toBeGreaterThan(crewOpening.bounds.y1);
+
+    // High-neck / turtleneck must NEVER be carved
+    expect(highNeckOpening.hasInteriorOpening).toBe(false);
+  });
+
+  test('never masks chest graphic logos below the collar zone', () => {
+    const W = 120;
+    const H = 140;
+    const rgba = makeRgba(W, H, (x, y) => {
+      const dx = Math.abs(x - 60);
+      if (y < 8 || y > 130 || dx > 42) return [0, 0, 0, 0];
+      // Bold dark graphic print on mid-chest (y: 52..84)
+      if (y >= 52 && y <= 84 && dx <= 20) return [20, 20, 25, 255];
+      return [238, 238, 238, 255];
+    });
+
+    const opening = detectGarmentInteriorOpening(rgba, W, H, {
+      rawSlot: 'top',
+      garmentText: 'White Graphic Crew Tee',
+    });
+    expect(opening.bounds.y1).toBeLessThan(48);
+    expect(opening.cavityMask[65 * W + 60]).toBe(0);
+  });
+
+  test('detects recessed inner rear waistband arc on pants without masking front button or legs', () => {
+    const W = 100;
+    const H = 160;
+    const pants = makeRgba(W, H, (x, y) => {
+      const dx = Math.abs(x - 50);
+      if (y < 6 || y > 152 || dx > 34) return [0, 0, 0, 0];
+      if (y > 46 && dx < 6) return [0, 0, 0, 0]; // leg gap
+      // Dark recessed inner rear waistband arc visible above front waistband (y: 6..15)
+      if (y >= 6 && y <= 15 && dx <= 24) return [42, 52, 72, 255];
+      // Front denim body
+      return [96, 128, 168, 255];
+    });
+
+    const opening = detectGarmentInteriorOpening(pants, W, H, { rawSlot: 'bottom' });
+    expect(opening.hasInteriorOpening).toBe(true);
+    expect(opening.openingShape).toBe('waist_arc');
+    expect(opening.cavityMask[10 * W + 50]).toBe(1);
+    expect(opening.cavityMask[24 * W + 50]).toBe(0); // front fly/button untouched
+    expect(opening.cavityMask[90 * W + 30]).toBe(0); // leg untouched
+  });
+
+  test('3D Brown Satin Bomber Jacket carves anatomical neck opening and excludes inner label UVs from chest (worn vs standalone)', () => {
+    const layoutWithInterior = {
+      uTorsoL: 0.16,
+      uTorsoR: 0.84,
+      uTorsoCenter: 0.50,
+      vTorsoTop: 0.96,
+      vTorsoBot: 0.04,
+      interiorOpening: {
+        hasInteriorOpening: true,
+        source: 'detected_collar_cavity',
+        openingShape: 'zip_crew',
+        vCollarTopRim: 0.95,
+        vFrontCollarRim: 0.74,
+      },
+    };
+
+    for (const isMale of [false, true]) {
+      const geo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        garmentText: 'Brown Satin Bomber Jacket',
+        topUvLayout: layoutWithInterior,
+      });
+
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      const nx = 44;
+      const midFrontIdx = nx / 2; // theta = 0 (dead-center front neckline)
+      const sideIdx = Math.round(nx * 0.75); // shoulder/side neckline
+
+      // 1. Front center neckline dips cleanly BELOW the side/shoulder line (no flat red-ellipse slit!)
+      expect(pos.getY(midFrontIdx)).toBeLessThan(pos.getY(sideIdx) - 0.025);
+
+      // 2. Front chest torso UVs stay strictly at or below vFrontCollarRim (0.74) so inner label never renders!
+      const frontGroup = geo.groups[0];
+      const idxArr = geo.index.array;
+      const torsoVertCount = geo.userData?.armscyeMeta?.torsoVertCount ?? (29 * 45);
+      let maxFrontUvY = -Infinity;
+      for (let k = frontGroup.start; k < frontGroup.start + frontGroup.count; k++) {
+        const vi = idxArr[k];
+        if (vi >= torsoVertCount) continue;
+        const v = uv.getY(vi);
+        if (v > maxFrontUvY) maxFrontUvY = v;
+      }
+      expect(maxFrontUvY).toBeLessThanOrEqual(0.745);
+
+      // 3. Bomber jacket uses rounded neck carving, NOT open tailored blazer lapels
+      expect(geo.userData.hasLapelOuterwear).toBe(false);
+    }
+  });
+
+  test('3D tailored blazer carves front V-neck dip instead of flat top edge', () => {
+    const geo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      garmentText: 'Charcoal Tailored Blazer',
+      topUvLayout: {
+        uTorsoL: 0.18,
+        uTorsoR: 0.82,
+        uTorsoCenter: 0.50,
+        vTorsoTop: 0.96,
+        vTorsoBot: 0.04,
+        interiorOpening: {
+          hasInteriorOpening: true,
+          openingShape: 'v_neck',
+          vFrontCollarRim: 0.80,
+        },
+      },
+    });
+    const pos = geo.attributes.position;
+    const nx = 44;
+    expect(pos.getY(nx / 2)).toBeLessThan(pos.getY(Math.round(nx * 0.75)) - 0.10);
+  });
+
+  test('applyInteriorOpeningAlphaMask sets cavity pixels transparent on mock 2D canvas', () => {
+    const W = 20;
+    const H = 20;
+    const buf = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      buf[i * 4] = 100;
+      buf[i * 4 + 1] = 100;
+      buf[i * 4 + 2] = 100;
+      buf[i * 4 + 3] = 255;
+    }
+    const mask = new Uint8Array(W * H);
+    mask[5 * W + 10] = 1;
+    mask[6 * W + 10] = 1;
+    mask[5 * W + 11] = 1;
+    mask[6 * W + 11] = 1;
+    const mockCanvas = {
+      width: W,
+      height: H,
+      getContext: () => ({
+        getImageData: () => ({ data: buf, width: W, height: H }),
+        putImageData: () => {},
+      }),
+    };
+    const ok = applyInteriorOpeningAlphaMask(mockCanvas, {
+      hasInteriorOpening: true,
+      bounds: { x0: 10, y0: 5, x1: 11, y1: 6 },
+      cavityMask: mask,
+    }, 0);
+    expect(ok).toBe(true);
+    expect(buf[(5 * W + 10) * 4 + 3]).toBe(0);
+    expect(buf[(10 * W + 10) * 4 + 3]).toBe(255);
+  });
+});

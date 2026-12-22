@@ -4382,3 +4382,641 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
     console.warn('fillTransparentCanvasMargins failed:', err);
   }
 }
+
+/**
+ * Resolves a normalized collar style key for conservative geometric interior framing.
+ */
+function normalizeInteriorCollarStyle(collarStyle, garmentText = '') {
+  const s = String(collarStyle || '').toLowerCase().trim();
+  if (s === 'high_neck' || s === 'turtleneck' || s === 'mock_neck' || s === 'strapless' || s === 'sweetheart' || s === 'hood_on') {
+    return s;
+  }
+  if (s === 'v_neck' || s === 'lapel' || s === 'scoop' || s === 'square' || s === 'collared' || s === 'zip_crew' || s === 'crew' || s === 'crew_neck') {
+    return s === 'crew_neck' ? 'crew' : s;
+  }
+  const t = String(garmentText || '').toLowerCase();
+  if (/\b(?:turtleneck|mock\s*neck|roll\s*neck|high\s*neck|halter)\b|גולף|צווארון\s*גבוה/i.test(t)) return 'high_neck';
+  if (/\b(?:strapless|tube\s*top|bandeau|corset|bustier|sweetheart)\b|סטרפלס|מחוך/i.test(t)) return 'strapless';
+  if (/\b(?:blazer|suit\s*jacket|tuxedo|trench|lapel|overcoat|peacoat)\b|בלייזר|מקטורן|טרנץ/i.test(t)) return 'lapel';
+  if (/\b(?:v[-\s]?neck|cardigan|wrap|open[-\s]?front)\b|צווארון\s*וי|קרדיגן/i.test(t)) return 'v_neck';
+  if (/\b(?:scoop|u[-\s]?neck)\b/i.test(t)) return 'scoop';
+  if (/\b(?:square\s*neck)\b|צווארון\s*מרובע/i.test(t)) return 'square';
+  if (/\b(?:bomber|varsity|zip[-\s]?up|track\s*jacket|windbreaker)\b|בומבר|רוכסן/i.test(t)) return 'zip_crew';
+  if (/\b(?:button[-\s]?down|oxford|dress\s*shirt|polo|collared)\b|מכופתרת|פולו|אוקספורד/i.test(t)) return 'collared';
+  return 'crew';
+}
+
+/**
+ * Computes the front neckline rim Y-depth fraction (0 at top collar crest, 1 at lowest center dip)
+ * for a given normalized lateral coordinate `uNorm` in [-1 .. +1].
+ */
+function evalCollarFrameProfile(uNorm, style) {
+  const a = Math.min(1, Math.abs(uNorm));
+  if (style === 'v_neck' || style === 'lapel') {
+    return Math.max(0, 1 - a);
+  }
+  if (style === 'square') {
+    if (a <= 0.72) return 1.0;
+    const t = (a - 0.72) / 0.28;
+    return Math.max(0, 1 - t * t);
+  }
+  if (style === 'scoop') {
+    return Math.sqrt(Math.max(0, 1 - a * a));
+  }
+  if (style === 'collared') {
+    return Math.max(0, 1 - a * a);
+  }
+  // crew / zip_crew
+  return Math.pow(Math.max(0, 1 - a * a), 0.62);
+}
+
+/**
+ * Single shared detector for visible garment interiors in front-view product cutouts:
+ *  - Tops / outerwear / dresses: inner back lining, hanger loops, and inner brand labels
+ *    framed by the front collar/lapel opening (with conservative collar-style geometric fallback).
+ *  - Bottoms: recessed inner rear waistband arc / inner tag rising above front waistband rim.
+ *  - Shoes (2D view): dark recessed insole/heel lining inside the ankle opening.
+ *
+ * Returns `{ hasInteriorOpening, source, openingShape, bounds, xCenterPx, vCollarTopRim,
+ *            vFrontCollarRim, rimByY, cavityMask }`.
+ */
+export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
+  const empty = {
+    hasInteriorOpening: false,
+    source: 'none',
+    openingShape: null,
+    bounds: null,
+    xCenterPx: Math.round((w || 0) * 0.5),
+    vCollarTopRim: null,
+    vFrontCollarRim: null,
+    rimByY: [],
+    cavityMask: null,
+  };
+  if (!rgba || w < 24 || h < 24 || rgba.length < w * h * 4) return empty;
+
+  const rawSlot = String(options.rawSlot || 'top').toLowerCase().trim();
+  const topUvLayout = options.topUvLayout || null;
+  const collarStyle = normalizeInteriorCollarStyle(options.collarStyle, options.garmentText || '');
+  const allowGeometricFallback = options.allowGeometricFallback !== false;
+
+  const lumAt = (x, y) => {
+    const o = (y * w + x) * 4;
+    return 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+  };
+  const medOf = (arr, fb = 0) => {
+    if (!arr.length) return fb;
+    const s = arr.slice().sort((a, b) => a - b);
+    return s[Math.floor(s.length * 0.5)];
+  };
+
+  // ── 1. BOTTOMS: Recessed inner rear waistband arc / label above front waistband rim ──
+  if (rawSlot === 'bottom') {
+    const scanMaxY = Math.min(h - 1, Math.floor(h * 0.16));
+    const waistL = Math.floor(w * 0.16);
+    const waistR = Math.ceil(w * 0.84);
+    const midX = Math.round(w * 0.5);
+
+    // Sample representative front fabric palette strictly below the waistband (22%..48% H)
+    const palR = [], palG = [], palB = [];
+    for (let y = Math.floor(h * 0.22); y <= Math.floor(h * 0.48); y += Math.max(1, Math.floor(h * 0.03))) {
+      for (let x = Math.floor(w * 0.24); x <= Math.floor(w * 0.76); x += Math.max(1, Math.floor(w * 0.04))) {
+        const o = (y * w + x) * 4;
+        if (rgba[o + 3] >= 180) {
+          palR.push(rgba[o]); palG.push(rgba[o + 1]); palB.push(rgba[o + 2]);
+        }
+      }
+    }
+    if (palR.length < 4) return empty;
+    const refRgb = [medOf(palR), medOf(palG), medOf(palB)];
+    const refLum = 0.299 * refRgb[0] + 0.587 * refRgb[1] + 0.114 * refRgb[2];
+
+    // Find topmost opaque row of outer left/right waist corners vs central interior arc
+    let yWaistTop = 0;
+    for (let y = 0; y <= scanMaxY; y++) {
+      let opaCnt = 0;
+      for (let x = waistL; x <= waistR; x += 2) {
+        if (rgba[(y * w + x) * 4 + 3] >= 150) opaCnt++;
+      }
+      if (opaCnt >= 4) {
+        yWaistTop = y;
+        break;
+      }
+    }
+
+    const cavityMask = new Uint8Array(w * h);
+    let hitCount = 0;
+    let yBottomPx = yWaistTop;
+    let xMinPx = w;
+    let xMaxPx = 0;
+    const rimByY = [];
+    const maxDipY = Math.min(h - 1, yWaistTop + Math.round(h * 0.11));
+
+    for (let y = yWaistTop; y <= maxDipY; y++) {
+      const row = y * w;
+      let rowOpaqueL = -1;
+      let rowOpaqueR = -1;
+      for (let x = waistL; x <= waistR; x++) {
+        if (rgba[(row + x) * 4 + 3] >= 150) {
+          if (rowOpaqueL < 0) rowOpaqueL = x;
+          rowOpaqueR = x;
+        }
+      }
+      if (rowOpaqueL < 0 || rowOpaqueR - rowOpaqueL < Math.round(w * 0.22)) continue;
+      const innerL = rowOpaqueL + Math.max(4, Math.round((rowOpaqueR - rowOpaqueL) * 0.08));
+      const innerR = rowOpaqueR - Math.max(4, Math.round((rowOpaqueR - rowOpaqueL) * 0.08));
+      let rowContrast = 0;
+      let rowSamples = 0;
+      for (let x = innerL; x <= innerR; x++) {
+        const o = (row + x) * 4;
+        if (rgba[o + 3] < 150) continue;
+        rowSamples++;
+        const d = Math.hypot(rgba[o] - refRgb[0], rgba[o + 1] - refRgb[1], rgba[o + 2] - refRgb[2]);
+        const lum = 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+        // Recessed rear inner waistband is noticeably darker/shifted vs front denim/fabric
+        if (d >= 36 || (refLum > 60 && lum < refLum - 28)) {
+          rowContrast++;
+        }
+      }
+      const isRearWaistRow = rowSamples >= 8 && rowContrast / rowSamples >= 0.42;
+      if (isRearWaistRow) {
+        rimByY.push({ y, xL: innerL, xR: innerR });
+        for (let x = innerL; x <= innerR; x++) {
+          const o = (row + x) * 4;
+          if (rgba[o + 3] >= 120) {
+            cavityMask[row + x] = 1;
+            hitCount++;
+            if (x < xMinPx) xMinPx = x;
+            if (x > xMaxPx) xMaxPx = x;
+          }
+        }
+        yBottomPx = y;
+      } else if (hitCount > 0 && y > yBottomPx + 3) {
+        break;
+      }
+    }
+
+    if (hitCount < Math.max(12, Math.round(w * 0.20))) return empty;
+    return {
+      hasInteriorOpening: true,
+      source: 'detected_waist_arc',
+      openingShape: 'waist_arc',
+      bounds: { x0: xMinPx, y0: yWaistTop, x1: xMaxPx, y1: yBottomPx },
+      xCenterPx: midX,
+      vCollarTopRim: Math.max(0, Math.min(1, 1 - yWaistTop / h)),
+      vFrontCollarRim: Math.max(0.76, Math.min(0.97, 1 - (yBottomPx + 2) / h)),
+      rimByY,
+      cavityMask,
+    };
+  }
+
+  // ── 2. SHOES (2D view): Recessed dark insole / inner heel opening above front vamp ──
+  if (rawSlot === 'shoes') {
+    const boxes = Array.isArray(options.shoeBoxes) && options.shoeBoxes.length
+      ? options.shoeBoxes
+      : [{ x: 0, y: 0, w, h }];
+    const cavityMask = new Uint8Array(w * h);
+    let totalMarked = 0;
+    let gx0 = w, gy0 = h, gx1 = 0, gy1 = 0;
+    for (const bx of boxes) {
+      const bx0 = Math.max(0, Math.floor(bx.x || 0));
+      const by0 = Math.max(0, Math.floor(bx.y || 0));
+      const bw = Math.min(w - bx0, Math.floor(bx.w || w));
+      const bh = Math.min(h - by0, Math.floor(bx.h || h));
+      if (bw < 16 || bh < 16) continue;
+      // Sample exterior upper color from lower-mid body (48%..78% height of shoe box)
+      const uR = [], uG = [], uB = [];
+      for (let y = by0 + Math.floor(bh * 0.48); y < by0 + Math.floor(bh * 0.78); y += 2) {
+        for (let x = bx0 + Math.floor(bw * 0.16); x < bx0 + Math.floor(bw * 0.84); x += 2) {
+          const o = (y * w + x) * 4;
+          if (rgba[o + 3] >= 180) {
+            uR.push(rgba[o]); uG.push(rgba[o + 1]); uB.push(rgba[o + 2]);
+          }
+        }
+      }
+      if (uR.length < 4) continue;
+      const extLum = 0.299 * medOf(uR) + 0.587 * medOf(uG) + 0.114 * medOf(uB);
+      if (extLum < 55) continue; // Skip solid black shoes to avoid eating outer leather
+      const scanEndY = by0 + Math.floor(bh * 0.40);
+      for (let y = by0; y <= scanEndY; y++) {
+        const row = y * w;
+        let oL = -1, oR = -1;
+        for (let x = bx0; x < bx0 + bw; x++) {
+          if (rgba[(row + x) * 4 + 3] >= 150) {
+            if (oL < 0) oL = x;
+            oR = x;
+          }
+        }
+        if (oL < 0 || oR - oL < 10) continue;
+        const padX = Math.max(3, Math.round((oR - oL) * 0.16));
+        for (let x = oL + padX; x <= oR - padX; x++) {
+          const o = (row + x) * 4;
+          if (rgba[o + 3] < 140) continue;
+          const lum = lumAt(x, y);
+          // Dark recessed heel/insole cavity inside lighter shoe collar walls
+          if (lum < Math.min(extLum - 38, 92)) {
+            cavityMask[row + x] = 1;
+            totalMarked++;
+            if (x < gx0) gx0 = x;
+            if (x > gx1) gx1 = x;
+            if (y < gy0) gy0 = y;
+            if (y > gy1) gy1 = y;
+          }
+        }
+      }
+    }
+    if (totalMarked < 18) return empty;
+    return {
+      hasInteriorOpening: true,
+      source: 'detected_shoe_opening',
+      openingShape: 'shoe_opening',
+      bounds: { x0: gx0, y0: gy0, x1: gx1, y1: gy1 },
+      xCenterPx: Math.round(0.5 * (gx0 + gx1)),
+      vCollarTopRim: Math.max(0, Math.min(1, 1 - gy0 / h)),
+      vFrontCollarRim: Math.max(0, Math.min(1, 1 - gy1 / h)),
+      rimByY: [],
+      cavityMask,
+    };
+  }
+
+  // ── 3. TOPS / OUTERWEAR / DRESSES: Collar interior, hanger loop, and inner brand label ──
+  if (
+    collarStyle === 'high_neck' ||
+    collarStyle === 'turtleneck' ||
+    collarStyle === 'mock_neck' ||
+    collarStyle === 'strapless' ||
+    collarStyle === 'sweetheart' ||
+    collarStyle === 'hood_on'
+  ) {
+    return empty;
+  }
+
+  // Resolve torso center and trunk width strictly below the collar opening (42%..72% H)
+  let xCenterPx = topUvLayout && Number.isFinite(topUvLayout.uTorsoCenter)
+    ? Math.round(topUvLayout.uTorsoCenter * w)
+    : Math.round(w * 0.5);
+  let trunkWPx = topUvLayout && Number.isFinite(topUvLayout.uTorsoL) && Number.isFinite(topUvLayout.uTorsoR)
+    ? Math.round((topUvLayout.uTorsoR - topUvLayout.uTorsoL) * w)
+    : Math.round(w * 0.52);
+
+  if (!topUvLayout || trunkWPx < w * 0.20) {
+    const midLs = [], midRs = [];
+    for (let y = Math.floor(h * 0.42); y <= Math.floor(h * 0.72); y += Math.max(1, Math.floor(h * 0.03))) {
+      const row = y * w;
+      let mn = -1, mx = -1;
+      for (let x = 0; x < w; x++) {
+        if (rgba[(row + x) * 4 + 3] >= 150) {
+          if (mn < 0) mn = x;
+          mx = x;
+        }
+      }
+      if (mn >= 0 && mx - mn > w * 0.22) {
+        midLs.push(mn);
+        midRs.push(mx);
+      }
+    }
+    if (midLs.length >= 2) {
+      const mL = medOf(midLs);
+      const mR = medOf(midRs);
+      xCenterPx = Math.round(0.5 * (mL + mR));
+      trunkWPx = Math.max(Math.round(w * 0.26), Math.round((mR - mL) * 0.76));
+    }
+  }
+  xCenterPx = Math.max(Math.floor(w * 0.22), Math.min(Math.ceil(w * 0.78), xCenterPx));
+  trunkWPx = Math.max(Math.round(w * 0.24), Math.min(Math.round(w * 0.88), trunkWPx));
+
+  // Sample clean front chest fabric palette (38%..76% H, skipping center zipper/placket strip)
+  const palSamples = [];
+  const pX0 = Math.max(0, xCenterPx - Math.floor(trunkWPx * 0.36));
+  const pX1 = Math.min(w - 1, xCenterPx + Math.floor(trunkWPx * 0.36));
+  const placketSkip = Math.max(3, Math.floor(trunkWPx * 0.08));
+  for (let y = Math.floor(h * 0.38); y <= Math.floor(h * 0.76); y += Math.max(1, Math.floor(h * 0.035))) {
+    const row = y * w;
+    for (let x = pX0; x <= pX1; x += Math.max(1, Math.floor(trunkWPx * 0.045))) {
+      if (Math.abs(x - xCenterPx) < placketSkip) continue;
+      const o = (row + x) * 4;
+      if (rgba[o + 3] >= 185) {
+        palSamples.push([rgba[o], rgba[o + 1], rgba[o + 2]]);
+      }
+    }
+  }
+  if (palSamples.length < 6) return empty;
+  const bodyR = medOf(palSamples.map((p) => p[0]));
+  const bodyG = medOf(palSamples.map((p) => p[1]));
+  const bodyB = medOf(palSamples.map((p) => p[2]));
+  const bodyLum = 0.299 * bodyR + 0.587 * bodyG + 0.114 * bodyB;
+  const distToBody = (r, g, b) => {
+    let best = Infinity;
+    for (let i = 0; i < palSamples.length; i++) {
+      const p = palSamples[i];
+      const d = Math.hypot(r - p[0], g - p[1], b - p[2]);
+      if (d < best) best = d;
+    }
+    return best;
+  };
+
+  // Locate top outer collar-wall crest (`yCollarCrest`) near center-left/right shoulders
+  // (skips thin floating hanger hooks above the neckline).
+  const isLapelOrV = collarStyle === 'v_neck' || collarStyle === 'lapel';
+  const shoulderOffMin = Math.max(4, Math.round(trunkWPx * 0.12));
+  const shoulderOffMax = Math.max(shoulderOffMin + 4, Math.round(trunkWPx * 0.26));
+  const crestYs = [];
+  for (let side = -1; side <= 1; side += 2) {
+    for (let dx = shoulderOffMin; dx <= shoulderOffMax; dx += 2) {
+      const sx = xCenterPx + side * dx;
+      if (sx < 0 || sx >= w) continue;
+      for (let y = 0; y < Math.floor(h * 0.36); y++) {
+        if (rgba[(y * w + sx) * 4 + 3] >= 165) {
+          crestYs.push(y);
+          break;
+        }
+      }
+    }
+  }
+  const yCollarCrest = crestYs.length >= 2 ? medOf(crestYs) : Math.floor(h * 0.04);
+  const yScanLimit = Math.min(h - 1, yCollarCrest + Math.round(h * (isLapelOrV ? 0.32 : 0.25)));
+  const maxHalfCollarW = Math.max(8, Math.round(trunkWPx * (isLapelOrV ? 0.21 : 0.185)));
+  const minHalfCollarW = Math.max(5, Math.round(trunkWPx * 0.075));
+
+  // Scan rows from yCollarCrest downward for genuine interior cues:
+  // (a) transparent neck keyhole / hanger gap between opaque collar walls
+  // (b) contrasting inner brand label (dark patch on light/mid garment, or light tag on dark garment)
+  // (c) recessed interior shadow/lining shifted significantly vs outer chest fabric
+  let cueCount = 0;
+  let yCueTop = yScanLimit;
+  let yCueBot = yCollarCrest;
+  let xCueMin = xCenterPx;
+  let xCueMax = xCenterPx;
+  const cueMask = new Uint8Array(w * h);
+
+  const isCuePixel = (o) => {
+    const a = rgba[o + 3];
+    if (a < 150) return true; // transparent keyhole or hanger gap
+    const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const dPal = distToBody(r, g, b);
+    // Dark inner brand label / recessed cavity shadow on light or mid-tone garments
+    if (bodyLum >= 60 && (dPal >= 38 || lum < bodyLum - 32)) return true;
+    // Bright inner neck tag / white hanger peeking on dark garments
+    if (bodyLum < 60 && dPal >= 42 && lum > bodyLum + 32) return true;
+    return false;
+  };
+
+  let cleanRowStreak = 0;
+  for (let y = yCollarCrest; y <= yScanLimit; y++) {
+    const row = y * w;
+    // Verify BOTH left and right outer collar/shoulder walls are opaque at this row
+    let hasLeftWall = false;
+    let hasRightWall = false;
+    for (let dx = Math.round(maxHalfCollarW * 0.72); dx <= Math.round(trunkWPx * 0.36); dx += 2) {
+      const lx = xCenterPx - dx;
+      const rx = xCenterPx + dx;
+      if (lx >= 0 && rgba[(row + lx) * 4 + 3] >= 165) hasLeftWall = true;
+      if (rx < w && rgba[(row + rx) * 4 + 3] >= 165) hasRightWall = true;
+    }
+    if (!hasLeftWall || !hasRightWall) continue;
+
+    // Detect inner edge of left/right collar walls (bounded strictly by fabric close to body/collar tone)
+    const corL = Math.max(0, xCenterPx - maxHalfCollarW);
+    const corR = Math.min(w - 1, xCenterPx + maxHalfCollarW);
+    let rowHits = 0;
+    let rowMinX = corR;
+    let rowMaxX = corL;
+    for (let x = corL; x <= corR; x++) {
+      const o = (row + x) * 4;
+      if (isCuePixel(o)) {
+        // Confirm pixel is enclosed (not leaking onto transparent outer background outside shoulder)
+        const distC = Math.abs(x - xCenterPx);
+        if (distC <= maxHalfCollarW * 0.96) {
+          cueMask[row + x] = 1;
+          rowHits++;
+          if (x < rowMinX) rowMinX = x;
+          if (x > rowMaxX) rowMaxX = x;
+        }
+      }
+    }
+    const minHitsForRow = Math.max(3, Math.round(trunkWPx * 0.035));
+    if (rowHits >= minHitsForRow) {
+      cleanRowStreak = 0;
+      cueCount += rowHits;
+      if (y < yCueTop) yCueTop = y;
+      if (y > yCueBot) yCueBot = y;
+      if (rowMinX < xCueMin) xCueMin = rowMinX;
+      if (rowMaxX > xCueMax) xCueMax = rowMaxX;
+    } else if (cueCount > 0) {
+      cleanRowStreak++;
+      // Stop right at the front collar rim / zipper start (4 consecutive clean front-fabric rows)
+      if (cleanRowStreak >= 4) break;
+    }
+  }
+
+  const minCueArea = Math.max(24, Math.round(trunkWPx * h * 0.008));
+  const hasStrongCue = cueCount >= minCueArea && yCueBot > yCueTop + Math.max(4, Math.round(h * 0.025));
+
+  // If no strong contrast/alpha cue exists, fall back to a conservative geometric collar-frame
+  // curve matching the garment collar style (per user requirement #2).
+  if (!hasStrongCue && !allowGeometricFallback) {
+    return empty;
+  }
+
+  const source = hasStrongCue ? 'detected_collar_cavity' : 'geometric_fallback';
+  const openShape = collarStyle === 'collared' ? 'collared' : (isLapelOrV ? 'v_neck' : (collarStyle === 'scoop' || collarStyle === 'square' ? collarStyle : (collarStyle === 'zip_crew' ? 'zip_crew' : 'round')));
+
+  let xLeftPx;
+  let xRightPx;
+  let yTopPx;
+  let yBotPx;
+  if (hasStrongCue) {
+    // Expand slightly inside the enclosing collar walls so the entire recessed back-lining frame
+    // around an inner brand label (like the bomber jacket's blue circle) is cleanly removed.
+    const detectedHalfW = Math.max(
+      minHalfCollarW,
+      Math.min(maxHalfCollarW, Math.max(xCenterPx - xCueMin, xCueMax - xCenterPx) + Math.round(trunkWPx * 0.028))
+    );
+    xLeftPx = Math.max(0, xCenterPx - detectedHalfW);
+    xRightPx = Math.min(w - 1, xCenterPx + detectedHalfW);
+    yTopPx = Math.max(0, Math.min(yCollarCrest, yCueTop));
+    // Clamp front neckline rim safely inside upper collar band (never cuts into chest graphics!)
+    const maxAllowedBot = yCollarCrest + Math.round(h * (isLapelOrV ? 0.30 : 0.22));
+    yBotPx = Math.min(maxAllowedBot, Math.max(yTopPx + Math.round(h * 0.045), yCueBot + 2));
+  } else {
+    const geoHalfFrac = collarStyle === 'collared'
+      ? 0.115
+      : (isLapelOrV ? 0.145 : (collarStyle === 'scoop' || collarStyle === 'square' ? 0.15 : 0.125));
+    const geoDepthFrac = collarStyle === 'collared'
+      ? 0.055
+      : (isLapelOrV ? 0.155 : (collarStyle === 'scoop' ? 0.115 : (collarStyle === 'square' ? 0.095 : 0.080)));
+    const geoHalfW = Math.max(minHalfCollarW, Math.round(trunkWPx * geoHalfFrac));
+    xLeftPx = Math.max(0, xCenterPx - geoHalfW);
+    xRightPx = Math.min(w - 1, xCenterPx + geoHalfW);
+    yTopPx = yCollarCrest;
+    yBotPx = Math.min(h - 1, yCollarCrest + Math.max(6, Math.round(h * geoDepthFrac)));
+  }
+
+  // Build clean enclosing collar-frame cavityMask using the matched neckline profile
+  const cavityMask = new Uint8Array(w * h);
+  const rimByY = [];
+  const halfSpan = Math.max(2, (xRightPx - xLeftPx) * 0.5);
+  const frameMidX = 0.5 * (xLeftPx + xRightPx);
+  const totalDepth = Math.max(2, yBotPx - yTopPx);
+
+  for (let y = yTopPx; y <= yBotPx; y++) {
+    const row = y * w;
+    const tY = (y - yTopPx) / totalDepth;
+    let rowL = -1;
+    let rowR = -1;
+    for (let x = xLeftPx; x <= xRightPx; x++) {
+      const uNorm = (x - frameMidX) / halfSpan;
+      const profileDepth = evalCollarFrameProfile(uNorm, collarStyle);
+      if (tY <= profileDepth) {
+        if (rgba[(row + x) * 4 + 3] >= 35 || cueMask[row + x]) {
+          cavityMask[row + x] = 1;
+          if (rowL < 0) rowL = x;
+          rowR = x;
+        }
+      }
+    }
+    if (rowL >= 0 && rowR >= rowL) {
+      rimByY.push({ y, xL: rowL, xR: rowR });
+    }
+  }
+
+  // Always include any strongly detected inner cue pixels inside the slightly widened collar box
+  if (hasStrongCue) {
+    for (let y = yTopPx; y <= yBotPx; y++) {
+      const row = y * w;
+      for (let x = xLeftPx; x <= xRightPx; x++) {
+        if (cueMask[row + x]) {
+          cavityMask[row + x] = 1;
+        }
+      }
+    }
+  }
+
+  return {
+    hasInteriorOpening: true,
+    source,
+    openingShape: openShape,
+    bounds: { x0: xLeftPx, y0: yTopPx, x1: xRightPx, y1: yBotPx },
+    xCenterPx,
+    vCollarTopRim: Math.max(0.55, Math.min(0.99, 1 - yTopPx / h)),
+    vFrontCollarRim: Math.max(0.64, Math.min(0.94, 1 - yBotPx / h)),
+    rimByY,
+    cavityMask,
+  };
+}
+
+/**
+ * Feathers alpha smoothly to 0 strictly inside `opening.cavityMask` on a 2D cutout canvas
+ * (used by the 2D avatar fitter so the avatar's neck/underlayer/ankle shows through).
+ */
+export function applyInteriorOpeningAlphaMask(canvas, opening, featherPx = 1.5) {
+  if (!canvas || !opening?.hasInteriorOpening || !opening.cavityMask) return false;
+  const W = canvas.width;
+  const H = canvas.height;
+  const mask = opening.cavityMask;
+  if (mask.length !== W * H) return false;
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return false;
+    const imgData = ctx.getImageData(0, 0, W, H);
+    const px = imgData.data;
+    const b = opening.bounds || { x0: 0, y0: 0, x1: W - 1, y1: H - 1 };
+    const x0 = Math.max(0, b.x0 - 2);
+    const y0 = Math.max(0, b.y0 - 2);
+    const x1 = Math.min(W - 1, b.x1 + 2);
+    const y1 = Math.min(H - 1, b.y1 + 2);
+    const doFeather = featherPx >= 0.8;
+
+    for (let y = y0; y <= y1; y++) {
+      const row = y * W;
+      for (let x = x0; x <= x1; x++) {
+        const idx = row + x;
+        if (!mask[idx]) continue;
+        const o = idx * 4;
+        if (!doFeather) {
+          px[o + 3] = 0;
+          continue;
+        }
+        // Check if on 1px boundary of cavityMask for soft anti-aliased edge
+        const onBorder =
+          x === 0 || x === W - 1 || y === 0 || y === H - 1 ||
+          !mask[idx - 1] || !mask[idx + 1] || !mask[idx - W] || !mask[idx + W];
+        px[o + 3] = onBorder ? Math.round(px[o + 3] * 0.25) : 0;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Inpaints `opening.cavityMask` pixels on a 3D worn-garment RGBA buffer with clean nearest
+ * outer front fabric colors (or `fallbackRgb`), preventing dark inner labels or hanger loops
+ * from ever bleeding onto the 3D chest, lapels, or collar rim.
+ */
+export function inpaintInteriorOpeningPixels(rgba, w, h, opening, fallbackRgb = null) {
+  if (!rgba || !opening?.hasInteriorOpening || !opening.cavityMask) return false;
+  const mask = opening.cavityMask;
+  if (mask.length !== w * h) return false;
+
+  const b = opening.bounds || { x0: 0, y0: 0, x1: w - 1, y1: h - 1 };
+  const x0 = Math.max(0, b.x0);
+  const y0 = Math.max(0, b.y0);
+  const x1 = Math.min(w - 1, b.x1);
+  const y1 = Math.min(h - 1, b.y1);
+  const fbR = Array.isArray(fallbackRgb) ? fallbackRgb[0] : 203;
+  const fbG = Array.isArray(fallbackRgb) ? fallbackRgb[1] : 213;
+  const fbB = Array.isArray(fallbackRgb) ? fallbackRgb[2] : 225;
+
+  // Dilate mask by 1px for dark-label anti-alias fringe cleanup
+  const expanded = new Uint8Array(w * h);
+  for (let y = y0; y <= y1; y++) {
+    const row = y * w;
+    for (let x = x0; x <= x1; x++) {
+      if (mask[row + x]) {
+        expanded[row + x] = 1;
+        if (x > 0) expanded[row + x - 1] = 1;
+        if (x < w - 1) expanded[row + x + 1] = 1;
+        if (y > 0) expanded[row - w + x] = 1;
+        if (y < h - 1) expanded[row + w + x] = 1;
+      }
+    }
+  }
+
+  for (let y = Math.max(0, y0 - 1); y <= Math.min(h - 1, y1 + 1); y++) {
+    const row = y * w;
+    // Find nearest opaque non-cavity fabric pixel on left and right edges of this scanline
+    let lRgb = null;
+    let rRgb = null;
+    for (let lx = Math.max(0, x0 - 2); lx >= Math.max(0, x0 - 24); lx--) {
+      const o = (row + lx) * 4;
+      if (!expanded[row + lx] && rgba[o + 3] >= 180) {
+        lRgb = [rgba[o], rgba[o + 1], rgba[o + 2]];
+        break;
+      }
+    }
+    for (let rx = Math.min(w - 1, x1 + 2); rx <= Math.min(w - 1, x1 + 24); rx++) {
+      const o = (row + rx) * 4;
+      if (!expanded[row + rx] && rgba[o + 3] >= 180) {
+        rRgb = [rgba[o], rgba[o + 1], rgba[o + 2]];
+        break;
+      }
+    }
+    const baseL = lRgb || rRgb || [fbR, fbG, fbB];
+    const baseR = rRgb || lRgb || [fbR, fbG, fbB];
+    const span = Math.max(1, x1 - x0);
+    for (let x = Math.max(0, x0 - 1); x <= Math.min(w - 1, x1 + 1); x++) {
+      const idx = row + x;
+      if (!expanded[idx]) continue;
+      const t = Math.max(0, Math.min(1, (x - x0) / span));
+      const o = idx * 4;
+      rgba[o] = Math.round(baseL[0] * (1 - t) + baseR[0] * t);
+      rgba[o + 1] = Math.round(baseL[1] * (1 - t) + baseR[1] * t);
+      rgba[o + 2] = Math.round(baseL[2] * (1 - t) + baseR[2] * t);
+      rgba[o + 3] = 255;
+    }
+  }
+  return true;
+}

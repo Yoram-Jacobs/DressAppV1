@@ -1533,7 +1533,12 @@ export function createRealisticDressGeometry({
     fabricTileInfo.applyToSides !== false &&
     !(topUvLayout?.isColorBlockedSleeves && !fabricTileInfo.isPatterned && !topUvLayout?.hasHangingSleeves);
   const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSpecialSleeves;
-  const [dressVTop, dressVBot] = resolveTorsoVRange(topUvLayout, 0.98, 0.04);
+  const [rawDressVTop, dressVBot] = resolveTorsoVRange(topUvLayout, 0.98, 0.04);
+  const dressInteriorRimV =
+    topUvLayout?.interiorOpening?.hasInteriorOpening && Number.isFinite(topUvLayout.interiorOpening.vFrontCollarRim)
+      ? clamp(topUvLayout.interiorOpening.vFrontCollarRim, 0.66, 0.96)
+      : null;
+  const dressVTop = dressInteriorRimV !== null ? Math.min(rawDressVTop, dressInteriorRimV) : rawDressVTop;
   const dressVSpan = dressVTop - dressVBot;
   // When Group 2 wraps the side flanks, keep Group 0/1 safely inset inside the clean trunk interior
   // (avoid double-insetting when extractTopPhotoUvLayout already provides an inset uTorsoHalf).
@@ -2149,6 +2154,7 @@ export function createRealisticBottomGeometry({
   silhouetteProfile = null,
   hasBootShoe = false,
   bootCollarY = 0,
+  interiorOpening = null,
   getTorsoSlice = defaultGetTorsoSlice,
   getLegSlice = defaultGetLegSlice,
 } = {}) {
@@ -2422,7 +2428,11 @@ export function createRealisticBottomGeometry({
     const rzFrontOval = (sliceTorso.rzFront || sliceTorso.rz) + fitOff;
     const rzBackOval = (sliceTorso.rzBack || sliceTorso.rz) + fitOff + 0.005 * Math.sin(tPelvis * Math.PI);
     const rx = (1 - sBlend) * rxOval + sBlend * legOuterEdge;
-    const vTex = resolveUnifiedPelvisV(0.92 - tPelvis * pelvisTexSpan * 0.88);
+    const bottomWaistVTop =
+      interiorOpening?.hasInteriorOpening && Number.isFinite(interiorOpening.vFrontCollarRim)
+        ? clamp(interiorOpening.vFrontCollarRim, 0.78, 0.94)
+        : 0.92;
+    const vTex = resolveUnifiedPelvisV(bottomWaistVTop - tPelvis * pelvisTexSpan * 0.88);
 
     const [uPelvisMin, uPelvisMax] = sampleOpaqueUSpan(shellMask, vTex, 'full');
     const uPelvisCenter = (uPelvisMin + uPelvisMax) * 0.5;
@@ -2938,25 +2948,41 @@ export function createRealisticTopGeometry({
     isCollaredShirt &&
     (collarMode === 'open' ? true : collarMode === 'buttoned' ? false : !hasNecktie)
   );
+  const isRibbedOrCrewJacket = Boolean(
+    isOuterwear &&
+    !isTailoredBlazer &&
+    !isOpenRobeFront &&
+    !effectiveHoodOn &&
+    (/\b(?:bomber|varsity|track\s*jacket|windbreaker|anorak|puffer|flight\s*jacket|harrington|baseball\s*jacket|coach\s*jacket|blouson|zip[-\s]?up)\b|בומבר|ג['׳]?קט\s*רוח|מעיל\s*רוח|פופר|פוך/i.test(cutText) ||
+      topUvLayout?.interiorOpening?.openingShape === 'zip_crew')
+  );
   const isLapelOuterwear = Boolean(
     isOuterwear &&
     !isStraplessTop &&
     !isVest &&
     !effectiveHoodOn &&
+    !isRibbedOrCrewJacket &&
     (isTailoredBlazer || isBlazerOrJacket || isCoatOuter)
   );
   // Keep clean chest/placket pixels on collared shirts and exclude protruding hood dome / interior
-  // from 3D front chest UVs on hooded tops & hoodies.
+  // (plus detected inner back lining, hanger loops & inner brand labels) from 3D front chest UVs.
   const hoodTopV = Number.isFinite(topUvLayout?.vHoodCollarTop)
     ? topUvLayout.vHoodCollarTop
     : Math.min(topUvLayout?.vCleanYokeTop ?? 0.74, 0.74);
-  const topVTop = effectiveIsHooded
+  const interiorRimV =
+    topUvLayout?.interiorOpening?.hasInteriorOpening && Number.isFinite(topUvLayout.interiorOpening.vFrontCollarRim)
+      ? clamp(topUvLayout.interiorOpening.vFrontCollarRim, 0.66, 0.94)
+      : null;
+  let topVTop = effectiveIsHooded
     ? Math.min(rawTopVTop, hoodTopV)
     : isCollaredShirt
       ? Math.min(rawTopVTop, topUvLayout?.vCleanYokeTop ?? 0.815)
       : (isTailoredBlazer ? Math.min(rawTopVTop, 0.915) : rawTopVTop);
+  if (interiorRimV !== null && !effectiveHoodOn) {
+    topVTop = Math.min(topVTop, interiorRimV);
+  }
   const isRoundNeckTop = Boolean(
-    (!isOuterwear || effectiveHoodOn) &&
+    (!isOuterwear || effectiveHoodOn || isRibbedOrCrewJacket) &&
     !isCollaredShirt &&
     !isStraplessTop &&
     !isOneShoulderTop &&
@@ -3141,7 +3167,7 @@ export function createRealisticTopGeometry({
           const trapPad = hasOuterwear
             ? 0
             : Math.sin(neckBlend * Math.PI) * (isMale ? 0.010 : 0.010) * (1 - smoothstep(-0.05, 0.55, cosT));
-          const outerFloorRx = (isOuterwear && !effectiveHoodOn) ? (torso.rx + localOff) : 0;
+          const outerFloorRx = (isOuterwear && !effectiveHoodOn && !isRibbedOrCrewJacket) ? (torso.rx + localOff) : 0;
           targetRx = Math.max(
             outerFloorRx,
             anatAtY.rx,
@@ -3338,6 +3364,13 @@ export function createRealisticTopGeometry({
         }
       } else if (isRoundNeckTop) {
         yLocalTop = crewNeckRimY(cosT);
+      } else if (isLapelOuterwear && isFront && cosT > 0.05) {
+        // Carve a smooth anatomical front lapel/collar opening dip on jackets/coats/blazers
+        // with rounded shoulder-to-lapel corners so the neck emerges cleanly without notches.
+        const openScale = smoothstep(0.05, 0.92, cosT);
+        const dip = Math.max(0, 1 - smoothstep(0.0, 0.56, absSin));
+        const vDepth = isTailoredBlazer ? (isMale ? 0.165 : 0.158) : (isMale ? 0.095 : 0.088);
+        yLocalTop = yTop - dip * vDepth * openScale;
       }
 
       // Local bottom hem contour (preserves pointed corset basque tips, cropped/curved shirt hems)
@@ -3399,7 +3432,7 @@ export function createRealisticTopGeometry({
         : isRoundNeckTop
           ? (crewNeckBackY + (isMale ? 0.018 : 0.015))
           : yTop;
-      const vLocal = (!isStraplessTop && (isRoundNeckTop || resolvedNeckFinal === 'v_neck' || resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'square' || isCollaredShirt))
+      const vLocal = (!isStraplessTop && (isRoundNeckTop || isLapelOuterwear || resolvedNeckFinal === 'v_neck' || resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'square' || isCollaredShirt))
         ? clamp(topVTop - clamp((vRefTop - y) / Math.max(0.10, vRefTop - yBottom), 0, 1) * topVSpan, 0.02, topVTop)
         : clamp(vTex, 0.02, 0.98);
 

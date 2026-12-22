@@ -14,6 +14,8 @@ import {
   extractHoodBandColorsFromRgba,
   extractTopPhotoUvLayout,
   fillTransparentCanvasMargins,
+  detectGarmentInteriorOpening,
+  inpaintInteriorOpeningPixels,
 } from './fabricPixelSynth';
 import {
   resolveBackSynthesisProfile,
@@ -47,6 +49,7 @@ function setTextureCache(key, entry) {
       oldEntry.texture?.dispose?.();
       oldEntry.opaqueTexture?.dispose?.();
       oldEntry.filledTexture?.dispose?.();
+      oldEntry.wornFilledTexture?.dispose?.();
       oldEntry.backTexture?.dispose?.();
       oldEntry.fabricTileTexture?.dispose?.();
       oldEntry.collarTexture?.dispose?.();
@@ -2279,6 +2282,42 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     // Keep default layout
   }
 
+  // Detect garment interior opening (inner back lining, hanger loop, dark inner brand label,
+  // or recessed rear waistband arc) so worn 3D avatar views hide it cleanly while preserving
+  // the original unmodified texture for Standalone ("Garment Only") mode.
+  let interiorOpening = null;
+  let interiorOpeningMeta = null;
+  try {
+    const openingSlot = String(backSynthOptions?.rawSlot || '').toLowerCase();
+    if (['top', 'outerwear', 'dress', 'bottom'].includes(openingSlot)) {
+      const openingSrcData = cleanCropImgData ? cleanCropImgData.data : cropCtx.getImageData(0, 0, effW, effH).data;
+      interiorOpening = detectGarmentInteriorOpening(openingSrcData, effW, effH, {
+        rawSlot: openingSlot,
+        topUvLayout,
+        garmentText: backSynthOptions?.garmentText || '',
+        collarStyle: backSynthOptions?.collarStyle || undefined,
+        allowGeometricFallback: openingSlot !== 'bottom',
+      });
+      if (interiorOpening?.hasInteriorOpening) {
+        interiorOpeningMeta = {
+          hasInteriorOpening: true,
+          source: interiorOpening.source,
+          openingShape: interiorOpening.openingShape,
+          bounds: interiorOpening.bounds,
+          xCenterPx: interiorOpening.xCenterPx,
+          vCollarTopRim: interiorOpening.vCollarTopRim,
+          vFrontCollarRim: interiorOpening.vFrontCollarRim,
+        };
+        if (topUvLayout) {
+          topUvLayout = { ...topUvLayout, interiorOpening: interiorOpeningMeta };
+        }
+      }
+    }
+  } catch {
+    interiorOpening = null;
+    interiorOpeningMeta = null;
+  }
+
   try {
     const cData = cleanCropImgData ? cleanCropImgData.data : cropCtx.getImageData(0, 0, effW, effH).data;
     let sumOx = 0;
@@ -2433,6 +2472,43 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     filledTexture = null;
   }
 
+  // Worn-only gap-free variant (with inner label, hanger loop & interior cavity inpainted
+  // cleanly so dark inner labels never bleed onto the avatar's chest or collar rim).
+  // Standalone ("Garment Only") mode keeps using original `filledTexture` untouched.
+  let wornFilledTexture = null;
+  if (interiorOpening?.hasInteriorOpening && fillCanvas) {
+    try {
+      const wornCanvas = document.createElement('canvas');
+      wornCanvas.width = effW;
+      wornCanvas.height = effH;
+      const wctx = wornCanvas.getContext('2d', { willReadFrequently: true });
+      if (wctx) {
+        wctx.drawImage(fillCanvas, 0, 0);
+        const wornImg = wctx.getImageData(0, 0, effW, effH);
+        const hexClean = (dominantColor || '#CBD5E1').replace('#', '');
+        const fbRgb = [
+          parseInt(hexClean.substring(0, 2), 16) || 203,
+          parseInt(hexClean.substring(2, 4), 16) || 213,
+          parseInt(hexClean.substring(4, 6), 16) || 225,
+        ];
+        if (inpaintInteriorOpeningPixels(wornImg.data, effW, effH, interiorOpening, fbRgb)) {
+          wctx.putImageData(wornImg, 0, 0);
+          wornFilledTexture = new THREE.CanvasTexture(wornCanvas);
+          wornFilledTexture.colorSpace = THREE.SRGBColorSpace;
+          wornFilledTexture.wrapS = THREE.ClampToEdgeWrapping;
+          wornFilledTexture.wrapT = THREE.ClampToEdgeWrapping;
+          wornFilledTexture.generateMipmaps = true;
+          wornFilledTexture.minFilter = THREE.LinearMipmapLinearFilter;
+          wornFilledTexture.magFilter = THREE.LinearFilter;
+          wornFilledTexture.anisotropy = 4;
+          wornFilledTexture.needsUpdate = true;
+        }
+      }
+    } catch {
+      wornFilledTexture = null;
+    }
+  }
+
   // Opaque variant (transparent pixels filled seamlessly with edge leather/fabric colour)
   const opaqueCanvas = document.createElement('canvas');
   opaqueCanvas.width = effW;
@@ -2489,6 +2565,8 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     backTexture,
     opaqueTexture,
     filledTexture,
+    wornFilledTexture,
+    interiorOpening: interiorOpeningMeta,
     fabricTileTexture,
     fabricTileMeta,
     collarTexture,
