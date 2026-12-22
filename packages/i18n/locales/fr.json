@@ -576,7 +576,7 @@
     "title": "Votre dressing",
     "subtitle": "Chaque pièce, étiquetée, cherchable, prête.",
     "addItem": "Ajouter une pièce",
-    "searchPlaceholder": "Chercher dans votre dressing",
+    "searchPlaceholder": "Rechercher par article, couleur, marque, matière ou tag…",
     "meaningSearch": "Sens",
     "keywordSearch": "Mot-clé",
     "semanticHint": "Rechercher par sens",

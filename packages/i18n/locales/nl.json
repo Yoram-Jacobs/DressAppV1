@@ -582,7 +582,7 @@
     "saveFailuresTitle_other": "{{count}} foto's hebben het niet gehaald",
     "saveFailuresBody": "Deze items kunnen niet in je kast worden opgeslagen. Probeer ze opnieuw te uploaden.",
     "saveFailuresUnnamed": "Naamloos item",
-    "searchPlaceholder": "Doorzoek je kast",
+    "searchPlaceholder": "Zoek op item, kleur, merk, materiaal of tag…",
     "meaningSearch": "Betekenis",
     "keywordSearch": "Trefwoord",
     "semanticHint": "Zoeken op betekenis",

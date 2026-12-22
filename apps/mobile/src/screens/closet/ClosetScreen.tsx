@@ -3,7 +3,7 @@
  *
  * Full-featured Closet Studio — 100% parity with apps/web/src/pages/Closet.jsx.
  * Features:
- *   - Semantic AI Search (FashionCLIP) toggle alongside Keyword text search
+ *   - Keyword search with localized helper prompt
  *   - Category filters (All, Top, Bottom, Outerwear, Shoes, Accessory, Dress)
  *   - Intent & Source filters (All, Private, For Sale, Swap, Donate, Retail)
  *   - Season filters (All, Spring, Summer, Fall, Winter)
@@ -144,9 +144,6 @@ export function ClosetScreen() {
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchMode, setSearchMode] = useState<'keyword' | 'meaning'>('keyword');
-  const [semanticLoading, setSemanticLoading] = useState(false);
-  const [semanticResults, setSemanticResults] = useState<ClosetItem[] | null>(null);
 
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [activeSource, setActiveSource] = useState<string>('all');
@@ -201,7 +198,6 @@ export function ClosetScreen() {
   const cardRectsMap = useRef<Map<string, { x: number; y: number; w: number; h: number }>>(new Map());
   const scrollOffsetRef = useRef(0);
   const lastTouchPosRef = useRef({ pageX: 0, pageY: 0 });
-  const semanticReqIdRef = useRef(0);
 
   const measureVisibleCards = () => {
     const next = new Map<string, { x: number; y: number; w: number; h: number }>();
@@ -439,49 +435,13 @@ export function ClosetScreen() {
     }, [])
   );
 
-  // Semantic search call
-  const performSemanticSearch = async (query: string) => {
-    const trimmed = query.trim();
-    if (!trimmed) {
-      semanticReqIdRef.current += 1;
-      setSemanticResults(null);
-      setSemanticLoading(false);
-      return;
-    }
-    const reqId = ++semanticReqIdRef.current;
-    setSemanticLoading(true);
-    try {
-      const res = await api.searchCloset({ text: trimmed, limit: 50, min_score: 0.15 });
-      if (reqId !== semanticReqIdRef.current) return;
-      if (res && Array.isArray(res.items)) {
-        const byId = new Map(items.map((it) => [it.id, it]));
-        setSemanticResults(res.items.map((it: any) => byId.get(it.id) || it));
-      } else {
-        setSemanticResults([]);
-      }
-    } catch (err) {
-      if (reqId !== semanticReqIdRef.current) return;
-      console.warn('[ClosetScreen] Semantic search failed:', err);
-      setSemanticResults([]);
-    } finally {
-      if (reqId === semanticReqIdRef.current) {
-        setSemanticLoading(false);
-      }
-    }
-  };
-
   const handleSearchChange = (text: string) => {
     setSearchQuery(text);
-    if (searchMode === 'meaning' && text.length > 2) {
-      performSemanticSearch(text);
-    } else if (!text.trim()) {
-      setSemanticResults(null);
-    }
   };
 
   // Filtered and sorted items
   const displayItems = useMemo(() => {
-    let sourcePool = semanticResults !== null ? semanticResults : items;
+    let sourcePool = items;
 
     return sourcePool
       .filter((it) => {
@@ -510,8 +470,8 @@ export function ClosetScreen() {
           }
         }
 
-        // Search query (keyword mode)
-        if (searchMode === 'keyword' && searchQuery.trim()) {
+        // Search query
+        if (searchQuery.trim()) {
           const needles = getSearchNeedles(searchQuery);
           if (needles.length > 0) {
             const tagsStr = Array.isArray(it.tags) ? it.tags.join(' ') : (it.tags || '');
@@ -551,7 +511,7 @@ export function ClosetScreen() {
         }
         return 0; // newest / default
       });
-  }, [items, semanticResults, activeCategory, activeSource, activeSeason, searchQuery, searchMode, sortBy]);
+  }, [items, activeCategory, activeSource, activeSeason, searchQuery, sortBy]);
 
   // Selection handlers
   const isAllSelected = displayItems.length > 0 && displayItems.every((it) => selectedIds.has(it.id));
@@ -994,58 +954,28 @@ export function ClosetScreen() {
         </View>
       </PageHeroBanner>
 
-      {/* ── Search & Semantic Toggle Bar ─────────────────────────────── */}
+      {/* ── Search Bar ───────────────────────────────────────────────── */}
       <View style={styles.searchSection}>
         <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Lucide.Search size={16} color={colors.mutedFg} />
           <TextInput
             style={[styles.searchInput, { color: colors.foreground }]}
-            placeholder={
-              searchMode === 'meaning'
-                ? t('closet.searchMeaningPlaceholder', { defaultValue: 'Search by style, vibe, mood…' })
-                : t('closet.searchPlaceholder', { defaultValue: 'Search clothes, brand, color…' })
-            }
+            placeholder={t('closet.searchPlaceholder', {
+              defaultValue: 'Search by item, color, brand, material, or tag…',
+            })}
             placeholderTextColor={colors.mutedFg}
             value={searchQuery}
             onChangeText={handleSearchChange}
-          accessibilityLabel={
-              searchMode === 'meaning'
-                ? t('closet.searchMeaningPlaceholder', { defaultValue: 'Search by style, vibe, mood…' })
-                : t('closet.searchPlaceholder', { defaultValue: 'Search clothes, brand, color…' })
-            } />
+            accessibilityLabel={t('closet.searchPlaceholder', {
+              defaultValue: 'Search by item, color, brand, material, or tag…',
+            })}
+          />
           {searchQuery ? (
             <TouchableOpacity onPress={() => handleSearchChange('')} accessibilityRole="button" accessibilityLabel="Close" >
               <Lucide.X size={16} color={colors.mutedFg} />
             </TouchableOpacity>
           ) : null}
         </View>
-
-        {/* Semantic Toggle Button */}
-        <TouchableOpacity
-          style={[
-            styles.semanticToggle,
-            {
-              backgroundColor: searchMode === 'meaning' ? colors.accent : colors.secondary,
-              borderColor: colors.border,
-            },
-          ]}
-          onPress={() => {
-            const nextMode = searchMode === 'keyword' ? 'meaning' : 'keyword';
-            setSearchMode(nextMode);
-            if (nextMode === 'meaning' && searchQuery) performSemanticSearch(searchQuery);
-            else setSemanticResults(null);
-          }}
-        accessibilityRole="button" >
-          <Lucide.Sparkles size={14} color={searchMode === 'meaning' ? '#fff' : colors.foreground} />
-          <Text
-            style={[
-              styles.semanticToggleText,
-              { color: searchMode === 'meaning' ? '#fff' : colors.foreground },
-            ]}
-          >
-            {t('closet.meaningSearch', { defaultValue: 'AI CLIP' })}
-          </Text>
-        </TouchableOpacity>
       </View>
 
       {/* ── Category Pill Bar ────────────────────────────────────────── */}
@@ -1201,8 +1131,6 @@ export function ClosetScreen() {
       {/* ── Garment Grid / List ──────────────────────────────────────── */}
       {(loading || (!isLoaded && items.length === 0)) ? (
         <LoadingVideo message={t('closet.loadingWardrobe', { defaultValue: 'Loading your wardrobe…' })} />
-      ) : semanticLoading ? (
-        <LoadingVideo message={t('closet.searchingSemantic', { defaultValue: 'FashionCLIP semantic searching…' })} />
       ) : error && items.length === 0 ? (
         <View style={styles.emptyBox}>
           <Lucide.AlertCircle size={48} color={colors.destructive || '#ef4444'} />
@@ -1259,7 +1187,6 @@ export function ClosetScreen() {
                 setActiveSource('all');
                 setActiveSeason('all');
                 setSearchQuery('');
-                setSemanticResults(null);
               }}
               testID="closet-reset-filters-button"
             accessibilityRole="button" >
@@ -1496,20 +1423,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: fontSizes.xs,
     height: '100%',
-  },
-  semanticToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    height: 40,
-    paddingHorizontal: spacing[3],
-    borderRadius: radii.lg,
-    borderWidth: 1,
-  },
-  semanticToggleText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 10,
-    letterSpacing: 0.5,
   },
   filterPillsBar: {
     height: 46,

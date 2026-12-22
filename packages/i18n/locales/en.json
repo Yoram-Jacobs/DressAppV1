@@ -582,7 +582,7 @@
     "saveFailuresTitle_other": "{{count}} photos didn't make it",
     "saveFailuresBody": "These items couldn't be saved to your closet. Please try uploading them again.",
     "saveFailuresUnnamed": "Untitled item",
-    "searchPlaceholder": "Search your closet",
+    "searchPlaceholder": "Search by item, color, brand, material, or tag…",
     "meaningSearch": "Meaning",
     "keywordSearch": "Keyword",
     "semanticHint": "Search by meaning",

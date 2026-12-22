@@ -576,7 +576,7 @@
     "title": "Il tuo armadio",
     "subtitle": "Ogni capo, etichettato, cercabile, pronto.",
     "addItem": "Aggiungi capo",
-    "searchPlaceholder": "Cerca nell’armadio",
+    "searchPlaceholder": "Cerca per capo, colore, marca, materiale o tag…",
     "meaningSearch": "Significato",
     "keywordSearch": "Parola chiave",
     "semanticHint": "Cerca per significato",

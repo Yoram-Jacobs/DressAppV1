@@ -1,7 +1,7 @@
 /* global setTimeout, clearTimeout */
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useTranslation, Trans } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/lib/auth";
 
 const DressingRoom3D = lazy(() => import("@/components/DressingRoom3D"));
@@ -192,11 +192,6 @@ export default function Closet() {
     filters && typeof filters === "object" && !Array.isArray(filters)
       ? { ...INITIAL_FILTERS, ...filters }
       : INITIAL_FILTERS;
-  // Search mode: 'keyword' uses Mongo text search, 'meaning' calls FashionCLIP.
-  const [searchMode, setSearchMode] = useLocalStorageSync(
-    "dressapp.closet.searchMode",
-    "keyword",
-  );
   // Grid density via pinch gesture (1 = List / Large, 2 = Standard, 3 = Compact, 4 = Dense)
   const CLOSET_GRID_CLASSES = {
     1: "grid-cols-1 gap-4 max-w-2xl mx-auto",
@@ -217,17 +212,10 @@ export default function Closet() {
     maxDensity: 4,
     gridClasses: CLOSET_GRID_CLASSES,
   });
-  const [semanticActive, setSemanticActive] = useState(false);
-  const [semanticItems, setSemanticItems] = useState([]);
-  const [semanticIndexed, setSemanticIndexed] = useState(0);
-  const [semanticLoading, setSemanticLoading] = useState(false);
-
   // Apply filters client-side over the store snapshot. Wrapped in a
   // memo so re-renders triggered by other state (selection, etc.)
   // don't re-walk a 300-item list unnecessarily.
   const filteredItems = useMemo(() => {
-    if (semanticActive)
-      return semanticItems.filter((it) => it && it.group_role !== "member");
     return (store.items || []).filter(
       (it) =>
         it &&
@@ -241,24 +229,17 @@ export default function Closet() {
     activeFilters.category,
     activeFilters.source,
     activeFilters.search,
-    semanticActive,
-    semanticItems,
   ]);
 
   const items = filteredItems;
-  const total = semanticActive
-    ? semanticItems.length
-    : activeFilters.category === "all" &&
-      activeFilters.source === "all" &&
-      !activeFilters.search
+  const total =
+    activeFilters.category === "all" &&
+    activeFilters.source === "all" &&
+    !activeFilters.search
       ? store.total
       : filteredItems.length;
-  // Show the skeleton in either of two cases:
-  //   * the store is mid-prewarm and we have no cached items yet
-  //     (very first visit after sign-in), OR
-  //   * a semantic search is in flight (those override ``items``).
-  const loading =
-    (store.loading && (store.items?.length || 0) === 0) || semanticLoading;
+  // Show the skeleton when the store is mid-prewarm and we have no cached items yet.
+  const loading = store.loading && (store.items?.length || 0) === 0;
 
   // Selection state
   const [selectMode, setSelectMode] = useState(false);
@@ -777,25 +758,6 @@ export default function Closet() {
       .join(","),
   ]);
 
-  const fetchSemantic = useCallback(async (text) => {
-    setSemanticLoading(true);
-    try {
-      const res = await api.searchCloset({ text, limit: 48, min_score: 0.18 });
-      const sItems = res.items || [];
-      setSemanticItems(sItems);
-      setSemanticIndexed(res.indexed || 0);
-      setSemanticActive(true);
-      if (sItems.length === 0) {
-        toast.message(t("pages.closet.no_meaningful_matches_found_u2014"));
-      }
-    } catch (err) {
-      toast.error(err?.response?.data?.detail || "Semantic search failed.");
-      setSemanticActive(false);
-    } finally {
-      setSemanticLoading(false);
-    }
-  }, []);
-
   // Mount: eager sync (force prewarm if empty, incremental otherwise).
   useEffect(() => {
     if (!store.items || store.items.length === 0) {
@@ -822,42 +784,15 @@ export default function Closet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Debounced semantic-search trigger; keyword search is now purely
-  // client-side over the store snapshot, so no network involvement.
-  useEffect(() => {
-    if (searchMode !== "meaning") return undefined;
-    const q = (activeFilters.search || "").trim();
-    if (!q) return undefined;
-    const handle = setTimeout(() => {
-      fetchSemantic(q);
-    }, 300);
-    return () => clearTimeout(handle);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeFilters.search, searchMode]);
-
   const onSearch = (e) => {
     e.preventDefault();
-    const q = (activeFilters.search || "").trim();
-    if (searchMode === "meaning" && q) {
-      fetchSemantic(q);
-    } else {
-      fetchItems();
-    }
+    fetchItems();
   };
 
   // "x" button inside the search input — clears the query and
   // re-fetches without needing an extra trip through Enter / Search.
   const clearSearch = () => {
-    setSemanticActive(false);
     setFilters((f) => ({ ...(f || {}), search: "" }));
-    // Let the debounced effect handle the actual re-fetch on the
-    // next tick so we don't double-fire.
-  };
-
-  const clearSemantic = () => {
-    setSemanticActive(false);
-    setFilters((f) => ({ ...(f || {}), search: "" }));
-    fetchItems();
   };
 
   const empty = !loading && items.length === 0;
@@ -1167,11 +1102,7 @@ export default function Closet() {
             >
               {/* Search Field */}
               <div className="relative min-w-0 flex-1">
-                {searchMode === "meaning" ? (
-                  <Sparkles className="absolute start-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-[hsl(var(--accent))]" />
-                ) : (
-                  <Search className="absolute start-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-gray-500" />
-                )}
+                <Search className="absolute start-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-gray-500" />
 
                 <Input
                   value={activeFilters.search || ""}
@@ -1181,11 +1112,9 @@ export default function Closet() {
                       search: e.target.value,
                     }))
                   }
-                  placeholder={
-                    searchMode === "meaning"
-                      ? t("closet.semanticHint")
-                      : t("closet.searchPlaceholder")
-                  }
+                  placeholder={t("closet.searchPlaceholder", {
+                    defaultValue: "Search by item, color, brand, material, or tag…",
+                  })}
                   data-testid="closet-search-input"
                   className="
                       h-11 w-full rounded-[8px] mb-0
@@ -1283,53 +1212,6 @@ export default function Closet() {
                   ))}
                 </SelectContent>
               </Select>
-
-              {/* Keyword / Meaning Toggle */}
-              <div
-                className="
-                              flex h-11 shrink-0 items-center
-                              rounded-[8px] bg-primary-shadow p-1
-                              ring-1 ring-gray-100
-                            "
-                role="radiogroup"
-                aria-label={t("common.search")}
-              >
-                <button
-                  type="button"
-                  onClick={() => setSearchMode("keyword")}
-                  aria-pressed={searchMode === "keyword"}
-                  data-testid="closet-search-mode-keyword"
-                  className={`
-                                  flex h-full min-h-[36px] items-center justify-center
-                                  rounded-[8px] px-3.5 text-xs font-medium
-                                  transition-all duration-200
-                                  ${searchMode === "keyword"
-                      ? "bg-white text-gray-900 shadow-sm"
-                      : "text-gray-500 hover:text-gray-800"
-                    }
-                                `}
-                >
-                  {t("closet.keywordSearch")}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={searchMode === "meaning"}
-                  data-testid="closet-search-mode-meaning"
-                  onClick={() => setSearchMode("meaning")}
-                  className={`
-                                  flex h-full min-h-[36px] items-center justify-center gap-1.5
-                                  rounded-[8px] px-3.5 text-xs font-medium
-                                  transition-all duration-200
-                                  ${searchMode === "meaning"
-                      ? "bg-white text-primary-brand shadow-sm"
-                      : "text-gray-500 hover:text-gray-800"
-                    }
-                                `}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {t("closet.meaningSearch")}
-                </button>
-              </div>
 
               {/* Search Button */}
               <Button
@@ -1499,38 +1381,6 @@ export default function Closet() {
             </>
           )}
         </div>
-        {/* Semantic-results banner \u2014 only shown after a successful meaning search */}
-        {semanticActive && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-[20px] rounded-[12px] border border-border bg-yellow-shadow"
-            data-testid="closet-semantic-banner"
-          >
-            <div className="flex items-center gap-2 text-sm">
-              <Sparkles className="h-4 w-4 text-primary-brand" />
-              <span className="text-dark-brand">
-                <Trans
-                  i18nKey="pages.closet.semantic_matches"
-                  defaultValue="Showing <0>{{count}}</0> semantic matches across <1>{{total}}</1> indexed items."
-                  values={{ count: items.length, total: semanticIndexed }}
-                  components={[
-                    <span key="count" className="font-medium" />,
-                    <span key="total" className="font-medium" />,
-                  ]}
-                />
-              </span>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={clearSemantic}
-              className="rounded-lg"
-              data-testid="closet-semantic-clear"
-            >
-              <X className="h-4 w-4" />{" "}
-              {t("pages.closet.back_to_full_closet")}
-            </Button>
-          </div>
-        )}
         {loading && (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-5">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -1573,7 +1423,6 @@ export default function Closet() {
                       className="rounded-full px-5 py-2.5 font-semibold text-text-brand hover:bg-secondary flex items-center gap-2"
                       onClick={() => {
                         setFilters(INITIAL_FILTERS);
-                        setSemanticActive(false);
                       }}
                     >
                       <RotateCcw className="h-4 w-4" />
@@ -1743,7 +1592,6 @@ export default function Closet() {
               <span className="text-[16px] font-bold text-dark-brand">
                 {t("closet.garmentsCount", {
                   count:
-                    !semanticActive &&
                     activeFilters.category === "all" &&
                     activeFilters.source === "all" &&
                     !activeFilters.search &&
