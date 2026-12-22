@@ -31,6 +31,12 @@ import { useTheme } from '@mobile/theme';
 import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
+import {
+  PLAN_CONFIG,
+  CREDIT_PACK_CONFIG,
+  formatPlanPrice,
+  getTierDisplayPrice,
+} from '@dressapp/api-client';
 
 export function PricingScreen() {
   const { t } = useTranslation();
@@ -114,7 +120,12 @@ export function PricingScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top']}>
       {/* ── Top Bar ─────────────────────────────────────────────────── */}
       <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back" >
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back', { defaultValue: 'Back' })}
+        >
           <Lucide.ArrowLeft size={20} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
@@ -131,14 +142,14 @@ export function PricingScreen() {
               {t('pricing.currentBalance', { defaultValue: 'YOUR MEMBERSHIP' })}
             </Text>
             <Text style={[styles.balanceVal, { color: isSubActive ? '#EAB308' : colors.accent }]}>
-              {currentTier.toUpperCase()}{' '}
+              {t(`pricing.tier.${currentTier}`, { defaultValue: currentTier.toUpperCase() })}{' '}
               {isSubActive && <Text style={{ fontSize: 14, color: colors.mutedFg }}>({t('profile.active', { defaultValue: 'Active' })})</Text>}
             </Text>
           </View>
           <View style={[styles.tierBadge, { backgroundColor: isSubActive ? 'rgba(234, 179, 8, 0.15)' : colors.secondary }]}>
             <Lucide.Crown size={14} color={isSubActive ? '#EAB308' : colors.accent} />
             <Text style={[styles.tierBadgeText, { color: isSubActive ? '#EAB308' : colors.foreground }]}>
-              {currentTier.toUpperCase()}
+              {t(`pricing.tier.${currentTier}`, { defaultValue: currentTier.toUpperCase() })}
             </Text>
           </View>
         </View>
@@ -150,7 +161,7 @@ export function PricingScreen() {
             onPress={() => setBillingCycle('monthly')}
           accessibilityRole="button" >
             <Text style={[styles.cycleText, { color: billingCycle === 'monthly' ? colors.foreground : colors.mutedFg }]}>
-              {t('pricing.monthly', { defaultValue: 'Monthly' })}
+              {t('pricing.monthlyBilling', { defaultValue: 'Monthly' })}
             </Text>
           </TouchableOpacity>
 
@@ -159,7 +170,7 @@ export function PricingScreen() {
             onPress={() => setBillingCycle('annual')}
           accessibilityRole="button" >
             <Text style={[styles.cycleText, { color: billingCycle === 'annual' ? colors.foreground : colors.mutedFg }]}>
-              {t('pricing.annual', { defaultValue: 'Annual' })} (-20%)
+              {t('pricing.annualBilling', { defaultValue: 'Annual' })} ({t('pricing.savePercent', { defaultValue: '-20%' })})
             </Text>
           </TouchableOpacity>
         </View>
@@ -184,21 +195,38 @@ export function PricingScreen() {
             </View>
           )}
           <Text style={[styles.planName, { color: colors.foreground }]}>
-            {t('pricing.freeTitle', { defaultValue: 'Free' })}
+            {t('pricing.tier.free', { defaultValue: 'Free' })}
           </Text>
           <Text style={[styles.planPrice, { color: colors.foreground }]}>$0</Text>
           <Text style={[styles.planDesc, { color: colors.mutedFg }]}>
             {t('pricing.freeDesc', { defaultValue: 'Up to 100 garments, daily styling & closet management.' })}
           </Text>
           <View style={styles.featureList}>
-            <Text style={[styles.featureItem, { color: colors.mutedFg }]}>✕ No photo reshoots or touch-ups</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ 100 closet items (up to 150 with invites)</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ 10 free daily styling requests</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Background cleanup and auto-tagging</Text>
+            <Text style={[styles.featureItem, { color: colors.mutedFg }]}>
+              ✕ {t('pricing.mobileBullets.freeNoTouchups', { defaultValue: 'No photo reshoots or touch-ups' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.freeClosetLimit', { defaultValue: '100 closet items (up to 150 with invites)' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.freeDailyRequests', { defaultValue: '10 free daily styling requests' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.freeBgCleanup', { defaultValue: 'Background cleanup and auto-tagging' })}
+            </Text>
           </View>
         </View>
 
         {/* Tier 2: Manager (Popular) */}
+        {(() => {
+          const isAnnual = billingCycle === 'annual';
+          const managerDisplay = getTierDisplayPrice('manager', isAnnual);
+          const managerEffectiveMonthly = isAnnual
+            ? formatPlanPrice(PLAN_CONFIG.manager.annual_price / 12)
+            : managerDisplay.priceStr;
+          const managerAnnualRaw = String(PLAN_CONFIG.manager.annual_price);
+          const managerMonthlyRaw = managerDisplay.rawAmount;
+          return (
         <View
           style={[
             styles.planCard,
@@ -217,30 +245,47 @@ export function PricingScreen() {
           >
             <Text style={styles.popularBadgeText}>
               {currentTier === 'manager' && isSubActive
-                ? t('profile.activeStatus', { defaultValue: 'YOUR ACTIVE PLAN' })
+                ? t('pricing.activeStatus', { defaultValue: 'YOUR ACTIVE PLAN' })
                 : t('pricing.popular', { defaultValue: 'MOST POPULAR' })}
             </Text>
           </View>
           <Text style={[styles.planName, { color: colors.foreground }]}>
-            {t('pricing.managerTitle', { defaultValue: 'Manager' })}
+            {t('pricing.tier.manager', { defaultValue: 'Manager' })}
           </Text>
           <Text style={[styles.planPrice, { color: colors.foreground }]}>
-            {billingCycle === 'monthly' ? '$10' : '$8.33'}
-            <Text style={styles.perMonth}> / mo</Text>
+            {managerEffectiveMonthly}
+            <Text style={styles.perMonth}> {t('pricing.perMonth', { defaultValue: '/mo' })}</Text>
           </Text>
           <Text style={[styles.planDesc, { color: colors.mutedFg }]}>
-            {billingCycle === 'annual'
-              ? t('pricing.managerAnnualDesc', { defaultValue: '$100.00 billed annually (save 20%)' })
-              : t('pricing.managerMonthlyDesc', { defaultValue: '$10.00 billed monthly' })}
+            {isAnnual
+              ? t('pricing.billedAnnually', { price: managerAnnualRaw, defaultValue: `billed annually ($${managerAnnualRaw})` })
+              : t('pricing.billedMonthly', { price: managerMonthlyRaw, defaultValue: `billed monthly ($${managerMonthlyRaw})` })}
           </Text>
           <View style={styles.featureList}>
-            <Text style={[styles.featureItem, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>✓ Photo touch-ups and reshoots</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Unlimited closet items and suitcases</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Unlimited daily styling requests</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Full Trend Scout and local fashion news</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Automatic morning outfit scheduler</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Import wardrobe from other apps</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Buy and sell on the marketplace</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>
+              ✓ {t('pricing.mobileBullets.paidTouchups', { defaultValue: 'Photo touch-ups and reshoots' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.paidMonthlyCredits', { count: PLAN_CONFIG.manager.monthly_credits, defaultValue: `${PLAN_CONFIG.manager.monthly_credits} AI credits / month (not cumulative)` })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.managerCloset', { defaultValue: 'Unlimited closet items and suitcases' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.managerDaily', { defaultValue: 'Unlimited daily styling requests' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.managerTrendScout', { defaultValue: 'Full Trend Scout and local fashion news' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.managerScheduler', { defaultValue: 'Automatic morning outfit scheduler' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.managerImport', { defaultValue: 'Import wardrobe from other apps' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.managerMarketplace', { defaultValue: 'Rent and sell on the marketplace' })}
+            </Text>
           </View>
           <TouchableOpacity
             style={[
@@ -268,8 +313,19 @@ export function PricingScreen() {
             )}
           </TouchableOpacity>
         </View>
+          );
+        })()}
 
         {/* Tier 3: Professional */}
+        {(() => {
+          const isAnnual = billingCycle === 'annual';
+          const proDisplay = getTierDisplayPrice('professional', isAnnual);
+          const proEffectiveMonthly = isAnnual
+            ? formatPlanPrice(PLAN_CONFIG.professional.annual_price / 12)
+            : proDisplay.priceStr;
+          const proAnnualRaw = String(PLAN_CONFIG.professional.annual_price);
+          const proMonthlyRaw = proDisplay.rawAmount;
+          return (
         <View
           style={[
             styles.planCard,
@@ -282,28 +338,41 @@ export function PricingScreen() {
           {currentTier === 'professional' && isSubActive && (
             <View style={[styles.popularBadge, { backgroundColor: '#EAB308' }]}>
               <Text style={styles.popularBadgeText}>
-                {t('profile.activeStatus', { defaultValue: 'YOUR ACTIVE PLAN' })}
+                {t('pricing.activeStatus', { defaultValue: 'YOUR ACTIVE PLAN' })}
               </Text>
             </View>
           )}
           <Text style={[styles.planName, { color: colors.foreground }]}>
-            {t('pricing.professionalTitle', { defaultValue: 'Professional' })}
+            {t('pricing.tier.professional', { defaultValue: 'Professional' })}
           </Text>
           <Text style={[styles.planPrice, { color: colors.foreground }]}>
-            {billingCycle === 'monthly' ? '$15' : '$12.50'}
-            <Text style={styles.perMonth}> / mo</Text>
+            {proEffectiveMonthly}
+            <Text style={styles.perMonth}> {t('pricing.perMonth', { defaultValue: '/mo' })}</Text>
           </Text>
           <Text style={[styles.planDesc, { color: colors.mutedFg }]}>
-            {billingCycle === 'annual'
-              ? t('pricing.proAnnualDesc', { defaultValue: '$150.00 billed annually (save 20%)' })
-              : t('pricing.proMonthlyDesc', { defaultValue: '$15.00 billed monthly' })}
+            {isAnnual
+              ? t('pricing.billedAnnually', { price: proAnnualRaw, defaultValue: `billed annually ($${proAnnualRaw})` })
+              : t('pricing.billedMonthly', { price: proMonthlyRaw, defaultValue: `billed monthly ($${proMonthlyRaw})` })}
           </Text>
           <View style={styles.featureList}>
-            <Text style={[styles.featureItem, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>✓ Photo touch-ups and reshoots</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Everything in Manager tier</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Verified Stylist Directory badge</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Create and manage ad campaigns ($1/day fee)</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Priority support and custom lookbooks</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>
+              ✓ {t('pricing.mobileBullets.paidTouchups', { defaultValue: 'Photo touch-ups and reshoots' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.paidMonthlyCredits', { count: PLAN_CONFIG.professional.monthly_credits, defaultValue: `${PLAN_CONFIG.professional.monthly_credits} AI credits / month (not cumulative)` })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.proEverythingManager', { defaultValue: 'Everything in Manager tier' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.proVerifiedBadge', { defaultValue: 'Verified Stylist Directory badge' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.proAdCampaigns', { defaultValue: 'Create and manage ad campaigns ($1/day fee)' })}
+            </Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>
+              ✓ {t('pricing.mobileBullets.proPrioritySupport', { defaultValue: 'Priority support and custom lookbooks' })}
+            </Text>
           </View>
           <TouchableOpacity
             style={[
@@ -331,6 +400,8 @@ export function PricingScreen() {
             )}
           </TouchableOpacity>
         </View>
+          );
+        })()}
 
         {/* ── One-Time Credit Packs ─────────────────────────────────── */}
         <Text style={[styles.sectionTitle, { color: colors.mutedFg }]}>
@@ -346,7 +417,7 @@ export function PricingScreen() {
           accessibilityRole="button" >
             <Text style={[styles.packAmount, { color: colors.accent }]}>+10</Text>
             <Text style={[styles.packName, { color: colors.foreground }]}>{t('pricing.starterPack', { defaultValue: 'Starter' })}</Text>
-            <Text style={[styles.packPrice, { color: colors.mutedFg }]}>$3.00</Text>
+            <Text style={[styles.packPrice, { color: colors.mutedFg }]}>${CREDIT_PACK_CONFIG[0].price_usd.toFixed(2)}</Text>
           </TouchableOpacity>
 
           {/* Pack 2 */}
@@ -357,7 +428,7 @@ export function PricingScreen() {
           accessibilityRole="button" >
             <Text style={[styles.packAmount, { color: colors.accent }]}>+50</Text>
             <Text style={[styles.packName, { color: colors.foreground }]}>{t('pricing.powerPack', { defaultValue: 'Power' })}</Text>
-            <Text style={[styles.packPrice, { color: colors.mutedFg }]}>$12.00</Text>
+            <Text style={[styles.packPrice, { color: colors.mutedFg }]}>${CREDIT_PACK_CONFIG[1].price_usd.toFixed(2)}</Text>
           </TouchableOpacity>
 
           {/* Pack 3 */}
@@ -368,7 +439,7 @@ export function PricingScreen() {
           accessibilityRole="button" >
             <Text style={[styles.packAmount, { color: colors.accent }]}>+100</Text>
             <Text style={[styles.packName, { color: colors.foreground }]}>{t('pricing.studioPack', { defaultValue: 'Studio' })}</Text>
-            <Text style={[styles.packPrice, { color: colors.mutedFg }]}>$20.00</Text>
+            <Text style={[styles.packPrice, { color: colors.mutedFg }]}>${CREDIT_PACK_CONFIG[2].price_usd.toFixed(2)}</Text>
           </TouchableOpacity>
         </View>
 
@@ -383,9 +454,15 @@ export function PricingScreen() {
             <Text style={[styles.compareColHeader, { flex: 2, color: colors.mutedFg }]}>
               {t('pricing.compareFeatureCol', { defaultValue: 'Feature' })}
             </Text>
-            <Text style={[styles.compareColHeader, { flex: 1, textAlign: 'center', color: colors.mutedFg }]}>Free</Text>
-            <Text style={[styles.compareColHeader, { flex: 1.2, textAlign: 'center', color: colors.accent }]}>Manager</Text>
-            <Text style={[styles.compareColHeader, { flex: 1, textAlign: 'center', color: colors.foreground }]}>Pro</Text>
+            <Text style={[styles.compareColHeader, { flex: 1, textAlign: 'center', color: colors.mutedFg }]}>
+              {t('pricing.tier.free', { defaultValue: 'Free' })}
+            </Text>
+            <Text style={[styles.compareColHeader, { flex: 1.2, textAlign: 'center', color: colors.accent }]}>
+              {t('pricing.tier.manager', { defaultValue: 'Manager' })}
+            </Text>
+            <Text style={[styles.compareColHeader, { flex: 1, textAlign: 'center', color: colors.foreground }]}>
+              {t('pricing.tier.pro', { defaultValue: 'Pro' })}
+            </Text>
           </View>
 
           {/* Row 1: Photo Touch-Ups */}
@@ -413,7 +490,9 @@ export function PricingScreen() {
             <Text style={[styles.compareFeatureLabel, { flex: 2, color: colors.foreground }]}>
               {t('pricing.features.dailyLimit', { defaultValue: 'Daily AI Limit' })}
             </Text>
-            <Text style={[styles.compareValText, { flex: 1, textAlign: 'center', color: colors.mutedFg }]}>10 / day</Text>
+            <Text style={[styles.compareValText, { flex: 1, textAlign: 'center', color: colors.mutedFg }]}>
+              {t('pricing.perDay', { defaultValue: '10 / day' })}
+            </Text>
             <Text style={[styles.compareValText, { flex: 1.2, textAlign: 'center', color: colors.foreground }]}>∞</Text>
             <Text style={[styles.compareValText, { flex: 1, textAlign: 'center', color: colors.foreground }]}>∞</Text>
           </View>

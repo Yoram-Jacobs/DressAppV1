@@ -90,10 +90,14 @@ export function PricingDisplay({
 
   const getTierPriceString = (tier: PricingTier) => {
     const info = getTierDisplayPrice(tier.name, isAnnual);
-    if (info.cfg.id === 'free') return { priceStr: '$0', periodStr: '/mo' };
+    if (info.cfg.id === 'free') {
+      return { priceStr: '$0', periodStr: '' };
+    }
     return {
       priceStr: info.priceStr,
-      periodStr: info.periodStr || '/mo',
+      periodStr: isAnnual
+        ? t('pricing.perYear', { defaultValue: '/yr' })
+        : t('pricing.perMonth', { defaultValue: '/mo' }),
     };
   };
 
@@ -203,7 +207,9 @@ export function PricingDisplay({
 
               <View style={styles.tierHeader}>
                 <View>
-                  <Text style={[styles.tierName, { color: colors.foreground }]}>{tier.name}</Text>
+                  <Text style={[styles.tierName, { color: colors.foreground }]}>
+                    {t(`pricing.tier.${tier.name.toLowerCase()}`, { defaultValue: tier.name })}
+                  </Text>
                   {tier.description && (
                     <Text style={[styles.tierDesc, { color: colors.mutedFg }]}>
                       {tier.description}
@@ -257,7 +263,9 @@ export function PricingDisplay({
                       ? t('pricing.currentPlan', { defaultValue: 'Current Plan' })
                       : tier.name.toLowerCase() === 'free'
                       ? t('pricing.downgradeBtn', { defaultValue: 'Downgrade to Free' })
-                      : t('pricing.upgradeBtn', { defaultValue: `Upgrade to ${tier.name}` })}
+                      : tier.name.toLowerCase() === 'manager'
+                      ? t('pricing.upgradeManager', { defaultValue: 'Upgrade to Manager' })
+                      : t('pricing.upgradeProfessional', { defaultValue: 'Get Professional' })}
                   </Text>
                 )}
               </TouchableOpacity>
