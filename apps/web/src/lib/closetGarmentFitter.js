@@ -2030,7 +2030,12 @@ export function compute2DShoeYTop(garment, singleW, singleH, g, shoeWidthSvg, yB
       return g.yAnkles - 2.5;
     }
     const maxBootYTop = g.yAnkles - 8.0;
-    return Math.min(maxBootYTop, mapCollarMetersTo2DLegY(explicitMinCollarM, g));
+    const rawRatio = (shoeMetrics?.effectiveH || singleH || 1) / Math.max(1, singleW || 1);
+    const tallRatioM = rawRatio >= 3.55
+      ? interpAnchorCurve(rawRatio, FRONT_FOOTWEAR_COLLAR_ANCHORS)
+      : 0;
+    const targetM = Math.max(explicitMinCollarM || 0.19, tallRatioM);
+    return Math.min(maxBootYTop, mapCollarMetersTo2DLegY(targetM, g));
   }
 
   let effectiveH = Math.max(1, singleH || 1);
@@ -3569,7 +3574,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v16::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v17::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }

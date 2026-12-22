@@ -467,7 +467,19 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
       { hasOverheadCavity: true, isPaired: true }
     );
     expect(otkCaptionTop).toBeLessThan(g.yKnees - 12);
-    expect(otkCaptionTop).toBeCloseTo(mapCollarMetersTo2DLegY(0.56, g), 1);
+    expect(otkCaptionTop).toBeLessThanOrEqual(mapCollarMetersTo2DLegY(0.56, g) + 0.1);
+    // Unlabeled glossy tall OTK boot (`H/W >= 3.55`) still clears the knee even if cavity fires
+    const unlabeledOtkTop = compute2DShoeYTop(
+      { name: 'מגפי עור שחורים', category: 'Footwear', sub_category: 'מגפיים' },
+      257,
+      1040,
+      g,
+      24,
+      yBot0,
+      g.yAnkles - 6.5,
+      { hasOverheadCavity: true, isPaired: true }
+    );
+    expect(unlabeledOtkTop).toBeLessThan(g.yKnees - 12);
   });
 
   test('image-first 2D upper-garment lengths scale from shoulderWidth even with generic titles', () => {

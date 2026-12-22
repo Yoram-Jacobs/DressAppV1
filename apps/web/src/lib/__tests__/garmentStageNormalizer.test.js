@@ -120,4 +120,28 @@ describe('garmentStageNormalizer & cycle break', () => {
     expect(slots.others).toHaveLength(1);
     expect(slots.others[0].id).toBe('s1');
   });
+
+  test('normalizeAvatarViewerGarments preserves caption, description, and garment_anatomy from closet items', () => {
+    const closet = [
+      {
+        id: 'otk-1',
+        category: 'Footwear',
+        sub_category: 'מגפיים',
+        item_type: 'מגפונים',
+        title: 'מגפי עור שחורים',
+        caption: 'מגפי עור גבוהים מעל הברך עם עקב גבוה.',
+        description: 'Over-the-knee leather boots',
+        garment_anatomy: { collar_height: 'over_the_knee' },
+        clean_image_url: 'https://cdn/otk.png',
+      },
+    ];
+    const { garments, garmentsFor3D } = normalizeAvatarViewerGarments(
+      { shoes: { closet_item_id: 'otk-1', role: 'shoes', title: 'מגפי עור שחורים' } },
+      closet
+    );
+    expect(garments.shoes.caption).toBe('מגפי עור גבוהים מעל הברך עם עקב גבוה.');
+    expect(garments.shoes.description).toBe('Over-the-knee leather boots');
+    expect(garments.shoes.garment_anatomy).toEqual({ collar_height: 'over_the_knee' });
+    expect(garmentsFor3D.shoes.caption).toBe('מגפי עור גבוהים מעל הברך עם עקב גבוה.');
+  });
 });
