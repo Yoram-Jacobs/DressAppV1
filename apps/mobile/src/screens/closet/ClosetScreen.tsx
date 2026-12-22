@@ -196,9 +196,25 @@ export function ClosetScreen() {
     useScreenScrollRestoration('Closet', flatListRef);
   const flatListContainerRef = useRef<React.ComponentRef<typeof View>>(null);
   const flatListLayoutRef = useRef<{ pageX: number; pageY: number; width: number; height: number } | null>(null);
+  const cardRefsMap = useRef<Map<string, any>>(new Map());
+  const cardRectsMap = useRef<Map<string, { x: number; y: number; w: number; h: number }>>(new Map());
   const scrollOffsetRef = useRef(0);
   const lastTouchPosRef = useRef({ pageX: 0, pageY: 0 });
   const semanticReqIdRef = useRef(0);
+
+  const measureVisibleCards = () => {
+    const next = new Map<string, { x: number; y: number; w: number; h: number }>();
+    cardRectsMap.current = next;
+    cardRefsMap.current.forEach((node, id) => {
+      if (node?.measureInWindow) {
+        node.measureInWindow((x: number, y: number, w: number, h: number) => {
+          if (w > 0 && h > 0) {
+            next.set(id, { x, y, w, h });
+          }
+        });
+      }
+    });
+  };
 
   const autoScrollIntervalRef = useRef<any>(null);
 
@@ -224,6 +240,7 @@ export function ClosetScreen() {
           const nextOffset = Math.max(0, scrollOffsetRef.current - 15);
           scrollOffsetRef.current = nextOffset;
           flatListRef.current?.scrollToOffset({ offset: nextOffset, animated: false });
+          measureVisibleCards();
         }, 16);
       }
     } else if (pageY > bottomThreshold) {
@@ -236,6 +253,7 @@ export function ClosetScreen() {
           const nextOffset = scrollOffsetRef.current + 15;
           scrollOffsetRef.current = nextOffset;
           flatListRef.current?.scrollToOffset({ offset: nextOffset, animated: false });
+          measureVisibleCards();
         }, 16);
       }
     } else {
@@ -261,6 +279,7 @@ export function ClosetScreen() {
     flatListContainerRef.current?.measureInWindow?.((x: number, y: number, width: number, height: number) => {
       flatListLayoutRef.current = { pageX: x, pageY: y, width, height };
     });
+    measureVisibleCards();
     draggedIdRef.current = id;
     dragOverIdRef.current = null;
     isDraggingRef.current = true;
@@ -275,53 +294,23 @@ export function ClosetScreen() {
     setTouchPos({ x: pageX, y: pageY });
     checkAutoScroll(pageY);
 
-    const layout = flatListLayoutRef.current;
-    const containerPageX = layout?.pageX ?? 0;
-    const containerPageY = layout?.pageY ?? 180;
-    const containerWidth = layout?.width ?? Dimensions.get('window').width;
-
-    const isRtl = I18nManager.isRTL;
-    const listPad = spacing[4];
-
-    const relX = (isRtl
-      ? containerWidth - (pageX - containerPageX)
-      : pageX - containerPageX) - listPad;
-    const relY = pageY - containerPageY + scrollOffsetRef.current - listPad;
-
-    let targetItem: ClosetItem | null = null;
-
-    if (viewMode === 'list') {
-      const rowHeight = 76;
-      const rowIndex = Math.floor(relY / rowHeight);
-      if (rowIndex >= 0 && rowIndex < displayItems.length) {
-        targetItem = displayItems[rowIndex];
-      }
-    } else if (viewMode === 'compact') {
-      const colWidth = itemWidth + spacing[2];
-      const rowHeight = itemWidth + spacing[2];
-      const col = Math.floor(relX / colWidth);
-      const row = Math.floor(relY / rowHeight);
-      if (col >= 0 && col < 3 && row >= 0) {
-        const index = row * 3 + col;
-        if (index >= 0 && index < displayItems.length) {
-          targetItem = displayItems[index];
+    let foundId: string | null = null;
+    // Exact screen-space bounding-box hit-test works across all view modes (list/grid/compact),
+    // RTL/LTR, dynamic card footer heights, and font scales.
+    if (cardRectsMap.current.size > 0) {
+      cardRectsMap.current.forEach((rect, id) => {
+        if (foundId || id === draggedIdRef.current) return;
+        if (
+          pageX >= rect.x &&
+          pageX <= rect.x + rect.w &&
+          pageY >= rect.y &&
+          pageY <= rect.y + rect.h
+        ) {
+          foundId = id;
         }
-      }
-    } else {
-      // 2-column Grid view
-      const colWidth = itemWidth + spacing[2];
-      const rowHeight = itemWidth + 68 + spacing[2];
-      const col = Math.floor(relX / colWidth);
-      const row = Math.floor(relY / rowHeight);
-      if (col >= 0 && col < 2 && row >= 0) {
-        const index = row * 2 + col;
-        if (index >= 0 && index < displayItems.length) {
-          targetItem = displayItems[index];
-        }
-      }
+      });
     }
 
-    const foundId = targetItem && targetItem.id !== draggedIdRef.current ? targetItem.id : null;
     if (foundId !== dragOverIdRef.current) {
       dragOverIdRef.current = foundId;
       setDragOverId(foundId);
@@ -733,6 +722,10 @@ export function ClosetScreen() {
     if (viewMode === 'list') {
       return (
         <TouchableOpacity
+          ref={(el) => {
+            if (el) cardRefsMap.current.set(item.id, el);
+            else cardRefsMap.current.delete(item.id);
+          }}
           onPressIn={(e) => {
             lastTouchPosRef.current = {
               pageX: e.nativeEvent.pageX,
@@ -822,6 +815,10 @@ export function ClosetScreen() {
 
     return (
       <TouchableOpacity
+        ref={(el) => {
+          if (el) cardRefsMap.current.set(item.id, el);
+          else cardRefsMap.current.delete(item.id);
+        }}
         onPressIn={(e) => {
           lastTouchPosRef.current = {
             pageX: e.nativeEvent.pageX,

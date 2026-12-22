@@ -560,15 +560,15 @@ async def detect_garment_orientation(
     raw_bytes: bytes,
     *,
     vision_service: Any = None,
-) -> int:
+) -> int | None:
     """Dedicated lightweight orientation check (0/90/180/270 clockwise).
 
-    Full 17-field garment taxonomy prompts routinely miss upside-down garments
-    (returning ``rotation_degrees: 0``). Asking a focused single-purpose prompt
-    catches upside-down shirts, shorts, and sideways footwear reliably.
+    Returns ``None`` when the Gemini check is unavailable or fails so callers can
+    safely fall back to geometric heuristics without letting those heuristics
+    override an explicit ``0`` (upright) verdict.
     """
     if not raw_bytes:
-        return 0
+        return None
     gem = None
     if vision_service is not None and hasattr(vision_service, "_get_gemini"):
         try:
@@ -581,7 +581,7 @@ async def detect_garment_orientation(
 
             gem = GeminiClient()
         except Exception:
-            return 0
+            return None
     try:
         from app.services.vision.image import _shrink_for_vision
         from app.services.vision.llm import _extract_json
@@ -629,7 +629,7 @@ async def detect_garment_orientation(
                 logger.warning("detect_garment_orientation failed after retry: %s", inner_exc)
     except Exception as exc:
         logger.warning("detect_garment_orientation skipped: %s", exc)
-    return 0
+    return None
 
 
 _SEG_KIND_TO_CATEGORY: dict[str, str] = {
@@ -959,10 +959,10 @@ async def reanalyze_items_batch(
                                 item_id,
                                 rotation_deg,
                             )
-                        elif _is_upside_down_top_silhouette(raw, true_category):
+                        elif orient_deg is None and _is_upside_down_top_silhouette(raw, true_category):
                             rotation_deg = 180
                             logger.info(
-                                "Batch reanalyze geometric silhouette check rotated top %s by 180 deg",
+                                "Batch reanalyze geometric silhouette fallback rotated top %s by 180 deg",
                                 item_id,
                             )
                     except Exception as o_exc:

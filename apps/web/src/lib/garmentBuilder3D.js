@@ -1806,11 +1806,12 @@ export function createRealisticDressGeometry({
           uT = trunkUCenter + clamp(theta / SIDE_FLANK_THETA_CUT, -1, 1) * uHalfRing;
         } else {
           const alphaBack = theta >= 0 ? (Math.PI - theta) : (-Math.PI - theta);
-          uT = trunkUCenter + clamp(alphaBack / SIDE_FLANK_THETA_CUT, -1, 1) * uHalfRing;
+          // Viewer looking at the back sees +X on the left and -X on the right; negate so back graphics/text never mirror.
+          uT = trunkUCenter - clamp(alphaBack / SIDE_FLANK_THETA_CUT, -1, 1) * uHalfRing;
         }
       } else {
         const sWrap = 0.30 * sinT + 0.70 * ((2 / Math.PI) * Math.asin(clamp(sinT, -1, 1)));
-        uT = trunkUCenter + sWrap * uHalfRing;
+        uT = trunkUCenter + (isFront ? sWrap : -sWrap) * uHalfRing;
         if (shellMask && !isStrapless && effHasSleeves && vTex > 0.04) {
           const [trunkUMin, trunkUMax] = sampleOpaqueUSpan(shellMask, vTex, 'trunk');
           uT = clamp(uT, trunkUMin, trunkUMax);
@@ -2301,7 +2302,7 @@ export function createRealisticBottomGeometry({
           : cz - (targetRzB + pleatWave) * backCos;
         verts.push(x, y, z);
 
-        const uT = 0.5 + sinT * 0.44;
+        const uT = 0.5 + (isFront ? sinT : -sinT) * 0.44;
         uvs.push(clamp(uT, 0.02, 0.98), clamp(vTex, 0.02, 0.98));
       }
     }
@@ -2465,7 +2466,7 @@ export function createRealisticBottomGeometry({
         ? 0.0022 * (1 - Math.abs(sinT) / 0.08)
         : 0;
       verts.push(x, y, z + flyBump);
-      uvs.push(clamp(uPelvisCenter + uPelvisHalf * sinT, uPelvisMin, uPelvisMax), clamp(vTex, 0.04, 0.92));
+      uvs.push(clamp(uPelvisCenter + uPelvisHalf * (isFront ? sinT : -sinT), uPelvisMin, uPelvisMax), clamp(vTex, 0.04, 0.92));
     }
   }
 
@@ -3411,7 +3412,8 @@ export function createRealisticTopGeometry({
           finalU = torsoUStart + clamp(theta / SIDE_FLANK_THETA_CUT, -1, 1) * uHalfRing;
         } else {
           const alphaBack = theta >= 0 ? (Math.PI - theta) : (-Math.PI - theta);
-          finalU = torsoUStart + clamp(alphaBack / SIDE_FLANK_THETA_CUT, -1, 1) * uHalfRing;
+          // Viewer looking at the back sees +X on the left and -X on the right; negate so back graphics/text never mirror.
+          finalU = torsoUStart - clamp(alphaBack / SIDE_FLANK_THETA_CUT, -1, 1) * uHalfRing;
         }
       } else {
         if (isSpreadSleeveTop && !isStraplessTop) {
@@ -3424,12 +3426,12 @@ export function createRealisticTopGeometry({
             finalU = torsoUStart + sFront * uHalfSide;
           } else {
             const sBack = 0.35 * sinT + 0.65 * ((2 / Math.PI) * Math.asin(clamp(sinT, -1, 1)));
-            finalU = clamp(torsoUStart + sBack * uHalfSide * 0.92, 0.04, 0.96);
+            finalU = clamp(torsoUStart - sBack * uHalfSide * 0.92, 0.04, 0.96);
           }
         } else {
           const sWrap = 0.30 * sinT + 0.70 * ((2 / Math.PI) * Math.asin(clamp(sinT, -1, 1)));
           const uRaw = isStraplessTop ? (0.5 + sWrap * 0.44) : (torsoUStart + sWrap * uHalfRing);
-          finalU = isFront ? uRaw : clamp(torsoUStart + sWrap * uHalfRing * 0.85, 0.04, 0.96);
+          finalU = isFront ? uRaw : clamp(torsoUStart - sWrap * uHalfRing * 0.85, 0.04, 0.96);
         }
         if (shellMask && !isStraplessTop && effHasSleeves && vLocal < 0.76 && !isSpreadSleeveTop) {
           const [trunkUMin, trunkUMax] = sampleOpaqueUSpan(shellMask, vLocal, 'trunk');

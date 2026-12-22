@@ -431,6 +431,11 @@ export function ItemDetailScreen() {
   const handleSelectViewPiece = (piece: any) => {
     if (!piece || piece.id === activeViewId) return;
     setActiveViewId(piece.id);
+    if (piece.preferred_image_view) {
+      setViewingCutout(piece.preferred_image_view !== 'clean' && piece.preferred_image_view !== 'original');
+    } else {
+      setViewingCutout(Boolean(piece.reconstructed_image_url));
+    }
     const parsed = toFormState(piece, user, t);
     setForm(parsed);
     setOriginalForm(parsed);
@@ -1129,10 +1134,28 @@ export function ItemDetailScreen() {
   const standalone3DItems = useMemo(() => {
     if (!currentImg) return {};
     const src = activeGarment || item || {};
+    const srcId = src.id || itemId;
+    const siblingMembers = allGroupPieces
+      .filter((p) => p && p.id !== srcId)
+      .map((p) => {
+        const preferClean = p.preferred_image_view === 'clean' || p.preferred_image_view === 'original';
+        const chosenUrl = resolveDisplayUrl(
+          preferClean
+            ? (p.clean_image_url || p.reconstructed_image_url || p.image_url)
+            : (p.reconstructed_image_url || p.clean_image_url || p.image_url)
+        );
+        return {
+          ...p,
+          url: chosenUrl || p.url,
+          image_url: chosenUrl || p.image_url,
+          clean_image_url: resolveDisplayUrl(p.clean_image_url) || p.clean_image_url,
+          reconstructed_image_url: preferClean ? undefined : (resolveDisplayUrl(p.reconstructed_image_url) || p.reconstructed_image_url),
+        };
+      });
     return {
       [standaloneSlot]: {
         ...src,
-        id: src.id || itemId,
+        id: srcId,
         name: form.title || src.name || src.title || form.sub_category || 'Garment',
         title: form.title || src.title || src.name || form.sub_category || 'Garment',
         category: form.category || src.category,
@@ -1145,9 +1168,10 @@ export function ItemDetailScreen() {
         image_url: currentImg,
         clean_image_url: cleanCutoutUrl || currentImg,
         reconstructed_image_url: reconstructedUrl || undefined,
+        ...(siblingMembers.length > 0 ? { group_members: siblingMembers } : {}),
       },
     };
-  }, [currentImg, activeGarment, item, itemId, form, standaloneSlot, cleanCutoutUrl, reconstructedUrl]);
+  }, [currentImg, activeGarment, item, itemId, form, standaloneSlot, cleanCutoutUrl, reconstructedUrl, allGroupPieces]);
 
   const timesWorn = item?.wear_count || item?.times_worn || 0;
   const priceUnits = form.price_cents || 0;
@@ -1345,9 +1369,16 @@ export function ItemDetailScreen() {
               {allGroupPieces.map((piece, pIdx) => {
                 const isSelected = piece.id === (activeViewId || item?.id);
                 const isHost = piece.group_role === 'host' || piece.id === piece.group_id || pIdx === 0;
+                const preferClean =
+                  piece.preferred_image_view === 'clean' || piece.preferred_image_view === 'original';
+                const reconCandidate = !isFailed(piece.reconstructed_image_url)
+                  ? resolveDisplayUrl(piece.reconstructed_image_url)
+                  : null;
+                const cleanCandidate = !isFailed(piece.clean_image_url)
+                  ? resolveDisplayUrl(piece.clean_image_url)
+                  : null;
                 const thumb =
-                  (!isFailed(piece.reconstructed_image_url) ? resolveDisplayUrl(piece.reconstructed_image_url) : null) ||
-                  (!isFailed(piece.clean_image_url) ? resolveDisplayUrl(piece.clean_image_url) : null) ||
+                  (preferClean ? (cleanCandidate || reconCandidate) : (reconCandidate || cleanCandidate)) ||
                   (!isFailed(piece.segmented_image_url) ? resolveDisplayUrl(piece.segmented_image_url) : null) ||
                   (!isFailed(piece.cutout_url) ? resolveDisplayUrl(piece.cutout_url) : null) ||
                   (!isFailed(piece.image_variants?.webp?.medium) ? resolveDisplayUrl(piece.image_variants?.webp?.medium) : null) ||
@@ -2326,6 +2357,7 @@ export function ItemDetailScreen() {
         onClose={() => setShow3DModal(false)}
         outfit={null}
         outfitItems={standalone3DItems}
+        closetItems={allGroupPieces.length > 0 ? allGroupPieces : undefined}
         measurements={user?.body_measurements || user?.measurements}
         sex={user?.gender || user?.sex || 'female'}
         skinColor={user?.skin_tone || '#E0AC69'}

@@ -313,7 +313,7 @@ class GeminiImageService:
 
 
 def build_mass_reconstruction_prompt(item_analysis: dict[str, Any]) -> str:
-    """Build a studio-quality, vertical, unfolded, front-facing reconstruction prompt for Nano Banana."""
+    """Build a studio-quality reconstruction prompt for Nano Banana that preserves the original camera angle."""
     custom_prompt = (item_analysis.get("reconstruction_prompt") or "").strip()
     colors = item_analysis.get("colors") or []
     color_str = ", ".join(str(c) for c in colors if c) or str(item_analysis.get("color") or "")
@@ -331,12 +331,15 @@ def build_mass_reconstruction_prompt(item_analysis: dict[str, Any]) -> str:
     brand_clause = get_brand_reconstruction_axioms(item_analysis)
 
     prompt = (
-        f"Studio e-commerce flat-lay product photograph of an isolated {title} ({spec_desc})."
+        f"Studio e-commerce product photograph of an isolated {title} ({spec_desc})."
         f"{detail_clause}{brand_clause} "
-        "Completely unfolded, vertical upright portrait (collar/waist at top, hem at bottom), "
-        "front-facing, symmetrical, centered on pure solid white (#FFFFFF) with zero shadows. "
-        "Even studio lighting preserving exact weave, stitching, and color. "
-        "Negative: hanger, rod, shelf, mannequin, body, adjacent clothes, tags, shadows."
+        "Preserve the original camera viewing angle from the input photo "
+        "(keep side profile as side profile, back as back, top-down as top-down, 3/4 as 3/4; only use front-facing if the input is front-facing). "
+        "Deskew, straighten, level, and align the garment upright relative to its own viewpoint "
+        "(e.g. collar/waist at top and hem at bottom for front/back views; soles flat, level, and horizontal for side-profile footwear), "
+        "completely unfolded, cleanly centered on pure solid white (#FFFFFF) with zero shadows. "
+        "Even studio lighting preserving exact weave, elastic panels, stitching, and color. "
+        "Negative: changing or rotating to a different viewpoint (e.g. side-to-front), tilted/skewed orientation, hanger, rod, shelf, mannequin, body, adjacent clothes, tags, shadows."
     )
     return prompt[:1000]
 
