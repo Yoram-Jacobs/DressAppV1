@@ -549,7 +549,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                       {t('taxonomy.role.top', { defaultValue: 'Base Layer' })}
                     </TabsTrigger>
                     <TabsTrigger
-                      value="midLayer"
+                      value="mid_layer"
                       className="text-[10px] font-semibold px-1"
                     >
                       {t('taxonomy.categories.mid_layer', { defaultValue: 'Mid Layer' })}
@@ -579,7 +579,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                   <TabsContent value="tops" className="focus-visible:outline-none">
                     {renderItemSelectorGrid(localTops, selectedTop, setSelectedTop)}
                   </TabsContent>
-                  <TabsContent value="midLayer" className="focus-visible:outline-none">
+                  <TabsContent value="mid_layer" className="focus-visible:outline-none">
                     {renderItemSelectorGrid(localMidLayers, selectedMidLayer, setSelectedMidLayer)}
                   </TabsContent>
                   <TabsContent value="outerwear" className="focus-visible:outline-none">

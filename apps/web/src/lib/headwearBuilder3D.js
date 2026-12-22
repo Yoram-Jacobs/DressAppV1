@@ -30,6 +30,11 @@ import {
  * Supports baseball/flat caps (with front curved visor), fedoras/sun hats/bucket/cowboy hats
  * (with 360-degree shaped brims & pinched crowns), knit beanies/kippahs (with ribbed cuff),
  * berets (tilted disk crown), and headscarves/turbans/hijabs.
+ *
+ * @param {object} [options]
+ * @param {object} deps Required helpers injected from `garmentBuilder3D.js`:
+ *   `defaultGetTorsoSlice`, `sampleAnatomicalNeckRing`, `clamp`, `smoothstep`,
+ *   `sampleOpaqueUSpan`, `clampHeadwearVerticesToRaisedHood`.
  */
 export function buildRealisticHeadwearGeometry({
   isMale = false,
@@ -50,6 +55,16 @@ export function buildRealisticHeadwearGeometry({
     sampleOpaqueUSpan,
     clampHeadwearVerticesToRaisedHood,
   } = deps;
+  if (
+    typeof defaultGetTorsoSlice !== 'function' ||
+    typeof sampleAnatomicalNeckRing !== 'function' ||
+    typeof clamp !== 'function' ||
+    typeof smoothstep !== 'function' ||
+    typeof sampleOpaqueUSpan !== 'function' ||
+    typeof clampHeadwearVerticesToRaisedHood !== 'function'
+  ) {
+    throw new TypeError('buildRealisticHeadwearGeometry requires all anatomical/math deps from garmentBuilder3D.js');
+  }
   const geo = new THREE.BufferGeometry();
   const identityText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''}`.toLowerCase();
   const fullText = `${identityText} ${garment?.caption || ''}`.toLowerCase();
