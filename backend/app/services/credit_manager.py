@@ -938,11 +938,28 @@ def make_insufficient_credits_exception(user: dict, cost: int = 1) -> HTTPExcept
     )
 
 
+TIER_MONTHLY_CREDITS: Dict[str, int] = {
+    "free": 0,
+    "manager": 60,
+    "professional": 180,
+}
+
+
+def get_monthly_credits_for_tier(tier: str | None) -> int:
+    key = str(tier or "free").strip().lower()
+    if key == "pro":
+        key = "manager"
+    elif key == "business":
+        key = "professional"
+    return TIER_MONTHLY_CREDITS.get(key, 0)
+
+
 async def ensure_monthly_subscription_credits(user_record: dict, db: Any) -> dict:
-    """Ensure Manager and Professional subscribers receive 100 non-cumulative AI credits each billing month."""
+    """Ensure Manager (60) and Professional (180) subscribers receive non-cumulative monthly AI credits."""
     user_id = user_record.get("id")
     tier = get_user_tier(user_record)
-    if tier not in ["manager", "professional"]:
+    monthly_grant = get_monthly_credits_for_tier(tier)
+    if monthly_grant <= 0:
         return user_record
 
     sub = user_record.get("subscription") or {}
@@ -961,7 +978,7 @@ async def ensure_monthly_subscription_credits(user_record: dict, db: Any) -> dic
             needs_reset = True
 
     if needs_reset:
-        # Non-cumulative: retain paid packs, discard remaining subscription credits, grant fresh 100
+        # Non-cumulative: retain paid packs, discard remaining subscription credits, grant fresh tier allowance
         buckets = user_record.get("credit_buckets") or []
         kept_buckets = [
             b for b in buckets
@@ -969,7 +986,7 @@ async def ensure_monthly_subscription_credits(user_record: dict, db: Any) -> dic
         ]
         
         new_sub_bucket = {
-            "amount": 100,
+            "amount": monthly_grant,
             "type": "free",
             "created_at": now.isoformat(),
             "expires_at": (now + timedelta(days=30)).isoformat(),
@@ -989,7 +1006,7 @@ async def ensure_monthly_subscription_credits(user_record: dict, db: Any) -> dic
         )
         user_record["credit_buckets"] = kept_buckets
         user_record["subscription"] = sub
-        logger.info("Provisioned 100 non-cumulative monthly credits to %s subscriber %s", tier, user_id)
+        logger.info("Provisioned %d non-cumulative monthly credits to %s subscriber %s", monthly_grant, tier, user_id)
 
     return user_record
 

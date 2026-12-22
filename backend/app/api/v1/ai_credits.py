@@ -3,7 +3,7 @@
 Everything AI-credit-related lives here:
 
 - /ai-credits/balance          per-user AI credit balance (now supports buckets)
-- /ai-credits/purchase         create PayPal order for a credit pack (paid credits)
+- /ai-credits/purchase         create Atzmai Sachir checkout for a credit pack (paid credits)
 - /ai-credits/purchase/{id}/capture  capture order + add paid credit bucket
 - /ai-credits/history          AI credit transaction history
 - /ai-credits/usage            check usage limits and credit availability
@@ -146,7 +146,7 @@ async def get_pricing_info(user: dict | None = Depends(get_current_user_optional
                 "free_credits_expired": 0,
                 "paid_credits": paid_credits,
                 "ai_credits_used_this_month": 0,
-                "ai_monthly_limit": 100 if user_tier in ["manager", "professional"] else 0,
+                "ai_monthly_limit": 180 if user_tier == "professional" else (60 if user_tier == "manager" else 0),
                 "ai_daily_limit": 10 if user_tier == "free" else 999999,
                 "ai_daily_used": ai_daily_used,
                 "ai_monthly_used": 0,
@@ -170,9 +170,10 @@ async def get_pricing_info(user: dict | None = Depends(get_current_user_optional
                 },
                 {
                     "name": "Manager",
-                    "price": 1000,  # $10.00 / month ($100/yr)
+                    "price": 999,  # $9.99 / month ($99/yr)
+                    "monthly_credits": 60,
                     "features": [
-                        "100 AI credits / month (not cumulative)",
+                        "60 AI credits / month (not cumulative)",
                         "Cluster garment upload included",
                         "Unlimited closet items",
                         "Unlimited daily requests",
@@ -184,9 +185,10 @@ async def get_pricing_info(user: dict | None = Depends(get_current_user_optional
                 },
                 {
                     "name": "Professional",
-                    "price": 1500,  # $15.00 / month ($150/yr)
+                    "price": 1999,  # $19.99 / month ($199/yr)
+                    "monthly_credits": 180,
                     "features": [
-                        "100 AI credits / month (not cumulative)",
+                        "180 AI credits / month (not cumulative)",
                         "Cluster garment upload included",
                         "Unlimited closet items",
                         "Unlimited daily requests",

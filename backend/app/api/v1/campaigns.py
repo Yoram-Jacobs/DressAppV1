@@ -43,7 +43,6 @@ router = APIRouter(prefix="/campaigns", tags=["campaigns"])
 from app.services.campaign_billing import (
     FASHION_CATEGORIES,
     calc_campaign_fee_cents as _calc_fee_cents,
-    check_paypal_connected as _check_paypal_connected,
     is_approved_expert as _is_expert,
     is_fashion_category as _is_fashion_category,
 )

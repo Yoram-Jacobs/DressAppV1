@@ -596,8 +596,8 @@ async def create_subscription_order(
         tier = "manager"
 
     prices = {
-        "manager": {"monthly": 1000, "yearly": 10000},
-        "professional": {"monthly": 1500, "yearly": 15000},
+        "manager": {"monthly": 999, "yearly": 9900},
+        "professional": {"monthly": 1999, "yearly": 19900},
     }
     amount_cents = prices.get(tier, prices["manager"])[payload.plan_type]
 

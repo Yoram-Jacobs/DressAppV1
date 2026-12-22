@@ -21,6 +21,11 @@ import {
   I18nManager,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import {
+  DEFAULT_PRICING_TIERS,
+  CREDIT_PACK_CONFIG,
+  getTierDisplayPrice,
+} from '@dressapp/api-client';
 import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
@@ -53,54 +58,20 @@ interface PricingDisplayProps {
   handleBuyCredits?: (credits: number, priceUsd: number) => void;
 }
 
-const DEFAULT_TIERS: PricingTier[] = [
-  {
-    name: 'Free',
-    monthly_price: 0,
-    annual_price: 0,
-    description: 'Basic styling & wardrobe tools for personal fashion exploration.',
-    features: [
-      'Up to 100 closet items (expandable to 150)',
-      'Up to 10 requests per day',
-      'Community support',
-      'Basic color palette analysis',
-    ],
-  },
-  {
-    name: 'Manager',
-    monthly_price: 5,
-    annual_price: 50,
-    description: 'Ideal for fashion enthusiasts wanting automated outfits & smart sync.',
-    features: [
-      'Unlimited closet items',
-      'Unlimited daily requests',
-      'Trend Scout access',
-      'Scheduler & morning outfit alerts',
-      'Standard priority AI processing',
-    ],
-  },
-  {
-    name: 'Professional',
-    monthly_price: 10,
-    annual_price: 100,
-    recommended: true,
-    description: 'All-inclusive VIP styling, digital product passports & marketplace selling.',
-    features: [
-      'Everything in Manager',
-      'Marketplace selling & renting',
-      'Ad Campaigns & Promotions included',
-      'Digital Product Passport (DPP) scanning',
-      'Fastest VIP AI processing speed',
-      'Dedicated priority support',
-    ],
-  },
-];
+const DEFAULT_TIERS: PricingTier[] = DEFAULT_PRICING_TIERS.map((tier) => ({
+  name: tier.name,
+  monthly_price: tier.monthly_price,
+  annual_price: tier.annual_price,
+  recommended: Boolean((tier as any).recommended),
+  features: [...tier.features],
+}));
 
-const DEFAULT_CREDIT_PACKS = [
-  { id: 'pack_100', credits: 100, price_usd: 5, name: 'Starter Pack' },
-  { id: 'pack_300', credits: 300, price_usd: 12, name: 'Popular Pack' },
-  { id: 'pack_1000', credits: 1000, price_usd: 35, name: 'Power Stylist' },
-];
+const DEFAULT_CREDIT_PACKS = CREDIT_PACK_CONFIG.map((p) => ({
+  id: p.id,
+  credits: p.credits,
+  price_usd: p.price_usd,
+  name: p.name,
+}));
 
 export function PricingDisplay({
   pricingData,
@@ -118,24 +89,11 @@ export function PricingDisplay({
   const creditPacks = pricingData?.credit_packs?.length ? pricingData.credit_packs : DEFAULT_CREDIT_PACKS;
 
   const getTierPriceString = (tier: PricingTier) => {
-    const tierLower = tier.name.toLowerCase();
-    if (tierLower === 'free') return { priceStr: '$0', periodStr: '/mo' };
-    if (tierLower === 'manager') {
-      return {
-        priceStr: isAnnual ? '$50' : '$5',
-        periodStr: isAnnual ? '/yr' : '/mo',
-      };
-    }
-    if (tierLower === 'professional') {
-      return {
-        priceStr: isAnnual ? '$100' : '$10',
-        periodStr: isAnnual ? '/yr' : '/mo',
-      };
-    }
-    const priceVal = isAnnual ? (tier.annual_price ?? 0) : (tier.monthly_price ?? tier.price ?? 0);
+    const info = getTierDisplayPrice(tier.name, isAnnual);
+    if (info.cfg.id === 'free') return { priceStr: '$0', periodStr: '/mo' };
     return {
-      priceStr: `$${priceVal}`,
-      periodStr: isAnnual ? '/yr' : '/mo',
+      priceStr: info.priceStr,
+      periodStr: info.periodStr || '/mo',
     };
   };
 

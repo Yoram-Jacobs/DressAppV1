@@ -16,10 +16,13 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/comp
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { PLAN_CONFIG, getTierDisplayPrice } from '@dressapp/api-client';
 
 const featureKeys = {
   "5 onboarding credits": "pricing.freeCreditsOnboarding",
+  "60 AI credits / month (not cumulative)": "pricing.monthlyCreditsDesc",
   "100 AI credits / month (not cumulative)": "pricing.monthlyCreditsDesc",
+  "180 AI credits / month (not cumulative)": "pricing.monthlyCreditsDesc",
   "Up to 50 closet items": "pricing.features.closetLimitFree",
   "Up to 100 closet items": "pricing.features.closetLimitFree",
   "Up to 10 requests per day": "pricing.features.dailyLimitFree",
@@ -80,24 +83,14 @@ export function PricingDisplay({
   };
 
   const getDisplayPrice = (tier) => {
-    if (tier.name.toLowerCase() === 'free') return { priceStr: '$0', subStr: '' };
-    if (tier.name.toLowerCase() === 'manager') {
-      return {
-        priceStr: isAnnual ? '$100' : '$10',
-        subStr: isAnnual
-          ? t('pricing.billedAnnually', { price: '100', defaultValue: 'billed annually ($100)' })
-          : t('pricing.billedMonthly', { price: '10', defaultValue: 'billed monthly ($10)' })
-      };
-    }
-    if (tier.name.toLowerCase() === 'professional') {
-      return {
-        priceStr: isAnnual ? '$150' : '$15',
-        subStr: isAnnual
-          ? t('pricing.billedAnnually', { price: '150', defaultValue: 'billed annually ($150)' })
-          : t('pricing.billedMonthly', { price: '15', defaultValue: 'billed monthly ($15)' })
-      };
-    }
-    return { priceStr: '$0', subStr: '' };
+    const info = getTierDisplayPrice(tier.name, isAnnual);
+    if (info.cfg.id === 'free') return { priceStr: info.priceStr, subStr: '' };
+    return {
+      priceStr: info.priceStr,
+      subStr: isAnnual
+        ? t('pricing.billedAnnually', { price: info.rawAmount, defaultValue: `billed annually (${info.priceStr})` })
+        : t('pricing.billedMonthly', { price: info.rawAmount, defaultValue: `billed monthly (${info.priceStr})` }),
+    };
   };
 
   // Rows for the comparison table. Keeping this data-driven (instead of
@@ -121,8 +114,8 @@ export function PricingDisplay({
     {
       label: t('pricing.features.credits', { defaultValue: 'Photo credits / month' }),
       free: t('pricing.freeCreditsOnboarding', { defaultValue: '5 free photo credits' }),
-      manager: '100',
-      professional: '100',
+      manager: String(PLAN_CONFIG.manager.monthly_credits),
+      professional: String(PLAN_CONFIG.professional.monthly_credits),
       type: 'text',
     },
     {
