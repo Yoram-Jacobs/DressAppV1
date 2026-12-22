@@ -1559,7 +1559,9 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
 
       // 1. Color-blocked non-patterned spread-sleeve sweatshirt disables Group 2 tile on BOTH sleeves AND sides
       //    so raglan black shoulders & black ribbed bottom hem wrap seamlessly with zero grey divider strip!
-      expect(geo.groups.length).toBe(2);
+      //    (Group 3 ribbed collar detail group may be emitted when hasRibbedCollar is true.)
+      expect(geo.groups.some((g) => g.materialIndex === 2)).toBe(false);
+      expect(geo.groups.length).toBe(geo.userData.hasRibbedCollar ? 3 : 2);
       expect(geo.userData.hasFabricTileGroup).toBe(false);
       expect(geo.userData.hasMappedSleeveUvs).toBe(true);
 
@@ -1590,7 +1592,14 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
         }
       }
       expect(logoRegionVerts).toBeGreaterThanOrEqual(4);
-      expect(maxFrontV).toBeGreaterThanOrEqual(0.94);
+      // Ribbed/crew-neck jackets intentionally drop topVTop <= 0.79 so the 3D ribbed collar (Group 3)
+      // replaces the flat photo collar band on the chest (commit 2d1667f9).
+      if (geo.userData.hasRibbedCollar) {
+        expect(maxFrontV).toBeGreaterThanOrEqual(0.70);
+        expect(maxFrontV).toBeLessThanOrEqual(0.79);
+      } else {
+        expect(maxFrontV).toBeGreaterThanOrEqual(0.94);
+      }
       expect(minFrontV).toBeLessThanOrEqual(0.06);
 
       // 3. Wing-trace sleeve UVs sample upper-arm stripe zone (v in [0.64..0.82]) OUTSIDE the torso shoulder

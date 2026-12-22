@@ -70,6 +70,20 @@ export function normalizeSandboxCategory(cat) {
   return 'accessory';
 }
 
+/**
+ * Resolves the canonical Sandbox slot for a garment while preserving `'mid_layer'`
+ * so hoodies/sweaters/vests never collide with outer shells in completed looks,
+ * saved payloads, or 3D handoff.
+ */
+export function resolveSandboxSlot(item, fallbackRole = null) {
+  const base = normalizeSandboxCategory(fallbackRole || item?.category);
+  if ((base === 'top' || base === 'outerwear') && item) {
+    const eff = resolveEffectiveCategoryKey(item);
+    if (eff === 'mid_layer') return 'mid_layer';
+  }
+  return base;
+}
+
 export function getListingSlotFlags(listingItem) {
   const listingNormCat = normalizeSandboxCategory(listingItem?.category);
   return {
@@ -312,7 +326,7 @@ export function resolveCompletedLookPieces(
     list.push({
       id: cid,
       title: it.title || it.name || it.description || ci?.title || ci?.name || 'Garment',
-      role: normalizeSandboxCategory(it.role || it.category || ci?.category),
+      role: resolveSandboxSlot(ci || it, it.role || it.category || ci?.category),
       category: ci?.category || it.role,
       image_url: resolvedImg,
       is_listing: false,
@@ -333,8 +347,8 @@ export function buildCompletedLookPiecesMap(
   const map = {};
 
   (look.items || []).forEach((it) => {
-    const slot = normalizeSandboxCategory(it.role || it.category);
     const ci = items.find((x) => x.id === it.closet_item_id);
+    const slot = resolveSandboxSlot(ci || it, it.role || it.category);
     const rawItImg = it.image_url ? resolveUrl(it.image_url) || it.image_url : null;
     const img = it.is_listing
       ? getImageUrl(listingItem) || rawItImg
@@ -456,7 +470,7 @@ export function buildManualLookSavePayload({
 } = {}) {
   const garments = (manualSelectedPieces || []).map(({ item, isListing }) => ({
     closet_item_id: isListing ? null : item.id,
-    role: normalizeSandboxCategory(item.category),
+    role: resolveSandboxSlot(item),
     title: item.title || item.name || 'Garment',
     image_url: getImageUrl(item) || null,
   }));
@@ -538,7 +552,7 @@ export function buildSandbox3DOutfit({
         id: item.id,
         closet_item_id: item.closet_item_id || (isListing ? null : item.id),
         is_listing: isListing,
-        role: normalizeSandboxCategory(item.category),
+        role: resolveSandboxSlot(item),
         title: item.title || item.name,
         category: item.category,
         image_url: getImageUrl(item),

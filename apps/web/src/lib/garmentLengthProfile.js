@@ -739,7 +739,15 @@ export function extractApparelSilhouetteProfile({
     if (isUpperBody && rel <= 0.96 && runs.length >= 2) {
       // Close narrow interior alpha holes (e.g. white chest lettering like "BACKSTAGE" punched out by rembg)
       // so interior graphic cutouts never split the torso into fake "separated sleeve wings" or collapse trunkW.
-      if (rel >= 0.16) {
+      // Preserve symmetric hanging-sleeve triplets (`[leftSleeve, trunk, rightSleeve]`) on long-body
+      // dress/robe/kurta canvases where real underarm slits separate sleeves from the bodice.
+      const isSymmetricSleeveTriplet =
+        (isDress || isNonMermaidArchetype) &&
+        runs.length === 3 &&
+        rel >= 0.22 &&
+        (runs[1][1] - runs[1][0]) >= Math.max(runs[0][1] - runs[0][0], runs[2][1] - runs[2][0]) * 1.4 &&
+        Math.abs((runs[1][0] - runs[0][1]) - (runs[2][0] - runs[1][1])) <= nx * 0.08;
+      if (rel >= 0.16 && !isSymmetricSleeveTriplet) {
         const mergedRuns = [runs[0]];
         const maxInteriorHoleGap = nx * 0.10;
         for (let r = 1; r < runs.length; r++) {

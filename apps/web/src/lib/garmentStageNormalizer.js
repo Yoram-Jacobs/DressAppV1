@@ -8,9 +8,7 @@
  * Zero React or store dependencies.
  */
 import { bestImageUrl, resolveMediaUrl } from '@/lib/itemImage';
-
-const RE_OUTER_MID_LAYER =
-  /(?:hoodie|sweatshirt|sweater|cardigan|fleece|pullover|knit|vest|waistcoat|gilet|קפוצ['׳]?ון|סוודר|סווטשירט|קרדיגן|פליז|וסט|ווסט|هودي|كنزة|sudadera|suéter|felpa|maglione|худи|толстовка|свитер|卫衣|毛衣|パーカー|セーター|हुडी|स्वेटर)/i;
+import { isOuterwearMidLayer } from './garmentClassifier';
 
 const PREVIEW_PRIMARY_SLOTS = new Set([
   'headwear',
@@ -27,7 +25,7 @@ const PREVIEW_PRIMARY_SLOTS = new Set([
  * Returns true if the garment doc describes an outer mid-layer (hoodie, sweater, cardigan, vest, etc.).
  */
 export function isOuterMidLayerDoc(doc) {
-  return RE_OUTER_MID_LAYER.test(
+  return isOuterwearMidLayer(
     `${doc?.title || ''} ${doc?.name || ''} ${doc?.sub_category || ''} ${doc?.item_type || ''}`
   );
 }

@@ -176,4 +176,47 @@ describe('sandboxModel (@dressapp/api-client)', () => {
     expect(results3D.name).toBe('Boardroom Chic');
     expect(results3D.garments).toBe(resolved);
   });
+
+  test('preserves mid_layer role without overwriting outerwear in completed, saved, and 3D payloads', () => {
+    const hoodie = { id: 'm1', title: 'Grey Hoodie', category: 'mid_layer', color: 'grey', image_url: 'https://cdn/m1.png' };
+    const coat = { id: 'o2', title: 'Rain Jacket', category: 'outer_layer', color: 'black', image_url: 'https://cdn/o2.png' };
+    const withLayers = [...closetItems, hoodie, coat];
+
+    const slots = categorizeClosetForSandbox(withLayers);
+    expect(slots.midLayers.map((i) => i.id)).toEqual(['m1']);
+    expect(slots.outerwear.map((i) => i.id)).toEqual(['o1', 'o2']);
+
+    const manualSelected = buildManualSelectedPieces({
+      listingItem: coat,
+      selectedMidLayer: hoodie,
+      selectedTop: closetItems[0],
+    });
+    const manualSave = buildManualLookSavePayload({
+      listingItem: coat,
+      manualSelectedPieces: manualSelected,
+      date: '2026-12-22',
+    });
+    expect(manualSave.garments.find((g) => g.title === 'Grey Hoodie')?.role).toBe('mid_layer');
+    expect(manualSave.garments.find((g) => g.title === 'Rain Jacket')?.role).toBe('outerwear');
+
+    const sandbox3D = buildSandbox3DOutfit({
+      source: 'sandbox',
+      listingItem: coat,
+      manualSelectedPieces: manualSelected,
+    });
+    expect(sandbox3D.garments.find((g) => g.id === 'm1')?.role).toBe('mid_layer');
+
+    const look = {
+      name: 'Layered Rain Look',
+      items: [
+        { closet_item_id: 'm1', role: 'outerwear', title: 'Grey Hoodie' },
+        { closet_item_id: 'o2', role: 'outerwear', title: 'Rain Jacket', is_listing: true },
+      ],
+    };
+    const resolved = resolveCompletedLookPieces(look, withLayers, coat);
+    expect(resolved.find((r) => r.id === 'm1')?.role).toBe('mid_layer');
+    const map = buildCompletedLookPiecesMap(look, withLayers, coat);
+    expect(map.mid_layer?.id).toBe('m1');
+    expect(map.outerwear?.id).toBe('o2');
+  });
 });
