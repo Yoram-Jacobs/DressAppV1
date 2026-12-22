@@ -6878,7 +6878,11 @@
     "fact1_val": "2019年12月",
     "fact2_val": "2026年4月",
     "fact3_val": "2026年9月",
-    "fact4_val": "网页 • 移动端"
+    "fact4_val": "网页 • 移动端",
+    "current_release": "当前版本：{{version}} · 2026年12月",
+    "fact5_label": "当前版本",
+    "fact5_value": "{{version}} · 2026年12月",
+    "fact5_val": "{{version}} · 2026年12月"
   },
   "aesthetics": {
     "needsAttention": "需要调整",

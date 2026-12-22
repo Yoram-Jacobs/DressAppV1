@@ -6882,7 +6882,11 @@
     "fact1_val": "Dec 2019",
     "fact2_val": "Apr 2026",
     "fact3_val": "Sep 2026",
-    "fact4_val": "Web • Mobiel"
+    "fact4_val": "Web • Mobiel",
+    "current_release": "Huidige versie: {{version}} · december 2026",
+    "fact5_label": "Huidige versie",
+    "fact5_value": "{{version}} · december 2026",
+    "fact5_val": "{{version}} · dec. 2026"
   },
   "aesthetics": {
     "needsAttention": "Aandacht nodig",

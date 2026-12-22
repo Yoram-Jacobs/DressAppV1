@@ -296,9 +296,15 @@ export default function AboutUs() {
               <p>
                 {t('about.wait_p3', { defaultValue: 'In April 2026, Yoram started building. He wrote every part of the app himself, from garment photo detection to the web and mobile apps.' })}
               </p>
-              <div className="pt-2 flex items-center gap-3">
+              <div className="pt-2 flex flex-wrap items-center gap-3">
                 <Badge className="bg-primary text-primary-foreground font-medium px-3 py-1">
                   {t('about.v1_release', { defaultValue: 'Version 1.0 Launched: September 2026' })}
+                </Badge>
+                <Badge variant="outline" className="border-primary text-primary font-medium px-3 py-1">
+                  {t('about.current_release', {
+                    version: '1.0.11',
+                    defaultValue: 'Current Version: 1.0.11 · December 2026',
+                  })}
                 </Badge>
                 <span className="text-xs text-muted-foreground">
                   {t('about.solo_note', { defaultValue: '100% Sovereign & Independent' })}
@@ -466,7 +472,7 @@ export default function AboutUs() {
             </Button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pt-6 border-t border-border/80 text-xs sm:text-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-6 pt-6 border-t border-border/80 text-xs sm:text-sm">
             <div>
               <span className="text-muted-foreground block">{t('about.fact1_label', { defaultValue: 'Origin' })}</span>
               <span className="font-semibold text-foreground mt-1 block">{t('about.fact1_value', { defaultValue: 'December 2019' })}</span>
@@ -478,6 +484,12 @@ export default function AboutUs() {
             <div>
               <span className="text-muted-foreground block">{t('about.fact3_label', { defaultValue: 'Version 1.0' })}</span>
               <span className="font-semibold text-foreground mt-1 block">{t('about.fact3_value', { defaultValue: 'September 2026' })}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground block">{t('about.fact5_label', { defaultValue: 'Current Version' })}</span>
+              <span className="font-semibold text-foreground mt-1 block">
+                {t('about.fact5_value', { version: '1.0.11', defaultValue: '1.0.11 · December 2026' })}
+              </span>
             </div>
             <div>
               <span className="text-muted-foreground block">{t('about.fact4_label', { defaultValue: 'Ecosystem' })}</span>

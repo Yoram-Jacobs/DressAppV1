@@ -6879,7 +6879,11 @@
     "fact1_val": "2019年12月",
     "fact2_val": "2026年4月",
     "fact3_val": "2026年9月",
-    "fact4_val": "Web • モバイル"
+    "fact4_val": "Web • モバイル",
+    "current_release": "現在のバージョン: {{version}} · 2026年12月",
+    "fact5_label": "現在のバージョン",
+    "fact5_value": "{{version}} · 2026年12月",
+    "fact5_val": "{{version}} · 2026年12月"
   },
   "aesthetics": {
     "needsAttention": "要調整",

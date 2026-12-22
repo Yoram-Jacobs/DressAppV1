@@ -6901,7 +6901,11 @@
     "fact1_val": "דצמ׳ 2019",
     "fact2_val": "אפר׳ 2026",
     "fact3_val": "ספט׳ 2026",
-    "fact4_val": "ווב • מובייל"
+    "fact4_val": "ווב • מובייל",
+    "current_release": "גרסה נוכחית: {{version}} · דצמבר 2026",
+    "fact5_label": "גרסה נוכחית",
+    "fact5_value": "{{version}} · דצמבר 2026",
+    "fact5_val": "{{version}} · דצמ׳ 2026"
   },
   "aesthetics": {
     "needsAttention": "דורש תשומת לב",

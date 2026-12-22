@@ -6878,7 +6878,11 @@
     "fact1_val": "दिसं. 2019",
     "fact2_val": "अप्रैल 2026",
     "fact3_val": "सितं. 2026",
-    "fact4_val": "वेब • मोबाइल"
+    "fact4_val": "वेब • मोबाइल",
+    "current_release": "वर्तमान संस्करण: {{version}} · दिसंबर 2026",
+    "fact5_label": "वर्तमान संस्करण",
+    "fact5_value": "{{version}} · दिसंबर 2026",
+    "fact5_val": "{{version}} · दिस॰ 2026"
   },
   "aesthetics": {
     "needsAttention": "ध्यान दें",

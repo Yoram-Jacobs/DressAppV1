@@ -26,6 +26,7 @@ import {
   I18nManager,
   Platform,
 } from 'react-native';
+import Constants from 'expo-constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -428,6 +429,14 @@ export function AboutUsScreen() {
                   {t('about.v1_release', { defaultValue: 'Version 1.0 Launched: September 2026' })}
                 </Text>
               </View>
+              <View style={[styles.outlineBadge, { borderColor: colors.primary, backgroundColor: colors.card }]}>
+                <Text style={[styles.outlineBadgeText, { color: colors.primary }]}>
+                  {t('about.current_release', {
+                    version: Constants.expoConfig?.version ?? '1.0.11',
+                    defaultValue: `Current Version: ${Constants.expoConfig?.version ?? '1.0.11'} · December 2026`,
+                  })}
+                </Text>
+              </View>
               <Text style={[styles.metaBadgeSub, { color: colors.mutedFg }]}>
                 {t('about.solo_note', { defaultValue: '100% Sovereign & Independent' })}
               </Text>
@@ -604,6 +613,17 @@ export function AboutUsScreen() {
               </Text>
               <Text style={[styles.factColVal, { color: colors.foreground }]}>
                 {t('about.fact3_val', { defaultValue: 'Sep 2026' })}
+              </Text>
+            </View>
+            <View style={styles.factCol}>
+              <Text style={[styles.factColLabel, { color: colors.mutedFg }]}>
+                {t('about.fact5_label', { defaultValue: 'Current Version' })}
+              </Text>
+              <Text style={[styles.factColVal, { color: colors.foreground }]}>
+                {t('about.fact5_val', {
+                  version: Constants.expoConfig?.version ?? '1.0.11',
+                  defaultValue: `${Constants.expoConfig?.version ?? '1.0.11'} · Dec 2026`,
+                })}
               </Text>
             </View>
             <View style={styles.factCol}>
@@ -841,6 +861,17 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
     fontWeight: '600',
   },
+  outlineBadge: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.full,
+    borderWidth: 1,
+  },
+  outlineBadgeText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: fontSizes.xs,
+    fontWeight: '600',
+  },
   metaBadgeSub: {
     fontFamily: fonts.body,
     fontSize: fontSizes.xs,
@@ -1016,7 +1047,7 @@ const styles = StyleSheet.create({
   },
   factCol: {
     flex: 1,
-    minWidth: 70,
+    minWidth: 96,
   },
   factColLabel: {
     fontFamily: fonts.body,

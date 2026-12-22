@@ -6880,7 +6880,11 @@
     "fact1_val": "Дек 2019",
     "fact2_val": "Апр 2026",
     "fact3_val": "Сен 2026",
-    "fact4_val": "Веб • Мобильное"
+    "fact4_val": "Веб • Мобильное",
+    "current_release": "Текущая версия: {{version}} · декабрь 2026",
+    "fact5_label": "Текущая версия",
+    "fact5_value": "{{version}} · декабрь 2026",
+    "fact5_val": "{{version}} · дек. 2026"
   },
   "aesthetics": {
     "needsAttention": "Требует внимания",

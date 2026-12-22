@@ -6878,7 +6878,11 @@
     "fact1_val": "Dez 2019",
     "fact2_val": "Abr 2026",
     "fact3_val": "Set 2026",
-    "fact4_val": "Web • Mobile"
+    "fact4_val": "Web • Mobile",
+    "current_release": "Versão atual: {{version}} · dezembro de 2026",
+    "fact5_label": "Versão atual",
+    "fact5_value": "{{version}} · dezembro de 2026",
+    "fact5_val": "{{version}} · dez. 2026"
   },
   "aesthetics": {
     "needsAttention": "Requer atenção",

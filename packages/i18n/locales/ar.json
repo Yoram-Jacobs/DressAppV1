@@ -6878,7 +6878,11 @@
     "fact1_val": "ديسمبر 2019",
     "fact2_val": "أبريل 2026",
     "fact3_val": "سبتمبر 2026",
-    "fact4_val": "ويب • جوال"
+    "fact4_val": "ويب • جوال",
+    "current_release": "الإصدار الحالي: {{version}} · ديسمبر 2026",
+    "fact5_label": "الإصدار الحالي",
+    "fact5_value": "{{version}} · ديسمبر 2026",
+    "fact5_val": "{{version}} · ديسمبر 2026"
   },
   "aesthetics": {
     "needsAttention": "يحتاج إلى انتباه",
