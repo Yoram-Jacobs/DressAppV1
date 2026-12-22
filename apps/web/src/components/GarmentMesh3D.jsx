@@ -816,25 +816,35 @@ export function GarmentMeshCore({
       );
       const isTucked = hasBottom && isTuckable && !isConflictingInner;
       const baseTopOff = Math.min(LAYER_COLLISION_OFFSETS.mid_layer, 0.0055);
+      // When covered by outerwear, always keep the inner top/hoodie strictly inside the
+      // outer shell (even when a layeringConflict advisory badge is active) so the inner
+      // garment never pokes through the jacket/coat torso, shoulders, or sleeves.
+      const innerTopShift = hasOuterwear ? Math.min(rxShift, 0.004) : rxShift;
       const layerOffset = (
-        isConflictingInner
-          ? Math.max(LAYER_COLLISION_OFFSETS.mid_layer, 0.017)
-          : (hasOuterwear || isTucked)
-            ? LAYER_COLLISION_OFFSETS.base_top
-            : (hasBottom ? Math.min(LAYER_COLLISION_OFFSETS.mid_layer, 0.0065) : baseTopOff)
-      ) + rxShift;
+        hasOuterwear
+          ? LAYER_COLLISION_OFFSETS.base_top
+          : isConflictingInner
+            ? Math.max(LAYER_COLLISION_OFFSETS.mid_layer, 0.017)
+            : isTucked
+              ? LAYER_COLLISION_OFFSETS.base_top
+              : (hasBottom ? Math.min(LAYER_COLLISION_OFFSETS.mid_layer, 0.0065) : baseTopOff)
+      ) + innerTopShift;
 
       const isExplicitSleeveless = sleeveStyle.type === 'sleeveless';
+      const pullHoodOverOuterwear = Boolean(itemIsHooded && hasOuterwear);
+      const outerLayerClearance = hasCoatLayer ? 0.036 : 0.026;
       const topGeo = createRealisticTopGeometry({
         isMale,
         isOuterwear: false,
-        hasSleeves: (!hasOuterwear || isConflictingInner) && !isStraplessTop && !isExplicitSleeveless,
-        sleeveFactor: (hasOuterwear && !isConflictingInner) || isStraplessTop || isExplicitSleeveless ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        hasSleeves: !hasOuterwear && !isStraplessTop && !isExplicitSleeveless,
+        sleeveFactor: hasOuterwear || isStraplessTop || isExplicitSleeveless ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         hasBottom,
         hasOuterwear,
         isTucked,
         isHooded: itemIsHooded,
         hoodMode,
+        pullHoodOverOuterwear,
+        outerLayerClearance,
         hasNecktie,
         collarMode,
         yTop: shellFit?.yTop,
@@ -858,7 +868,7 @@ export function GarmentMeshCore({
         getTorsoSlice,
         getLegSlice,
       });
-      if (isConflictingInner && topGeo) {
+      if (isConflictingInner && !hasOuterwear && topGeo) {
         applyLayeringBunchingDisplacement(topGeo, 0.011);
       }
       if (
@@ -879,16 +889,15 @@ export function GarmentMeshCore({
     if (rawSlot === 'outerwear') {
       const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'outerwear', aspect, garment });
       const necklineStyle = detectNecklineStyle({ garmentText, garment });
-      const isConflictingOuter = Boolean(
-        layeringConflict && (layeringConflict.outer_role || 'outerwear') === 'outerwear'
-      );
       const coatDelta = LAYER_COLLISION_OFFSETS.outer_coat - LAYER_COLLISION_OFFSETS.outerwear;
       const baseOwOff = isOverCoat
         ? LAYER_COLLISION_OFFSETS.outer_coat
         : (hasOverCoat ? LAYER_COLLISION_OFFSETS.mid_layer + 0.003 : LAYER_COLLISION_OFFSETS.outerwear);
       const extraCoatShift = isOverCoat ? Math.max(0, rxShift - coatDelta) : rxShift;
-      const layerOffset = baseOwOff - (isConflictingOuter ? 0.004 : 0) + extraCoatShift;
-      const suppressInnerSleeves = Boolean(hasSleevedOverCoat && !isConflictingOuter);
+      const layerOffset = baseOwOff + extraCoatShift;
+      const suppressInnerSleeves = Boolean(hasSleevedOverCoat);
+      const pullHoodOverOuterwear = Boolean(itemIsHooded && hasOverCoat);
+      const outerLayerClearance = 0.036;
 
       const isExplicitSleevelessOw = sleeveStyle.type === 'sleeveless';
       return createRealisticTopGeometry({
@@ -901,6 +910,8 @@ export function GarmentMeshCore({
         isTucked: false,
         isHooded: itemIsHooded,
         hoodMode,
+        pullHoodOverOuterwear,
+        outerLayerClearance,
         hasNecktie,
         collarMode,
         yTop: shellFit?.yTop,

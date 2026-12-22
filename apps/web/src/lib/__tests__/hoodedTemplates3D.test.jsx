@@ -1196,4 +1196,88 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     );
     expect(container.querySelector('[data-testid="mock-three-canvas"]')).toBeInTheDocument();
   });
+
+  test('Hoodie layered under outerwear pulls Hood-Off cowl completely outside jacket back while keeping inner torso inside jacket', () => {
+    for (const isMale of [false, true]) {
+      const innerHoodie = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: false,
+        hasSleeves: false,
+        sleeveFactor: 0,
+        hasOuterwear: true,
+        isHooded: true,
+        hoodMode: 'off',
+        pullHoodOverOuterwear: true,
+        outerLayerClearance: 0.026,
+        layerOffset: 0.007,
+        garmentText: 'Grey Zip-Up Hoodie',
+      });
+      const outerBomber = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        isHooded: false,
+        layerOffset: 0.016,
+        garmentText: 'Brown Satin Bomber Jacket',
+      });
+
+      const hPos = innerHoodie.attributes.position;
+      const bPos = outerBomber.attributes.position;
+      const nyTorso = 28;
+      const nxTorso = 44;
+      const torsoVertCount = (nyTorso + 1) * (nxTorso + 1);
+      const nyHood = 18;
+      const nxHood = 28;
+      const hoodVertCount = (nyHood + 1) * (nxHood + 1);
+      const startHoodV = hPos.count - hoodVertCount;
+
+      // 1. Every draped back-cowl vertex (after collar exit, i >= 5) must sit strictly BEHIND
+      //    the bomber jacket's back surface interpolated at the exact same (x, y).
+      for (let i = 5; i <= nyHood; i++) {
+        for (let j = 1; j < nxHood; j++) {
+          const vi = startHoodV + i * (nxHood + 1) + j;
+          const hx = hPos.getX(vi);
+          const hy = hPos.getY(vi);
+          const hz = hPos.getZ(vi);
+          let outerZAtY = null;
+          let bestDx = Infinity;
+          for (let r = 0; r < nyTorso; r++) {
+            const yHi = bPos.getY(r * (nxTorso + 1));
+            const yLo = bPos.getY((r + 1) * (nxTorso + 1));
+            if (hy <= yHi + 1e-5 && hy >= yLo - 1e-5 && yHi > yLo + 1e-5) {
+              const w = Math.max(0, Math.min(1, (yHi - hy) / (yHi - yLo)));
+              for (let col = 0; col <= nxTorso; col++) {
+                const idxHi = r * (nxTorso + 1) + col;
+                const idxLo = (r + 1) * (nxTorso + 1) + col;
+                const bx = bPos.getX(idxHi) * (1 - w) + bPos.getX(idxLo) * w;
+                const bz = bPos.getZ(idxHi) * (1 - w) + bPos.getZ(idxLo) * w;
+                if (bz >= 0) continue;
+                const dx = Math.abs(bx - hx);
+                if (dx < bestDx) {
+                  bestDx = dx;
+                  outerZAtY = bz;
+                }
+              }
+              break;
+            }
+          }
+          if (outerZAtY !== null && bestDx < 0.025) {
+            expect(hz).toBeLessThan(outerZAtY - 0.001);
+          }
+        }
+      }
+
+      // 2. Inner hoodie torso shell must stay strictly inside the outer bomber jacket torso shell
+      const hRowMid = Math.round(nyTorso * 0.45);
+      const bRowMid = Math.round(nyTorso * 0.45);
+      let hMaxRx = 0;
+      let bMaxRx = 0;
+      for (let j = 0; j <= nxTorso; j++) {
+        hMaxRx = Math.max(hMaxRx, Math.abs(hPos.getX(hRowMid * (nxTorso + 1) + j)));
+        bMaxRx = Math.max(bMaxRx, Math.abs(bPos.getX(bRowMid * (nxTorso + 1) + j)));
+      }
+      expect(hMaxRx).toBeLessThan(bMaxRx - 0.010);
+    }
+  });
 });
