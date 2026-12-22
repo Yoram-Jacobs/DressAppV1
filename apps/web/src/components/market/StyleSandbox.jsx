@@ -239,6 +239,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
         buildCompleteOutfitRequest({
           listingItem,
           selectedTop,
+          selectedMidLayer,
           selectedOuterwear,
           selectedBottom,
           selectedShoe,

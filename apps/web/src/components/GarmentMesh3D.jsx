@@ -241,9 +241,17 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
             const hintText = [parsedMeta?.[u], u].filter(Boolean).join(' ');
             const viewRole = classifyGroupView(res.canvasStats, other.canvasStats, hintText, { inItemGroup: true });
             if (synthSlot === 'shoes') {
-              if (!sideShoeImgData && other.shoeLayout?.mode === 'side') {
-                sideShoeImgData = other.cleanCropImgData || null;
-                sideShoeLayout = other.shoeLayout;
+              const isSideHint = viewRole === 'side' || /(?:^|[\s_-])(?:side|profile|lateral)(?:$|[\s_-])/i.test(hintText);
+              const singleAspSide = Number.isFinite(other.aspect)
+                ? other.aspect
+                : (other.cleanCropImgData ? other.cleanCropImgData.width / Math.max(1, other.cleanCropImgData.height) : 0);
+              if (!sideShoeImgData && other.cleanCropImgData && (other.shoeLayout?.mode === 'side' || (isSideHint && singleAspSide >= 0.72))) {
+                sideShoeImgData = other.cleanCropImgData;
+                sideShoeLayout = {
+                  ...(other.shoeLayout || {}),
+                  mode: 'side',
+                  hintedStackedSide: other.shoeLayout?.mode !== 'side',
+                };
               } else if (!backShoeImgData && other.shoeLayout?.mode !== 'side' && other.cleanCropImgData) {
                 const bBoxes = other.shoeLayout?.boxes;
                 const isStandingBackPair = other.shoeLayout?.mode === 'pair' && Array.isArray(bBoxes) && bBoxes.length >= 2
@@ -433,6 +441,7 @@ export function GarmentMeshCore({
   isMale = false,
   visible = true,
   hasOuterwear = false,
+  hasSleevedOuterwear = hasOuterwear,
   hasBottom = false,
   hasTop = false,
   hasNecktie = false,
@@ -593,6 +602,10 @@ export function GarmentMeshCore({
           canvas: cropCanvas,
           shoeLayout,
           dominantColor,
+          sideViewImgData: sideShoeImgData,
+          sideViewLayout: sideShoeLayout,
+          backViewImgData: backShoeImgData,
+          backViewLayout: backShoeLayout,
         });
       } catch {
         return null;
@@ -764,8 +777,8 @@ export function GarmentMeshCore({
       const jumpGeo = createRealisticJumpsuitGeometry({
         isMale,
         subtype: archetypeSubtype,
-        hasSleeves: hasJumpSleeves && (!hasOuterwear || isConflictingJump),
-        sleeveFactor: (hasOuterwear && !isConflictingJump) || isExplicitSleeveless
+        hasSleeves: hasJumpSleeves && (!hasSleevedOuterwear || isConflictingJump),
+        sleeveFactor: (hasSleevedOuterwear && !isConflictingJump) || isExplicitSleeveless
           ? 0
           : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         sleeveCutStyle,
@@ -857,10 +870,11 @@ export function GarmentMeshCore({
       const topGeo = createRealisticTopGeometry({
         isMale,
         isOuterwear: false,
-        hasSleeves: !hasOuterwear && !isStraplessTop && !isExplicitSleeveless,
-        sleeveFactor: hasOuterwear || isStraplessTop || isExplicitSleeveless ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        hasSleeves: !hasSleevedOuterwear && !isStraplessTop && !isExplicitSleeveless,
+        sleeveFactor: hasSleevedOuterwear || isStraplessTop || isExplicitSleeveless ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         hasBottom,
         hasOuterwear,
+        hasSleevedOuterwear,
         isTucked,
         isHooded: itemIsHooded,
         hoodMode,
@@ -928,6 +942,7 @@ export function GarmentMeshCore({
         sleeveFactor: suppressInnerSleeves || isExplicitSleevelessOw ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         hasBottom,
         hasOuterwear: suppressInnerSleeves,
+        hasSleevedOuterwear: suppressInnerSleeves,
         isTucked: false,
         isHooded: itemIsHooded,
         hoodMode,

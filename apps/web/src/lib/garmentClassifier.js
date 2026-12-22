@@ -1391,8 +1391,19 @@ export function resolveMaterialPBRProps(garmentText = '', rawSlot = 'top') {
   return { roughness: 0.76, metalness: 0.02, envMapIntensity: 0.72 };
 }
 
+const RE_SLEEVELESS_VEST_TERMS =
+  /(?:^|[^\p{L}\p{N}])(?:vests?|waistcoats?|gilets?|וסט|ווסט|אפודה|سترة|ستره|جيليه|جليكت|بدون\s*أكمام|weste|chaleco|colete|bodywarmer|жилет|马甲|背心|ベスト|वेस्ट)(?=$|[^\p{L}\p{N}])/iu;
+
+export function isSleevelessVestText(garmentText = '') {
+  const s = String(garmentText || '');
+  if (/(?:long[\s-]*sleeve|short[\s-]*sleeve|שרוול\s*(?:ארוך|קצר)|كم\s*طويل|كم\s*قصير)/iu.test(s)) {
+    return false;
+  }
+  return RE_SLEEVELESS_VEST_TERMS.test(s);
+}
+
 const RE_OUTERWEAR_MIDLAYER_WORDS =
-  /(?:(?:^|[^\p{L}\p{N}])(?:hoodies?|sweatshirts?|sweaters?|cardigans?|fleeces?|pullovers?|knitwear|knit|vests?|waistcoats?|gilets?|קפוצ['׳]?ון|קפוצ['׳]?ונים|סוודר|סוודרים|סווטשירט|קרדיגן|פליז|וסט|ווסט|هودي|كنزة|sudadera|suéter|felpa|maglione|худи|толстовка|свитер|हुडी|स्वेटर)(?=$|[^\p{L}\p{N}])|卫衣|毛衣|パーカー|セーター)/iu;
+  /(?:(?:^|[^\p{L}\p{N}])(?:hoodies?|sweatshirts?|sweaters?|cardigans?|fleeces?|pullovers?|knitwear|knit|vests?|waistcoats?|gilets?|קפוצ['׳]?ון|קפוצ['׳]?ונים|סוודר|סוודרים|סווטשירט|קרדיגן|פליז|וסט|ווסט|אפודה|سترة|ستره|جيليه|جليكت|هودي|كنزة|weste|chaleco|colete|bodywarmer|sudadera|suéter|felpa|maglione|худи|толстовка|свитер|жилет|हुडी|स्वेटर|वेस्ट)(?=$|[^\p{L}\p{N}])|卫衣|毛衣|马甲|背心|パーカー|セーター|ベスト)/iu;
 
 const RE_OUTERWEAR_COAT_SHELL_WORDS =
   /(?:rain\s*coat|rain\s*jacket|rainproof|waterproof|water[-\s]?resistant|softshell|hardshell|gore[-\s]?tex|overcoat|trench|parka|anorak|windbreaker|puffer|coat|jacket|blazer|מעיל|ז['׳]?קט|ג['׳]?קט|בלייזר|معطف|جاكيت|impermeable|chubasquero|gabardina|abrigo|chaqueta|imperméable|manteau|veste|doudoune|regenjacke|regenmantel|mantel|jacke|impermeabile|cappotto|giacca|piumino|impermeável|casaco|jaqueta|regenjas|winterjas|дождевик|ветровка|плащ|куртка|пальто|пуховик|雨衣|冲锋衣|风衣|大衣|羽绒服|夹克|レインコート|レインジャケット|コート|ジャケット|रेनकोट|कोट|जैकेट)/i;
@@ -1434,6 +1445,9 @@ export function resolveGarmentRenderOrder(rawSlot, garmentText = '', isTucked = 
     case 'outerwear':
       if (/(?:^|[^\p{L}\p{N}])(?:cape|capes|poncho|ponchos|שכמי[הת]|פונצ['’׳]?ו|كاب|بونشو|кейп|пончо|斗篷|ケープ|ポンチョ|케이프|판초)(?=$|[^\p{L}\p{N}])/iu.test(garmentText)) {
         return 12.5;
+      }
+      if (isSleevelessVestText(garmentText)) {
+        return 12.2;
       }
       return (isOuterwearCoatShell(garmentText) && !isOuterwearMidLayer(garmentText)) ? 12.5 : 12;
     case 'shoes':

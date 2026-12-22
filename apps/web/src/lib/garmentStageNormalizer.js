@@ -251,6 +251,10 @@ export function normalizeAvatarViewerGarments(outfitItems, allClosetItems = []) 
 
     const slot = resolveStageGarmentSlot(effectiveRole, item, closetItem);
     if (!slot) return;
+    const isExplicitMidLayer =
+      (effectiveRole === 'mid_layer' || String(roleKey || '').toLowerCase() === 'mid_layer') &&
+      slot === 'outerwear';
+    const slot2d = isExplicitMidLayer ? 'mid_layer' : slot;
 
     const groupId = item.group_id || closetItem?.group_id || null;
     let groupSameSlotUrls = [];
@@ -344,8 +348,8 @@ export function normalizeAvatarViewerGarments(outfitItems, allClosetItems = []) 
       material: item.material || closetItem?.material || '',
       avatar_fit: item.avatar_fit || closetItem?.avatar_fit || null,
     };
-    if (!res[slot] || (slot === 'outerwear' && isOuterMidLayerDoc(res[slot]) && !isOuterMidLayerDoc(builtEntry))) {
-      res[slot] = builtEntry;
+    if (!res[slot2d] || (slot2d === 'outerwear' && isOuterMidLayerDoc(res[slot2d]) && !isOuterMidLayerDoc(builtEntry))) {
+      res[slot2d] = builtEntry;
     }
     const key3d = !res3d[slot] ? slot : `${slot}_${rawIdx}`;
     res3d[key3d] = builtEntry;

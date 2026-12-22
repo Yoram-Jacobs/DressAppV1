@@ -29,9 +29,16 @@ import {
 import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import { normalizeAvatarViewerGarments } from '@/lib/garmentStageNormalizer';
+import { isSleevelessVestText } from '@/lib/garmentClassifier';
 import { labelForRole } from '@/lib/taxonomy';
 
-export const FITTED_AVATAR_SLOTS = new Set(['dress', 'top', 'bottom', 'outerwear', 'shoes']);
+export const FITTED_AVATAR_SLOTS = new Set(['dress', 'top', 'mid_layer', 'bottom', 'outerwear', 'shoes']);
+
+function isSleevelessVestGarment(garment) {
+  if (!garment) return false;
+  const txt = `${garment.name || ''} ${garment.title || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''}`;
+  return isSleevelessVestText(txt);
+}
 
 // ─── Dynamic Anatomical Topography Helpers ───
 export function getBottomTopography(garment) {
@@ -886,6 +893,7 @@ export function FittedGarmentLayer({
   liveAnatomy,
   roleKey,
   hasOuterwear = false,
+  hasSleevedOuterwear = hasOuterwear,
   tightOverLooseConflict = null,
   clickable = false,
   onClick,
@@ -991,6 +999,7 @@ export function FittedGarmentLayer({
       if (roleKey === outerRole) return 0.96;
     }
     if (roleKey === 'outerwear') return 1.02;
+    if (roleKey === 'mid_layer') return 1.01;
     return 1.0;
   }, [roleKey, tightOverLooseConflict]);
 
@@ -1031,6 +1040,7 @@ export function FittedGarmentLayer({
       if (activeAvatarFit.fit_mode === 'photo_contour') {
         if (
           roleKey === 'top' ||
+          roleKey === 'mid_layer' ||
           roleKey === 'outerwear' ||
           roleKey === 'dress' ||
           roleKey === 'full_body'
@@ -1074,7 +1084,7 @@ export function FittedGarmentLayer({
       const dw = widthLive * SCALE;
       const dh = heightLive * SCALE + 0.85; // sub-pixel overlap prevents slice seams
 
-      if (roleKey === 'top' && hasOuterwear && !tightOverLooseConflict && y0Top < defaultAnatomy.yHip) {
+      if ((roleKey === 'top' || roleKey === 'mid_layer') && hasSleevedOuterwear && !tightOverLooseConflict && y0Top < defaultAnatomy.yHip) {
         // Clip the inner top slice to the central neck/chest corridor so its cap/short
         // sleeves never stick out past the outerwear shoulders or sleeves.
         const tCorridor = Math.max(
@@ -1100,7 +1110,7 @@ export function FittedGarmentLayer({
         ctx.drawImage(activeImageSource, 0, sy, natW, sh, dx, dy, dw, dh);
       }
     }
-  }, [activeImageSource, activeAvatarFit, defaultAnatomy, liveAnatomy, layerEaseMultiplier, roleKey, hasOuterwear, tightOverLooseConflict, redrawCounter]);
+  }, [activeImageSource, activeAvatarFit, defaultAnatomy, liveAnatomy, layerEaseMultiplier, roleKey, hasOuterwear, hasSleevedOuterwear, tightOverLooseConflict, redrawCounter]);
 
   const fallbackBox = useMemo(() => {
     const vb = activeAvatarFit?.default_viewbox || { x: 55, y: 75, width: 90, height: 150 };
@@ -1556,6 +1566,14 @@ export default function AvatarViewer2D({
   }, [outfitItems, closetItems]);
 
   const hasOuterwear = Boolean(garments.outerwear && garments.outerwear.url);
+  const hasMidLayer = Boolean(garments.mid_layer && garments.mid_layer.url);
+  const hasSleevedOuterwearShell = Boolean(hasOuterwear && !isSleevelessVestGarment(garments.outerwear));
+  const hasSleevedMidLayer = Boolean(hasMidLayer && !isSleevelessVestGarment(garments.mid_layer));
+  const hasSleevedOverTop = hasSleevedOuterwearShell || hasSleevedMidLayer;
+  const hasClosedOverTop = Boolean(
+    (garments.outerwear && isClosedOuterwear(garments.outerwear)) ||
+      (garments.mid_layer && isClosedOuterwear(garments.mid_layer))
+  );
   const evalClosetItems = useMemo(
     () => closetItems || closetStore.getSnapshot?.().items || [],
     [closetItems]
@@ -1589,7 +1607,8 @@ export default function AvatarViewer2D({
 
   const bottomTopo = useMemo(() => getBottomTopography(garments.bottom), [garments.bottom]);
   const dressTopo = useMemo(() => getDressTopography(garments.dress), [garments.dress]);
-  const topTopo = useMemo(() => getTopTopography(garments.top, hasOuterwear), [garments.top, hasOuterwear]);
+  const topTopo = useMemo(() => getTopTopography(garments.top, hasOuterwear || hasMidLayer), [garments.top, hasOuterwear, hasMidLayer]);
+  const midLayerTopo = useMemo(() => getOuterwearTopography(garments.mid_layer), [garments.mid_layer]);
   const outerwearTopo = useMemo(() => getOuterwearTopography(garments.outerwear), [garments.outerwear]);
 
   const baseLiveAnatomy = useMemo(() => {
@@ -1709,7 +1728,9 @@ export default function AvatarViewer2D({
     const onboardingFit = resolveOnboardingAvatarFit(garment);
     if ((onboardingFit && onboardingFit.default_viewbox) || FITTED_AVATAR_SLOTS.has(roleKey)) {
       const zMatch = extraClasses.match(/\bz-\[\d+\]/);
-      const zIndexClass = zMatch ? zMatch[0] : (roleKey === 'outerwear' ? 'z-[30]' : roleKey === 'bottom' ? 'z-[10]' : roleKey === 'shoes' ? 'z-[15]' : 'z-[20]');
+      const zIndexClass = zMatch ? zMatch[0] : (roleKey === 'outerwear' ? 'z-[30]' : roleKey === 'mid_layer' ? 'z-[25]' : roleKey === 'bottom' ? 'z-[10]' : roleKey === 'shoes' ? 'z-[15]' : 'z-[20]');
+      const layerHasOuter = roleKey === 'top' ? (hasOuterwear || hasMidLayer) : roleKey === 'mid_layer' ? hasOuterwear : false;
+      const layerHasSleevedOuter = roleKey === 'top' ? hasSleevedOverTop : roleKey === 'mid_layer' ? hasSleevedOuterwearShell : false;
       return (
         <FittedGarmentLayer
           key={`fitted-${roleKey}-${garment.id || garment.url || garment.name}`}
@@ -1717,7 +1738,8 @@ export default function AvatarViewer2D({
           avatarFit={onboardingFit}
           liveAnatomy={liveAnatomy}
           roleKey={roleKey}
-          hasOuterwear={hasOuterwear}
+          hasOuterwear={layerHasOuter}
+          hasSleevedOuterwear={layerHasSleevedOuter}
           tightOverLooseConflict={tightOverLooseConflict}
           clickable={Boolean(clickable)}
           onClick={clickable ? (e) => { e.stopPropagation(); onItemClick(garment.id); } : undefined}
@@ -1944,12 +1966,13 @@ export default function AvatarViewer2D({
               renderGarment('dress', t('taxonomy.categories.dress', { defaultValue: 'Dress' }), dressTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, dressTopo.align, 'contain')
             ) : (
               <>
-                {(!isClosedOuterwear(garments.outerwear) || Boolean(tightOverLooseConflict)) && renderGarment('top', labelForRole('top', t, garments.top), topTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.chest / scales.width }, topTopo.align, 'contain')}
+                {(!hasClosedOverTop || Boolean(tightOverLooseConflict)) && renderGarment('top', labelForRole('top', t, garments.top), topTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.chest / scales.width }, topTopo.align, 'contain')}
                 {renderGarment('bottom', t('taxonomy.categories.bottom', { defaultValue: 'Bottom' }), bottomTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.hips / scales.width }, bottomTopo.align, 'contain')}
               </>
             )}
 
             {renderGarment('belt', t('taxonomy.categories.belt', { defaultValue: 'Belt' }), 'top-[40.2%] left-1/2 w-[58%] h-[4.5%] z-[25]', { opacity: 0, y: 5, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-center', 'contain')}
+            {renderGarment('mid_layer', labelForRole('mid_layer', t, garments.mid_layer), midLayerTopo.classes.replace('z-[30]', 'z-[25]'), { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, midLayerTopo.align, 'contain')}
             {renderGarment('outerwear', labelForRole('outerwear', t, garments.outerwear), outerwearTopo.classes, { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, outerwearTopo.align, 'contain')}
             {renderGarment('gloves', t('taxonomy.sub_category.gloves', { defaultValue: 'Gloves' }), 'top-[52%] left-1/2 w-[62%] h-[11%] z-[35] drop-shadow-md', { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-center', 'contain')}
             {renderGarment('watch', t('taxonomy.sub_category.watches', { defaultValue: 'Watch' }), 'top-[51.5%] left-[72%] w-[13%] aspect-square z-[38] drop-shadow-md', { opacity: 0, scale: 0.9, x: "-50%", y: "-50%" }, { opacity: 1, scale: 1, x: "-50%", y: "-50%" }, 'object-center', 'contain')}
@@ -2007,12 +2030,13 @@ export default function AvatarViewer2D({
               renderGarment('dress', t('taxonomy.categories.dress', { defaultValue: 'Dress' }), dressTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, dressTopo.align, 'contain')
             ) : (
               <>
-                {(!isClosedOuterwear(garments.outerwear) || Boolean(tightOverLooseConflict)) && renderGarment('top', labelForRole('top', t, garments.top), topTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.chest / scales.width }, topTopo.align, 'contain')}
+                {(!hasClosedOverTop || Boolean(tightOverLooseConflict)) && renderGarment('top', labelForRole('top', t, garments.top), topTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.chest / scales.width }, topTopo.align, 'contain')}
                 {renderGarment('bottom', t('taxonomy.categories.bottom', { defaultValue: 'Bottom' }), bottomTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.hips / scales.width }, bottomTopo.align, 'contain')}
               </>
             )}
 
             {renderGarment('belt', t('taxonomy.categories.belt', { defaultValue: 'Belt' }), 'top-[40.2%] left-1/2 w-[58%] h-[4.5%] z-[25]', { opacity: 0, y: 5, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-center', 'contain')}
+            {renderGarment('mid_layer', labelForRole('mid_layer', t, garments.mid_layer), midLayerTopo.classes.replace('z-[30]', 'z-[25]'), { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, midLayerTopo.align, 'contain')}
             {renderGarment('outerwear', labelForRole('outerwear', t, garments.outerwear), outerwearTopo.classes, { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, outerwearTopo.align, 'contain')}
             {renderGarment('gloves', t('taxonomy.sub_category.gloves', { defaultValue: 'Gloves' }), 'top-[52%] left-1/2 w-[62%] h-[11%] z-[35] drop-shadow-md', { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-center', 'contain')}
             {renderGarment('watch', t('taxonomy.sub_category.watches', { defaultValue: 'Watch' }), 'top-[51.5%] left-[72%] w-[13%] aspect-square z-[38] drop-shadow-md', { opacity: 0, scale: 0.9, x: "-50%", y: "-50%" }, { opacity: 1, scale: 1, x: "-50%", y: "-50%" }, 'object-center', 'contain')}
@@ -2064,7 +2088,7 @@ export default function AvatarViewer2D({
       {/* Floating Layer Quick-Select Bar on the Mannequin (allows inspecting covered underlayers) */}
       {onItemClick && Object.keys(garments).length > 0 && (
         <div className="absolute top-2.5 end-2.5 flex flex-col gap-1 z-[55] bg-background/85 backdrop-blur-md p-1 rounded-xl border border-border shadow-md opacity-85 hover:opacity-100 transition-opacity">
-          {['headwear', 'glasses', 'earrings', 'scarf', 'outerwear', 'top', 'dress', 'belt', 'watch', 'gloves', 'bottom', 'shoes', 'bag', 'accessory'].map((slotKey) => {
+          {['headwear', 'glasses', 'earrings', 'scarf', 'outerwear', 'mid_layer', 'top', 'dress', 'belt', 'watch', 'gloves', 'bottom', 'shoes', 'bag', 'accessory'].map((slotKey) => {
             const g = garments[slotKey];
             if (!g || !g.id) return null;
             const slotIcons = {
@@ -2073,6 +2097,7 @@ export default function AvatarViewer2D({
               earrings: '💎',
               scarf: '🧣',
               outerwear: '🧥',
+              mid_layer: '🧶',
               top: '👕',
               dress: '👗',
               belt: '🥋',

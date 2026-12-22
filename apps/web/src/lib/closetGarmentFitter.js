@@ -1558,9 +1558,10 @@ export function estimateTargetSleeveArmFrac(garment = {}, sleeveInfo = null) {
   const text = `${garment.name || ''} ${garment.title || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.sleeve_length || ''} ${anatomySleeve}`.toLowerCase();
 
   if (
-    /(?:(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|vest|gilet|camisole|cami|halter|strapless|tube\s*top|bandeau|muscle\s*tee|[הו]?(?:גופייה|גופיה|גופיית|גופיות|וסט)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام)(?=$|[^\p{L}\p{N}])|无袖|ノースリーブ|민소매)/iu.test(
+    /(?:(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|vests?|waistcoats?|gilets?|camisole|cami|halter|strapless|tube\s*top|bandeau|muscle\s*tee|[הו]?(?:גופייה|גופיה|גופיית|גופיות|וסט|אפודה)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام|سترة|ستره|جيليه|جليكت|weste|chaleco|colete|bodywarmer|жилет|वेस्ट)(?=$|[^\p{L}\p{N}])|无袖|马甲|背心|ノースリーブ|ベスト|민소매)/iu.test(
       text
-    )
+    ) &&
+    !/(?:long[\s_-]*sleeve|short[\s_-]*sleeve|שרוול\s*(?:ארוך|קצר)|كم\s*طويل|كم\s*قصير)/iu.test(text)
   ) {
     return 0;
   }
@@ -2034,7 +2035,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
     roleKey === 'full_body'
   ) {
     const isExplicitSleeveless =
-      roleKey === 'top' &&
+      (roleKey === 'top' || roleKey === 'outerwear' || roleKey === 'mid_layer') &&
       (String(garment?.garment_anatomy?.sleeve_length || '').toLowerCase() === 'sleeveless' ||
         estimateTargetSleeveArmFrac(garment, null) === 0);
 
@@ -2310,42 +2311,85 @@ function warpRealGarmentPhotoToDefaultCanvas(
       }
     } else {
       // Smooth garment-wide horizontal scaling (never crush individual torso slices)
-      const leftDestW = topCenterU * shoulderFullSvgWidth * SCALE;
-      const rightDestW = (1 - topCenterU) * shoulderFullSvgWidth * SCALE;
-      for (let s = 0; s < SLICES; s++) {
-        const t0 = s / SLICES;
-        const t1 = (s + 1) / SLICES;
-        const v0 = mapSvgFractionToPhotoV(t0);
-        const v1 = mapSvgFractionToPhotoV(t1);
-        const sy = v0 * cropH;
-        const sh = Math.max(1, (v1 - v0) * cropH);
-        const ySvgTop = yTop0 + t0 * (yBot0 - yTop0);
-        const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
-        const dy = ySvgTop * SCALE;
-        const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
+      // For flat-lay sleeveless vests/tops with strong bottom perspective flare (e.g. hem ~2x shoulder width),
+      // fit each row's opaque span to a snug anatomical torso envelope so the hem never flares past the arms.
+      const upperSpansArr = [];
+      for (let s = Math.floor(SLICES * 0.08); s <= Math.floor(SLICES * 0.30); s++) {
+        const sp = smoothU1[s] - smoothU0[s];
+        if (sp > 0.15) upperSpansArr.push(sp);
+      }
+      upperSpansArr.sort((a, b) => a - b);
+      const upperSpanU = upperSpansArr.length > 0 ? upperSpansArr[Math.floor(upperSpansArr.length * 0.5)] : lowerBodySpanU;
+      const isFlaredSleeveless =
+        isExplicitSleeveless && roleKey !== 'dress' && lowerBodySpanU > upperSpanU * 1.18;
 
-        ctx.drawImage(
-          cropCanvas,
-          0,
-          sy,
-          midPhotoX,
-          sh,
-          g.x0 * SCALE - leftDestW,
-          dy,
-          leftDestW + 0.5,
-          dh
-        );
-        ctx.drawImage(
-          cropCanvas,
-          midPhotoX,
-          sy,
-          cropW - midPhotoX,
-          sh,
-          g.x0 * SCALE,
-          dy,
-          rightDestW,
-          dh
-        );
+      if (isFlaredSleeveless) {
+        const easeAdd = roleKey === 'outerwear' ? 2.5 : roleKey === 'mid_layer' ? 1.8 : 1.0;
+        const shHalf = g.wChest * env.easeMult + easeAdd;
+        const hemHalf = Math.max(g.wChest, g.wHip) * env.easeMult + easeAdd + 1.0;
+        for (let s = 0; s < SLICES; s++) {
+          const t0 = s / SLICES;
+          const t1 = (s + 1) / SLICES;
+          const tMid = 0.5 * (t0 + t1);
+          const v0 = mapSvgFractionToPhotoV(t0);
+          const v1 = mapSvgFractionToPhotoV(t1);
+          const sy = v0 * cropH;
+          const sh = Math.max(1, (v1 - v0) * cropH);
+          const ySvgTop = yTop0 + t0 * (yBot0 - yTop0);
+          const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
+          const dy = ySvgTop * SCALE;
+          const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
+
+          const uL = Math.max(0, Math.min(topCenterU - 0.08, smoothU0[s]));
+          const uR = Math.min(1, Math.max(topCenterU + 0.08, smoothU1[s]));
+          const srcMid = Math.max(uL * cropW + 1, Math.min(uR * cropW - 1, midPhotoX));
+          const sxL = uL * cropW;
+          const swL = Math.max(1, srcMid - sxL);
+          const swR = Math.max(1, uR * cropW - srcMid);
+          const targetHalf = shHalf + (hemHalf - shHalf) * Math.pow(Math.max(0, tMid), 0.85);
+          const dstHalfPx = targetHalf * SCALE;
+
+          ctx.drawImage(cropCanvas, sxL, sy, swL, sh, g.x0 * SCALE - dstHalfPx, dy, dstHalfPx + 0.5, dh);
+          ctx.drawImage(cropCanvas, srcMid, sy, swR, sh, g.x0 * SCALE, dy, dstHalfPx, dh);
+        }
+      } else {
+        const leftDestW = topCenterU * shoulderFullSvgWidth * SCALE;
+        const rightDestW = (1 - topCenterU) * shoulderFullSvgWidth * SCALE;
+        for (let s = 0; s < SLICES; s++) {
+          const t0 = s / SLICES;
+          const t1 = (s + 1) / SLICES;
+          const v0 = mapSvgFractionToPhotoV(t0);
+          const v1 = mapSvgFractionToPhotoV(t1);
+          const sy = v0 * cropH;
+          const sh = Math.max(1, (v1 - v0) * cropH);
+          const ySvgTop = yTop0 + t0 * (yBot0 - yTop0);
+          const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
+          const dy = ySvgTop * SCALE;
+          const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
+
+          ctx.drawImage(
+            cropCanvas,
+            0,
+            sy,
+            midPhotoX,
+            sh,
+            g.x0 * SCALE - leftDestW,
+            dy,
+            leftDestW + 0.5,
+            dh
+          );
+          ctx.drawImage(
+            cropCanvas,
+            midPhotoX,
+            sy,
+            cropW - midPhotoX,
+            sh,
+            g.x0 * SCALE,
+            dy,
+            rightDestW,
+            dh
+          );
+        }
       }
     }
     if (options.hoodStripped) {

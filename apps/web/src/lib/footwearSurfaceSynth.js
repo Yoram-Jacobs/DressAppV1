@@ -1580,6 +1580,10 @@ export function buildBootSurfaceTextures({
   canvas = null,
   shoeLayout = null,
   dominantColor = '#6b6b6e',
+  sideViewImgData = null,
+  sideViewLayout = null,
+  backViewImgData = null,
+  backViewLayout = null,
 } = {}) {
   if (!shoeLayout || shoeLayout.mode === 'side') return null;
   const src = extractShoeRgbaFromSource(imgData, canvas);
@@ -1591,6 +1595,14 @@ export function buildBootSurfaceTextures({
     height: src.height,
     shoeLayout,
     dominantColor,
+    sideViewRgba: sideViewImgData?.data || null,
+    sideViewWidth: sideViewImgData?.width || 0,
+    sideViewHeight: sideViewImgData?.height || 0,
+    sideViewLayout,
+    backViewRgba: backViewImgData?.data || null,
+    backViewWidth: backViewImgData?.width || 0,
+    backViewHeight: backViewImgData?.height || 0,
+    backViewLayout,
   });
   if (!synthesized) return null;
 

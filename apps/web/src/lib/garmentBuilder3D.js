@@ -21,6 +21,7 @@ import {
   RE_BLAZER_JACKET_CUT,
   RE_EXPLICIT_LONG_COAT,
   RE_SKIRT_TERMS,
+  isSleevelessVestText,
 } from './garmentClassifier';
 export {
   DEFAULT_TORSO_FEMALE,
@@ -2770,8 +2771,7 @@ export function createRealisticTopGeometry({
   const effSleeveCutStyle = resolveNormalizedSleeveCutStyle(sleeveCutStyle, garment);
   const isOpenRobeFront = (isOuterwear || isRobe) && (effHasFrontOpening && (effClosureStyle === 'open_front' || effClosureStyle === 'wrap' || ga?.has_front_opening === true || isRobe));
   const resolvedNeckFinal = ((isTailoredBlazer || isOpenRobeFront) && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
-  const isVest = /(?:^|[^\p{L}\p{N}])(?:vest|waistcoat|gilet|ווסט|אפודה)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
-    !/(?:long sleeve|שרוול ארוך)/iu.test(fullText);
+  const isVest = isSleevelessVestText(fullText);
   const effectiveIsHooded = Boolean(isHooded) || hasUnicodeTerm(fullText, RE_HOODED_ITEM);
   const effectiveHoodOn = effectiveIsHooded && hoodMode === 'on';
 

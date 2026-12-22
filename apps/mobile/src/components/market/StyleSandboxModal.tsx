@@ -334,6 +334,7 @@ export function StyleSandboxModal({
         buildCompleteOutfitRequest({
           listingItem,
           selectedTop,
+          selectedMidLayer,
           selectedOuterwear,
           selectedBottom,
           selectedShoe,

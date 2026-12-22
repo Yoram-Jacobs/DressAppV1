@@ -165,16 +165,18 @@ export function buildManualPiecesMap({
     const slot = normalizeSandboxCategory(selectedTop.category) === 'dress' ? 'dress' : 'top';
     addSlot(slot, selectedTop);
   }
+  const listingSlot = listingItem ? normalizeSandboxCategory(listingItem.category) : null;
+  const hasOuterSlotOccupied = Boolean(selectedOuterwear || listingSlot === 'outerwear');
   if (selectedMidLayer) {
-    // Render mid-layer in the outerwear slot when no outer shell is picked; keep mid_layer otherwise.
-    addSlot(selectedOuterwear ? 'mid_layer' : 'outerwear', selectedMidLayer);
+    // Keep mid-layer in its own slot whenever outerwear (or an outerwear listing) occupies 'outerwear'
+    // so neither piece overwrites the other.
+    addSlot(hasOuterSlotOccupied ? 'mid_layer' : 'outerwear', selectedMidLayer);
   }
   if (selectedOuterwear) addSlot('outerwear', selectedOuterwear);
   if (selectedBottom) addSlot('bottom', selectedBottom);
   if (selectedShoe) addSlot('shoes', selectedShoe);
   if (listingItem) {
-    const slot = normalizeSandboxCategory(listingItem.category);
-    addSlot(slot, listingItem, { is_listing: true });
+    addSlot(listingSlot, listingItem, { is_listing: true });
   }
   return map;
 }
@@ -417,6 +419,7 @@ export function extractCompletedLookColors(
 export function buildCompleteOutfitRequest({
   listingItem = null,
   selectedTop = null,
+  selectedMidLayer = null,
   selectedOuterwear = null,
   selectedBottom = null,
   selectedShoe = null,
@@ -424,6 +427,7 @@ export function buildCompleteOutfitRequest({
 } = {}) {
   const itemIds = [
     selectedTop?.id,
+    selectedMidLayer?.id,
     selectedOuterwear?.id,
     selectedBottom?.id,
     selectedShoe?.id,

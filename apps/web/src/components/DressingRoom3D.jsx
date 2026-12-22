@@ -42,6 +42,7 @@ import {
   resolveGarmentMetadataText,
   resolveGarmentSlot,
   isHoodedGarment,
+  isSleevelessVestText,
 } from '@/lib/garmentClassifier';
 import { preloadGarmentTextures } from '@/lib/garmentTextureLoader';
 import { computeMorphInfluences, resolveHairProperties } from './DynamicAvatar';
@@ -970,6 +971,15 @@ export default function DressingRoom3D({
     return activeGarments.some((g) => g.slot === 'outerwear' && isGarmentVisible(g));
   }, [activeGarments, isGarmentVisible]);
 
+  const hasSleevedOuterwear = useMemo(() => {
+    return activeGarments.some(
+      (g) =>
+        g.slot === 'outerwear' &&
+        isGarmentVisible(g) &&
+        !isSleevelessVestText(resolveGarmentMetadataText(g))
+    );
+  }, [activeGarments, isGarmentVisible]);
+
   // Compute covered body zones from visible garments so AvatarMesh3D retracts covered skin
   const coveredZones = useMemo(() => {
     const visibleGarments = activeGarments.filter(isGarmentVisible);
@@ -1491,10 +1501,7 @@ export default function DressingRoom3D({
                       const hasSleevedOverCoat =
                         hasOverCoat &&
                         visibleOuterwear.slice(intraSlotIndex + 1).some(
-                          (ow) =>
-                            !/(?:^|[^\p{L}\p{N}])(?:vests?|waistcoat|gilet|ווסט|וסט|אפודה)(?=$|[^\p{L}\p{N}])/iu.test(
-                              resolveGarmentMetadataText(ow)
-                            )
+                          (ow) => !isSleevelessVestText(resolveGarmentMetadataText(ow))
                         );
                       const coatExtraOffset =
                         garment.slot === 'outerwear'
@@ -1517,6 +1524,7 @@ export default function DressingRoom3D({
                               isMale={isMale}
                               visible={isVisible}
                               hasOuterwear={hasOuterwear}
+                              hasSleevedOuterwear={hasSleevedOuterwear}
                               hasBottom={coveredZones.hasBottom}
                               hasTop={coveredZones.hasTop}
                               hasNecktie={hasNecktie}

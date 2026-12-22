@@ -340,16 +340,140 @@ export function detectFrontZones({
  * Synthesizes a 1024x1024 boot surface atlas RGBA buffer with a faithful
  * front lace/vamp panel and seamless, stripe-free grained leather everywhere else.
  */
+function buildSideBootSampler(rgbaData, width, height, sideLayout) {
+  if (!rgbaData || !width || !height || width < 16 || height < 16) return null;
+  const hasAlphaCutout = detectAlphaCutout(rgbaData, width, height);
+  const isFg = (x, y, thresh = 96) => {
+    const o = (y * width + x) * 4;
+    if (hasAlphaCutout) return rgbaData[o + 3] >= thresh;
+    const r = rgbaData[o];
+    const g = rgbaData[o + 1];
+    const b = rgbaData[o + 2];
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+    return !(lum > 232 && chroma < 20);
+  };
+
+  let minX = width;
+  let maxX = -1;
+  let minY = height;
+  let maxY = -1;
+  const rowCounts = new Int32Array(height);
+  for (let y = 0; y < height; y++) {
+    let rc = 0;
+    for (let x = 0; x < width; x++) {
+      if (isFg(x, y, 80)) {
+        rc++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    rowCounts[y] = rc;
+  }
+  if (maxX <= minX + 8 || maxY <= minY + 8) return null;
+
+  const fullW = maxX - minX + 1;
+  const fullH = maxY - minY + 1;
+  let py0 = minY;
+  let py1 = maxY;
+
+  // If the side photo contains two horizontal boots stacked vertically (tall aspect),
+  // isolate the lower foreground boot cleanly at the narrowest waist between them.
+  if (sideLayout?.hintedStackedSide || fullH / Math.max(1, fullW) > 0.62) {
+    const scanStart = minY + Math.floor(fullH * 0.35);
+    const scanEnd = minY + Math.floor(fullH * 0.68);
+    let splitY = -1;
+    let minRc = Infinity;
+    let peakRc = 0;
+    for (let y = minY; y <= maxY; y++) {
+      if (rowCounts[y] > peakRc) peakRc = rowCounts[y];
+    }
+    for (let y = scanStart; y <= scanEnd; y++) {
+      if (rowCounts[y] < minRc) {
+        minRc = rowCounts[y];
+        splitY = y;
+      }
+    }
+    if (splitY > minY + 10 && maxY - splitY > 10 && minRc < peakRc * 0.90) {
+      // Pick the unoccluded upper boot so the ankle collar peak and ribbed elastic gore panel aren't clipped by the lower boot's overlap.
+      py1 = splitY;
+    }
+  }
+
+  let px0 = width;
+  let px1 = -1;
+  for (let y = py0; y <= py1; y++) {
+    for (let x = 0; x < width; x++) {
+      if (isFg(x, y, 80)) {
+        if (x < px0) px0 = x;
+        if (x > px1) px1 = x;
+      }
+    }
+  }
+  if (px1 <= px0 + 8) return null;
+
+  const bw = px1 - px0 + 1;
+  const colTop = new Int32Array(bw);
+  const colBot = new Int32Array(bw);
+  let leftMinTop = height;
+  let rightMinTop = height;
+  for (let dx = 0; dx < bw; dx++) {
+    const x = px0 + dx;
+    let t = -1;
+    let b = -1;
+    for (let y = py0; y <= py1; y++) {
+      if (isFg(x, y, 96)) {
+        if (t === -1) t = y;
+        b = y;
+      }
+    }
+    colTop[dx] = t === -1 ? py0 : t;
+    colBot[dx] = b === -1 ? py1 : b;
+    if (t !== -1) {
+      if (dx < bw * 0.42 && t < leftMinTop) leftMinTop = t;
+      if (dx > bw * 0.58 && t < rightMinTop) rightMinTop = t;
+    }
+  }
+
+  // The heel/collar end rises highest on screen (smallest Y), even when a perspective shot slopes the sole down toward the toe.
+  const toeLeft = typeof sideLayout?.toeLeft === 'boolean' && !sideLayout?.hintedStackedSide
+    ? sideLayout.toeLeft
+    : leftMinTop > rightMinTop;
+
+  const sample = (along, hFrac) => {
+    const a = clamp(along, 0.02, 0.98);
+    const fx = toeLeft ? lerp(px0, px1, a) : lerp(px1, px0, a);
+    const dx = clamp(Math.round(fx) - px0, 0, bw - 1);
+    const tY = colTop[dx];
+    const bY = colBot[dx];
+    if (bY <= tY + 2) return null;
+    const fy = lerp(bY, tY, clamp(hFrac, 0.02, 0.98));
+    const u = (fx + 0.5) / width;
+    const vUV = 1 - (fy + 0.5) / height;
+    const s = samplePhotoBilinear(rgbaData, width, height, u, vUV, hasAlphaCutout);
+    return s.valid ? s : null;
+  };
+
+  return { sample, toeLeft };
+}
+
 export function synthesizeBootSurfaceAtlas({
   rgbaData,
   width,
   height,
   shoeLayout,
   dominantColor = '#6b6b6e',
+  sideViewRgba = null,
+  sideViewWidth = 0,
+  sideViewHeight = 0,
+  sideViewLayout = null,
 } = {}) {
   if (!rgbaData || !width || !height || width < 8 || height < 8 || !shoeLayout || shoeLayout.mode === 'side') {
     return null;
   }
+  const sideSampler = buildSideBootSampler(sideViewRgba, sideViewWidth, sideViewHeight, sideViewLayout);
 
   const spec = resolveBootAtlasSpec(shoeLayout);
   const { box, toeUp } = spec;
@@ -510,14 +634,46 @@ export function synthesizeBootSurfaceAtlas({
       let outG = lg;
       let outB = lb;
 
+      // Project real side-view photo (elastic gore panels, quarter & welt stitching) onto side quarters & shaft.
+      if (sideSampler && absTheta > thetaPanel * 0.62) {
+        const sideFadeIn = smoothstep(thetaPanel * 0.62, thetaPanel * 1.15, absTheta);
+        const sideFadeOut = 1 - smoothstep(Math.PI * 0.80, Math.PI * 0.96, absTheta);
+        const sideW = sideFadeIn * sideFadeOut;
+        if (sideW > 0.005) {
+          let along;
+          let hFrac;
+          if (q >= BOOT_ATLAS_Q_LACE) {
+            const vShaft = clamp((q - BOOT_ATLAS_Q_LACE) / Math.max(1e-4, 1 - BOOT_ATLAS_Q_LACE), 0, 1);
+            // Map front-side (0.62*thetaPanel) through pure lateral (pi/2) to rear heel (0.90*pi)
+            // so the ribbed elastic gore panel (along ~0.58..0.86) lands dead-center on both sides of the ankle.
+            const tAng = clamp((absTheta - thetaPanel * 0.62) / Math.max(1e-4, Math.PI * 0.90 - thetaPanel * 0.62), 0, 1);
+            along = lerp(0.48, 0.90, tAng);
+            // Keep hFrac strictly inside the clean shaft body (above sole & below collar lip) so the elastic panel + stitching fill cleanly.
+            hFrac = lerp(0.28, 0.80, vShaft);
+          } else {
+            const tVamp = clamp(q / Math.max(1e-4, BOOT_ATLAS_Q_LACE), 0, 1);
+            along = lerp(0.06, 0.46, tVamp);
+            const wallFrac = clamp((absTheta - thetaPanel * 0.62) / Math.max(1e-4, Math.PI * 0.5 - thetaPanel * 0.62), 0, 1);
+            // Near the welt rim (wallFrac -> 1) sample the contrast welt stitching (0.06..0.24); higher up sample smooth vamp leather.
+            hFrac = lerp(0.58, 0.14, wallFrac);
+          }
+          const sideSample = sideSampler.sample(along, hFrac);
+          if (sideSample) {
+            outR = lerp(outR, sideSample.r, sideW);
+            outG = lerp(outG, sideSample.g, sideW);
+            outB = lerp(outB, sideSample.b, sideW);
+          }
+        }
+      }
+
       if (absTheta < thetaPanel) {
         const uPhoto = center + half * 0.96 * Math.sin(theta) * xSign;
         const sample = samplePhotoBilinear(rgbaData, width, height, uPhoto, vUV, hasAlphaCutout);
         if (sample.valid) {
           const w = (1 - smoothstep(0.72 * thetaPanel, thetaPanel, absTheta)) * qFade;
-          outR = lerp(lr, sample.r, w);
-          outG = lerp(lg, sample.g, w);
-          outB = lerp(lb, sample.b, w);
+          outR = lerp(outR, sample.r, w);
+          outG = lerp(outG, sample.g, w);
+          outB = lerp(outB, sample.b, w);
         }
       }
 
@@ -536,5 +692,6 @@ export function synthesizeBootSurfaceAtlas({
     spec,
     zones: { pToeEdge, pLace, pTop },
     leatherHex: rgbToHex(leatherRGB[0], leatherRGB[1], leatherRGB[2]),
+    usedRealSidePhoto: Boolean(sideSampler),
   };
 }
