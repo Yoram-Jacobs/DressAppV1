@@ -1738,20 +1738,52 @@ export default function AvatarViewer2D({
     let effectiveClasses = extraClasses;
 
     if (isShoulderAnchored) {
+      const lowerGarmentText = garmentText.toLowerCase();
+      const isSleevelessVest =
+        !lowerGarmentText.includes('long sleeve') &&
+        !lowerGarmentText.includes('short sleeve') &&
+        (
+          lowerGarmentText.includes('vest') ||
+          lowerGarmentText.includes('waistcoat') ||
+          lowerGarmentText.includes('gilet') ||
+          lowerGarmentText.includes('וסט') ||
+          lowerGarmentText.includes('ווסט') ||
+          lowerGarmentText.includes('سترة') ||
+          lowerGarmentText.includes('ستره') ||
+          lowerGarmentText.includes('جيليه') ||
+          lowerGarmentText.includes('جليكت') ||
+          lowerGarmentText.includes('بدون أكمام') ||
+          lowerGarmentText.includes('weste') ||
+          lowerGarmentText.includes('chaleco') ||
+          lowerGarmentText.includes('colete') ||
+          lowerGarmentText.includes('bodywarmer') ||
+          lowerGarmentText.includes('жилет') ||
+          lowerGarmentText.includes('马甲') ||
+          lowerGarmentText.includes('背心') ||
+          lowerGarmentText.includes('ベスト') ||
+          lowerGarmentText.includes('वेस्ट')
+        );
+
       const defaultMetrics = {
         top: { shoulderYRatio: 0.13, shoulderCenterXRatio: 0.50, shoulderWidthRatio: 0.60, aspectRatio: 1.25 },
-        outerwear: { shoulderYRatio: 0.136, shoulderCenterXRatio: 0.50, shoulderWidthRatio: 0.51, aspectRatio: 1.45 },
+        outerwear: isSleevelessVest
+          ? { shoulderYRatio: 0.08, shoulderCenterXRatio: 0.50, shoulderWidthRatio: 0.78, aspectRatio: 0.85 }
+          : { shoulderYRatio: 0.136, shoulderCenterXRatio: 0.50, shoulderWidthRatio: 0.51, aspectRatio: 1.45 },
         dress: { shoulderYRatio: 0.12, shoulderCenterXRatio: 0.50, shoulderWidthRatio: 0.58, aspectRatio: 0.85 }
       };
 
-      const m = garmentMetrics[roleKey] || trimmedImageMetricsCache.get(garment.url) || defaultMetrics[roleKey] || defaultMetrics.top;
+      const rawM = garmentMetrics[roleKey] || trimmedImageMetricsCache.get(garment.url) || defaultMetrics[roleKey] || defaultMetrics.top;
+      const m = isSleevelessVest
+        ? { ...rawM, shoulderWidthRatio: Math.max(0.76, rawM.shoulderWidthRatio || 0.78) }
+        : rawM;
 
-      // Outerwear drapes slightly wider (1.09x) over underlayers (1.03x)
-      const spanMultiplier = roleKey === 'outerwear' ? 1.09 : 1.03;
+      // Sleeveless vests have no outward sleeves — keep them snug to torso width instead of inflating to jacket span.
+      const spanMultiplier = isSleevelessVest ? 1.02 : (roleKey === 'outerwear' ? 1.09 : 1.03);
       const targetSpan = avatarGeometry.shoulderWidthPercent * spanMultiplier;
 
-      // Rendered width based on shoulder span (clamped between 52% and 96%)
-      const renderedWidth = Math.max(52, Math.min(96, targetSpan / Math.max(0.3, m.shoulderWidthRatio)));
+      const minW = isSleevelessVest ? 42 : 52;
+      const maxW = isSleevelessVest ? 58 : 96;
+      const renderedWidth = Math.max(minW, Math.min(maxW, targetSpan / Math.max(0.3, m.shoulderWidthRatio)));
 
       // In aspect-[1/2] container, H_rendered = W_rendered / aspectRatio * 0.5
       const renderedHeight = (renderedWidth / Math.max(0.35, m.aspectRatio)) * 0.5;

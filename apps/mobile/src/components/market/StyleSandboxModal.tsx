@@ -69,7 +69,7 @@ export interface StyleSandboxModalProps {
   user?: any;
 }
 
-type SlotTab = 'top' | 'outerwear' | 'bottom' | 'shoes';
+type SlotTab = 'top' | 'mid_layer' | 'outerwear' | 'bottom' | 'shoes';
 
 function bestImageUrl(item: any): string | null {
   if (!item) return null;
@@ -129,15 +129,17 @@ export function StyleSandboxModal({
     [listingItem]
   );
 
-  // Categorized wardrobe items
+  // Categorized wardrobe items (5 distinct slots: Base Layer, Mid Layer, Outerwear, Bottom, Shoes)
   const {
     tops: localTops,
+    midLayers: localMidLayers = [],
     outerwear: localOuterwear,
     bottoms: localBottoms,
     shoes: localShoes,
   } = useMemo(() => categorizeClosetForSandbox(items), [items]);
 
   const [selectedTop, setSelectedTop] = useState<any>(null);
+  const [selectedMidLayer, setSelectedMidLayer] = useState<any>(null);
   const [selectedOuterwear, setSelectedOuterwear] = useState<any>(null);
   const [selectedBottom, setSelectedBottom] = useState<any>(null);
   const [selectedShoe, setSelectedShoe] = useState<any>(null);
@@ -161,6 +163,7 @@ export function StyleSandboxModal({
       setOutfits([]);
       setActiveLookIndex(0);
       setSelectedTop(null);
+      setSelectedMidLayer(null);
       setSelectedOuterwear(null);
       setSelectedBottom(null);
       setSelectedShoe(null);
@@ -258,13 +261,14 @@ export function StyleSandboxModal({
       buildManualPiecesMap({
         listingItem,
         selectedTop,
+        selectedMidLayer,
         selectedOuterwear,
         selectedBottom,
         selectedShoe,
         getImageUrl: bestImageUrl,
         includeFullItem: true,
       }) as Record<string, any>,
-    [listingItem, selectedTop, selectedOuterwear, selectedBottom, selectedShoe]
+    [listingItem, selectedTop, selectedMidLayer, selectedOuterwear, selectedBottom, selectedShoe]
   );
 
   const manualSelectedPieces = useMemo(
@@ -272,15 +276,17 @@ export function StyleSandboxModal({
       buildManualSelectedPieces({
         listingItem,
         selectedTop,
+        selectedMidLayer,
         selectedOuterwear,
         selectedBottom,
         selectedShoe,
         onClearTop: () => setSelectedTop(null),
+        onClearMidLayer: () => setSelectedMidLayer(null),
         onClearOuterwear: () => setSelectedOuterwear(null),
         onClearBottom: () => setSelectedBottom(null),
         onClearShoe: () => setSelectedShoe(null),
       }) as Array<{ item: any; isListing: boolean; label: string; onRemove: (() => void) | null }>,
-    [listingItem, selectedTop, selectedOuterwear, selectedBottom, selectedShoe]
+    [listingItem, selectedTop, selectedMidLayer, selectedOuterwear, selectedBottom, selectedShoe]
   );
 
   const manualColors = useMemo(
@@ -288,7 +294,7 @@ export function StyleSandboxModal({
     [manualSelectedPieces]
   );
 
-  const hasManualClosetPicks = Boolean(selectedTop || selectedOuterwear || selectedBottom || selectedShoe);
+  const hasManualClosetPicks = Boolean(selectedTop || selectedMidLayer || selectedOuterwear || selectedBottom || selectedShoe);
 
   const handleSaveManualLook = async () => {
     if (!hasManualClosetPicks) return;
@@ -513,6 +519,14 @@ export function StyleSandboxModal({
       list: localTops,
       selected: selectedTop,
       onSelect: setSelectedTop,
+    },
+    {
+      key: 'mid_layer',
+      label: t('taxonomy.categories.mid_layer', { defaultValue: 'Mid Layer' }),
+      disabled: false,
+      list: localMidLayers,
+      selected: selectedMidLayer,
+      onSelect: setSelectedMidLayer,
     },
     {
       key: 'outerwear',

@@ -173,7 +173,7 @@ _RE_LETTER_RANGE = re.compile(
     r"^(XXXL|XXL|XXS|XS|XL|4XL|3XL|2XL|3X|2X|1XL|1X|S|M|L)\s*[/\-]\s*(XXXL|XXL|XXS|XS|XL|4XL|3XL|2XL|3X|2X|1XL|1X|S|M|L)$"
 )
 _RE_COMP_LETTER = re.compile(
-    r"/\s*(XXXL|XXL|XXS|XS|XL|4XL|3XL|2XL|3X|2X|1XL|1X|S|M|L)(?=$|[^\w])",
+    r"(?:^|[\s,/|;()])(XXXL|XXL|XXS|XS|XL|4XL|3XL|2XL|3X|2X|1XL|1X|S|M|L)(?=$|[\s,/|;()])",
     re.UNICODE,
 )
 

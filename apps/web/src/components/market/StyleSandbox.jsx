@@ -62,9 +62,10 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
 
   const fitCheck = useMemo(() => checkListingFit(listingItem, user, t), [listingItem, user, t]);
 
-  // Categorize local wardrobe items (4 distinct slots so Outerwear listings can layer over Base Layer Tops)
+  // Categorize local wardrobe items (5 distinct slots: Base Layer, Mid Layer, Outerwear, Bottom, Shoes)
   const {
     tops: localTops,
+    midLayers: localMidLayers = [],
     outerwear: localOuterwear,
     bottoms: localBottoms,
     shoes: localShoes,
@@ -72,6 +73,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
 
   // Selected sandbox styling combination (manual picks — 0 AI credits)
   const [selectedTop, setSelectedTop] = useState(null);
+  const [selectedMidLayer, setSelectedMidLayer] = useState(null);
   const [selectedOuterwear, setSelectedOuterwear] = useState(null);
   const [selectedBottom, setSelectedBottom] = useState(null);
   const [selectedShoe, setSelectedShoe] = useState(null);
@@ -95,6 +97,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
       setOutfits([]);
       setActiveLookIndex(0);
       setSelectedTop(null);
+      setSelectedMidLayer(null);
       setSelectedOuterwear(null);
       setSelectedBottom(null);
       setSelectedShoe(null);
@@ -118,13 +121,14 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
       buildManualPiecesMap({
         listingItem,
         selectedTop,
+        selectedMidLayer,
         selectedOuterwear,
         selectedBottom,
         selectedShoe,
         getImageUrl: bestImageUrl,
         includeFullItem: false,
       }),
-    [listingItem, selectedTop, selectedOuterwear, selectedBottom, selectedShoe],
+    [listingItem, selectedTop, selectedMidLayer, selectedOuterwear, selectedBottom, selectedShoe],
   );
 
   const manualSelectedPieces = useMemo(
@@ -132,15 +136,17 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
       buildManualSelectedPieces({
         listingItem,
         selectedTop,
+        selectedMidLayer,
         selectedOuterwear,
         selectedBottom,
         selectedShoe,
         onClearTop: () => setSelectedTop(null),
+        onClearMidLayer: () => setSelectedMidLayer(null),
         onClearOuterwear: () => setSelectedOuterwear(null),
         onClearBottom: () => setSelectedBottom(null),
         onClearShoe: () => setSelectedShoe(null),
       }),
-    [listingItem, selectedTop, selectedOuterwear, selectedBottom, selectedShoe],
+    [listingItem, selectedTop, selectedMidLayer, selectedOuterwear, selectedBottom, selectedShoe],
   );
 
   const manualColors = useMemo(
@@ -148,7 +154,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
     [manualSelectedPieces],
   );
 
-  const hasManualClosetPicks = Boolean(selectedTop || selectedOuterwear || selectedBottom || selectedShoe);
+  const hasManualClosetPicks = Boolean(selectedTop || selectedMidLayer || selectedOuterwear || selectedBottom || selectedShoe);
 
   const handleSaveManualLook = async () => {
     if (!hasManualClosetPicks) return;
@@ -533,13 +539,19 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
               {/* Right Column: Closet Selection Panel (4 slots) */}
               <div className="md:col-span-7 flex flex-col justify-between h-full">
                 <Tabs key={defaultSandboxTab} defaultValue={defaultSandboxTab} className="w-full flex-1">
-                  <TabsList className="grid grid-cols-4 w-full bg-accent-beige p-0.5 h-10 rounded-[12px] mb-3 text-dark-brand">
+                  <TabsList className="grid grid-cols-5 w-full bg-accent-beige p-0.5 h-10 rounded-[12px] mb-3 text-dark-brand">
                     <TabsTrigger
                       value="tops"
                       disabled={isListingBaseTop}
                       className="text-[10px] font-semibold px-1"
                     >
                       {t('taxonomy.role.top', { defaultValue: 'Base Layer' })}
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="midLayer"
+                      className="text-[10px] font-semibold px-1"
+                    >
+                      {t('taxonomy.categories.mid_layer', { defaultValue: 'Mid Layer' })}
                     </TabsTrigger>
                     <TabsTrigger
                       value="outerwear"
@@ -565,6 +577,9 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                   </TabsList>
                   <TabsContent value="tops" className="focus-visible:outline-none">
                     {renderItemSelectorGrid(localTops, selectedTop, setSelectedTop)}
+                  </TabsContent>
+                  <TabsContent value="midLayer" className="focus-visible:outline-none">
+                    {renderItemSelectorGrid(localMidLayers, selectedMidLayer, setSelectedMidLayer)}
                   </TabsContent>
                   <TabsContent value="outerwear" className="focus-visible:outline-none">
                     {renderItemSelectorGrid(localOuterwear, selectedOuterwear, setSelectedOuterwear)}

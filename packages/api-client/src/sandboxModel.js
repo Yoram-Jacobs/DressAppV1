@@ -5,6 +5,8 @@
  * and Mobile (StyleSandboxModal.tsx). Zero framework or runtime dependencies.
  */
 
+import { resolveEffectiveCategoryKey } from './taxonomy.js';
+
 const TOP_CATEGORIES = new Set([
   'top', 'tops', 'base_layer', 'baselayer', 'first_layer', 'inner_layer',
   'shirt', 'shirts', 't_shirt', 'tshirt', 'tshirts',
@@ -89,18 +91,41 @@ export function getDefaultSandboxTab(listingItem, { pluralKeys = true } = {}) {
 
 export function categorizeClosetForSandbox(items = []) {
   const list = Array.isArray(items) ? items : [];
-  return {
-    tops: list.filter((it) => ['top', 'dress'].includes(normalizeSandboxCategory(it?.category))),
-    outerwear: list.filter((it) => normalizeSandboxCategory(it?.category) === 'outerwear'),
-    bottoms: list.filter((it) => normalizeSandboxCategory(it?.category) === 'bottom'),
-    shoes: list.filter((it) => normalizeSandboxCategory(it?.category) === 'shoes'),
-  };
+  const tops = [];
+  const midLayers = [];
+  const outerwear = [];
+  const bottoms = [];
+  const shoes = [];
+
+  for (const it of list) {
+    if (!it) continue;
+    const norm = normalizeSandboxCategory(it?.category);
+    if (norm === 'bottom') {
+      bottoms.push(it);
+    } else if (norm === 'shoes') {
+      shoes.push(it);
+    } else if (norm === 'dress') {
+      tops.push(it);
+    } else if (norm === 'top' || norm === 'outerwear') {
+      const eff = resolveEffectiveCategoryKey(it);
+      if (eff === 'mid_layer') {
+        midLayers.push(it);
+      } else if (eff === 'outer_layer' || norm === 'outerwear') {
+        outerwear.push(it);
+      } else {
+        tops.push(it);
+      }
+    }
+  }
+
+  return { tops, midLayers, outerwear, bottoms, shoes };
 }
 
 /**
  * @param {object} [params]
  * @param {any} [params.listingItem]
  * @param {any} [params.selectedTop]
+ * @param {any} [params.selectedMidLayer]
  * @param {any} [params.selectedOuterwear]
  * @param {any} [params.selectedBottom]
  * @param {any} [params.selectedShoe]
@@ -110,6 +135,7 @@ export function categorizeClosetForSandbox(items = []) {
 export function buildManualPiecesMap({
   listingItem = null,
   selectedTop = null,
+  selectedMidLayer = null,
   selectedOuterwear = null,
   selectedBottom = null,
   selectedShoe = null,
@@ -139,6 +165,10 @@ export function buildManualPiecesMap({
     const slot = normalizeSandboxCategory(selectedTop.category) === 'dress' ? 'dress' : 'top';
     addSlot(slot, selectedTop);
   }
+  if (selectedMidLayer) {
+    // Render mid-layer in the outerwear slot when no outer shell is picked; keep mid_layer otherwise.
+    addSlot(selectedOuterwear ? 'mid_layer' : 'outerwear', selectedMidLayer);
+  }
   if (selectedOuterwear) addSlot('outerwear', selectedOuterwear);
   if (selectedBottom) addSlot('bottom', selectedBottom);
   if (selectedShoe) addSlot('shoes', selectedShoe);
@@ -153,10 +183,12 @@ export function buildManualPiecesMap({
  * @param {object} [params]
  * @param {any} [params.listingItem]
  * @param {any} [params.selectedTop]
+ * @param {any} [params.selectedMidLayer]
  * @param {any} [params.selectedOuterwear]
  * @param {any} [params.selectedBottom]
  * @param {any} [params.selectedShoe]
  * @param {(() => void) | null} [params.onClearTop]
+ * @param {(() => void) | null} [params.onClearMidLayer]
  * @param {(() => void) | null} [params.onClearOuterwear]
  * @param {(() => void) | null} [params.onClearBottom]
  * @param {(() => void) | null} [params.onClearShoe]
@@ -164,10 +196,12 @@ export function buildManualPiecesMap({
 export function buildManualSelectedPieces({
   listingItem = null,
   selectedTop = null,
+  selectedMidLayer = null,
   selectedOuterwear = null,
   selectedBottom = null,
   selectedShoe = null,
   onClearTop = null,
+  onClearMidLayer = null,
   onClearOuterwear = null,
   onClearBottom = null,
   onClearShoe = null,
@@ -187,6 +221,14 @@ export function buildManualSelectedPieces({
       isListing: false,
       label: selectedTop.title || selectedTop.name || 'Top',
       onRemove: onClearTop,
+    });
+  }
+  if (selectedMidLayer) {
+    arr.push({
+      item: selectedMidLayer,
+      isListing: false,
+      label: selectedMidLayer.title || selectedMidLayer.name || 'Mid Layer',
+      onRemove: onClearMidLayer,
     });
   }
   if (selectedOuterwear) {
@@ -366,6 +408,7 @@ export function extractCompletedLookColors(
  * @param {object} [params]
  * @param {any} [params.listingItem]
  * @param {any} [params.selectedTop]
+ * @param {any} [params.selectedMidLayer]
  * @param {any} [params.selectedOuterwear]
  * @param {any} [params.selectedBottom]
  * @param {any} [params.selectedShoe]
