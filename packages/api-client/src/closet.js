@@ -274,6 +274,15 @@ export const closet = {
                 if (detectMeta?.items_meta?.[frame.index]) {
                   detectMeta.items_meta[frame.index].crop_base64 = frame.crop_base64;
                   detectMeta.items_meta[frame.index].crop_mime = frame.crop_mime || 'image/png';
+                  detectMeta.items_meta[frame.index].__matted = true;
+                }
+                if (emittedItems[frame.index] && frame.crop_base64) {
+                  emittedItems[frame.index] = {
+                    ...emittedItems[frame.index],
+                    crop_base64: frame.crop_base64,
+                    crop_mime: frame.crop_mime || 'image/png',
+                    __matted: true,
+                  };
                 }
                 callbacks.onMatte?.(frame);
                 break;
@@ -297,10 +306,11 @@ export const closet = {
         }
         const items = emittedItems.filter(Boolean).map((it, idx) => {
           const itemMeta = detectMeta?.items_meta?.[it.index ?? idx] || {};
+          const preferMeta = Boolean(itemMeta.__matted && !it.__matted && itemMeta.crop_base64);
           return {
             ...it,
-            crop_base64: it.crop_base64 || itemMeta.crop_base64,
-            crop_mime: it.crop_mime || itemMeta.crop_mime,
+            crop_base64: preferMeta ? itemMeta.crop_base64 : (it.crop_base64 || itemMeta.crop_base64),
+            crop_mime: preferMeta ? itemMeta.crop_mime : (it.crop_mime || itemMeta.crop_mime),
           };
         });
         return {

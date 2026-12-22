@@ -1950,42 +1950,40 @@ export function ClosetAddScreen() {
                         })}
                       </View>
 
-                      {activeCard.fields.marketplace_intent !== 'own' && (
-                        <View style={[styles.formRow, { marginTop: 12 }]}>
-                          <View style={[styles.inputGroup, { flex: 2 }]}>
-                            <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>{t('addItem.price', { defaultValue: 'Price' })}</Text>
-                            <TextInput
-                              mode="outlined"
-                              value={activeCard.fields.price}
-                              onChangeText={(val) => updateActiveCardFields({ price: val })}
-                              placeholder="0.00"
-                              keyboardType="decimal-pad"
-                              style={styles.textInputPaper}
-                              textColor={colors.foreground}
-                              placeholderTextColor={colors.mutedFg}
-                              theme={paperTheme}
-                              outlineColor={colors.border}
-                              activeOutlineColor={colors.accent}
+                      <View style={[styles.formRow, { marginTop: 12 }]}>
+                        <View style={[styles.inputGroup, { flex: 2 }]}>
+                          <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>{t('addItem.price', { defaultValue: 'Price' })}</Text>
+                          <TextInput
+                            mode="outlined"
+                            value={activeCard.fields.price}
+                            onChangeText={(val) => updateActiveCardFields({ price: val })}
+                            placeholder="0.00"
+                            keyboardType="decimal-pad"
+                            style={styles.textInputPaper}
+                            textColor={colors.foreground}
+                            placeholderTextColor={colors.mutedFg}
+                            theme={paperTheme}
+                            outlineColor={colors.border}
+                            activeOutlineColor={colors.accent}
                             accessibilityLabel="0.00" />
-                          </View>
-
-                          <View style={[styles.inputGroup, { flex: 1 }]}>
-                            <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>{t('addItem.currency', { defaultValue: 'Currency' })}</Text>
-                            <TextInput
-                              mode="outlined"
-                              value={activeCard.fields.currency}
-                              onChangeText={(val) => updateActiveCardFields({ currency: val })}
-                              placeholder="USD"
-                              style={styles.textInputPaper}
-                              textColor={colors.foreground}
-                              placeholderTextColor={colors.mutedFg}
-                              theme={paperTheme}
-                              outlineColor={colors.border}
-                              activeOutlineColor={colors.accent}
-                            accessibilityLabel="USD" />
-                          </View>
                         </View>
-                      )}
+
+                        <View style={[styles.inputGroup, { flex: 1 }]}>
+                          <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>{t('addItem.currency', { defaultValue: 'Currency' })}</Text>
+                          <TextInput
+                            mode="outlined"
+                            value={activeCard.fields.currency}
+                            onChangeText={(val) => updateActiveCardFields({ currency: val })}
+                            placeholder="USD"
+                            style={styles.textInputPaper}
+                            textColor={colors.foreground}
+                            placeholderTextColor={colors.mutedFg}
+                            theme={paperTheme}
+                            outlineColor={colors.border}
+                            activeOutlineColor={colors.accent}
+                            accessibilityLabel="USD" />
+                        </View>
+                      </View>
                     </View>
                   )}
 

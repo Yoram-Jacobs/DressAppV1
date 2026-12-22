@@ -324,7 +324,11 @@ export function getTopTopography(garment, hasOuterwear = false) {
     text.includes('vest') ||
     text.includes('waistcoat') ||
     text.includes('וסט') ||
-    text.includes('gilet')
+    text.includes('gilet') ||
+    text.includes('سترة') ||
+    text.includes('ستره') ||
+    text.includes('جيليه') ||
+    text.includes('جليكت')
   ) {
     return {
       classes: hasOuterwear
@@ -375,6 +379,24 @@ export function getOuterwearTopography(garment) {
   ) {
     return {
       classes: 'top-[22.0%] left-1/2 w-[80%] h-[28%] z-[30] drop-shadow-lg',
+      align: 'object-top'
+    };
+  }
+
+  // 2.5 Sleeveless vests / gilets / waistcoats
+  if (
+    text.includes('vest') ||
+    text.includes('waistcoat') ||
+    text.includes('gilet') ||
+    text.includes('וסט') ||
+    text.includes('سترة') ||
+    text.includes('ستره') ||
+    text.includes('جيليه') ||
+    text.includes('جليكت') ||
+    text.includes('بدون أكمام')
+  ) {
+    return {
+      classes: 'top-[22.5%] left-1/2 w-[72%] h-[34%] z-[30] drop-shadow-lg',
       align: 'object-top'
     };
   }

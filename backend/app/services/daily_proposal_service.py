@@ -164,6 +164,7 @@ async def _prune_deleted_proposal_items(
         return doc
 
     kept: list[dict[str, Any]] = []
+    dropped_any = False
     for it in raw_items:
         if not isinstance(it, dict):
             continue
@@ -174,13 +175,19 @@ async def _prune_deleted_proposal_items(
         live = by_id.get(str(cid))
         if not live:
             # Skip deleted closet items so proposals never render blank ghost cards.
+            dropped_any = True
             continue
         if not it.get("image_url"):
             best = resolve_best_item_image(live)
             if best:
                 it = {**it, "image_url": best}
         kept.append(it)
-    return {**doc, "items": kept}
+    out = {**doc, "items": kept}
+    if dropped_any:
+        # Clear stale description so maybe_upgrade_bare_proposal_description regenerates
+        # an accurate rationale matching only the live garments.
+        out["description"] = ""
+    return out
 
 
 async def find_active_daily_proposal(

@@ -281,7 +281,7 @@ def norm_category(cat: Any) -> str:
         "blazers", "parka", "trench", "vest", "overcoat",
         "עליונית", "שכבת_ביניים", "שכבה_חיצונית_/_מעטפת", "שכבה_חיצונית", "מעטפת",
         "ז'קט", "ג'קט", "מעיל", "בלייזר", "וסט", "מקטורן",
-        "جاكيت", "معطف", "طبقة_متوسطة", "طبقة_خارجية_/_واقية", "طبقة_خارجية",
+        "جاكيت", "معطف", "سترة", "ستره", "جيليه", "جليكت", "فست", "طبقة_متوسطة", "طبقة_خارجية_/_واقية", "طبقة_خارجية",
         "zwischenschicht", "capa_intermedia", "couche_intermédiaire", "couche_intermediaire",
         "strato_intermedio", "tussenlaag", "camada_intermediária", "camada_intermediaria",
         "средний_слой", "中间层", "ミドルレイヤー", "मध्य_परत",
