@@ -3253,7 +3253,16 @@
       "crimson": "Cramoisi",
       "nude": "Beige clair",
       "light_beige": "Beige clair",
-      "ניוד": "Beige clair"
+      "ניוד": "Beige clair",
+      "dark_brown": "Marron foncé",
+      "heather_grey": "Gris chiné",
+      "dark_teal": "Bleu canard foncé",
+      "slate_blue": "Bleu ardoise",
+      "light_olive": "Olive clair",
+      "dark_olive": "Olive foncé",
+      "light_pink": "Rose clair",
+      "multi": "Multicolore",
+      "other": "Autre"
     },
     "material": {
       "acrylic": "Acrylique",
@@ -3381,7 +3390,16 @@
       "silver": "Argenté",
       "nude": "Beige clair",
       "light_beige": "Beige clair",
-      "ניוד": "Beige clair"
+      "ניוד": "Beige clair",
+      "dark_brown": "Marron foncé",
+      "heather_grey": "Gris chiné",
+      "dark_teal": "Bleu canard foncé",
+      "slate_blue": "Bleu ardoise",
+      "light_olive": "Olive clair",
+      "dark_olive": "Olive foncé",
+      "light_pink": "Rose clair",
+      "multi": "Multicolore",
+      "other": "Autre"
     },
     "fit": {
       "slim": "Coupe ajustée (Slim)",

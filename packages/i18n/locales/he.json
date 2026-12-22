@@ -3272,7 +3272,16 @@
       "plum": "שזיף",
       "mauve": "חלמית",
       "scarlet": "שני",
-      "crimson": "ארגמן"
+      "crimson": "ארגמן",
+      "dark_brown": "חום כהה",
+      "heather_grey": "אפור מלנז'",
+      "dark_teal": "טורקיז כהה",
+      "slate_blue": "כחול צפחה",
+      "light_olive": "ירוק זית בהיר",
+      "dark_olive": "ירוק זית כהה",
+      "light_pink": "ורוד בהיר",
+      "multi": "צבעוני",
+      "other": "אחר"
     },
     "material": {
       "acrylic": "אקריליק",
@@ -3401,7 +3410,16 @@
       "silver": "כסף",
       "nude": "בז' בהיר",
       "light_beige": "בז' בהיר",
-      "ניוד": "בז' בהיר"
+      "ניוד": "בז' בהיר",
+      "dark_brown": "חום כהה",
+      "heather_grey": "אפור מלנז'",
+      "dark_teal": "טורקיז כהה",
+      "slate_blue": "כחול צפחה",
+      "light_olive": "ירוק זית בהיר",
+      "dark_olive": "ירוק זית כהה",
+      "light_pink": "ורוד בהיר",
+      "multi": "צבעוני",
+      "other": "אחר"
     },
     "fit": {
       "slim": "גזרה צמודה (Slim)",

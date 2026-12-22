@@ -40,6 +40,8 @@ export const labelForCondition = (code?: string, t?: TFunction): string => share
 export const labelForQuality = (code?: string, t?: TFunction): string => shared.labelForQuality(code, t);
 export const labelForIntent = (code?: string, t?: TFunction): string => shared.labelForIntent(code, t);
 export const canonicalColorKey = (code?: string): string => shared.canonicalColorKey(code);
+export const CANONICAL_COLOR_HEX = shared.CANONICAL_COLOR_HEX as Record<string, string>;
+export const getColorHex = (code?: string): string => shared.getColorHex(code);
 export const labelForColor = (code?: string, t?: TFunction): string => shared.labelForColor(code, t);
 export const labelForGender = (code?: string, t?: TFunction): string => shared.labelForGender(code, t);
 export const labelForState = (code?: string, t?: TFunction): string => shared.labelForState(code, t);

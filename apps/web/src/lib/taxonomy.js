@@ -31,6 +31,8 @@ export {
   resolveCanonicalCategoryValue,
   canonicalCategoryKey,
   canonicalColorKey,
+  CANONICAL_COLOR_HEX,
+  getColorHex,
   canonicalSubCategoryKey,
   canonicalCategoryForSubCategory,
   canonicalMaterialKey,

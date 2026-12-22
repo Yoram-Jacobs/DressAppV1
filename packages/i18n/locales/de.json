@@ -3253,7 +3253,16 @@
       "crimson": "Karmesinrot",
       "nude": "Hellbeige",
       "light_beige": "Hellbeige",
-      "ניוד": "Hellbeige"
+      "ניוד": "Hellbeige",
+      "dark_brown": "Dunkelbraun",
+      "heather_grey": "Hellgrau meliert",
+      "dark_teal": "Dunkles Blaugrün",
+      "slate_blue": "Schieferblau",
+      "light_olive": "Helloliv",
+      "dark_olive": "Dunkeloliv",
+      "light_pink": "Hellrosa",
+      "multi": "Mehrfarbig",
+      "other": "Andere"
     },
     "material": {
       "acrylic": "Acryl",
@@ -3381,7 +3390,16 @@
       "silver": "Silber",
       "nude": "Hellbeige",
       "light_beige": "Hellbeige",
-      "ניוד": "Hellbeige"
+      "ניוד": "Hellbeige",
+      "dark_brown": "Dunkelbraun",
+      "heather_grey": "Hellgrau meliert",
+      "dark_teal": "Dunkles Blaugrün",
+      "slate_blue": "Schieferblau",
+      "light_olive": "Helloliv",
+      "dark_olive": "Dunkeloliv",
+      "light_pink": "Hellrosa",
+      "multi": "Mehrfarbig",
+      "other": "Andere"
     },
     "fit": {
       "slim": "Schlanke Passform (Slim)",

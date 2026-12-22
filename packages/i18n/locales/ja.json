@@ -3260,7 +3260,16 @@
       "crimson": "クリムゾン",
       "nude": "ライトベージュ",
       "light_beige": "ライトベージュ",
-      "ניוד": "ライトベージュ"
+      "ניוד": "ライトベージュ",
+      "dark_brown": "ダークブラウン",
+      "heather_grey": "杢グレー",
+      "dark_teal": "ダークティール",
+      "slate_blue": "スレートブルー",
+      "light_olive": "ライトオリーブ",
+      "dark_olive": "ダークオリーブ",
+      "light_pink": "ライトピンク",
+      "multi": "マルチカラー",
+      "other": "その他"
     },
     "material": {
       "acrylic": "アクリル",
@@ -3388,7 +3397,16 @@
       "silver": "シルバー",
       "nude": "ライトベージュ",
       "light_beige": "ライトベージュ",
-      "ניוד": "ライトベージュ"
+      "ניוד": "ライトベージュ",
+      "dark_brown": "ダークブラウン",
+      "heather_grey": "杢グレー",
+      "dark_teal": "ダークティール",
+      "slate_blue": "スレートブルー",
+      "light_olive": "ライトオリーブ",
+      "dark_olive": "ダークオリーブ",
+      "light_pink": "ライトピンク",
+      "multi": "マルチカラー",
+      "other": "その他"
     },
     "fit": {
       "slim": "スリムフィット (Slim)",

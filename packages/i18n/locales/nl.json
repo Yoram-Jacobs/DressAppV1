@@ -3260,7 +3260,16 @@
       "crimson": "Karmozijn",
       "nude": "Lichtbeige",
       "light_beige": "Lichtbeige",
-      "ניוד": "Lichtbeige"
+      "ניוד": "Lichtbeige",
+      "dark_brown": "Donkerbruin",
+      "heather_grey": "Gemêleerd grijs",
+      "dark_teal": "Donker groenblauw",
+      "slate_blue": "Leisteenblauw",
+      "light_olive": "Lichtolijf",
+      "dark_olive": "Donkerolijf",
+      "light_pink": "Lichtroze",
+      "multi": "Meerkleurig",
+      "other": "Overig"
     },
     "material": {
       "acrylic": "Acryl",
@@ -3388,7 +3397,16 @@
       "silver": "Zilver",
       "nude": "Lichtbeige",
       "light_beige": "Lichtbeige",
-      "ניוד": "Lichtbeige"
+      "ניוד": "Lichtbeige",
+      "dark_brown": "Donkerbruin",
+      "heather_grey": "Gemêleerd grijs",
+      "dark_teal": "Donker groenblauw",
+      "slate_blue": "Leisteenblauw",
+      "light_olive": "Lichtolijf",
+      "dark_olive": "Donkerolijf",
+      "light_pink": "Lichtroze",
+      "multi": "Meerkleurig",
+      "other": "Overig"
     },
     "fit": {
       "slim": "Aansluitende pasvorm (Slim)",

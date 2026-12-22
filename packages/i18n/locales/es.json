@@ -3253,7 +3253,16 @@
       "crimson": "Carmesí",
       "nude": "Beige claro",
       "light_beige": "Beige claro",
-      "ניוד": "Beige claro"
+      "ניוד": "Beige claro",
+      "dark_brown": "Marrón oscuro",
+      "heather_grey": "Gris jaspeado",
+      "dark_teal": "Verde azulado oscuro",
+      "slate_blue": "Azul pizarra",
+      "light_olive": "Verde oliva claro",
+      "dark_olive": "Verde oliva oscuro",
+      "light_pink": "Rosa claro",
+      "multi": "Multicolor",
+      "other": "Otro"
     },
     "material": {
       "acrylic": "Acrílico",
@@ -3381,7 +3390,16 @@
       "silver": "Plateado",
       "nude": "Beige claro",
       "light_beige": "Beige claro",
-      "ניוד": "Beige claro"
+      "ניוד": "Beige claro",
+      "dark_brown": "Marrón oscuro",
+      "heather_grey": "Gris jaspeado",
+      "dark_teal": "Verde azulado oscuro",
+      "slate_blue": "Azul pizarra",
+      "light_olive": "Verde oliva claro",
+      "dark_olive": "Verde oliva oscuro",
+      "light_pink": "Rosa claro",
+      "multi": "Multicolor",
+      "other": "Otro"
     },
     "fit": {
       "slim": "Corte ajustado (Slim)",

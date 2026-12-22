@@ -3260,7 +3260,16 @@
       "crimson": "Cremisi",
       "nude": "Beige chiaro",
       "light_beige": "Beige chiaro",
-      "ניוד": "Beige chiaro"
+      "ניוד": "Beige chiaro",
+      "dark_brown": "Marrone scuro",
+      "heather_grey": "Grigio melange",
+      "dark_teal": "Ottanio scuro",
+      "slate_blue": "Blu ardesia",
+      "light_olive": "Verde oliva chiaro",
+      "dark_olive": "Verde oliva scuro",
+      "light_pink": "Rosa chiaro",
+      "multi": "Multicolore",
+      "other": "Altro"
     },
     "material": {
       "acrylic": "Acrilico",
@@ -3388,7 +3397,16 @@
       "silver": "Argento",
       "nude": "Beige chiaro",
       "light_beige": "Beige chiaro",
-      "ניוד": "Beige chiaro"
+      "ניוד": "Beige chiaro",
+      "dark_brown": "Marrone scuro",
+      "heather_grey": "Grigio melange",
+      "dark_teal": "Ottanio scuro",
+      "slate_blue": "Blu ardesia",
+      "light_olive": "Verde oliva chiaro",
+      "dark_olive": "Verde oliva scuro",
+      "light_pink": "Rosa chiaro",
+      "multi": "Multicolore",
+      "other": "Altro"
     },
     "fit": {
       "slim": "Vestibilità aderente (Slim)",

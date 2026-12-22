@@ -3260,7 +3260,16 @@
       "crimson": "Carmesim",
       "nude": "Bege claro",
       "light_beige": "Bege claro",
-      "ניוד": "Bege claro"
+      "ניוד": "Bege claro",
+      "dark_brown": "Castanho escuro",
+      "heather_grey": "Cinza mescla",
+      "dark_teal": "Azul-petróleo escuro",
+      "slate_blue": "Azul-ardósia",
+      "light_olive": "Verde-oliva claro",
+      "dark_olive": "Verde-oliva escuro",
+      "light_pink": "Rosa claro",
+      "multi": "Multicolorido",
+      "other": "Outro"
     },
     "material": {
       "acrylic": "Acrílico",
@@ -3388,7 +3397,16 @@
       "silver": "Prateado",
       "nude": "Bege claro",
       "light_beige": "Bege claro",
-      "ניוד": "Bege claro"
+      "ניוד": "Bege claro",
+      "dark_brown": "Castanho escuro",
+      "heather_grey": "Cinza mescla",
+      "dark_teal": "Azul-petróleo escuro",
+      "slate_blue": "Azul-ardósia",
+      "light_olive": "Verde-oliva claro",
+      "dark_olive": "Verde-oliva escuro",
+      "light_pink": "Rosa claro",
+      "multi": "Multicolorido",
+      "other": "Outro"
     },
     "fit": {
       "slim": "Caimento justo (Slim)",

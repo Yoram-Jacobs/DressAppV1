@@ -3253,7 +3253,16 @@
       "plum": "Plum",
       "mauve": "Mauve",
       "scarlet": "Scarlet",
-      "crimson": "Crimson"
+      "crimson": "Crimson",
+      "dark_brown": "Dark Brown",
+      "heather_grey": "Heather Grey",
+      "dark_teal": "Dark Teal",
+      "slate_blue": "Slate Blue",
+      "light_olive": "Light Olive",
+      "dark_olive": "Dark Olive",
+      "light_pink": "Light Pink",
+      "multi": "Multicolor",
+      "other": "Other"
     },
     "material": {
       "acrylic": "Acrylic",
@@ -3381,7 +3390,16 @@
       "silver": "Silver",
       "nude": "Light Beige",
       "light_beige": "Light Beige",
-      "ניוד": "Light Beige"
+      "ניוד": "Light Beige",
+      "dark_brown": "Dark Brown",
+      "heather_grey": "Heather Grey",
+      "dark_teal": "Dark Teal",
+      "slate_blue": "Slate Blue",
+      "light_olive": "Light Olive",
+      "dark_olive": "Dark Olive",
+      "light_pink": "Light Pink",
+      "multi": "Multicolor",
+      "other": "Other"
     },
     "fit": {
       "slim": "Slim Fit",

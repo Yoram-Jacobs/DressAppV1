@@ -14,66 +14,12 @@ import OnboardingMigrationModal from '@/components/OnboardingMigrationModal';
 import { getGooglePlayAffiliateUrl } from '@/components/InviteFriendsButton';
 import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
-import { labelForColor, canonicalColorKey, labelForMaterial, labelForSubCategory, canonicalMaterialKey, canonicalSubCategoryKey } from '@/lib/taxonomy';
+import { labelForColor, canonicalColorKey, getColorHex, labelForMaterial, labelForSubCategory, canonicalMaterialKey, canonicalSubCategoryKey } from '@/lib/taxonomy';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { bestImageUrl } from '@/lib/itemImage';
 import PrivacyBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
-const COLOR_HEX_MAP = {
-  white: '#f8fafc',
-  black: '#18181b',
-  grey: '#71717a',
-  light_grey: '#d3d3d3',
-  burgundy: '#800020',
-  brown: '#a52a2a',
-  blue: '#2563eb',
-  light_blue: '#add8e6',
-  navy: '#000080',
-  charcoal_grey: '#36454f',
-  green: '#16a34a',
-  olive: '#808000',
-  yellow: '#eab308',
-  orange: '#f97316',
-  pink: '#ffc0cb',
-  purple: '#800080',
-  terracotta_brown: '#e2725b',
-  beige: '#f5f5dc',
-  cream: '#fffdd0',
-  champagne_gold: '#f7e7ce',
-  red: '#ef4444',
-};
-
-const W3C_COLORS = new Set([
-  'aliceblue', 'antiquewhite', 'aqua', 'aquamarine', 'azure', 'beige', 'bisque', 'black', 'blanchedalmond',
-  'blue', 'blueviolet', 'brown', 'burlywood', 'cadetblue', 'chartreuse', 'chocolate', 'coral', 'cornflowerblue',
-  'cornsilk', 'crimson', 'cyan', 'darkblue', 'darkcyan', 'darkgoldenrod', 'darkgray', 'darkgrey', 'darkgreen',
-  'darkkhaki', 'darkmagenta', 'darkolivegreen', 'darkorange', 'darkorchid', 'darkred', 'darksalmon', 'darkseagreen',
-  'darkslateblue', 'darkslategray', 'darkslategrey', 'darkturquoise', 'darkviolet', 'deeppink', 'deepskyblue',
-  'dimgray', 'dimgrey', 'dodgerblue', 'firebrick', 'floralwhite', 'forestgreen', 'fuchsia', 'gainsboro', 'ghostwhite',
-  'gold', 'goldenrod', 'gray', 'grey', 'green', 'greenyellow', 'honeydew', 'hotpink', 'indianred', 'indigo', 'ivory',
-  'khaki', 'lavender', 'lavenderblush', 'lawngreen', 'lemonchiffon', 'lightblue', 'lightcoral', 'lightcyan',
-  'lightgoldenrodyellow', 'lightgray', 'lightgrey', 'lightgreen', 'lightpink', 'lightsalmon', 'lightseagreen',
-  'lightskyblue', 'lightslategray', 'lightslategrey', 'lightsteelblue', 'lightyellow', 'lime', 'limegreen', 'linen',
-  'magenta', 'maroon', 'mediumaquamarine', 'mediumblue', 'mediumorchid', 'mediumpurple', 'mediumseagreen',
-  'mediumslateblue', 'mediumspringgreen', 'mediumturquoise', 'mediumvioletred', 'midnightblue', 'mintcream',
-  'mistyrose', 'moccasin', 'navajowhite', 'navy', 'oldlace', 'olive', 'olivedrab', 'orange', 'orangered', 'orchid',
-  'palegoldenrod', 'palegreen', 'paleturquoise', 'palevioletred', 'papayawhip', 'peachpuff', 'peru', 'pink', 'plum',
-  'powderblue', 'purple', 'rebeccapurple', 'red', 'rosybrown', 'royalblue', 'saddlebrown', 'salmon', 'sandybrown',
-  'seagreen', 'seashell', 'sienna', 'silver', 'skyblue', 'slateblue', 'slategray', 'slategrey', 'snow', 'springgreen',
-  'steelblue', 'tan', 'teal', 'thistle', 'tomato', 'turquoise', 'violet', 'wheat', 'white', 'whitesmoke',
-  'yellow', 'yellowgreen'
-]);
-
-const getFillColor = (canonicalKey) => {
-  if (COLOR_HEX_MAP[canonicalKey]) {
-    return COLOR_HEX_MAP[canonicalKey];
-  }
-  const clean = canonicalKey.replace(/_/g, '');
-  if (W3C_COLORS.has(clean)) {
-    return clean;
-  }
-  return '#a1a1aa'; // default fallback for unknown colors
-};
+const getFillColor = (canonicalKey) => getColorHex(canonicalKey);
 
 const MATERIAL_COLOR_MAP = {
   acrylic: '#4C0519',
@@ -369,20 +315,20 @@ export default function WardrobeStats() {
       rawColor = rawColor || 'Other';
       const raw = rawColor.trim().replace(/א[lI|1]פור/g, 'אפור').replace(/א[lI|1]פ[וo]ר/g, 'אפור');
 
-      // Translate the color using our labelForColor helper
-      const localized = raw === 'Other' ? t('common.unknownColor', { defaultValue: 'Other' }) : labelForColor(raw, t);
+      const canonicalKey = raw === 'Other' ? 'other' : canonicalColorKey(raw);
+      const localized = canonicalKey === 'other'
+        ? t('common.unknownColor', { defaultValue: 'Other' })
+        : labelForColor(canonicalKey, t);
 
-      if (!colorMap[localized]) {
-        const canonicalKey = raw === 'Other' ? 'other' : canonicalColorKey(raw);
-        const fill = getFillColor(canonicalKey);
-
-        colorMap[localized] = {
+      if (!colorMap[canonicalKey]) {
+        colorMap[canonicalKey] = {
+          key: canonicalKey,
           name: localized,
           value: 0,
-          fill: fill
+          fill: getFillColor(canonicalKey),
         };
       }
-      colorMap[localized].value += 1;
+      colorMap[canonicalKey].value += 1;
     });
     colorData = Object.values(colorMap).sort((a, b) => b.value - a.value);
   } else if (breakdownType === 'materials') {

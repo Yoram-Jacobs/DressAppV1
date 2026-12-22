@@ -3260,7 +3260,16 @@
       "crimson": "深红色",
       "nude": "浅米色",
       "light_beige": "浅米色",
-      "ניוד": "浅米色"
+      "ניוד": "浅米色",
+      "dark_brown": "深棕色",
+      "heather_grey": "花灰色",
+      "dark_teal": "深青色",
+      "slate_blue": "石板蓝",
+      "light_olive": "浅橄榄绿",
+      "dark_olive": "深橄榄绿",
+      "light_pink": "浅粉色",
+      "multi": "多色",
+      "other": "其他"
     },
     "material": {
       "acrylic": "腈纶",
@@ -3388,7 +3397,16 @@
       "silver": "银色",
       "nude": "浅米色",
       "light_beige": "浅米色",
-      "ניוד": "浅米色"
+      "ניוד": "浅米色",
+      "dark_brown": "深棕色",
+      "heather_grey": "花灰色",
+      "dark_teal": "深青色",
+      "slate_blue": "石板蓝",
+      "light_olive": "浅橄榄绿",
+      "dark_olive": "深橄榄绿",
+      "light_pink": "浅粉色",
+      "multi": "多色",
+      "other": "其他"
     },
     "fit": {
       "slim": "修身版型 (Slim)",

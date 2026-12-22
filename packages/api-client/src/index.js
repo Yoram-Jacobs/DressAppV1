@@ -244,6 +244,8 @@ export {
   canonicalCategoryKey,
   canonicalMobileCategoryKey,
   canonicalColorKey,
+  CANONICAL_COLOR_HEX,
+  getColorHex,
   canonicalSubCategoryKey,
   canonicalCategoryForSubCategory,
   canonicalMaterialKey,

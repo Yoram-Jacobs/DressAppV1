@@ -33,31 +33,9 @@ import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import { useClosetStore } from '@mobile/lib/stores/closetStore';
-import { labelForColor, labelForCategory } from '@mobile/lib/taxonomy';
+import { labelForColor, canonicalColorKey, getColorHex, labelForCategory } from '@mobile/lib/taxonomy';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-const COLOR_HEX_MAP: Record<string, string> = {
-  white: '#f8fafc',
-  black: '#18181b',
-  grey: '#71717a',
-  light_grey: '#d3d3d3',
-  burgundy: '#800020',
-  brown: '#a52a2a',
-  blue: '#2563eb',
-  light_blue: '#add8e6',
-  navy: '#000080',
-  charcoal_grey: '#36454f',
-  green: '#16a34a',
-  olive: '#808000',
-  yellow: '#eab308',
-  orange: '#f97316',
-  pink: '#ffc0cb',
-  purple: '#800080',
-  beige: '#f5f5dc',
-  cream: '#fffdd0',
-  red: '#ef4444',
-};
 
 const MATERIAL_COLOR_MAP: Record<string, string> = {
   cotton: '#FFFFF0',
@@ -114,7 +92,7 @@ export function WardrobeStatsScreen() {
 
     items.forEach((it) => {
       valuation += Number(it.price || it.original_price || 0);
-      const col = (it.color || 'other').toLowerCase();
+      const col = canonicalColorKey(it.color || 'other') || 'other';
       colorCounts[col] = (colorCounts[col] || 0) + 1;
 
       const mat = (it.material || it.fabric || 'other').toLowerCase();
@@ -127,7 +105,7 @@ export function WardrobeStatsScreen() {
       name,
       count,
       pct: Math.round((count / total) * 100),
-      hex: COLOR_HEX_MAP[name] || '#a1a1aa',
+      hex: getColorHex(name),
     })).sort((a, b) => b.count - a.count);
 
     const sortedMaterials = Object.entries(matCounts).map(([name, count]) => ({
