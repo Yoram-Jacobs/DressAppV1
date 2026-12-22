@@ -1139,6 +1139,97 @@ describe('createRealisticFootwearGeometry', () => {
     expect(frontAnkleSpec.kind).toBe('ankle_boot');
     expect(frontAnkleSpec.collar).toBeLessThanOrEqual(0.16);
   });
+
+  test('black over-the-knee glossy leather boot pair with contrasting top cuff renders full OTK height in 3D even without caption', () => {
+    const pw = 240;
+    const ph = 420;
+    // Tall slender paired black OTK boots (each ~78px wide x 380px tall -> H/W ≈ 4.87),
+    // glossy highlights along edges + darker center + tan inner cuff near top
+    const otkBuf = makeImageBuffer(pw, ph, (x, y) => {
+      if (y < 14 || y > 394) return [0, 0, 0, 0];
+      for (const cx of [70, 170]) {
+        const dx = Math.abs(x - cx);
+        const f = (y - 14) / 380;
+        const hw = f < 0.72 ? 32 : f < 0.88 ? 26 : 39;
+        if (dx <= hw) {
+          // Tan inner lining cuff at top opening
+          if (f < 0.06 && dx < hw * 0.55) return [168, 122, 82, 255];
+          // Glossy leather edge highlights flanking dark center shaft (triggers false cavity without guard!)
+          if (f < 0.36 && dx > hw * 0.65) return [92, 92, 98, 255];
+          return [18, 18, 22, 255];
+        }
+      }
+      return [0, 0, 0, 0];
+    });
+
+    const layout = extractShoePhotoLayout(otkBuf, pw, ph);
+    expect(layout.hasOverheadCavity).toBe(false);
+    expect(layout.inferredBootTier).toBe('over_the_knee');
+    expect(layout.inferredBootCollarM).toBeCloseTo(0.62, 2);
+
+    // Without caption (title only: מגפי עור שחורים)
+    const specNoCaption = normalizeFootwearSpecWithLayout(
+      resolveFootwearSpec({ title: 'מגפי עור שחורים' }),
+      layout,
+      'מגפי עור שחורים'
+    );
+    expect(specNoCaption.kind).toBe('boot');
+    expect(specNoCaption.collar).toBeCloseTo(0.62, 2);
+
+    // With full caption (מגפי עור גבוהים מעל הברך עם עקב גבוה.)
+    const specWithCaption = normalizeFootwearSpecWithLayout(
+      resolveFootwearSpec({
+        title: 'מגפי עור שחורים',
+        caption: 'מגפי עור גבוהים מעל הברך עם עקב גבוה.',
+      }),
+      layout,
+      'מגפי עור שחורים מגפי עור גבוהים מעל הברך עם עקב גבוה.'
+    );
+    expect(specWithCaption.kind).toBe('boot');
+    expect(specWithCaption.collar).toBeCloseTo(0.62, 2);
+    expect(specWithCaption.heelHeight).toBeGreaterThanOrEqual(0.08);
+
+    const geo = createRealisticFootwearGeometry({ isMale: false, spec: specWithCaption, layout, standalone: false });
+    assertValidGeometry(geo);
+    expect(geo.boundingBox.max.y).toBeGreaterThan(0.58);
+    geo.dispose?.();
+  });
+
+  test('single front-view standing knee-high boot (mode=top) promotes to tall 3D boot height', () => {
+    const pw = 160;
+    const ph = 400;
+    const singleKneeBuf = makeImageBuffer(pw, ph, (x, y) => {
+      if (y < 20 || y > 380) return [0, 0, 0, 0];
+      if (Math.abs(x - 80) <= 46) return [28, 24, 24, 255]; // 92 x 360 -> H/W ≈ 3.91
+      return [0, 0, 0, 0];
+    });
+    const layout = extractShoePhotoLayout(singleKneeBuf, pw, ph);
+    expect(layout.mode).toBe('top');
+    expect(layout.hasOverheadCavity).toBe(false);
+    expect(layout.inferredBootTier).toBe('knee');
+    const refined = normalizeFootwearSpecWithLayout(
+      resolveFootwearSpec({ title: 'Black Leather Shoes' }),
+      layout,
+      'Black Leather Shoes'
+    );
+    expect(refined.kind).toBe('boot');
+    expect(refined.collar).toBeCloseTo(0.48, 2);
+  });
+
+  test('side-view tall boot cutout carries inferredBootTier and inferredBootCollarM into layout', () => {
+    const pw = 360;
+    const ph = 260;
+    // Wide side-view layout (`fgAspect > 1.25`) with shaft height > foot span
+    const sideBuf = makeImageBuffer(pw, ph, (x, y) => {
+      if (y < 14 || y > 246) return [0, 0, 0, 0];
+      if (y < 190) return (x >= 20 && x <= 110) ? [30, 26, 26, 255] : [0, 0, 0, 0];
+      return (x >= 20 && x <= 340) ? [30, 26, 26, 255] : [0, 0, 0, 0];
+    });
+    const sideLayout = extractShoePhotoLayout(sideBuf, pw, ph);
+    expect(sideLayout.mode).toBe('side');
+    expect(sideLayout.inferredBootTier).toBeDefined();
+    expect(sideLayout.inferredBootCollarM).toBeGreaterThanOrEqual(0.16);
+  });
 });
 
 describe('synthesizeShoeSurfaceBuffers', () => {
