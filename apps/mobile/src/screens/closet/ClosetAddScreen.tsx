@@ -970,7 +970,7 @@ export function ClosetAddScreen() {
               : [],
             dress_code: it.dress_code || 'casual',
             formality: it.formality || 'casual',
-            season: [it.season || 'all'],
+            season: Array.isArray(it.season) && it.season.length > 0 ? it.season : [it.season || 'all'],
             pattern:
               it.pattern ||
               (/graphic|print|slogan|logo|lettering|artwork|illustration/.test(
@@ -1770,20 +1770,47 @@ export function ClosetAddScreen() {
 
                   {sections.style && (
                     <View style={styles.accordionContent}>
-                      <View style={styles.formRow}>
-                        <View style={[styles.inputGroup, { flex: 1 }]}>
-                          <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>{t('addItem.season', { defaultValue: 'Season' })}</Text>
-                          <TouchableOpacity
-                            style={[styles.selectTrigger, { backgroundColor: colors.secondary, borderColor: colors.border }]}
-                            onPress={() => setActiveModal('season')}
-                          accessibilityRole="button" >
-                            <Text style={[styles.selectTriggerText, { color: colors.foreground }]}>
-                              {labelForSeason(activeCard.fields.season?.[0], t) || 'Season'}
-                            </Text>
-                            <Lucide.ChevronDown size={16} color={colors.mutedFg} />
-                          </TouchableOpacity>
+                      {/* Season Multi-Select Pills */}
+                      <View style={styles.inputGroup}>
+                        <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>{t('addItem.season', { defaultValue: 'Season' })}</Text>
+                        <View style={styles.pillWrap}>
+                          {SEASON_OPTIONS.map((opt) => {
+                            const activeSeasons = activeCard.fields.season && activeCard.fields.season.length > 0 ? activeCard.fields.season : ['all'];
+                            const isSelected = activeSeasons.includes(opt);
+                            return (
+                              <TouchableOpacity
+                                key={opt}
+                                style={[
+                                  styles.pillOption,
+                                  {
+                                    backgroundColor: isSelected ? colors.primary : colors.secondary,
+                                    borderColor: isSelected ? colors.primary : colors.border,
+                                  },
+                                ]}
+                                onPress={() => {
+                                  if (opt === 'all') {
+                                    updateActiveCardFields({ season: ['all'] });
+                                    return;
+                                  }
+                                  const withoutAll = activeSeasons.filter((s) => s !== 'all');
+                                  const next = withoutAll.includes(opt)
+                                    ? withoutAll.filter((s) => s !== opt)
+                                    : [...withoutAll, opt];
+                                  updateActiveCardFields({ season: next.length === 0 ? ['all'] : next });
+                                }}
+                                activeOpacity={0.8}
+                                accessibilityRole="button"
+                              >
+                                <Text style={[styles.pillOptionText, { color: isSelected ? '#FFF' : colors.foreground }]}>
+                                  {labelForSeason(opt, t)}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
                         </View>
+                      </View>
 
+                      <View style={styles.formRow}>
                         <View style={[styles.inputGroup, { flex: 1 }]}>
                           <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>{t('addItem.dressCode', { defaultValue: 'Formality' })}</Text>
                           <TouchableOpacity
@@ -1796,9 +1823,7 @@ export function ClosetAddScreen() {
                             <Lucide.ChevronDown size={16} color={colors.mutedFg} />
                           </TouchableOpacity>
                         </View>
-                      </View>
 
-                      <View style={styles.formRow}>
                         <View style={[styles.inputGroup, { flex: 1 }]}>
                           <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>{t('addItem.pattern', { defaultValue: 'Pattern' })}</Text>
                           <TouchableOpacity
@@ -2065,18 +2090,6 @@ export function ClosetAddScreen() {
         selectedId={activeCard?.fields.category}
         onSelect={(id) => {
           updateActiveCardFields({ category: id });
-          setActiveModal(null);
-        }}
-        onClose={() => setActiveModal(null)}
-      />
-
-      <TaxonomySelectModal
-        visible={activeModal === 'season'}
-        title={t('addItem.season', { defaultValue: 'Select Season' })}
-        options={SEASON_OPTIONS.map((s) => ({ id: s, label: labelForSeason(s, t) }))}
-        selectedId={activeCard?.fields.season?.[0]}
-        onSelect={(id) => {
-          updateActiveCardFields({ season: [id] });
           setActiveModal(null);
         }}
         onClose={() => setActiveModal(null)}
@@ -2606,6 +2619,21 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 8,
     gap: 10,
+  },
+  pillWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  pillOption: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+    borderWidth: 1,
+  },
+  pillOptionText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: fontSizes.xs,
   },
   intentChipsRow: {
     flexDirection: 'row',

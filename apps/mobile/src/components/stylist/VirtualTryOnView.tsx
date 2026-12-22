@@ -287,8 +287,9 @@ export function VirtualTryOnView({
         category: closetItem?.category || g.category || g.role || 'Top',
         color,
         image_url: imageUrl,
+        _isDeletedGhost: Boolean(allStoreItems.length > 0 && targetId && !closetItem && !imageUrl),
       };
-    });
+    }).filter((it: any) => !it._isDeletedGhost);
   }, [activeOutfit, outfitData, closetItems, t]);
 
   const [localGarments, setLocalGarments] = useState<TryOnItem[] | null>(null);

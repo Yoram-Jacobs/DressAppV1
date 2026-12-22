@@ -124,6 +124,65 @@ async def maybe_upgrade_bare_proposal_description(
     return doc
 
 
+async def _prune_deleted_proposal_items(
+    db: Any, doc: dict[str, Any] | None, user_id: str
+) -> dict[str, Any] | None:
+    """Drop items whose backing closet document was deleted and backfill image_url when missing."""
+    if not doc or not isinstance(doc, dict):
+        return doc
+    raw_items = doc.get("items") or []
+    if not raw_items or not hasattr(db, "closet_items"):
+        return doc
+    item_ids = [
+        str(it.get("closet_item_id") or it.get("id"))
+        for it in raw_items
+        if isinstance(it, dict) and (it.get("closet_item_id") or it.get("id"))
+    ]
+    if not item_ids:
+        return doc
+    try:
+        cursor = db.closet_items.find(
+            {"id": {"$in": item_ids}, "user_id": user_id},
+            {
+                "_id": 0,
+                "id": 1,
+                "clean_image_url": 1,
+                "reconstructed_image_url": 1,
+                "thumbnail_data_url": 1,
+                "image_url": 1,
+            },
+        )
+        if hasattr(cursor, "to_list"):
+            found_docs = await _maybe_await(cursor.to_list(length=len(item_ids) + 5))
+        else:
+            found_docs = await _maybe_await(cursor)
+        if not isinstance(found_docs, list):
+            return doc
+        by_id = {str(d["id"]): d for d in found_docs if isinstance(d, dict) and d.get("id")}
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Prune deleted proposal items skipped: %s", exc)
+        return doc
+
+    kept: list[dict[str, Any]] = []
+    for it in raw_items:
+        if not isinstance(it, dict):
+            continue
+        cid = it.get("closet_item_id") or it.get("id")
+        if not cid:
+            kept.append(it)
+            continue
+        live = by_id.get(str(cid))
+        if not live:
+            # Skip deleted closet items so proposals never render blank ghost cards.
+            continue
+        if not it.get("image_url"):
+            best = resolve_best_item_image(live)
+            if best:
+                it = {**it, "image_url": best}
+        kept.append(it)
+    return {**doc, "items": kept}
+
+
 async def find_active_daily_proposal(
     db: Any,
     user: dict[str, Any],
@@ -143,6 +202,7 @@ async def find_active_daily_proposal(
                 sort=[("worn", -1), ("created_at", -1)],
             )
         )
+        doc = await _prune_deleted_proposal_items(db, doc, user_id)
         has_items = bool(doc and len(doc.get("items") or []) > 0)
         if has_items and upgrade_bare_description:
             doc = await maybe_upgrade_bare_proposal_description(db, doc, user)
@@ -162,6 +222,7 @@ async def find_active_daily_proposal(
             sort=[("worn", -1), ("created_at", -1)],
         )
     )
+    tom_doc = await _prune_deleted_proposal_items(db, tom_doc, user_id)
     if tom_doc and len(tom_doc.get("items") or []) > 0 and upgrade_bare_description:
         tom_doc = await maybe_upgrade_bare_proposal_description(db, tom_doc, user)
 
@@ -172,6 +233,7 @@ async def find_active_daily_proposal(
             sort=[("worn", -1), ("created_at", -1)],
         )
     )
+    today_doc = await _prune_deleted_proposal_items(db, today_doc, user_id)
     if today_doc and len(today_doc.get("items") or []) > 0 and upgrade_bare_description:
         today_doc = await maybe_upgrade_bare_proposal_description(db, today_doc, user)
 

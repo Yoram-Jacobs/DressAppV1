@@ -198,6 +198,7 @@ export function ClosetScreen() {
   const flatListLayoutRef = useRef<{ pageX: number; pageY: number; width: number; height: number } | null>(null);
   const scrollOffsetRef = useRef(0);
   const lastTouchPosRef = useRef({ pageX: 0, pageY: 0 });
+  const semanticReqIdRef = useRef(0);
 
   const autoScrollIntervalRef = useRef<any>(null);
 
@@ -257,6 +258,9 @@ export function ClosetScreen() {
     try {
       Vibration.vibrate(40);
     } catch {}
+    flatListContainerRef.current?.measureInWindow?.((x: number, y: number, width: number, height: number) => {
+      flatListLayoutRef.current = { pageX: x, pageY: y, width, height };
+    });
     draggedIdRef.current = id;
     dragOverIdRef.current = null;
     isDraggingRef.current = true;
@@ -272,16 +276,17 @@ export function ClosetScreen() {
     checkAutoScroll(pageY);
 
     const layout = flatListLayoutRef.current;
-    const containerPageX = layout?.pageX ?? spacing[4];
+    const containerPageX = layout?.pageX ?? 0;
     const containerPageY = layout?.pageY ?? 180;
+    const containerWidth = layout?.width ?? Dimensions.get('window').width;
 
     const isRtl = I18nManager.isRTL;
-    const screenWidth = Dimensions.get('window').width;
+    const listPad = spacing[4];
 
-    const relX = isRtl
-      ? (screenWidth - containerPageX) - pageX
-      : pageX - containerPageX;
-    const relY = pageY - containerPageY + scrollOffsetRef.current;
+    const relX = (isRtl
+      ? containerWidth - (pageX - containerPageX)
+      : pageX - containerPageX) - listPad;
+    const relY = pageY - containerPageY + scrollOffsetRef.current - listPad;
 
     let targetItem: ClosetItem | null = null;
 
@@ -446,22 +451,32 @@ export function ClosetScreen() {
 
   // Semantic search call
   const performSemanticSearch = async (query: string) => {
-    if (!query.trim()) {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      semanticReqIdRef.current += 1;
       setSemanticResults(null);
+      setSemanticLoading(false);
       return;
     }
+    const reqId = ++semanticReqIdRef.current;
     setSemanticLoading(true);
     try {
-      const res = await (api as any).searchSemantic?.(query.trim());
+      const res = await api.searchCloset({ text: trimmed, limit: 50, min_score: 0.15 });
+      if (reqId !== semanticReqIdRef.current) return;
       if (res && Array.isArray(res.items)) {
-        setSemanticResults(res.items);
+        const byId = new Map(items.map((it) => [it.id, it]));
+        setSemanticResults(res.items.map((it: any) => byId.get(it.id) || it));
       } else {
         setSemanticResults([]);
       }
-    } catch {
+    } catch (err) {
+      if (reqId !== semanticReqIdRef.current) return;
+      console.warn('[ClosetScreen] Semantic search failed:', err);
       setSemanticResults([]);
     } finally {
-      setSemanticLoading(false);
+      if (reqId === semanticReqIdRef.current) {
+        setSemanticLoading(false);
+      }
     }
   };
 
@@ -1257,15 +1272,7 @@ export function ClosetScreen() {
           )}
         </View>
       ) : (
-        <View
-          ref={flatListContainerRef}
-          style={{ flex: 1 }}
-          onLayout={() => {
-            flatListContainerRef.current?.measureInWindow?.((x: number, y: number, width: number, height: number) => {
-              flatListLayoutRef.current = { pageX: x, pageY: y, width, height };
-            });
-          }}
-        >
+        <View style={{ flex: 1 }}>
           {/* Pinned Item Counter (stays fixed while grid scrolls) */}
           <View style={[styles.countRow, { borderBottomColor: colors.border }]}>
             <Text style={[styles.countText, { color: colors.foreground }]}>
@@ -1275,26 +1282,37 @@ export function ClosetScreen() {
               })}
             </Text>
           </View>
-          <FlatList
-            ref={flatListRef}
-            key={`${viewMode}-${numColumns}`}
-            data={displayItems}
-            keyExtractor={(item) => item.id}
-            renderItem={renderItem}
-            numColumns={numColumns}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-            columnWrapperStyle={numColumns > 1 ? { gap: spacing[2], marginBottom: spacing[2] } : undefined}
-            onScroll={handleScroll}
-            scrollEventThrottle={16}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={colors.accent}
-              />
-            }
-          />
+          <View
+            ref={flatListContainerRef}
+            style={{ flex: 1 }}
+            onLayout={() => {
+              flatListContainerRef.current?.measureInWindow?.((x: number, y: number, width: number, height: number) => {
+                flatListLayoutRef.current = { pageX: x, pageY: y, width, height };
+              });
+            }}
+          >
+            <FlatList
+              ref={flatListRef}
+              key={`${viewMode}-${numColumns}`}
+              data={displayItems}
+              keyExtractor={(item) => item.id}
+              renderItem={renderItem}
+              numColumns={numColumns}
+              scrollEnabled={!isDragging}
+              contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator={false}
+              columnWrapperStyle={numColumns > 1 ? { gap: spacing[2], marginBottom: spacing[2] } : undefined}
+              onScroll={handleScroll}
+              scrollEventThrottle={16}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  tintColor={colors.accent}
+                />
+              }
+            />
+          </View>
         </View>
       )}
 

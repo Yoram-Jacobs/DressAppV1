@@ -789,7 +789,14 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
             <>
               {/* Garments Thumbnail Strip */}
               {(() => {
-                const itemsToRender = activeDailyGarments;
+                const itemsToRender = activeDailyGarments.filter((g: any) => {
+                  const cid = g.closet_item_id || g.id;
+                  const cItem = closetItems.find((it: any) => it && (it.id === cid || it._id === cid));
+                  const hasEmbeddedImg = Boolean(g.image_url || g.clean_image_url || g.reconstructed_image_url);
+                  // Hide stale references to deleted closet items that lack any backing image
+                  if (closetItems.length > 0 && cid && !cItem && !hasEmbeddedImg) return false;
+                  return true;
+                });
                 if (itemsToRender.length === 0) return null;
                 return (
                   <ScrollView

@@ -450,7 +450,7 @@ export function ItemDetailScreen() {
           onPress: async () => {
             try {
               if (item?.id) {
-                await (api as any).groupEdit?.(item.id, { remove_member_ids: [member.id] });
+                await (api as any).groupEdit?.(item.id, { ungroup_member_ids: [member.id] });
               }
               await (api as any).patchItem?.(member.id, { group_id: null, group_role: null });
               closetStore.upsert({ ...member, group_id: null, group_role: null });
@@ -720,7 +720,7 @@ export function ItemDetailScreen() {
     if (!itemId) return;
     setLoadingPairings(true);
     try {
-      const res = await (api as any).completeOutfit({ itemIds: [itemId] });
+      const res = await (api as any).completeOutfit({ item_ids: [itemId] });
       if (res && res.completions) {
         setPairedOutfits(res.completions);
       }

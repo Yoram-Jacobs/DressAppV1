@@ -86,7 +86,8 @@ export const isPublicPath = (pathname = (typeof window !== 'undefined' ? window.
     pathname.startsWith('/market/') ||
     pathname.startsWith('/shared') ||
     pathname.startsWith('/campaigns/') ||
-    pathname.startsWith('/transactions/')
+    pathname.startsWith('/transactions/') ||
+    pathname.startsWith('/embed/')
   ) {
     return true;
   }
