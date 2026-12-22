@@ -35,6 +35,7 @@ import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api, tokenStore } from '@mobile/lib/api';
 import {
@@ -214,6 +215,11 @@ export default function LoginScreen() {
               contentFit="cover"
             />
             <View style={s.heroOverlay} />
+            <LanguagePicker
+              variant="hero"
+              testIdSuffix="login"
+              style={{ position: 'absolute', top: 14, end: 14, zIndex: 10 }}
+            />
             <View style={s.taglineCard}>
               <Text style={s.taglineTitle}>
                 {t('auth.tagline', { defaultValue: 'Your AI wardrobe' })}

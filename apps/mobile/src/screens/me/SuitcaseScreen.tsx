@@ -49,6 +49,7 @@ import { buildSuitcaseChatPayload, buildSuitcasePackPayload } from '@dressapp/ap
 import { DressingRoom3DModal } from '@mobile/components/stylist/DressingRoom3DModal';
 import { buildSuitcase3DData } from '@mobile/components/suitcase/SuitcaseOutfitCanvas';
 import { PageHeroBanner } from '@mobile/components/common';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
 import {
@@ -1087,12 +1088,15 @@ export function SuitcaseScreen() {
           {/* Hero Banner */}
           <PageHeroBanner image={require('@mobile/assets/img/inner6.webp')} minHeight={150}>
             <View style={styles.bannerHeader}>
-              <Text
-                style={[styles.bannerTitle, { textAlign: isRtl ? 'right' : 'left' }]}
-                numberOfLines={1}
-              >
-                {t('suitcase.headerTitle', { defaultValue: "DressApp's Suitcase" })}
-              </Text>
+              <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <Text
+                  style={[styles.bannerTitle, { flex: 1, textAlign: isRtl ? 'right' : 'left' }]}
+                  numberOfLines={1}
+                >
+                  {t('suitcase.headerTitle', { defaultValue: "DressApp's Suitcase" })}
+                </Text>
+                <LanguagePicker variant="hero" testIdSuffix="suitcase" />
+              </View>
               <Text
                 style={[styles.bannerSubtitle, { textAlign: isRtl ? 'right' : 'left' }]}
                 numberOfLines={2}

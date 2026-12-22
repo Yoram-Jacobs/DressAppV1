@@ -33,6 +33,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Lucide from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { useTierLimits } from '@mobile/hooks/useTierLimits';
 import { api } from '@mobile/lib/api';
@@ -146,7 +147,10 @@ export function CreateCampaignScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
 
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={s.sectionLabel}>{t('campaigns.basics', { defaultValue: 'Campaign basics' })}</Text>
+          <LanguagePicker testIdSuffix="create-campaign" />
+        </View>
 
           <Controller control={control} name="title" render={({ field: { onChange, value } }) => (
             <TextInput label={t('campaigns.titleLabel', { defaultValue: 'Campaign title *' })} value={value} onChangeText={onChange}

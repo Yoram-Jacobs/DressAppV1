@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { share as shareApi } from '@mobile/lib/api';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { useOutfitStore } from '@mobile/lib/stores';
@@ -336,15 +337,18 @@ export function OutfitsScreen() {
           </View>
         </View>
 
-        <TouchableOpacity
-          style={[styles.avatarBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
-          onPress={() => navigation.navigate('Avatar')}
-        accessibilityRole="button" >
-          <Lucide.User size={14} color={colors.foreground} />
-          <Text style={[styles.avatarBtnText, { color: colors.foreground }]}>
-            {t('outfits.avatarBtn', { defaultValue: 'Avatar' })}
-          </Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <LanguagePicker testIdSuffix="outfits" />
+          <TouchableOpacity
+            style={[styles.avatarBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+            onPress={() => navigation.navigate('Avatar')}
+          accessibilityRole="button" >
+            <Lucide.User size={14} color={colors.foreground} />
+            <Text style={[styles.avatarBtnText, { color: colors.foreground }]}>
+              {t('outfits.avatarBtn', { defaultValue: 'Avatar' })}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Outfits List */}

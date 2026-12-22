@@ -28,6 +28,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 
@@ -119,7 +120,7 @@ export function PricingScreen() {
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
           {t('pricing.title', { defaultValue: 'Plans & AI Credits' })}
         </Text>
-        <View style={{ width: 36 }} />
+        <LanguagePicker testIdSuffix="pricing" />
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>

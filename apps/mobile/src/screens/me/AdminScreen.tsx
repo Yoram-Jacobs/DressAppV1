@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { useAdminStore, adminStore } from '@mobile/lib/stores/adminStore';
 import { api, campaignApi } from '@mobile/lib/api';
@@ -156,9 +157,12 @@ export function AdminScreen() {
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
           {t('admin.title', { defaultValue: 'Admin Console' })}
         </Text>
-        <TouchableOpacity onPress={() => loadCurrentTab(true)} style={styles.refreshBtn} accessibilityRole="button" accessibilityLabel="Refresh" >
-          <Lucide.RefreshCw size={18} color={colors.accent} />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <LanguagePicker testIdSuffix="admin" />
+          <TouchableOpacity onPress={() => loadCurrentTab(true)} style={styles.refreshBtn} accessibilityRole="button" accessibilityLabel="Refresh" >
+            <Lucide.RefreshCw size={18} color={colors.accent} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* ── Tabs Scroller ───────────────────────────────────────────── */}

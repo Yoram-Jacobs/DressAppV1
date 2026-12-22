@@ -21,6 +21,7 @@ import {
   RE_BLAZER_JACKET_CUT,
   RE_EXPLICIT_LONG_COAT,
   RE_SKIRT_TERMS,
+  isSleevelessVestText,
 } from './garmentClassifier';
 export {
   DEFAULT_TORSO_FEMALE,
@@ -2770,8 +2771,7 @@ export function createRealisticTopGeometry({
   const effSleeveCutStyle = resolveNormalizedSleeveCutStyle(sleeveCutStyle, garment);
   const isOpenRobeFront = (isOuterwear || isRobe) && (effHasFrontOpening && (effClosureStyle === 'open_front' || effClosureStyle === 'wrap' || ga?.has_front_opening === true || isRobe));
   const resolvedNeckFinal = ((isTailoredBlazer || isOpenRobeFront) && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
-  const isVest = /(?:^|[^\p{L}\p{N}])(?:vest|waistcoat|gilet|ווסט|אפודה)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
-    !/(?:long sleeve|שרוול ארוך)/iu.test(fullText);
+  const isVest = isSleevelessVestText(fullText);
   const effectiveIsHooded = Boolean(isHooded) || hasUnicodeTerm(fullText, RE_HOODED_ITEM);
   const effectiveHoodOn = effectiveIsHooded && hoodMode === 'on';
 
@@ -3874,42 +3874,32 @@ export function createRealisticTopGeometry({
       }
     } else if (shouldPullHoodOverOuter) {
       // Pulled-out folded hood emerging cleanly FROM the neck/collar opening and draping
-      // flush OVER the back & collar of outerwear (jacket/coat) as a realistic upside-down
-      // rounded-corner triangle (broad upper shoulders tapering to a softly rounded point).
-      const nyHood = 16;
-      const nxHood = 24;
+      // flush OVER the back & collar of outerwear (jacket/coat) with zero floating air gap.
+      const nyHood = 18;
+      const nxHood = 28;
       const yNapeCenter = isMale ? 1.522 : 1.446;
       const yNapeSide = isMale ? 1.512 : 1.436;
       const yCrestCenter = isMale ? 1.516 : 1.440;
-      const yCrestSide = isMale ? 1.500 : 1.426;
-      const yBotCowl = isMale ? 1.310 : 1.248;
-      const rxCollar = isMale ? 0.092 : 0.076;
-      const rxShoulderMax = isMale ? 0.148 : 0.128;
-      const rxTip = isMale ? 0.036 : 0.030;
+      const yCrestSide = isMale ? 1.504 : 1.430;
+      const yBotCowl = isMale ? 1.320 : 1.258;
+      const rxCollar = isMale ? 0.088 : 0.072;
+      const rxPeak = isMale ? 0.146 : 0.124;
+      const rxHem = isMale ? 0.078 : 0.064;
 
       for (let i = 0; i <= nyHood; i++) {
         const v = i / nyHood;
-        // Phase 1 (v in [0..0.16]): collar exit wrap rising from nape neck ring over the jacket collar.
-        // Phase 2 (v in [0.16..1.0]): upside-down rounded-corner triangle draping down the upper back.
-        const collarExitT = clamp(v / 0.16, 0, 1);
-        const drapeV = clamp((v - 0.16) / 0.84, 0, 1);
+        // Phase 1 (v in [0..0.18]): collar exit wrap rising from nape neck ring over the jacket's
+        // back collar rim so the hood connects continuously into the neck with zero gap.
+        // Phase 2 (v in [0.18..1.0]): folded hood body draping flush down the jacket's upper back.
+        const collarExitT = clamp(v / 0.18, 0, 1);
+        const drapeV = clamp((v - 0.18) / 0.82, 0, 1);
         const exitSmooth = smoothstep(0, 1, collarExitT);
 
-        // Upside-down rounded-corner triangle width curve:
-        // broad rounded upper corners peaking around drapeV ≈ 0.22, then tapering smoothly
-        // into a softly rounded bottom apex at drapeV = 1.0.
-        let rxDrape;
-        if (drapeV <= 0.22) {
-          const tTop = smoothstep(0, 0.22, drapeV);
-          rxDrape = rxCollar + (rxShoulderMax - rxCollar) * tTop;
-        } else {
-          const tTaper = clamp((drapeV - 0.22) / 0.78, 0, 1);
-          const roundCap = Math.pow(Math.max(0, 1 - Math.pow(tTaper, 1.35)), 0.72);
-          rxDrape = rxTip + (rxShoulderMax - rxTip) * roundCap;
-        }
+        const wideBell = Math.sin(Math.pow(drapeV, 0.70) * Math.PI);
+        const rxDrape = rxCollar * (1 - drapeV) + rxHem * drapeV + (rxPeak - 0.5 * (rxCollar + rxHem)) * wideBell;
         const rx = rxCollar * (1 - exitSmooth) + rxDrape * exitSmooth;
         const foldArch = Math.sin(drapeV * Math.PI);
-        const tipRound = smoothstep(0.76, 1.0, drapeV);
+        const hemCurve = drapeV * drapeV;
 
         for (let j = 0; j <= nxHood; j++) {
           const u = j / nxHood;
@@ -3917,31 +3907,41 @@ export function createRealisticTopGeometry({
           const absS = Math.abs(s);
           const archS = Math.cos(s * Math.PI * 0.5);
 
+          // Nape neck ring anchor (hugging the back & sides of the neck right above the jacket collar)
           const thetaNeck = Math.PI - s * Math.PI * 0.44;
           const yNeckAnchor = yNapeCenter - (yNapeCenter - yNapeSide) * (absS * absS);
           const neckPt = sampleAnatomicalNeckRing(yNeckAnchor, thetaNeck, isMale, 0.005);
 
+          // Draped hood body Y & X
           const yCrestHere = yCrestCenter - (yCrestCenter - yCrestSide) * (absS * absS);
-          const yBotHere = yBotCowl + (isMale ? 0.022 : 0.018) * (absS * absS);
+          const yBotHere = yBotCowl + (isMale ? 0.026 : 0.022) * (absS * absS);
           const yDrape = yCrestHere - drapeV * (yCrestHere - yBotHere);
           const xDrape = s * rx;
 
-          const collarArchLift = Math.sin(collarExitT * Math.PI) * (isMale ? 0.010 : 0.008) * (0.45 + 0.55 * archS);
+          // Blend smoothly from nape collar anchor (v=0) over the collar crest (v=0.18) into the back drape
+          const collarArchLift = Math.sin(collarExitT * Math.PI) * (isMale ? 0.012 : 0.010) * (0.45 + 0.55 * archS);
           const xH = neckPt.x * (1 - exitSmooth) + xDrape * exitSmooth;
           const yH = (neckPt.y * (1 - exitSmooth) + yDrape * exitSmooth) + collarArchLift;
 
+          // Exact outer jacket/coat curved back surface at (xH, yH)
+          // Note: jacket back superellipse uses (-cosT)^0.56 = (1 - latRatio^2)^0.28
           const sl = torsoAt(Math.max(0.65, yH), isMale);
           const rxOuter = sl.rx + resolvedOuterClearance + 0.008;
           const rzOuterBack = (sl.rzBack || sl.rz) + resolvedOuterClearance + 0.005;
           const latRatio = clamp(Math.abs(xH) / Math.max(0.06, rxOuter), 0, 0.95);
           const zOuterSurf = sl.cz - rzOuterBack * Math.pow(Math.max(0, 1 - latRatio * latRatio), 0.28);
 
-          const collarRoll = Math.sin(collarExitT * Math.PI * 0.5) * (1 - smoothstep(0.16, 0.42, v)) * 0.014 * Math.pow(archS, 0.65);
-          const bodyLoft = (0.011 + 0.022 * foldArch) * Math.pow(archS, 0.68) * (1 - 0.45 * tipRound);
-          const centerCrease = 0.005 * Math.exp(-Math.pow(s / 0.22, 2)) * foldArch;
-          const edgeClear = 0.0075;
+          // Soft double-layer folded hood loft resting FLUSH on the jacket back at its perimeter
+          // (edgeClear = 3.5 mm so zero air gap in side profile and zero jacket poke-through),
+          // billowing naturally across the center with soft lateral folds and central gather.
+          const collarRoll = Math.sin(collarExitT * Math.PI * 0.5) * (1 - smoothstep(0.18, 0.45, v)) * 0.016 * Math.pow(archS, 0.70);
+          const bodyLoft = (0.012 + 0.024 * foldArch) * Math.pow(archS, 0.78) * (1 - 0.55 * hemCurve * absS) * (1 - 0.65 * Math.pow(drapeV, 2.2));
+          const centerCrease = 0.006 * Math.exp(-Math.pow(s / 0.24, 2)) * foldArch;
+          const edgeClear = 0.0065;
           const zDrape = zOuterSurf - edgeClear - Math.max(0, collarRoll + bodyLoft - centerCrease);
 
+          // At v=0, start at the nape neck ring strictly BEHIND any outer ribbed jacket collar
+          // so the pulled-out hood never clips through the jacket collar walls from front/top views.
           const zNape = Math.min(neckPt.z - 0.012, zOuterSurf + 0.004 * (1 - absS) - 0.004 * absS);
           const zH = zNape * (1 - exitSmooth) + zDrape * exitSmooth;
 
@@ -3956,68 +3956,28 @@ export function createRealisticTopGeometry({
           const b = a + 1;
           const c = a + (nxHood + 1);
           const d = c + 1;
+          // Outward normals point strictly toward -Z (rear of avatar)
           hoodIndices.push(a, b, c, b, d, c);
         }
       }
     } else {
-      // Standalone folded hood attached directly to the rear collar seam (`crewNeckBackY`)
-      // and draped across the upper back as a real upside-down rounded-corner triangle
-      // (broad rounded upper shoulders tapering cleanly to a softly rounded point).
-      // Samples the hoodie's OWN torso back surface (`evalTorsoSurfaceAt`) at every vertex
-      // so 100% of the triangle perimeter rests cleanly OUTSIDE the back shell (never clipped
-      // into a floating oval stain!).
-      const nyHood = 16;
-      const nxHood = 24;
-      const yTopCenter = crewNeckBackY - 0.004;
-      const yTopSide = crewNeckSideY - 0.012;
-      const yBotCenter = isMale ? 1.310 : 1.248;
-      const rxCollar = isMale ? 0.092 : 0.076;
-      const rxShoulderMax = isMale ? 0.148 : 0.128;
-      const rxTip = isMale ? 0.036 : 0.030;
-
+      // Folded posterior hood draped strictly behind the upper back & below the front neckline/shoulders
+      // mapped to outer hood band (`v` in [0.56..0.94]) so back hood reflects true outer hood color.
+      const nyHood = 10;
+      const nxHood = 16;
+      const yTopCowl = isMale ? 1.466 : 1.404;
+      const yBotCowl = isMale ? 1.320 : 1.260;
       for (let i = 0; i <= nyHood; i++) {
         const v = i / nyHood;
-        let rx;
-        if (v <= 0.22) {
-          const tTop = smoothstep(0, 0.22, v);
-          rx = rxCollar + (rxShoulderMax - rxCollar) * tTop;
-        } else {
-          const tTaper = clamp((v - 0.22) / 0.78, 0, 1);
-          const roundCap = Math.pow(Math.max(0, 1 - Math.pow(tTaper, 1.35)), 0.72);
-          rx = rxTip + (rxShoulderMax - rxTip) * roundCap;
-        }
+        const yH = yTopCowl - v * (yTopCowl - yBotCowl);
         const foldArch = Math.sin(v * Math.PI);
-        const tipRound = smoothstep(0.76, 1.0, v);
-
+        const rx = (isMale ? 0.088 : 0.080) + (isMale ? 0.032 : 0.028) * Math.sin(v * Math.PI * 0.78);
+        const czBack = (isMale ? -0.070 : -0.049) - effLayerOffset;
         for (let j = 0; j <= nxHood; j++) {
           const u = j / nxHood;
           const s = (u - 0.5) * 2; // -1 .. +1 across upper back
-          const absS = Math.abs(s);
-          const archS = Math.cos(s * Math.PI * 0.5);
-
           const xH = s * rx;
-          const yTopHere = yTopCenter - (yTopCenter - yTopSide) * (absS * absS);
-          // Slightly rounded bottom tip so the triangle apex looks like soft draped fleece
-          const yBotHere = yBotCenter + (isMale ? 0.024 : 0.020) * (absS * absS);
-          const yH = yTopHere - v * (yTopHere - yBotHere);
-
-          // Sample the EXACT back surface of this hoodie's torso shell at (xH, yH)
-          const refSl = torsoAt(Math.max(0.65, yH), isMale);
-          const rxRef = Math.max(0.08, refSl.rx + effLayerOffset + fitEase);
-          const sinBack = clamp(xH / rxRef, -0.92, 0.92);
-          const thetaBack = sinBack >= 0
-            ? Math.PI - Math.asin(sinBack)
-            : -Math.PI - Math.asin(sinBack);
-          const torsoPt = evalTorsoSurfaceAt(thetaBack, yH, {});
-
-          // Guaranteed positive rear clearance across the entire triangle perimeter
-          // plus soft folded double-layer fleece loft and subtle central drape crease.
-          const collarRoll = (1 - smoothstep(0.0, 0.24, v)) * 0.015 * Math.pow(archS, 0.65);
-          const bodyLoft = (0.012 + 0.022 * foldArch) * Math.pow(archS, 0.68) * (1 - 0.45 * tipRound);
-          const centerCrease = 0.005 * Math.exp(-Math.pow(s / 0.22, 2)) * foldArch;
-          const edgeClear = 0.010;
-          const zH = torsoPt.z - edgeClear - Math.max(0, collarRoll + bodyLoft - centerCrease);
-
+          const zH = czBack - (0.048 + 0.032 * foldArch) * Math.cos(s * Math.PI * 0.45);
           verts.push(xH, yH, zH);
           deformWeights.push(1.0);
           uvs.push(clamp(0.12 + u * 0.76, 0.04, 0.96), clamp(0.92 - v * 0.34, 0.54, 0.96));

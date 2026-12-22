@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { api, tokenStore, emitAuthChange } from '@mobile/lib/api';
 
@@ -46,6 +47,9 @@ export function DeleteAccountScreen() {
 
   return (
     <SafeAreaView style={[s.root, s.container]}>
+      <View style={{ position: 'absolute', top: 14, end: 14 }}>
+        <LanguagePicker testIdSuffix="delete-account" />
+      </View>
       <Text style={s.icon}>⚠️</Text>
       <Text style={s.title}>{t('deleteAccount.title', { defaultValue: 'Delete account' })}</Text>
       <Text style={s.subtitle}>{t('deleteAccount.subtitle', { defaultValue: 'This action is permanent and cannot be undone. All your closet items, outfits, and preferences will be deleted.' })}</Text>

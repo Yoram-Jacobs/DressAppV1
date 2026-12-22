@@ -22,6 +22,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { misc } from '@mobile/lib/api';
+import { useHelpStore } from '@mobile/lib/stores/helpStore';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, radii, spacing } from '@mobile/theme/tokens';
 
@@ -42,6 +43,7 @@ export function MobileFooter() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
+  const { openHelp } = useHelpStore();
   const isRtl = I18nManager.isRTL;
   const currentYear = new Date().getFullYear();
 
@@ -108,6 +110,14 @@ export function MobileFooter() {
     {
       label: t('nav.pricing', { defaultValue: 'Pricing & Plans' }),
       onPress: () => navigation.navigate('Pricing'),
+    },
+    {
+      label: t('footer.bestPractices', { defaultValue: 'Best Practices' }),
+      onPress: () => openHelp('best-practice'),
+    },
+    {
+      label: t('footer.qaFaq', { defaultValue: 'Q&A & FAQ' }),
+      onPress: () => openHelp('qa'),
     },
     {
       label: t('footer.privacyPolicy', { defaultValue: 'Privacy Policy' }),

@@ -27,6 +27,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { useTierLimits } from '@mobile/hooks/useTierLimits';
 import { api } from '@mobile/lib/api';
@@ -144,20 +145,23 @@ export function MyCampaignsScreen() {
     <SafeAreaView style={s.root} edges={['top']}>
       <View style={[s.header, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
         <Text style={s.headerTitle}>{t('campaigns.my', { defaultValue: 'My Campaigns' })}</Text>
-        <TouchableOpacity
-          style={s.newBtn}
-          onPress={() => {
-            if (!canCreateCampaign) {
-              showUpgradeAlert(t('common.features.campaigns'), true, () => {
-                navigation.navigate('Pricing' as any);
-              });
-              return;
-            }
-            navigation.navigate('CreateCampaign');
-          }}
-        accessibilityRole="button" >
-          <Text style={s.newBtnText}>＋ {t('campaigns.new', { defaultValue: 'New' })}</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+          <LanguagePicker testIdSuffix="my-campaigns" />
+          <TouchableOpacity
+            style={s.newBtn}
+            onPress={() => {
+              if (!canCreateCampaign) {
+                showUpgradeAlert(t('common.features.campaigns'), true, () => {
+                  navigation.navigate('Pricing' as any);
+                });
+                return;
+              }
+              navigation.navigate('CreateCampaign');
+            }}
+          accessibilityRole="button" >
+            <Text style={s.newBtnText}>＋ {t('campaigns.new', { defaultValue: 'New' })}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
       <FlatList
         data={campaigns}

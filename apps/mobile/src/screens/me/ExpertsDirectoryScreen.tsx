@@ -30,6 +30,7 @@ import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens'
 import { useExpertsStore } from '@mobile/lib/stores';
 import { labelForProfession } from '@mobile/lib/taxonomy';
 import { HelpFloater } from '@mobile/components/help';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { api, campaignApi } from '@mobile/lib/api';
 import { resolveImageUrl } from '@mobile/lib/imageUtils';
@@ -380,7 +381,10 @@ export function ExpertsDirectoryScreen() {
                 : t('experts.title', { defaultValue: 'Ask a professional' })}
             </Text>
           </View>
-          <HelpFloater screenTopic={activeTab === 'campaigns' ? 'campaigns_feed' : 'experts_registry'} />
+          <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+            <LanguagePicker testIdSuffix="experts" />
+            <HelpFloater screenTopic={activeTab === 'campaigns' ? 'campaigns_feed' : 'experts_registry'} />
+          </View>
         </View>
         <Text style={[s.headerSubtitle, { textAlign: isRtl ? 'right' : 'left' }]}>
           {activeTab === 'campaigns'

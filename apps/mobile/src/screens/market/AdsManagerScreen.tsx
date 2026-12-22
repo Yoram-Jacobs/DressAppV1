@@ -35,6 +35,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { useTierLimits } from '@mobile/hooks/useTierLimits';
 import { api, client } from '@mobile/lib/api';
@@ -225,21 +226,24 @@ export function AdsManagerScreen() {
           {t('campaigns.adsManagerTitle', { defaultValue: 'Ads & Promotions' })}
         </Text>
 
-        <TouchableOpacity
-          style={[styles.createBtn, { backgroundColor: colors.primary }]}
-          onPress={() => {
-            if (!canCreateCampaign) {
-              showUpgradeAlert(t('common.features.campaigns'), true, () => {
-                navigation.navigate('Pricing' as never);
-              });
-              return;
-            }
-            setModalVisible(true);
-          }}
-        accessibilityRole="button" >
-          <Lucide.Plus size={15} color="#FFF" />
-          <Text style={styles.createBtnText}>{t('common.create', { defaultValue: 'New Ad' })}</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <LanguagePicker testIdSuffix="ads-manager" />
+          <TouchableOpacity
+            style={[styles.createBtn, { backgroundColor: colors.primary }]}
+            onPress={() => {
+              if (!canCreateCampaign) {
+                showUpgradeAlert(t('common.features.campaigns'), true, () => {
+                  navigation.navigate('Pricing' as never);
+                });
+                return;
+              }
+              setModalVisible(true);
+            }}
+          accessibilityRole="button" >
+            <Lucide.Plus size={15} color="#FFF" />
+            <Text style={styles.createBtnText}>{t('common.create', { defaultValue: 'New Ad' })}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (

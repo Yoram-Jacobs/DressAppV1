@@ -55,6 +55,7 @@ import { WeightedList, WeightedItem } from '@mobile/components/WeightedList';
 import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
 import { DuplicatePreflightDialog } from '@mobile/components/DuplicatePreflightDialog';
 import { PageHeroBanner } from '@mobile/components/common';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import {
   findDuplicatesInCloset,
   computeSha256,
@@ -1216,23 +1217,24 @@ export function ClosetAddScreen() {
               </Text>
             </View>
 
-            {totalCards > 0 ? (
-              <TouchableOpacity
-                onPress={handleSaveAll}
-                disabled={isSaving || readyCount === 0}
-                style={[styles.bannerSaveBtn, { opacity: readyCount === 0 ? 0.5 : 1 }]}
-              accessibilityRole="button" >
-                {isSaving ? (
-                  <ActivityIndicator size="small" color="#FFF" />
-                ) : (
-                  <Text style={styles.bannerSaveBtnText}>
-                    {t('common.save', { defaultValue: 'Save' })} {totalCards > 1 ? `(${readyCount})` : ''}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            ) : (
-              <View style={{ width: 36 }} />
-            )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <LanguagePicker variant="hero" testIdSuffix="closet-add" />
+              {totalCards > 0 ? (
+                <TouchableOpacity
+                  onPress={handleSaveAll}
+                  disabled={isSaving || readyCount === 0}
+                  style={[styles.bannerSaveBtn, { opacity: readyCount === 0 ? 0.5 : 1 }]}
+                accessibilityRole="button" >
+                  {isSaving ? (
+                    <ActivityIndicator size="small" color="#FFF" />
+                  ) : (
+                    <Text style={styles.bannerSaveBtnText}>
+                      {t('common.save', { defaultValue: 'Save' })} {totalCards > 1 ? `(${readyCount})` : ''}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ) : null}
+            </View>
           </View>
 
           <Text style={styles.bannerSubtitle} numberOfLines={2}>

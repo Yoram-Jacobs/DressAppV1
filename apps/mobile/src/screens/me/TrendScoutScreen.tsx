@@ -40,6 +40,7 @@ import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
 import { TrendScoutSettingsModal } from '@mobile/components/trends/TrendScoutSettingsModal';
 import { PageHeroBanner } from '@mobile/components/common';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 
 interface TrendItem {
   id?: string;
@@ -368,6 +369,7 @@ export function TrendScoutScreen() {
                 {t('trends.title', { defaultValue: 'Fashion Trends & Insights' })}
               </Text>
             </View>
+            <LanguagePicker variant="hero" testIdSuffix="trends" />
           </View>
 
           {/* Subtitle */}

@@ -9,6 +9,7 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import type { MarketStackParamList } from '@mobile/navigation/types';
@@ -56,6 +57,9 @@ export function TransactionLandingScreen() {
 
   return (
     <SafeAreaView style={[s.root, s.center]}>
+      <View style={{ position: 'absolute', top: 14, end: 14 }}>
+        <LanguagePicker testIdSuffix="transaction-landing" />
+      </View>
       <Text style={s.icon}>{statusIcon}</Text>
       <Text style={s.title}>{tx?.listing_title ?? t('market.transaction', { defaultValue: 'Transaction' })}</Text>
       <Text style={s.status}>{t('market.status', { defaultValue: 'Status' })}: {tx?.status ?? t('market.pending', { defaultValue: 'pending' })}</Text>

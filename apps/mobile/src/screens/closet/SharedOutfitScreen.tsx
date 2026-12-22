@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import type { ClosetStackParamList } from '@mobile/navigation/types';
@@ -144,9 +145,12 @@ export function SharedOutfitScreen() {
           {t('stylist.sharedLook', { defaultValue: 'Shared Outfit' })}
         </Text>
 
-        <TouchableOpacity onPress={handleShare} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Share" >
-          <Lucide.Share2 size={20} color={colors.foreground} />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <LanguagePicker testIdSuffix="shared-outfit" />
+          <TouchableOpacity onPress={handleShare} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Share" >
+            <Lucide.Share2 size={20} color={colors.foreground} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (

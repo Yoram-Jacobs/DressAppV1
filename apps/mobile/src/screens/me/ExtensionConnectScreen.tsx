@@ -28,6 +28,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { tokenStore } from '@mobile/lib/api';
 
@@ -78,7 +79,7 @@ export function ExtensionConnectScreen() {
         <Text style={[styles.headerTitle, { color: colors.foreground }]}>
           {t('extension.title', { defaultValue: 'Chrome Extension Sync' })}
         </Text>
-        <View style={{ width: 32 }} />
+        <LanguagePicker testIdSuffix="extension-connect" />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>

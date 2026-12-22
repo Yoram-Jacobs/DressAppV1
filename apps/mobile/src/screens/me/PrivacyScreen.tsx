@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator, I18nManager, Tou
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { spacing } from '@mobile/theme/tokens';
 import { api } from '../../lib/api';
 import { useNavigation } from '@react-navigation/native';
@@ -43,9 +44,10 @@ export function PrivacyScreen() {
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back" >
           <BackIcon size={24} color={colors.foreground} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>
+        <Text style={[styles.headerTitle, { color: colors.foreground, flex: 1 }]}>
           {t('privacy.title', { defaultValue: 'Privacy Policy' })}
         </Text>
+        <LanguagePicker testIdSuffix="privacy" />
       </View>
       
       {loading ? (

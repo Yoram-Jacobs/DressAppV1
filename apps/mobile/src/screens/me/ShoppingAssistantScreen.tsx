@@ -38,6 +38,7 @@ import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, radii, spacing } from '@mobile/theme/tokens';
 import { PageHeroBanner } from '@mobile/components/common';
 import { HelpFloater } from '@mobile/components/help';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { SizeResultCard, type SizeAnalysisResult } from '@mobile/components/shopping';
 
 type ShoppingAssistantParams = {
@@ -388,7 +389,10 @@ export function ShoppingAssistantScreen() {
             <Text style={styles.bannerTitle} numberOfLines={1}>
               {t('shareTarget.title', { defaultValue: 'Check Size from Retail Link' })}
             </Text>
-            <HelpFloater screenTopic="shopping-assistant" />
+            <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+              <LanguagePicker variant="hero" testIdSuffix="shopping-assistant" />
+              <HelpFloater screenTopic="shopping-assistant" />
+            </View>
           </View>
           <Text style={[styles.bannerSubtitle, isRtl && { textAlign: 'right' }]} numberOfLines={2}>
             {t('shareTarget.subtitle', {

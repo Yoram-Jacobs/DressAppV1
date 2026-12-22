@@ -34,6 +34,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api, tokenStore } from '@mobile/lib/api';
 import { emitAuthChange, isAuthUrlConsumed, markAuthUrlConsumed } from '@mobile/lib/authEvents';
@@ -135,6 +136,9 @@ export default function RegisterScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* ── Brand header ─────────────────────────────────────────── */}
+          <View style={{ alignItems: 'flex-end', marginBottom: 4 }}>
+            <LanguagePicker testIdSuffix="register" />
+          </View>
           <View style={s.brandBlock}>
             <Text style={s.brandName} accessibilityRole="header">
               DressApp

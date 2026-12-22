@@ -835,13 +835,6 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   const collarVertStart = Number.isFinite(geometry.userData?.collarVertStart)
     ? geometry.userData.collarVertStart
     : Infinity;
-  const isFoldedHoodGeo = Boolean(geometry.userData?.isHooded && !geometry.userData?.hoodOn);
-  const hoodVertStart = Number.isFinite(geometry.userData?.hoodVertStart)
-    ? geometry.userData.hoodVertStart
-    : Infinity;
-  const hoodVertEnd = Number.isFinite(geometry.userData?.hoodVertEnd)
-    ? geometry.userData.hoodVertEnd
-    : -1;
   if (applyTorsoEnvelope) {
     const optClear = Number.isFinite(options?.minClearance) ? options.minClearance : 0;
     const cz = bodyEnv.envCzRef;
@@ -869,12 +862,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
         baseClear = 0.003;
       }
       const collarOverlayBoost = (vi >= collarVertStart && !geometry.userData?.isInnerLayer) ? 0.0052 : 0;
-      // Guarantee folded posterior hood vertices always clear the morphed torso/back shell
-      // uniformly across their entire width so shoulder blades never poke through as "arms".
-      const foldedHoodBoost = (isFoldedHoodGeo && vi >= hoodVertStart && vi < hoodVertEnd && !geometry.userData?.isInnerLayer)
-        ? 0.016
-        : 0;
-      const reqR = skinR + Math.max(baseClear, optClear) + collarOverlayBoost + foldedHoodBoost;
+      const reqR = skinR + Math.max(baseClear, optClear) + collarOverlayBoost;
       if (r < reqR) {
         const nextR = r + (reqR - r) * neckFade;
         const scale = nextR / r;

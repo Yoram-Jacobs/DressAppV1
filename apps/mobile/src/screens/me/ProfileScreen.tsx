@@ -57,6 +57,7 @@ import { HelpFloater } from '@mobile/components/help';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
 import { PageHeroBanner, MobileFooter } from '@mobile/components/common';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import type { MeStackParamList } from '@mobile/navigation/types';
 
 import {
@@ -697,6 +698,7 @@ export function ProfileScreen() {
             </View>
 
             <View style={styles.bannerActions}>
+              <LanguagePicker variant="hero" testIdSuffix="profile" />
               <HelpFloater screenTopic="profile-matters" />
               <TouchableOpacity
                 style={styles.bannerThemeBtn}

@@ -32,6 +32,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 
 const YORAM_PORTRAIT = require('../../../assets/about/yoram-suite-face.jpg');
@@ -214,7 +215,7 @@ export function AboutUsScreen() {
         <Text style={[styles.topBarTitle, { color: colors.foreground }]}>
           {t('about.title', { defaultValue: 'About Us' })}
         </Text>
-        <View style={styles.topBarRightSpacer} />
+        <LanguagePicker testIdSuffix="about" />
       </View>
 
       <ScrollView

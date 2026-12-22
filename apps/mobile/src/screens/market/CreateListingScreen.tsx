@@ -33,6 +33,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import { useClosetStore, ClosetItem } from '@mobile/lib/stores/closetStore';
@@ -168,7 +169,7 @@ export function CreateListingScreen() {
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
           {t('market.createListing', { defaultValue: 'Create Marketplace Listing' })}
         </Text>
-        <View style={{ width: 36 }} />
+        <LanguagePicker testIdSuffix="create-listing" />
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>

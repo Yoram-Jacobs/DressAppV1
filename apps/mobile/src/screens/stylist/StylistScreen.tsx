@@ -33,6 +33,7 @@ import { OutfitPlannerView, PlannerSlotItem } from '@mobile/components/stylist/O
 import { VirtualTryOnView, TryOnItem } from '@mobile/components/stylist/VirtualTryOnView';
 import { HelpFloater } from '@mobile/components/help';
 import { PageHeroBanner } from '@mobile/components/common';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { resolveImageUrl } from '@mobile/lib/imageUtils';
 
 type StylistTab = 'chat' | 'daily' | 'planner' | 'tryon';
@@ -234,6 +235,7 @@ export function StylistScreen() {
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <LanguagePicker variant="hero" testIdSuffix="stylist" />
               <HelpFloater screenTopic={activeTab === 'planner' ? 'dress-up' : activeTab === 'daily' ? 'scheduler-push' : 'ai-stylist'} />
               <TouchableOpacity
                 style={styles.savedOutfitsBtn}

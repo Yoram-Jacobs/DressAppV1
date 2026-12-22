@@ -87,6 +87,7 @@ import { ItemAIAnalysisCard, ReanalyzeChatTurn } from '@mobile/components/itemDe
 import { ItemOutfitPairings, PairedOutfit } from '@mobile/components/itemDetail/ItemOutfitPairings';
 import { DressingRoom3DModal } from '@mobile/components/stylist/DressingRoom3DModal';
 import { PageHeroBanner } from '@mobile/components/common';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { useTierLimits } from '@mobile/hooks/useTierLimits';
 
 const STATE_OPTIONS = ['new', 'used'] as const;
@@ -1203,21 +1204,24 @@ export function ItemDetailScreen() {
                 {form.title || t('itemDetail.banner.title', { defaultValue: 'Review & refine' })}
               </Text>
             </View>
-            <TouchableOpacity
-              onPress={handleSave}
-              disabled={saving}
-              style={styles.bannerSaveBtn}
-              activeOpacity={0.85}
-            accessibilityRole="button" >
-              {saving ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <>
-                  <Lucide.Check size={14} color="#FFFFFF" />
-                  <Text style={styles.bannerSaveBtnText}>{t('common.save', { defaultValue: 'Save' })}</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <LanguagePicker variant="hero" testIdSuffix="item-detail" />
+              <TouchableOpacity
+                onPress={handleSave}
+                disabled={saving}
+                style={styles.bannerSaveBtn}
+                activeOpacity={0.85}
+              accessibilityRole="button" >
+                {saving ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Lucide.Check size={14} color="#FFFFFF" />
+                    <Text style={styles.bannerSaveBtnText}>{t('common.save', { defaultValue: 'Save' })}</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
 
           <Text style={styles.bannerSubtitle} numberOfLines={2}>

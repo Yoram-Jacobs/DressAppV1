@@ -33,6 +33,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import { labelForCondition, labelForCategory } from '@mobile/lib/taxonomy';
@@ -308,7 +309,7 @@ export function ListingDetailScreen() {
         <Text style={[s.topTitle, { color: colors.foreground }]} numberOfLines={1}>
           {listing.title || t('market.listingDetail', { defaultValue: 'Listing Details' })}
         </Text>
-        <View style={{ width: 40 }} />
+        <LanguagePicker testIdSuffix="listing-detail" />
       </View>
 
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>

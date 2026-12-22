@@ -39,6 +39,7 @@ import { fonts, fontSizes, radii, spacing } from '@mobile/theme/tokens';
 import { useUserStore } from '@mobile/lib/stores';
 import { PageHeroBanner } from '@mobile/components/common';
 import { HelpFloater } from '@mobile/components/help';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import {
   RequestStoreModal,
   StoreWebViewBrowser,
@@ -202,7 +203,10 @@ export function ShoppingHubScreen() {
             <Text style={styles.bannerTitle} numberOfLines={1}>
               {t('shoppingHub.title', { defaultValue: 'DressApp Shopping Hub' })}
             </Text>
-            <HelpFloater screenTopic="shopping-assistant" />
+            <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+              <LanguagePicker variant="hero" testIdSuffix="shopping-hub" />
+              <HelpFloater screenTopic="shopping-assistant" />
+            </View>
           </View>
           <Text style={[styles.bannerSubtitle, isRtl && { textAlign: 'right' }]} numberOfLines={2}>
             {t('shoppingHub.subtitle', {

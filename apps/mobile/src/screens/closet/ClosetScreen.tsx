@@ -51,6 +51,7 @@ import { HelpFloater } from '@mobile/components/help';
 import { LoadingVideo } from '@mobile/components/common/LoadingVideo';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { PageHeroBanner } from '@mobile/components/common';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { labelForCategory, labelForItemCategory, resolveEffectiveCategoryKey, labelForIntent, labelForColor, labelForTag, getTaxonomyMismatches } from '@mobile/lib/taxonomy';
 import { getItemImageUrl } from '@mobile/lib/imageUtils';
 import { getSearchNeedles } from '@mobile/lib/fashionSynonyms';
@@ -943,6 +944,7 @@ export function ClosetScreen() {
 
             {/* Quick Actions */}
             <View style={styles.bannerActions}>
+              <LanguagePicker variant="hero" testIdSuffix="closet" />
               <HelpFloater screenTopic="closet-page" style={styles.bannerIconBtn} color="#FFFFFF" />
               <TouchableOpacity
                 style={styles.bannerIconBtn}

@@ -52,6 +52,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import { resolveImageUrl } from '@mobile/lib/imageUtils';
@@ -390,20 +391,23 @@ export function AvatarScreen() {
             {t('avatar.title', { defaultValue: 'My Digital Avatar' })}
           </Text>
         </View>
-        <TouchableOpacity
-          style={[s.saveBtn, saving && s.saveBtnDisabled]}
-          onPress={handleSave}
-          disabled={saving}
-          activeOpacity={0.8}
-        accessibilityRole="button" >
-          {saving ? (
-            <ActivityIndicator size="small" color="#FFF" />
-          ) : (
-            <Text style={s.saveBtnLabel}>
-              {t('avatar.save', { defaultValue: 'Save' })}
-            </Text>
-          )}
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <LanguagePicker testIdSuffix="avatar" />
+          <TouchableOpacity
+            style={[s.saveBtn, saving && s.saveBtnDisabled]}
+            onPress={handleSave}
+            disabled={saving}
+            activeOpacity={0.8}
+          accessibilityRole="button" >
+            {saving ? (
+              <ActivityIndicator size="small" color="#FFF" />
+            ) : (
+              <Text style={s.saveBtnLabel}>
+                {t('avatar.save', { defaultValue: 'Save' })}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView

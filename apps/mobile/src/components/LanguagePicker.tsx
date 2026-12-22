@@ -28,12 +28,15 @@ import { api } from '@mobile/lib/api';
 interface LanguagePickerProps {
   style?: any;
   testIdSuffix?: string;
+  variant?: 'default' | 'hero';
+  iconColor?: string;
 }
 
-export function LanguagePicker({ style, testIdSuffix }: LanguagePickerProps) {
+export function LanguagePicker({ style, testIdSuffix, variant = 'default', iconColor }: LanguagePickerProps) {
   const { i18n, t } = useTranslation();
   const { colors } = useTheme();
   const [modalVisible, setModalVisible] = useState(false);
+  const isHero = variant === 'hero';
 
   const currentLang = (i18n.language || 'en').split('-')[0];
 
@@ -56,7 +59,9 @@ export function LanguagePicker({ style, testIdSuffix }: LanguagePickerProps) {
       <TouchableOpacity
         style={[
           styles.bulbBtn,
-          { backgroundColor: colors.card, borderColor: colors.border },
+          isHero
+            ? styles.heroBtn
+            : { backgroundColor: colors.card, borderColor: colors.border },
           style,
         ]}
         onPress={() => setModalVisible(true)}
@@ -65,7 +70,7 @@ export function LanguagePicker({ style, testIdSuffix }: LanguagePickerProps) {
         accessibilityRole="button"
         accessibilityLabel={t('language.change', { defaultValue: 'Change language' })}
       >
-        <Lucide.Globe size={18} color={colors.accent} />
+        <Lucide.Globe size={18} color={iconColor || (isHero ? '#FFFFFF' : colors.accent)} />
       </TouchableOpacity>
 
       <Modal
@@ -144,6 +149,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 2,
     elevation: 2,
+  },
+  heroBtn: {
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderColor: 'rgba(255,255,255,0.28)',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   modalOverlay: {
     flex: 1,

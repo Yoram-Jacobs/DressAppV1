@@ -41,6 +41,7 @@ import { HelpFloater } from '@mobile/components/help';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
 import { PageHeroBanner } from '@mobile/components/common';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import type { MarketStackParamList } from '@mobile/navigation/types';
 
 type MarketNavProp = NativeStackNavigationProp<MarketStackParamList, 'Marketplace'>;
@@ -372,6 +373,7 @@ export function MarketplaceScreen() {
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <LanguagePicker variant="hero" testIdSuffix="market" />
               <HelpFloater screenTopic="marketplace" />
               <TouchableOpacity
                 style={s.bannerCreateBtn}

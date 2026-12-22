@@ -29,6 +29,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import type { MeStackParamList } from '@mobile/navigation/types';
@@ -159,11 +160,12 @@ export function CampaignDetailScreen() {
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
 
         {/* Title + status */}
-        <View style={[s.titleRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+        <View style={[s.titleRow, { flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center' }]}>
           <Text style={s.title} numberOfLines={3}>{campaign.title}</Text>
           <View style={[s.badge, { backgroundColor: sc.bg }]}>
             <Text style={[s.badgeText, { color: sc.text }]}>{STATUS_LABELS[status] ?? status}</Text>
           </View>
+          <LanguagePicker testIdSuffix="campaign-detail" />
         </View>
 
         {/* Stats row */}

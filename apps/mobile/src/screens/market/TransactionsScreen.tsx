@@ -12,6 +12,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
+import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { useMarketplaceStore } from '@mobile/lib/stores';
 import type { MarketStackParamList } from '@mobile/navigation/types';
@@ -82,7 +83,10 @@ export function TransactionsScreen() {
 
   return (
     <SafeAreaView style={s.root} edges={['top']}>
-      <Text style={s.headerTitle}>{t('market.transactions', { defaultValue: 'Transactions' })}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
+        <Text style={s.headerTitle}>{t('market.transactions', { defaultValue: 'Transactions' })}</Text>
+        <LanguagePicker testIdSuffix="transactions" />
+      </View>
       <FlatList
         data={txs}
         renderItem={renderItem}
