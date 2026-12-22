@@ -133,6 +133,7 @@ export default function OutfitPiecePreview({
     weather: weather || outfit?.weather || null,
     occasion: occasion || outfit?.occasion || 'daily',
     location: location || null,
+    targetDate: outfit?.usage?.date || null,
     closetItems: evalClosetItems,
     initialEvaluation: outfit?.aesthetic_evaluation || null,
   });

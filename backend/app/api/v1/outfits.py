@@ -1071,6 +1071,7 @@ class EvaluateOutfitIn(BaseModel):
     location: str | None = None
     occasion: str | None = "daily"
     event_name: str | None = None
+    target_date: str | None = None
     include_replacements: bool = True
 
 
@@ -1084,12 +1085,17 @@ async def evaluate_outfit_endpoint(
     from app.services.styling_context import StylingContext
 
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    raw_target = (payload.target_date or "").strip()[:10]
+    is_past_date = bool(raw_target and len(raw_target) == 10 and raw_target < today_str)
+    effective_target_date = raw_target if (raw_target and len(raw_target) == 10) else today_str
+    # Never evaluate past/historical outfits (e.g. a summer look viewed in winter) against today's live weather.
+    should_fetch_weather = payload.weather is None and not is_past_date
     ctx = await StylingContext.build(
         user,
         intent="evaluate",
         occasion=payload.occasion or "daily",
-        target_date=today_str,
-        include_weather=payload.weather is None,
+        target_date=effective_target_date,
+        include_weather=should_fetch_weather,
         weather_override=payload.weather,
         include_calendar=False,
     )

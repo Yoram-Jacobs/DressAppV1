@@ -332,6 +332,7 @@ export default function Stylist() {
     occasion: activeDetailOutfit?.occasion || activeDetailOutfit?.prompt || 'daily',
     location: activeDetailOutfit?.usage?.location || null,
     eventName: activeDetailOutfit?.usage?.event_name || null,
+    targetDate: activeDetailOutfit?.usage?.date || null,
     closetItems,
     initialEvaluation: activeDetailOutfit?.aesthetic_evaluation || null,
     enabled: Boolean(activeDetailOutfit && activeDetailGarments.length > 0),
@@ -2829,6 +2830,7 @@ export default function Stylist() {
                 occasion={targetOutfit?.occasion || targetOutfit?.prompt || 'daily'}
                 location={targetOutfit?.usage?.location || null}
                 eventName={targetOutfit?.usage?.event_name || null}
+                targetDate={targetOutfit?.usage?.date || null}
                 closetItems={closetItems}
                 initialEvaluation={isEditingOutfit && Array.isArray(editDraftGarments) ? null : (targetOutfit?.aesthetic_evaluation || null)}
                 onReplaceItem={handleReplaceDetailOutfitItem}

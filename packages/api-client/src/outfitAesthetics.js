@@ -256,6 +256,7 @@ export function buildEvaluationCacheKey(items, opts = {}) {
     occasion: opts.occasion || 'daily',
     location: opts.location || '',
     eventName: opts.eventName || '',
+    targetDate: opts.targetDate || '',
     includeReplacements: opts.includeReplacements !== false,
   });
 }
@@ -327,6 +328,7 @@ export function createOutfitEvaluationClient({ evaluateFn, maxEntries = 48 } = {
         location: opts.location || null,
         occasion: opts.occasion || 'daily',
         event_name: opts.eventName || null,
+        target_date: opts.targetDate || null,
         include_replacements: opts.includeReplacements !== false,
       };
 
