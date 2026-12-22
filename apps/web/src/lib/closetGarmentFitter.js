@@ -1988,12 +1988,49 @@ export function mapCollarMetersTo2DLegY(collarM, g) {
 }
 
 export function compute2DShoeYTop(garment, singleW, singleH, g, shoeWidthSvg, yBot0, defaultYTop0, shoeMetrics = null) {
-  const text = `${garment?.name || ''} ${garment?.title || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.category || ''}`.toLowerCase();
-  const isExplicitBoot = /(?:^|[^\p{L}\p{N}])(?:boot|bootie|chelsea|combat|chukka|ankle\s*boot|mid[\s-]*calf|knee[\s-]*high|thigh[\s-]*high|over[\s-]*the[\s-]*knee|[הו]?(?:מגפיים|מגפי|מגפונים)|بوت|ботильон|сапог|stiefel|botas?|bottes?)(?=$|[^\p{L}\p{N}])/iu.test(text);
+  const text = [
+    garment?.name,
+    garment?.title,
+    garment?.item_name,
+    garment?.sub_category,
+    garment?.subcategory,
+    garment?.item_type,
+    garment?.category,
+    garment?.caption,
+    garment?.description,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  const isExplicitOTK = /(?:over[\s-]*the[\s-]*knee|thigh[\s-]*high|\botk\b|cuissardes|overknee|מעל\s*הברך|ירך|גבוהים\s*מעל\s*הברך)/iu.test(text);
+  const isExplicitKnee = !isExplicitOTK && /(?:knee[\s-]*high|below[\s-]*the[\s-]*knee|עד\s*הברך|מגפי\s*ברך|מגפיים\s*גבוהים)/iu.test(text);
+  const isExplicitMidCalf = !isExplicitOTK && !isExplicitKnee && /(?:mid[\s-]*calf|calf[\s-]*length|חצי\s*שוק|אמצע\s*שוק)/iu.test(text);
+  const isExplicitBoot =
+    isExplicitOTK ||
+    isExplicitKnee ||
+    isExplicitMidCalf ||
+    /(?:^|[^\p{L}\p{N}])(?:boot|boots|bootie|booties|chelsea|combat|chukka|ankle\s*boot|pull[\s-]*on\s*boot|[הו]?(?:מגפיים|מגפי|מגפונים)|بوت|ботильон|сапог|stiefel|botas?|bottes?)(?=$|[^\p{L}\p{N}])/iu.test(text);
 
-  // Overhead top-down cavity: vertical pixels represent foot length, not leg shaft.
+  const explicitMinCollarM = isExplicitOTK
+    ? 0.56
+    : isExplicitKnee
+      ? 0.46
+      : isExplicitMidCalf
+        ? 0.31
+        : isExplicitBoot
+          ? 0.19
+          : null;
+
+  // Overhead top-down cavity: for low-cut shoes (sneakers, loafers, flats) vertical pixels
+  // represent foot length, not leg shaft. For explicit boots (whose open cuffs/pull-tabs
+  // routinely trigger cavity contrast from 3/4 angles), keep realistic shaft height instead
+  // of squashing them into flattened sneakers.
   if (shoeMetrics?.hasOverheadCavity) {
-    return g.yAnkles - (isExplicitBoot ? 8.0 : 2.5);
+    if (!isExplicitBoot) {
+      return g.yAnkles - 2.5;
+    }
+    const maxBootYTop = g.yAnkles - 8.0;
+    return Math.min(maxBootYTop, mapCollarMetersTo2DLegY(explicitMinCollarM, g));
   }
 
   let effectiveH = Math.max(1, singleH || 1);
@@ -2034,9 +2071,12 @@ export function compute2DShoeYTop(garment, singleW, singleH, g, shoeWidthSvg, yB
     }
   }
 
-  const collarM = isSideProfile
+  const inferredCollarM = isSideProfile
     ? interpAnchorCurve(propRatio, SIDE_FOOTWEAR_COLLAR_ANCHORS)
     : interpAnchorCurve(propRatio, FRONT_FOOTWEAR_COLLAR_ANCHORS);
+  const collarM = explicitMinCollarM != null
+    ? Math.max(inferredCollarM, explicitMinCollarM)
+    : inferredCollarM;
 
   const mappedYTop = mapCollarMetersTo2DLegY(collarM, g);
   const maxYTop = Number.isFinite(g?.yAnkles) ? g.yAnkles - 2.5 : mappedYTop;
@@ -3529,7 +3569,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v15::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v16::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }

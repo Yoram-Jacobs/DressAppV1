@@ -423,7 +423,7 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
     );
     expect(sneakerYTop).toBeCloseTo(g.yAnkles - 2.5, 2);
 
-    // 4. Overhead top-down cavity ignores tall vertical foot length
+    // 4. Overhead top-down cavity keeps sneakers low-cut, while explicit boots retain realistic shaft heights
     expect(
       compute2DShoeYTop(
         { name: 'Sneaker', category: 'shoes' },
@@ -436,18 +436,38 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
         { hasOverheadCavity: true, isPaired: true }
       )
     ).toBeCloseTo(g.yAnkles - 2.5, 2);
-    expect(
-      compute2DShoeYTop(
-        { name: 'Chelsea Boot', category: 'shoes', sub_category: 'boot' },
-        100,
-        280,
-        g,
-        24,
-        yBot0,
-        g.yAnkles - 6.5,
-        { hasOverheadCavity: true, isPaired: true }
-      )
-    ).toBeCloseTo(g.yAnkles - 8.0, 2);
+    // Chelsea / pull-on boot with visible dark ankle cavity stays at realistic ~0.19m ankle-boot height (never flattened sneaker)
+    const chelseaCavityTop = compute2DShoeYTop(
+      { name: 'Sturdy Black Leather Australian Pull-On Boots', category: 'Footwear', sub_category: 'Boots', item_type: 'Chelsea boots' },
+      387,
+      1005,
+      g,
+      24,
+      yBot0,
+      g.yAnkles - 6.5,
+      { hasOverheadCavity: true, isPaired: true }
+    );
+    expect(chelseaCavityTop).toBeCloseTo(mapCollarMetersTo2DLegY(0.19, g), 1);
+    expect(yBot0 - chelseaCavityTop).toBeGreaterThan(36);
+    // Over-the-knee boot identified via Hebrew caption keeps full OTK height above the knee even if mislabeled as booties
+    const otkCaptionTop = compute2DShoeYTop(
+      {
+        name: 'מגפי עור שחורים',
+        category: 'Footwear',
+        sub_category: 'מגפיים',
+        item_type: 'מגפונים',
+        caption: 'מגפי עור גבוהים מעל הברך עם עקב גבוה.',
+      },
+      257,
+      1040,
+      g,
+      24,
+      yBot0,
+      g.yAnkles - 6.5,
+      { hasOverheadCavity: true, isPaired: true }
+    );
+    expect(otkCaptionTop).toBeLessThan(g.yKnees - 12);
+    expect(otkCaptionTop).toBeCloseTo(mapCollarMetersTo2DLegY(0.56, g), 1);
   });
 
   test('image-first 2D upper-garment lengths scale from shoulderWidth even with generic titles', () => {
