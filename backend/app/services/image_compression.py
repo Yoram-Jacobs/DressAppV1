@@ -31,11 +31,11 @@ def compress_image_bytes(image_bytes: bytes, max_dim: int = 1024, quality: int =
         if has_alpha:
             if img.mode != "RGBA":
                 img = img.convert("RGBA")
-            img.save(out_io, format="WEBP", lossless=True, quality=90, method=6)
+            img.save(out_io, format="WEBP", quality=max(82, quality), method=4)
         else:
             if img.mode != "RGB":
                 img = img.convert("RGB")
-            img.save(out_io, format="WEBP", quality=quality)
+            img.save(out_io, format="WEBP", quality=quality, method=4)
         return out_io.getvalue()
     except Exception as e:
         logger.warning("Failed to compress image bytes: %s", e)

@@ -127,6 +127,37 @@ async def _upload_to_local(file_bytes: bytes, extension: str, key: str) -> str:
     return f"/static/uploads/{key}"
 
 
+def _optimize_png_to_webp(
+    file_bytes: bytes,
+    *,
+    max_dim: int = 1024,
+    quality: int = 85,
+) -> bytes | None:
+    """Convert PNG bytes to WebP (preserving alpha and capping max dim) when smaller.
+
+    Returns optimized WebP bytes, or ``None`` if decoding fails or WebP is not smaller.
+    """
+    try:
+        import io
+        from PIL import Image
+
+        with Image.open(io.BytesIO(file_bytes)) as im:
+            has_alpha = im.mode in ("RGBA", "LA") or (
+                im.mode == "P" and "transparency" in im.info
+            )
+            work = im.convert("RGBA") if has_alpha else im.convert("RGB")
+            if max(work.size) > max_dim:
+                work.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            work.save(buf, format="WEBP", quality=quality, method=4)
+            webp_bytes = buf.getvalue()
+            if len(webp_bytes) < len(file_bytes):
+                return webp_bytes
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("UploadManager: PNG->WebP optimization skipped (%s)", exc)
+    return None
+
+
 class UploadManager:
     """Async, provider-agnostic media uploader.
 
@@ -147,6 +178,15 @@ class UploadManager:
         Returns:
             A full URL string — either a CDN URL (R2) or a /static/... path (local).
         """
+        ext_norm = str(extension or "").lstrip(".").lower()
+        mime_norm = str(mime_type or "").lower()
+        if ext_norm == "png" or mime_norm == "image/png":
+            webp_bytes = _optimize_png_to_webp(file_bytes)
+            if webp_bytes is not None:
+                file_bytes = webp_bytes
+                mime_type = "image/webp"
+                extension = "webp"
+
         key = _make_key(extension)
 
         if _r2_configured():
