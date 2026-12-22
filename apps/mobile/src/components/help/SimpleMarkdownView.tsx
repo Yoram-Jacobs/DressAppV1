@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Linking, I18nManager, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Linking, I18nManager, Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
@@ -23,8 +23,68 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
   const lines = markdown.split('\n');
   const elements: React.ReactNode[] = [];
   let listItems: string[] = [];
+  let quoteLines: string[] = [];
   let inCode = false;
   let codeLines: string[] = [];
+
+  const splitTableRow = (row: string): string[] =>
+    row
+      .trim()
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((cell) => cell.trim().replace(/<br\s*\/?>/gi, '\n'));
+
+  const isTableSeparator = (row: string): boolean => {
+    const trimmed = row.trim();
+    if (!trimmed.includes('|')) return false;
+    const cells = splitTableRow(trimmed);
+    return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c.trim()));
+  };
+
+  const flushQuote = (key: number) => {
+    if (quoteLines.length === 0) return;
+    const contentNodes = quoteLines.map((ql, i) => {
+      const trimmed = ql.trim();
+      if (trimmed.startsWith('### ')) {
+        return (
+          <Text key={`qh3-${i}`} style={[styles.quoteHeading, { color: colors.foreground }, dirStyle]}>
+            {parseInline(trimmed.slice(4))}
+          </Text>
+        );
+      }
+      if (trimmed.startsWith('## ')) {
+        return (
+          <Text key={`qh2-${i}`} style={[styles.quoteHeading, { color: colors.foreground }, dirStyle]}>
+            {parseInline(trimmed.slice(3))}
+          </Text>
+        );
+      }
+      if (trimmed === '') {
+        return <View key={`qsp-${i}`} style={{ height: 4 }} />;
+      }
+      return (
+        <Text key={`qt-${i}`} style={[styles.quoteText, { color: colors.mutedFg }, dirStyle]}>
+          {parseInline(trimmed)}
+        </Text>
+      );
+    });
+    elements.push(
+      <View
+        key={`quote-${key}`}
+        style={[
+          styles.quoteBox,
+          isRtl
+            ? { borderRightWidth: 3, borderRightColor: colors.primary }
+            : { borderLeftWidth: 3, borderLeftColor: colors.primary },
+          { backgroundColor: colors.secondary },
+        ]}
+      >
+        {contentNodes}
+      </View>
+    );
+    quoteLines = [];
+  };
 
   const parseInline = (rawText: string) => {
     const text = String(rawText ?? '')
@@ -52,7 +112,7 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
       if (matchText.startsWith('**') && matchText.endsWith('**')) {
         parts.push(
           <Text key={`b-${keyIdx++}`} style={[styles.bold, { color: colors.foreground }]}>
-            {matchText.slice(2, -2)}
+            {parseInline(matchText.slice(2, -2))}
           </Text>
         );
       } else if (matchText.startsWith('*') && matchText.endsWith('*') && matchText.length > 2) {
@@ -142,6 +202,10 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
       continue;
     }
 
+    if (quoteLines.length > 0 && !line.startsWith('>')) {
+      flushQuote(idx);
+    }
+
     if (line.startsWith('# ')) {
       flushList(idx);
       elements.push(
@@ -204,15 +268,99 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
       continue;
     }
 
-    if (line.startsWith('> ')) {
+    if (line.startsWith('>')) {
       flushList(idx);
+      quoteLines.push(line.replace(/^>\s?/, ''));
+      continue;
+    }
+
+    // Markdown tables: | col1 | col2 | followed by |---|---|
+    if (
+      line.startsWith('|') &&
+      idx + 1 < lines.length &&
+      isTableSeparator(lines[idx + 1])
+    ) {
+      flushList(idx);
+      const headers = splitTableRow(line);
+      const rows: string[][] = [];
+      let r = idx + 2;
+      while (r < lines.length && lines[r].trim().startsWith('|')) {
+        rows.push(splitTableRow(lines[r]));
+        r++;
+      }
+      const colWidth = Math.max(150, Math.min(220, Math.floor(540 / Math.max(headers.length, 1))));
       elements.push(
-        <View key={`quote-${idx}`} style={[styles.quoteBox, { borderLeftColor: colors.primary, backgroundColor: colors.secondary }]}>
-          <Text style={[styles.quoteText, { color: colors.mutedFg }, dirStyle]}>
-            {parseInline(line.slice(2))}
-          </Text>
-        </View>
+        <ScrollView
+          key={`tbl-${idx}`}
+          horizontal
+          showsHorizontalScrollIndicator
+          style={[styles.tableScroll, { borderColor: colors.border }]}
+          contentContainerStyle={styles.tableScrollContent}
+        >
+          <View>
+            <View
+              style={[
+                styles.tableRow,
+                styles.tableHeaderRow,
+                {
+                  flexDirection: isRtl ? 'row-reverse' : 'row',
+                  backgroundColor: colors.secondary,
+                  borderBottomColor: colors.border,
+                },
+              ]}
+            >
+              {headers.map((h, ci) => (
+                <View
+                  key={`th-${ci}`}
+                  style={[
+                    styles.tableCell,
+                    {
+                      width: colWidth,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.tableHeaderText, { color: colors.foreground }, dirStyle]}>
+                    {parseInline(h)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            {rows.map((row, ri) => (
+              <View
+                key={`tr-${ri}`}
+                style={[
+                  styles.tableRow,
+                  {
+                    flexDirection: isRtl ? 'row-reverse' : 'row',
+                    backgroundColor: ri % 2 === 1 ? (isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)') : 'transparent',
+                    borderBottomColor: colors.border,
+                    borderBottomWidth: ri === rows.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                  },
+                ]}
+              >
+                {headers.map((_, ci) => (
+                  <View
+                    key={`td-${ri}-${ci}`}
+                    style={[
+                      styles.tableCell,
+                      {
+                        width: colWidth,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.tableCellText, { color: colors.foreground }, dirStyle]}>
+                      {parseInline(row[ci] ?? '')}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
       );
+      idx = r - 1;
       continue;
     }
 
@@ -225,6 +373,7 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
   }
 
   flushList(lines.length);
+  flushQuote(lines.length + 1);
 
   return <View style={styles.container}>{elements}</View>;
 }
@@ -327,17 +476,52 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   quoteBox: {
-    borderLeftWidth: 3,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radii.md,
     marginVertical: spacing.sm,
+    gap: 4,
+  },
+  quoteHeading: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.sm,
+    lineHeight: 20,
   },
   quoteText: {
     fontFamily: fonts.body,
     fontSize: fontSizes.sm,
     fontStyle: 'italic',
     lineHeight: 20,
+  },
+  tableScroll: {
+    borderWidth: 1,
+    borderRadius: radii.md,
+    marginVertical: spacing.sm,
+  },
+  tableScrollContent: {
+    flexGrow: 1,
+  },
+  tableRow: {
+    alignItems: 'stretch',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tableHeaderRow: {
+    borderBottomWidth: 1,
+  },
+  tableCell: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    justifyContent: 'flex-start',
+  },
+  tableHeaderText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs,
+    lineHeight: 18,
+  },
+  tableCellText: {
+    fontFamily: fonts.body,
+    fontSize: fontSizes.xs,
+    lineHeight: 18,
   },
   hr: {
     height: 1,
