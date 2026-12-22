@@ -425,19 +425,33 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       }
       expect(maxFrontTorsoUvY).toBeLessThanOrEqual(0.645);
 
-      // Posterior cowl vertices sit at the end of back group (Group 1, 11 * 17 = 187 vertices):
-      // all must lie strictly below the front neckline & shoulder height and behind the upper back.
-      const hoodVertCount = 11 * 17;
+      // Folded posterior hood vertices sit at the end of back/detail group (17 * 25 = 425 vertices):
+      // sculpted as an attached upside-down rounded-corner triangle (broad upper shoulders tapering
+      // to a softly rounded point) sitting strictly behind the hoodie's white back shell.
+      const nyHood = 16;
+      const nxHood = 24;
+      const hoodVertCount = (nyHood + 1) * (nxHood + 1);
       const startHoodV = pos.count - hoodVertCount;
-      let maxHoodY = -Infinity;
       let minHoodZ = Infinity;
-      for (let vi = startHoodV; vi < pos.count; vi++) {
-        const y = pos.getY(vi);
-        const z = pos.getZ(vi);
-        if (y > maxHoodY) maxHoodY = y;
-        if (z < minHoodZ) minHoodZ = z;
+      let maxTopWidth = 0;
+      let maxBotWidth = 0;
+      for (let i = 0; i <= nyHood; i++) {
+        let rowMinX = Infinity;
+        let rowMaxX = -Infinity;
+        for (let j = 0; j <= nxHood; j++) {
+          const vi = startHoodV + i * (nxHood + 1) + j;
+          const x = pos.getX(vi);
+          const z = pos.getZ(vi);
+          if (x < rowMinX) rowMinX = x;
+          if (x > rowMaxX) rowMaxX = x;
+          if (z < minHoodZ) minHoodZ = z;
+        }
+        const span = rowMaxX - rowMinX;
+        if (i >= 2 && i <= 5 && span > maxTopWidth) maxTopWidth = span;
+        if (i === nyHood) maxBotWidth = span;
       }
-      expect(maxHoodY).toBeLessThanOrEqual(isMale ? 1.470 : 1.408);
+      // Broad upper triangle base tapering cleanly to a narrower rounded tip
+      expect(maxTopWidth).toBeGreaterThan(maxBotWidth * 2.5);
       expect(minHoodZ).toBeLessThan(-0.11);
     }
 
@@ -1227,8 +1241,8 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       const nyTorso = 28;
       const nxTorso = 44;
       const torsoVertCount = (nyTorso + 1) * (nxTorso + 1);
-      const nyHood = 18;
-      const nxHood = 28;
+      const nyHood = 16;
+      const nxHood = 24;
       const hoodVertCount = (nyHood + 1) * (nxHood + 1);
       const startHoodV = hPos.count - hoodVertCount;
 
