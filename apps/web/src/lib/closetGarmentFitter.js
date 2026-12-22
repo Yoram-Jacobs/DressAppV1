@@ -336,8 +336,8 @@ export function getGarmentAnatomicalEnvelope(
       yBot0 = g.yKnees + 6.0;
       flareExtra = 3.5;
     }
-  } else if (roleKey === 'outerwear') {
-    easeMult = 1.09;
+  } else if (roleKey === 'outerwear' || roleKey === 'mid_layer') {
+    easeMult = roleKey === 'outerwear' ? 1.09 : 1.06;
     if (/(?:^|[^\p{L}\p{N}])(?:crop|bolero|shrug|[הו]?(?:קרופ|עליונית\s*קצרה))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
       yBot0 = g.yWaist + 4.0;
     } else if (/(?:^|[^\p{L}\p{N}])(?:trench|overcoat|duster|cardigan|achkan|sherwani|long\s+coat|maxi\s+coat|[הו]?(?:מעיל\s*ארוך|טרנץ))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
@@ -1926,7 +1926,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
     : null;
 
   const isHoodieUpper =
-    !options.hoodStripped && (roleKey === 'top' || roleKey === 'outerwear') && isHoodieGarment(garment);
+    !options.hoodStripped && (roleKey === 'top' || roleKey === 'mid_layer' || roleKey === 'outerwear') && isHoodieGarment(garment);
 
   // Helper that maps normalized SVG slice position `tSvg` (0..1 in [yTop0, yBot0])
   // to normalized photo vertical coordinate `vPhoto` (0..1 in [0, cropH])
@@ -2030,6 +2030,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
   // =========================================================================
   if (
     roleKey === 'top' ||
+    roleKey === 'mid_layer' ||
     roleKey === 'outerwear' ||
     roleKey === 'dress' ||
     roleKey === 'full_body'
@@ -2169,10 +2170,10 @@ function warpRealGarmentPhotoToDefaultCanvas(
     if (
       sleeveInfo.needsSleeveRetarget &&
       targetArmFrac > 0.15 &&
-      (roleKey === 'top' || roleKey === 'outerwear')
+      (roleKey === 'top' || roleKey === 'mid_layer' || roleKey === 'outerwear')
     ) {
       const isLooseOrOuterwear =
-        roleKey === 'outerwear' || isHoodieGarment(garment) || isClosedOuterwear(garment);
+        roleKey === 'outerwear' || roleKey === 'mid_layer' || isHoodieGarment(garment) || isClosedOuterwear(garment);
 
       // Pass 1: Retarget both sleeve wings via monotonic affine triangle strips onto canonical arms
       const scalePt = (pt) => ({ x: pt.x * SCALE, y: pt.y * SCALE });
@@ -2324,9 +2325,33 @@ function warpRealGarmentPhotoToDefaultCanvas(
         isExplicitSleeveless && roleKey !== 'dress' && lowerBodySpanU > upperSpanU * 1.18;
 
       if (isFlaredSleeveless) {
-        const easeAdd = roleKey === 'outerwear' ? 2.5 : roleKey === 'mid_layer' ? 1.8 : 1.0;
-        const shHalf = g.wChest * env.easeMult + easeAdd;
-        const hemHalf = Math.max(g.wChest, g.wHip) * env.easeMult + easeAdd + 1.0;
+        const isOuterVest = roleKey === 'outerwear';
+        const isPuffyVest =
+          isOuterVest &&
+          /(?:puff|padd|quilt|down|parka|מרופד|מרופדת|מبطن|مبطنة|مبثن|دافئة|دافئ|пухов|утеплен|стеган|doudoune|wattiert|acolchad|imbottit|acolchoad|羽绒|棉|中綿|패딩)/iu.test(
+            `${garment?.name || ''} ${garment?.title || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.description || ''}`
+          );
+        const baseTorsoHalf = Math.max(g.wChest + 6.5, g.wHip + 4.5, g.wShoulders * 0.84) * env.easeMult;
+        const shHalf = isOuterVest
+          ? Math.max(g.wShoulders * 0.96, baseTorsoHalf) + (isPuffyVest ? 2.5 : 1.0)
+          : roleKey === 'mid_layer'
+            ? baseTorsoHalf + 0.5
+            : g.wChest * env.easeMult + 1.0;
+        const hemHalf = isOuterVest
+          ? baseTorsoHalf + (isPuffyVest ? 4.5 : 2.5)
+          : roleKey === 'mid_layer'
+            ? baseTorsoHalf + 1.5
+            : Math.max(g.wChest, g.wHip) * env.easeMult + 2.0;
+
+        // Find the dominant shoulder-to-chest span (avoiding narrow stand-collar rows at the very top).
+        const shSpans = [];
+        for (let s = Math.floor(SLICES * 0.16); s <= Math.floor(SLICES * 0.36); s++) {
+          const sp = smoothU1[s] - smoothU0[s];
+          if (sp > 0.20) shSpans.push(sp);
+        }
+        shSpans.sort((a, b) => a - b);
+        const shoulderRefU = shSpans.length > 0 ? shSpans[Math.floor(shSpans.length * 0.5)] : Math.max(0.35, upperSpanU);
+
         for (let s = 0; s < SLICES; s++) {
           const t0 = s / SLICES;
           const t1 = (s + 1) / SLICES;
@@ -2340,13 +2365,19 @@ function warpRealGarmentPhotoToDefaultCanvas(
           const dy = ySvgTop * SCALE;
           const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
 
-          const uL = Math.max(0, Math.min(topCenterU - 0.08, smoothU0[s]));
-          const uR = Math.min(1, Math.max(topCenterU + 0.08, smoothU1[s]));
+          const rowSpanU = Math.max(0.08, smoothU1[s] - smoothU0[s]);
+          const uL = Math.max(0, Math.min(topCenterU - 0.04, smoothU0[s]));
+          const uR = Math.min(1, Math.max(topCenterU + 0.04, smoothU1[s]));
           const srcMid = Math.max(uL * cropW + 1, Math.min(uR * cropW - 1, midPhotoX));
           const sxL = uL * cropW;
           const swL = Math.max(1, srcMid - sxL);
           const swR = Math.max(1, uR * cropW - srcMid);
-          const targetHalf = shHalf + (hemHalf - shHalf) * Math.pow(Math.max(0, tMid), 0.85);
+          let targetHalf = shHalf + (hemHalf - shHalf) * Math.pow(Math.max(0, tMid), 0.85);
+          // Preserve narrow stand-collar width above the shoulders instead of stretching it to full chest width.
+          if (tMid < 0.24 && rowSpanU < shoulderRefU * 0.85) {
+            const collarRatio = Math.max(0.34, rowSpanU / Math.max(0.20, shoulderRefU));
+            targetHalf = Math.min(targetHalf, shHalf * collarRatio);
+          }
           const dstHalfPx = targetHalf * SCALE;
 
           ctx.drawImage(cropCanvas, sxL, sy, swL, sh, g.x0 * SCALE - dstHalfPx, dy, dstHalfPx + 0.5, dh);
@@ -2883,7 +2914,7 @@ export function renderProceduralBezierFittedGarment(garment, roleKey, sex = 'fem
       const poly = buildTrousersPoly(isLoose);
       fillPolygonList([poly], baseRgb, seamRgb, 2);
     }
-  } else if (roleKey === 'outerwear') {
+  } else if (roleKey === 'outerwear' || roleKey === 'mid_layer') {
     const isLong = /(?:^|[^\p{L}\p{N}])(?:trench|overcoat|duster|cardigan|achkan|long\s+coat|[הו]?(?:טרנץ|מעיל\s*ארוך|קרדיגן))(?=$|[^\p{L}\p{N}])/iu.test(text);
     const hemY = isLong ? g.yKnees + 14.0 : g.yHip + 9.0;
     const polys = buildTorsoAndSleevesPolys({
@@ -3120,13 +3151,13 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
   if (!garment || typeof document === 'undefined') return null;
 
   // Accessories (headwear, glasses, earrings, scarf, belt, watch, gloves, bag) use landmark overlays
-  if (!['top', 'bottom', 'dress', 'full_body', 'outerwear', 'shoes'].includes(roleKey)) {
+  if (!['top', 'mid_layer', 'bottom', 'dress', 'full_body', 'outerwear', 'shoes'].includes(roleKey)) {
     return null;
   }
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v11::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v12::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
@@ -3199,7 +3230,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
           let activeCropW = cropW;
           let activeCropH = cropH;
           let hoodStripped = false;
-          if ((roleKey === 'top' || roleKey === 'outerwear') && isHoodieGarment(garment)) {
+          if ((roleKey === 'top' || roleKey === 'mid_layer' || roleKey === 'outerwear') && isHoodieGarment(garment)) {
             const stripped = stripProtrudingHoodFromCrop(cropCanvas, croppedAlpha, cropW, cropH);
             activeCropCanvas = stripped.cropCanvas;
             activeCroppedAlpha = stripped.croppedAlpha;
@@ -3212,7 +3243,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
           // rear waistband arc, or dark shoe heel/insole opening) in the 2D avatar view
           // so the avatar's neck/underlayer/ankle shows through the real garment opening.
           let maskedCropRgba = null;
-          if (['top', 'outerwear', 'dress', 'full_body', 'bottom', 'shoes'].includes(roleKey)) {
+          if (['top', 'mid_layer', 'outerwear', 'dress', 'full_body', 'bottom', 'shoes'].includes(roleKey)) {
             try {
               const maskCanvas = document.createElement('canvas');
               maskCanvas.width = activeCropW;
@@ -3221,14 +3252,14 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
               if (maskCtx) {
                 maskCtx.drawImage(activeCropCanvas, 0, 0);
                 const maskImg = maskCtx.getImageData(0, 0, activeCropW, activeCropH);
-                const slotForOpening = roleKey === 'full_body' ? 'dress' : roleKey;
+                const slotForOpening = roleKey === 'full_body' ? 'dress' : roleKey === 'mid_layer' ? 'outerwear' : roleKey;
                 const garmentText2d = `${garment.title || ''} ${garment.name || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.neckline || ''}`;
                 let shoeBoxes = null;
                 if (slotForOpening === 'shoes') {
                   const sa = analyzeFootwearCutout(activeCroppedAlpha, activeCropW, activeCropH);
                   shoeBoxes = sa?.isPaired ? [sa.leftBox, sa.rightBox] : [{ x: 0, y: 0, w: activeCropW, h: activeCropH }];
                 }
-                const isHoodedTop = (roleKey === 'top' || roleKey === 'outerwear') && isHoodieGarment(garment);
+                const isHoodedTop = (roleKey === 'top' || roleKey === 'mid_layer' || roleKey === 'outerwear') && isHoodieGarment(garment);
                 const opening = detectGarmentInteriorOpening(maskImg.data, activeCropW, activeCropH, {
                   rawSlot: slotForOpening,
                   garmentText: garmentText2d,

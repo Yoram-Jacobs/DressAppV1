@@ -992,16 +992,17 @@ export function FittedGarmentLayer({
     : dynamicClosetFit?.imageSource || loadedImg;
 
   const layerEaseMultiplier = useMemo(() => {
-    if (tightOverLooseConflict) {
+    const isWarmOuterVest = roleKey === 'outerwear' && isSleevelessVestGarment(garment);
+    if (tightOverLooseConflict && !isWarmOuterVest) {
       const innerRole = tightOverLooseConflict.inner_role || 'top';
       const outerRole = tightOverLooseConflict.outer_role || 'outerwear';
       if (roleKey === innerRole) return 1.09;
       if (roleKey === outerRole) return 0.96;
     }
-    if (roleKey === 'outerwear') return 1.02;
+    if (roleKey === 'outerwear') return isWarmOuterVest ? 1.04 : 1.02;
     if (roleKey === 'mid_layer') return 1.01;
     return 1.0;
-  }, [roleKey, tightOverLooseConflict]);
+  }, [roleKey, garment, tightOverLooseConflict]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
