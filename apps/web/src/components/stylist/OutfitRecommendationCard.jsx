@@ -1,5 +1,6 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { labelForRole } from '@/lib/taxonomy';
@@ -10,6 +11,8 @@ import OutfitAvatarViewer from '@/components/OutfitAvatarViewer';
 import { HarmonyBadge } from '@/components/stylist/HarmonyBadge';
 import { closetStore } from '@/lib/closetStore';
 import { bestImageUrl, resolveMediaUrl } from '@/lib/itemImage';
+
+const DressingRoom3D = lazy(() => import('@/components/DressingRoom3D'));
 /**
  * Renders a single outfit recommendation. When recommendation items include
  * `closet_item_id`, we fetch and embed the item's image so the user sees
@@ -28,6 +31,7 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
   const [images, setImages] = useState({});
   // Map of closet_item_id → fetched item object (for color extraction)
   const [itemData, setItemData] = useState({});
+  const [dressingRoomOpen, setDressingRoomOpen] = useState(false);
 
   const outfitItemsMap = useMemo(() => {
     const localItems = (closetStore.getItemsSnapshot() || []).filter(Boolean);
@@ -260,22 +264,53 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
             {rec.why}
           </p>
         ) : null}
-        <div className="flex items-center justify-between mt-[15px] flex-wrap gap-3">
-          {onSave ? (
-            <Button
-              size="sm"
-              onClick={() => onSave(rec)}
-              className="rounded-full text-xs font-semibold !bg-[var(--primary-color)] text-white !shadow-none px-[15px] py-[5px] transition-[background-color,transform] duration-150 ease-in-out hover:!bg-[var(--dark-color)] hover:-translate-y-px"
-              data-testid={`outfit-recommendation-${index}-save-btn`}
-            >
-              {t('stylist.saveOutfit', { defaultValue: 'Save Outfit' })}
-            </Button>
-          ) : (
-            <div className="w-px" />
-          )}
+        <div className="flex items-center justify-between mt-[15px] flex-wrap gap-2">
+          <div className="flex items-center flex-wrap gap-2">
+            {onSave ? (
+              <Button
+                size="sm"
+                onClick={() => onSave(rec)}
+                className="rounded-full text-xs font-semibold !bg-[var(--primary-color)] text-white !shadow-none px-[15px] py-[5px] transition-[background-color,transform] duration-150 ease-in-out hover:!bg-[var(--dark-color)] hover:-translate-y-px"
+                data-testid={`outfit-recommendation-${index}-save-btn`}
+              >
+                {t('stylist.saveOutfit', { defaultValue: 'Save Outfit' })}
+              </Button>
+            ) : null}
+            {items.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setDressingRoomOpen(true)}
+                className="rounded-full text-xs font-semibold bg-[#111315] hover:bg-[#1e2124] text-white border-[#111315] px-[14px] py-[5px] inline-flex items-center gap-1.5 transition-[background-color,transform] duration-150 ease-in-out hover:-translate-y-px"
+                data-testid={`outfit-recommendation-${index}-3d-tryon-btn`}
+              >
+                <Sparkles className="!h-3.5 !w-3.5 text-sky-400" />
+                <span>{t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}</span>
+              </Button>
+            )}
+          </div>
           <ShareOutfitButton rec={rec} sessionId={sessionId} />
         </div>
       </div>
+      {dressingRoomOpen && (
+        <Suspense fallback={null}>
+          <DressingRoom3D
+            open={dressingRoomOpen}
+            onOpenChange={setDressingRoomOpen}
+            outfit={rec}
+            outfitItems={outfitItemsMap}
+            measurements={user?.body_measurements || user?.measurements}
+            sex={user?.gender || user?.sex || 'female'}
+            skinColor={user?.skin_tone}
+            hair={user?.hair}
+            shapeParams={user?.avatar_shape_params || {}}
+            weather={rec?.weather || null}
+            occasion={rec?.occasion || rec?.prompt || 'daily'}
+            location={rec?.usage?.location || null}
+            closetItems={closetStore.getItemsSnapshot() || []}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

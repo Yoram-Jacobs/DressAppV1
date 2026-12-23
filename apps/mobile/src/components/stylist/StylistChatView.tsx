@@ -12,7 +12,7 @@
  *   - Automatic scroll to bottom on new messages
  */
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -46,9 +46,11 @@ import { api } from '@mobile/lib/api';
 import {
   classifyStylistError,
   isFallbackStylistReply,
+  resolveGarmentSlot,
 } from '@dressapp/api-client';
 import { useClosetStore } from '@mobile/lib/stores/closetStore';
 import { userStore } from '@mobile/lib/stores';
+import { DressingRoom3DModal } from './DressingRoom3DModal';
 import { DEFAULT_PIPER_VOICES_BY_LANG } from '@mobile/lib/voiceConstants';
 import {
   speakOffline,
@@ -102,6 +104,39 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
 
   const [inputQuery, setInputQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [tryOn3DOutfit, setTryOn3DOutfit] = useState<StylistOutfitCard | null>(null);
+  const currentUser = userStore.getSnapshot()?.user as any;
+  const tryOn3DItemsMap = useMemo(() => {
+    const map: Record<string, any> = {};
+    if (!tryOn3DOutfit) return map;
+    const raw = (tryOn3DOutfit.garments || tryOn3DOutfit.items || []) as any[];
+    raw.forEach((g: any) => {
+      const cid = g?.closet_item_id || g?.id;
+      const cItem = closetItems.find((it: any) => it && (it.id === cid || it._id === cid));
+      const slot = resolveGarmentSlot(g?.role, g?.category, g?.name, cItem);
+      const rawUrl =
+        (cItem && getItemImageUrl(cItem)) ||
+        cItem?.reconstructed_image_url ||
+        cItem?.clean_image_url ||
+        g?.image_url ||
+        g?.clean_image_url ||
+        cItem?.image_url;
+      const resolvedUrl = resolveImageUrl(rawUrl);
+      map[slot] = {
+        ...(cItem || {}),
+        ...(g || {}),
+        id: cid || g?.id,
+        closet_item_id: cid,
+        name: g?.name || g?.title || cItem?.name || cItem?.title || slot,
+        title: g?.title || g?.name || cItem?.title || cItem?.name || slot,
+        url: resolvedUrl,
+        image_url: resolvedUrl,
+        clean_image_url: resolveImageUrl(cItem?.clean_image_url || g?.clean_image_url) || resolvedUrl,
+        reconstructed_image_url: resolveImageUrl(cItem?.reconstructed_image_url || g?.reconstructed_image_url),
+      };
+    });
+    return map;
+  }, [tryOn3DOutfit, closetItems]);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'msg_welcome',
@@ -1182,6 +1217,22 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                               </Text>
                             </TouchableOpacity>
                           )}
+
+                          {((outfit.garments && outfit.garments.length > 0) ||
+                            (outfit.items && outfit.items.length > 0)) && (
+                            <TouchableOpacity
+                              style={styles.pill3DBtn}
+                              onPress={() => setTryOn3DOutfit(outfit)}
+                              activeOpacity={0.85}
+                              testID={`chat-outfit-${oIdx}-3d-tryon-btn`}
+                              accessibilityRole="button"
+                            >
+                              <Lucide.Box size={14} color="#38BDF8" />
+                              <Text style={styles.pill3DBtnText} numberOfLines={1}>
+                                {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
+                              </Text>
+                            </TouchableOpacity>
+                          )}
                         </View>
                       </View>
                     ))}
@@ -1758,6 +1809,27 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
           </View>
         </View>
       </Modal>
+
+      <DressingRoom3DModal
+        visible={Boolean(tryOn3DOutfit)}
+        onClose={() => setTryOn3DOutfit(null)}
+        onFallback2D={() => {
+          const target = tryOn3DOutfit;
+          setTryOn3DOutfit(null);
+          if (target && onSelectOutfitForTryOn) {
+            onSelectOutfitForTryOn(target);
+          }
+        }}
+        outfit={tryOn3DOutfit}
+        outfitItems={tryOn3DItemsMap}
+        closetItems={closetItems}
+        measurements={currentUser?.body_measurements || currentUser?.measurements}
+        sex={currentUser?.gender || currentUser?.sex || 'female'}
+        skinColor={currentUser?.skin_tone || '#E0AC69'}
+        hair={currentUser?.hair}
+        shapeParams={currentUser?.avatar_shape_params || {}}
+        occasion={tryOn3DOutfit?.occasion || 'daily'}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -1925,8 +1997,25 @@ const styles = StyleSheet.create({
   },
   outfitActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     marginTop: 2,
+  },
+  pill3DBtn: {
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.md,
+    backgroundColor: '#111315',
+  },
+  pill3DBtnText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs - 1,
   },
   saveOutfitBtn: {
     flex: 1,
