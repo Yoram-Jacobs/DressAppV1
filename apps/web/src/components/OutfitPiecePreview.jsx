@@ -39,6 +39,7 @@ export default function OutfitPiecePreview({
   closetItems = null,
   onReplaceItem = null,
   showAestheticNotice = true,
+  initialEvaluation = null,
 }) {
   // User profile resolution with instant local fallback
   const { user } = useAuth?.() || {};
@@ -135,7 +136,7 @@ export default function OutfitPiecePreview({
     location: location || null,
     targetDate: outfit?.usage?.date || null,
     closetItems: evalClosetItems,
-    initialEvaluation: outfit?.aesthetic_evaluation || null,
+    initialEvaluation: initialEvaluation || outfit?.aesthetic_evaluation || null,
   });
   const aestheticEval = useMemo(() => {
     const serverGap = outfit?.aesthetic_evaluation?.wardrobe_gap_note || null;

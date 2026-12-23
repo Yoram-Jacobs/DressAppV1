@@ -637,9 +637,22 @@ async def planner_scout_endpoint(
     api_key_resolved = resolve_user_custom_gemini_api_key(user)
     user_model = resolve_user_gemini_model(user) if api_key_resolved else None
 
+    # Consult RAG fashion axioms BEFORE crafting the outfit
+    from app.services.fashion_rules_rag import format_rules_for_prompt, retrieve_fashion_axioms
+    rag_axioms = retrieve_fashion_axioms(
+        user_profile=user,
+        weather=weather_ctx,
+        occasion=payload.dress_code or payload.tag,
+        closet_summary=garments,
+        top_k=8,
+    )
+    rag_rules_block = format_rules_for_prompt(rag_axioms)
+    rag_section = f"{rag_rules_block}\n\n" if rag_rules_block else ""
+
     prompt = (
         f"You are the AI Stylist for DressApp.\n"
         f"Compose a perfectly coordinated look for the user.\n"
+        f"{rag_section}"
         f"RULES FOR OUTFIT COORDINATION:\n"
         f"1. Choose EITHER a Full-Body outfit piece (dress/sari/jumpsuit) OR a Top + Bottom combination.\n"
         f"   - When choosing a Full-Body item, set 'full_body_id' and leave 'bottom_id' and 'top_id' as null. NEVER layer a full-body dress with a separate skirt/pants.\n"
@@ -708,8 +721,70 @@ async def planner_scout_endpoint(
         elif has_full_body:
             res_json["full_body_id"] = full_bodies[0]["id"]
 
-    # Deterministic base-layer & wool-comfort rationale check
+    # Deterministic base-layer & wool-comfort rationale check + RAG aesthetic repair gate
     by_id = {g["id"]: g for g in garments if g.get("id")}
+    aesthetic_eval = None
+    try:
+        from app.services.outfit_aesthetics import repair_outfit_aesthetics
+
+        selected_items: list[dict[str, Any]] = []
+        if res_json.get("full_body_id") and res_json["full_body_id"] in by_id:
+            selected_items.append({**by_id[res_json["full_body_id"]], "role": "dress", "closet_item_id": res_json["full_body_id"]})
+        else:
+            if res_json.get("top_id") and res_json["top_id"] in by_id:
+                selected_items.append({**by_id[res_json["top_id"]], "role": "top", "closet_item_id": res_json["top_id"]})
+            if res_json.get("bottom_id") and res_json["bottom_id"] in by_id:
+                selected_items.append({**by_id[res_json["bottom_id"]], "role": "bottom", "closet_item_id": res_json["bottom_id"]})
+        if res_json.get("outerwear_id") and res_json["outerwear_id"] in by_id:
+            selected_items.append({**by_id[res_json["outerwear_id"]], "role": "outerwear", "closet_item_id": res_json["outerwear_id"]})
+        if res_json.get("shoes_id") and res_json["shoes_id"] in by_id:
+            selected_items.append({**by_id[res_json["shoes_id"]], "role": "shoes", "closet_item_id": res_json["shoes_id"]})
+        if res_json.get("accessory_id") and res_json["accessory_id"] in by_id:
+            selected_items.append({**by_id[res_json["accessory_id"]], "role": "accessory", "closet_item_id": res_json["accessory_id"]})
+
+        if selected_items:
+            repaired_items, aesthetic_eval = repair_outfit_aesthetics(
+                selected_items,
+                garments,
+                user_profile=user,
+                weather=weather_ctx,
+                occasion=payload.dress_code or payload.tag,
+                calendar_events=calendar_events,
+                require_zero_issues=True,
+            )
+            repaired_slots: dict[str, str | None] = {
+                "full_body_id": None,
+                "top_id": None,
+                "bottom_id": None,
+                "shoes_id": None,
+                "outerwear_id": None,
+                "accessory_id": None,
+            }
+            for r_it in repaired_items:
+                r_id = str(r_it.get("closet_item_id") or r_it.get("id") or "")
+                if not r_id:
+                    continue
+                r_role = str(r_it.get("role") or r_it.get("category") or "").lower()
+                if r_role in ("dress", "full_body", "jumpsuit", "suit") and not repaired_slots["full_body_id"]:
+                    repaired_slots["full_body_id"] = r_id
+                elif r_role in ("top", "shirt", "t-shirt", "sweater") and not repaired_slots["top_id"]:
+                    repaired_slots["top_id"] = r_id
+                elif r_role in ("bottom", "pants", "trousers", "jeans", "skirt", "shorts") and not repaired_slots["bottom_id"]:
+                    repaired_slots["bottom_id"] = r_id
+                elif r_role in ("shoes", "footwear", "boots", "sneakers") and not repaired_slots["shoes_id"]:
+                    repaired_slots["shoes_id"] = r_id
+                elif r_role in ("outerwear", "jacket", "coat", "blazer") and not repaired_slots["outerwear_id"]:
+                    repaired_slots["outerwear_id"] = r_id
+                elif not repaired_slots["accessory_id"]:
+                    repaired_slots["accessory_id"] = r_id
+            # Preserve full_body vs top+bottom exclusivity
+            if repaired_slots["full_body_id"]:
+                repaired_slots["top_id"] = None
+                repaired_slots["bottom_id"] = None
+            res_json.update(repaired_slots)
+    except Exception as aes_exc:  # noqa: BLE001
+        logger.warning("Stylist planner RAG aesthetic repair skipped: %s", aes_exc)
+
     selected_top = by_id.get(res_json.get("top_id"))
     selected_outer = by_id.get(res_json.get("outerwear_id"))
     selected_full = by_id.get(res_json.get("full_body_id"))
@@ -759,6 +834,7 @@ async def planner_scout_endpoint(
         "weather_summary": weather_summary,
         "events": calendar_events,
         "credits_left": current_credits,
+        "aesthetic_evaluation": aesthetic_eval,
     }
 
 

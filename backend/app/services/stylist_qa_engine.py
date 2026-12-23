@@ -2973,6 +2973,8 @@ async def evaluate_and_authorize_outfit(
     axioms: list[Any] | None = None,
     recent_item_ids: set[str] | list[str] | None = None,
     weather: dict[str, Any] | None = None,
+    calendar_events: list[dict[str, Any]] | None = None,
+    occasion: str | None = None,
 ) -> dict[str, Any]:
     """Execute complete Quality Assurance check on stylist outfit recommendations.
 
@@ -2994,9 +2996,10 @@ async def evaluate_and_authorize_outfit(
             axioms = retrieve_fashion_axioms(
                 user_profile=user_profile,
                 weather=effective_weather,
+                occasion=occasion,
                 user_text=user_text,
                 closet_summary=all_closet_items,
-                top_k=4,
+                top_k=8,
             )
         except Exception as exc:
             logger.warning("Could not retrieve fashion axioms for QA evaluation: %s", exc)
@@ -3984,6 +3987,99 @@ async def evaluate_and_authorize_outfit(
                     used_item_ids.add(ex_id)
                     roles_present.add("outerwear")
                     replacements_made.append(f"Added complementary outer shell: '{ex_name}'")
+
+        # 3b. Deterministic RAG aesthetic check & repair gate so Stylist-crafted
+        # outfits do not ship with "Outfit Needs Attention" violations.
+        if valid_items:
+            try:
+                from app.services.outfit_aesthetics import repair_outfit_aesthetics
+
+                slim_by_id: dict[str, dict[str, Any]] = {}
+                hydrated_items: list[dict[str, Any]] = []
+                for it in valid_items:
+                    if not isinstance(it, dict):
+                        continue
+                    cid = str(it.get("closet_item_id") or it.get("id") or "")
+                    if cid:
+                        slim_by_id[cid] = dict(it)
+                    raw = closet_map.get(cid) if cid else None
+                    if raw:
+                        hydrated_items.append({
+                            **raw,
+                            "role": it.get("role") or raw.get("role") or raw.get("category"),
+                            "closet_item_id": cid,
+                        })
+                    else:
+                        hydrated_items.append(dict(it))
+
+                old_ids = [
+                    str(it.get("closet_item_id") or it.get("id") or "")
+                    for it in hydrated_items
+                    if it.get("closet_item_id") or it.get("id")
+                ]
+                repaired_hydrated, aesthetic_eval = repair_outfit_aesthetics(
+                    hydrated_items,
+                    all_closet_items,
+                    user_profile=user_profile,
+                    weather=effective_weather,
+                    occasion=occasion or user_text,
+                    calendar_events=calendar_events,
+                    recent_item_weights={str(x): 1 for x in recent_set} if recent_set else None,
+                    user_description=user_text,
+                    require_zero_issues=True,
+                )
+
+                new_valid_items: list[dict[str, Any]] = []
+                new_ids: list[str] = []
+                for r_it in repaired_hydrated:
+                    if not isinstance(r_it, dict):
+                        continue
+                    cid = str(r_it.get("closet_item_id") or r_it.get("id") or "")
+                    if cid:
+                        new_ids.append(cid)
+                    if cid and cid in slim_by_id:
+                        orig = dict(slim_by_id[cid])
+                        if r_it.get("role"):
+                            orig["role"] = r_it["role"]
+                        new_valid_items.append(orig)
+                    else:
+                        r_name = r_it.get("title") or r_it.get("name") or "Garment"
+                        new_valid_items.append({
+                            "role": r_it.get("role") or r_it.get("category") or "item",
+                            "name": r_name,
+                            "description": r_name,
+                            "closet_item_id": cid,
+                            "image_url": r_it.get("image_url") or r_it.get("clean_image_url"),
+                        })
+
+                if new_valid_items:
+                    old_set = set(old_ids)
+                    new_set = set(new_ids)
+                    removed_ids = [x for x in old_ids if x not in new_set]
+                    added_ids = [x for x in new_ids if x not in old_set]
+                    for rem_id in removed_ids:
+                        rem_doc = closet_map.get(rem_id) or slim_by_id.get(rem_id) or {}
+                        rem_name = rem_doc.get("title") or rem_doc.get("name") or rem_id
+                        if added_ids:
+                            add_id = added_ids.pop(0)
+                            add_doc = closet_map.get(add_id) or {}
+                            add_name = add_doc.get("title") or add_doc.get("name") or add_id
+                            replacements_made.append(
+                                f"RAG aesthetic repair replaced '{rem_name}' with '{add_name}'"
+                            )
+                        else:
+                            replacements_made.append(
+                                f"RAG aesthetic repair removed conflicting layer '{rem_name}'"
+                            )
+                    for add_id in added_ids:
+                        add_doc = closet_map.get(add_id) or {}
+                        add_name = add_doc.get("title") or add_doc.get("name") or add_id
+                        replacements_made.append(f"RAG aesthetic repair added '{add_name}'")
+                    valid_items = new_valid_items
+
+                rec["aesthetic_evaluation"] = aesthetic_eval
+            except Exception as aes_exc:  # noqa: BLE001
+                logger.warning("Stylist RAG aesthetic repair skipped: %s", aes_exc)
 
         sort_outfit_items_anatomically(valid_items, raw_by_id=closet_map)
 

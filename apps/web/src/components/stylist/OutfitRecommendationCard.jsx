@@ -150,6 +150,7 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
           sex={user?.gender || user?.sex || 'female'}
           outfitItemsMap={outfitItemsMap}
           onItemClick={onItemClick}
+          initialEvaluation={rec?.aesthetic_evaluation || null}
         />
       </div>
       <div className="p-5">

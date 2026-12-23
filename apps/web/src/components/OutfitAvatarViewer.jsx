@@ -23,6 +23,7 @@ export default function OutfitAvatarViewer({
   closetItems = null,
   onReplaceItem = null,
   showAestheticNotice = true,
+  initialEvaluation = null,
   onEvaluationChange = null,
   children,
 }) {
@@ -47,6 +48,7 @@ export default function OutfitAvatarViewer({
           closetItems={closetItems}
           onReplaceItem={onReplaceItem}
           showAestheticNotice={showAestheticNotice}
+          initialEvaluation={initialEvaluation}
           onEvaluationChange={onEvaluationChange}
         />
       ) : (
@@ -64,6 +66,7 @@ export default function OutfitAvatarViewer({
           closetItems={closetItems}
           onReplaceItem={onReplaceItem}
           showAestheticNotice={showAestheticNotice}
+          initialEvaluation={initialEvaluation}
         />
       )}
       {badgeContent && (

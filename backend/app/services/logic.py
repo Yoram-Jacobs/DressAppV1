@@ -223,6 +223,8 @@ async def run_stylist_session_turn(
                 user_profile=ctx.user_profile,
                 weather=ctx.weather,
                 recent_item_ids=recent_item_ids,
+                calendar_events=ctx.calendar_events,
+                occasion=occasion,
             )
             latency["qa_ms"] = int((time.perf_counter() - t0) * 1000)
         except Exception as exc:  # noqa: BLE001

@@ -203,7 +203,7 @@ async def prepare_stylist_prompt(
         occasion=first_evt,
         user_text=axiom_user_text,
         closet_summary=clean_closet,
-        top_k=4,
+        top_k=8,
     )
     axioms_text = "" if is_scheduler_session else format_rules_for_prompt(axioms)
     if axioms_text:

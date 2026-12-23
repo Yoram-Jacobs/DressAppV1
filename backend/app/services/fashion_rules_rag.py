@@ -823,6 +823,14 @@ def retrieve_fashion_axioms(
     ):
         add_rule("rule_brand_adidas_three_stripes")
 
+    if any(
+        w in text_corpus or w in closet_brand_corpus
+        for w in ("suit jacket", "blazer", "sport coat", "sportcoat", "בלייזר", "חליפה")
+    ):
+        if not is_female:
+            add_rule("rule_men_style_odd_jacket_separates_contrast")
+        add_rule("rule_layering_universal_quick_rules")
+
     if any(w in text_corpus for w in ("pattern", "stripes", "checks", "plaid", "דוגמה", "פסים", "משבצות", "print")):
         add_rule("rule_pattern_scale_contrast")
         add_rule("rule_pattern_geometric_contrast")
