@@ -2284,7 +2284,7 @@ def repair_outfit_aesthetics(
     month: int | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Iteratively repair aesthetic/contextual violations using eligible closet garments."""
-    _OPTIONAL_DROP_ROLES = {"accessory", "headwear", "glasses", "belt", "bag", "scarf"}
+    _OPTIONAL_DROP_ROLES = {"accessory", "headwear", "glasses", "belt", "bag", "scarf", "necktie", "tie"}
     locked_set = {str(x) for x in (locked_item_ids or []) if x}
     _item_has_any_tag = None
     _canonical_dress_code = None

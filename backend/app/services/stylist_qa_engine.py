@@ -4187,18 +4187,23 @@ async def evaluate_and_authorize_outfit(
         )
 
         # 4. Authorization Decision
-        rec["qa_status"] = "authorized"
-        rec["qa_authorized"] = True
+        aes_eval = rec.get("aesthetic_evaluation") if isinstance(rec.get("aesthetic_evaluation"), dict) else None
+        aes_passed = True if aes_eval is None else bool(aes_eval.get("is_aesthetic_pass", True))
+        rec["qa_status"] = "authorized" if aes_passed else "needs_attention"
+        rec["qa_authorized"] = aes_passed
         if replacements_made:
             rec["qa_notes"] = "; ".join(replacements_made)
-            logger.info("QA Outfit %d authorized with adjustments: %s", rec_idx, rec["qa_notes"])
+            logger.info("QA Outfit %d status=%s with adjustments: %s", rec_idx, rec["qa_status"], rec["qa_notes"])
+        elif not aes_passed:
+            rec["qa_notes"] = "Outfit flagged with unresolved aesthetic violations."
+            logger.warning("QA Outfit %d flagged needs_attention (unresolved aesthetic violation).", rec_idx)
         else:
             rec["qa_notes"] = "Outfit verified and authorized against prompt criteria."
             logger.info("QA Outfit %d authorized cleanly.", rec_idx)
 
     # 4. Text & Narrative Validation
     sanitize_spoken_reply_and_notes(advice_payload, user_text=user_text, lang=lang)
-    advice_payload["qa_authorized"] = True
+    advice_payload["qa_authorized"] = all(bool(r.get("qa_authorized")) for r in recommendations) if recommendations else True
 
     # 5. Cultural Audit Trail
     active_neg_rules = [

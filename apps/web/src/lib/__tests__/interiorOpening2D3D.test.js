@@ -317,4 +317,20 @@ describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
     expect(opening.cavityMask[22 * W + 96]).toBe(0);
     expect(opening.cavityMask[80 * W + 60]).toBe(0);
   });
+
+  test('does not erase a full-width dark navy horizontal Fair Isle stripe across a cream sweater', () => {
+    const W = 120;
+    const H = 120;
+    const rgba = makeRgba(W, H, (x, y) => {
+      if (x < 14 || x >= W - 14) return [0, 0, 0, 0];
+      const isDarkStripe = y >= 14 && y <= 34;
+      return isDarkStripe ? [18, 24, 46, 255] : [242, 238, 226, 255];
+    });
+    const res = detectGarmentInteriorOpening(rgba, W, H, {
+      rawSlot: 'top',
+      garmentText: 'Cream Fair Isle Knit Sweater',
+      allowGeometricFallback: false,
+    });
+    expect(res.hasInteriorOpening).toBe(false);
+  });
 });

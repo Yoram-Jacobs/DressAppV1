@@ -298,3 +298,55 @@ async def test_evaluate_and_authorize_outfit_enforces_hebrew_exclusions_and_unif
     assert rec["aesthetic_evaluation"]["is_aesthetic_pass"] is True
     assert rec["aesthetic_evaluation"]["issues"] == []
 
+
+def test_repair_drops_clashing_necktie_on_casual_tee_and_jeans():
+    from app.services.calendar_service import CalendarService
+    from app.services.outfit_aesthetics import repair_outfit_aesthetics
+
+    assert CalendarService.infer_formality("23.12.26's birthday") == "casual"
+
+    tee = {
+        "id": "tee-1",
+        "title": "Black Graphic Crew-Neck T-Shirt",
+        "category": "Top",
+        "sub_category": "T-Shirt",
+        "color": "Black",
+        "dress_code": "Casual",
+    }
+    jeans = {
+        "id": "jeans-1",
+        "title": "Faded Charcoal Denim Jeans",
+        "category": "Bottom",
+        "sub_category": "Jeans",
+        "color": "Charcoal",
+        "dress_code": "Casual",
+    }
+    boots = {
+        "id": "boots-1",
+        "title": "Grey Leather Boots",
+        "category": "Footwear",
+        "sub_category": "Boots",
+        "color": "Grey",
+        "dress_code": "Casual",
+    }
+    tie = {
+        "id": "tie-1",
+        "title": "Ribbed Purple Silk Necktie",
+        "category": "Accessories",
+        "sub_category": "Necktie",
+        "color": "Purple",
+        "dress_code": "Formal",
+        "role": "necktie",
+    }
+    repaired, evaluation = repair_outfit_aesthetics(
+        [tee, jeans, boots, tie],
+        [tee, jeans, boots, tie],
+        user_profile={"sex": "male"},
+        occasion="casual daily wear with jeans",
+        user_description="לבוש יומיומי נעים ונוח לפעילות מחר הכולל מכנסי ג'ינס",
+        require_zero_issues=True,
+    )
+    ids = {str(it.get("id") or it.get("closet_item_id")) for it in repaired}
+    assert "tie-1" not in ids
+    assert evaluation["is_aesthetic_pass"] is True
+

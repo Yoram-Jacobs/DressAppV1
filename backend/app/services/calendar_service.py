@@ -610,7 +610,7 @@ class CalendarService:
         title = (event_title or "").lower()
         if any(k in title for k in ["client", "pitch", "board", "interview", "gala", "wedding"]):
             return "formal"
-        if any(k in title for k in ["standup", "1:1", "sync", "coffee", "lunch"]):
+        if any(k in title for k in ["standup", "1:1", "sync", "coffee", "lunch", "birthday", "יום הולדת", "יומולדת", "casual", "קז'ואל", "טיול", "ספורט", "אימון", "gym", "workout"]):
             return "casual"
         if any(k in title for k in ["demo", "presentation", "review", "meeting"]):
             return "business"

@@ -4794,6 +4794,28 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
         }
       }
     }
+    // Confirm rowHits is bounded inside the outer collar walls and NOT a full-width
+    // horizontal patterned stripe/yoke (e.g. navy Fair Isle band on a cream sweater).
+    let outerCueHits = 0;
+    let outerSamples = 0;
+    for (let side = -1; side <= 1; side += 2) {
+      for (let dx = maxHalfCollarW + 2; dx <= Math.round(trunkWPx * 0.44); dx += 2) {
+        const ox = xCenterPx + side * dx;
+        if (ox < 0 || ox >= w) continue;
+        const oOut = (row + ox) * 4;
+        if (rgba[oOut + 3] < 165) continue;
+        outerSamples++;
+        if (isCuePixel(oOut)) outerCueHits++;
+      }
+    }
+    const isHorizontalBandStripe = outerSamples >= 6 && outerCueHits / outerSamples >= 0.45;
+    if (isHorizontalBandStripe) {
+      if (cueCount > 0) {
+        cleanRowStreak++;
+        if (cleanRowStreak >= 2) break;
+      }
+      continue;
+    }
     const minHitsForRow = Math.max(3, Math.round(trunkWPx * 0.035));
     if (rowHits >= minHitsForRow) {
       cleanRowStreak = 0;

@@ -579,4 +579,30 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
     expect(bermudaProps.yBotPhoto).toBeLessThan(capriProps.yBotPhoto);
     expect(capriProps.yBotPhoto).toBeLessThan(spreadPantsProps.yBotPhoto);
   });
+
+  test('splayed A-frame straight trousers with transparent center gap keep neutral hemFlareScale', () => {
+    const g = getDefaultAvatarFitterGeometry('male');
+    const bm = getBottomRiseAndCrotchMetrics({ category: 'Bottom', name: 'Black pleated tailored trousers' }, g);
+    const W = 200;
+    const H = 240;
+    const alpha = new Uint8ClampedArray(W * H);
+    for (let y = 0; y < H; y++) {
+      const t = y / (H - 1);
+      if (t <= 0.28) {
+        // Unified pelvis narrowing smoothly from waist (x=55..145, width 90)
+        fillRowSpan(alpha, W, H, y, 55, 145);
+      } else {
+        // Two straight legs (50px wide each = 100px opaque) splayed apart to x=[2..52] and [148..198] (196px outer)
+        const legT = (t - 0.28) / 0.72;
+        const leftL = Math.round(55 - legT * 53);
+        const rightR = Math.round(145 + legT * 53);
+        fillRowSpan(alpha, W, H, y, leftL, leftL + 49);
+        fillRowSpan(alpha, W, H, y, rightR - 49, rightR);
+      }
+    }
+    const props = computeBottomPhotoProportions(alpha, W, H, bm.yTop0, bm.yCrotchTarget, g, bm);
+    expect(props.hemPx).toBeGreaterThanOrEqual(96);
+    expect(props.hemPx).toBeLessThanOrEqual(104);
+    expect(props.hemFlareScale).toBeLessThanOrEqual(1.06);
+  });
 });

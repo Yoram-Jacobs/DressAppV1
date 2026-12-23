@@ -2375,8 +2375,11 @@ export function createRealisticBottomGeometry({
   const isFlaredPants = explicitBottomShape === 'flared' || (!explicitBottomShape && (fitMode === 'flared' || anatomyBottomShape === 'flared' || hasUnicodeTerm(lowerText, RE_ALINE_FLARE_CUT)));
   const isSlimPants = explicitBottomShape === 'slim' || (!explicitBottomShape && !isExplicitStraight && (fitMode === 'slim' || anatomyBottomShape === 'slim' || (photoLegRatio != null && photoLegRatio <= 0.32)));
 
-  const isTuckedInBoot = Boolean(hasBootShoe && !isShorts && !isWidePants && !isFlaredPants && bootCollarY >= 0.14);
-  const isOverBoot = Boolean(hasBootShoe && !isShorts && (isWidePants || isFlaredPants) && bootCollarY >= 0.14);
+  // Only tuck slim/straight legs inside mid-calf/knee/OTK boots (>= 0.28m);
+  // for low ankle/Chelsea boots (0.14..0.28m), drape jeans cleanly over the boot collar
+  // so the rear leather rim & pull-tab never clip through the cuff.
+  const isTuckedInBoot = Boolean(hasBootShoe && !isShorts && !isWidePants && !isFlaredPants && bootCollarY >= 0.28);
+  const isOverBoot = Boolean(hasBootShoe && !isShorts && bootCollarY >= 0.14 && !isTuckedInBoot);
   const yAnkle = isTuckedInBoot ? Math.min(yCrotch - 0.08, Math.max(rawAnkle, bootCollarY - 0.11)) : rawAnkle;
 
   // 1) Upper Pelvis & Waistband Shell (yWaist -> yCrotch)
