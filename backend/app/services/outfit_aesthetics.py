@@ -1696,6 +1696,49 @@ def evaluate_outfit_aesthetics(
                     "Conflicting Formality Levels Across Outfit",
                     f"'{off_name}' clashes directly with athletic/loungewear or formal tailored garments in this outfit.",
                 )
+        # Case C: Tier 4+ business/tailored core garments paired with explicitly casual/streetwear Tier <= 2 core garments
+        elif tier_4plus_items:
+            _CORE_ROLES = {"top", "bottom", "outerwear", "dress"}
+            _TAILORED_BIZ_DC = {"business", "formal", "business_formal"}
+            _CASUAL_STREET_DC = {"casual", "streetwear", "athleisure", "athletic"}
+            _TAILORED_TOKENS = ("blazer", "suit", "flat-front trousers", "flat front trousers", "dress trousers", "dress pants", "slacks", "בלייזר", "חליפה", "מחויט")
+            _CASUAL_STREET_TOKENS = ("graphic tee", "graphic t-shirt", "hoodie", "sweatshirt", "cargo", "ripped", "distressed", "joggers", "sweatpants", "קפוצ'ון", "סווטשירט", "טרנינג", "קרעים", "קרוע")
+
+            tailored_core = [
+                (it, r, t) for it, r, t in tier_4plus_items
+                if r in _CORE_ROLES and (
+                    str(it.get("dress_code") or "").strip().lower().replace("-", "_").replace(" ", "_") in _TAILORED_BIZ_DC
+                    or _has_any(_item_text(it), _TAILORED_TOKENS)
+                )
+            ]
+            casual_core = [
+                (it, r, t) for it, r, t in item_tiers
+                if r in _CORE_ROLES and t <= 2 and (
+                    _has_any(_item_text(it), _CASUAL_STREET_TOKENS)
+                    or str(it.get("dress_code") or "").strip().lower().replace("-", "_").replace(" ", "_") in _CASUAL_STREET_DC
+                )
+            ]
+            if tailored_core and casual_core:
+                occ_probe = re.sub(
+                    r"(?:לעולם\s+לא|אף\s+פעם\s+לא|ולא|לא|בלי|ללא|no|not|without|avoid|never)\s+[^,.;:!?\n]*?(?:מחויט(?:ים|ות)?|עסקי(?:ים|ות)?|פורמלי|tailored|formal|business)",
+                    " ",
+                    f"{occasion or ''} {event_str}".lower(),
+                )
+                is_casual_ctx = any(w in occ_probe for w in ("casual", "everyday", "יומיומי", "יומיומית", "קז'ואל", "קז׳ואל", "קורקינט", "scooter", "bike", "אופניים")) and not any(
+                    w in occ_probe for w in ("smart casual", "smart-casual", "business casual", "business", "formal", "office", "meeting", "interview", "wedding", "cocktail", "סמארט", "עסקי", "מחויט", "פגישה", "ראיון", "חתונה")
+                )
+                if is_casual_ctx or len(casual_core) > len(tailored_core):
+                    off_it, off_role, _ = tailored_core[0]
+                else:
+                    off_it, off_role, _ = casual_core[0]
+                off_name = off_it.get("title") or off_it.get("name") or off_role.title()
+                flagged_pair = (
+                    off_it,
+                    "event_dresscode_mismatch",
+                    "rule_occasion_formality_ladder_1_to_5",
+                    "Mixed Dress Codes in Outfit",
+                    f"'{off_name}' clashes with the dress code of the remaining garments (mixing tailored/business with casual/graphic pieces).",
+                )
 
         if flagged_pair is not None:
             off_it, f_code, f_rule, f_title, f_msg = flagged_pair
@@ -2106,6 +2149,39 @@ def evaluate_outfit_aesthetics(
                     )
                 )
                 score -= 18
+        else:
+            occ_pos = re.sub(
+                r"(?:לעולם\s+לא|אף\s+פעם\s+לא|ולא|לא|בלי|ללא|no|not|without|avoid|never)\s+[^,.;:!?\n]*?(?:מחויט(?:ים|ות)?|עסקי(?:ים|ות)?|פורמלי|tailored|formal|business)",
+                " ",
+                occ_low,
+            )
+            is_casual_everyday = any(
+                w in occ_pos
+                for w in ("casual", "everyday", "daily casual", "יומיומי", "יומיומית", "קז'ואל", "קז׳ואל", "קורקינט", "scooter", "bike", "אופניים")
+            ) and not any(
+                w in occ_pos
+                for w in ("smart casual", "smart-casual", "business casual", "business", "formal", "office", "meeting", "interview", "wedding", "cocktail", "סמארט", "עסקי", "מחויט", "פגישה", "ראיון", "חתונה")
+            )
+            if is_casual_everyday:
+                formal_offenders = [
+                    it for it in items
+                    if classify_garment_formality_tier(it) >= 4
+                ]
+                if formal_offenders:
+                    issues.append(
+                        _build_issue(
+                            code="event_dresscode_mismatch",
+                            severity="high",
+                            rule_id="rule_men_dresscode_casual_weekend" if is_male else "rule_women_dresscode_casual_smart_casual",
+                            title="Too Formal for Everyday Casual",
+                            message="Tailored or business garments conflict with an everyday casual/commute request.",
+                            action="Swap formal/business pieces for relaxed casual garments (jeans, chinos, tee, hoodie, windbreaker, or sneakers/boots).",
+                            affected_roles=[_norm_role(x) for x in formal_offenders],
+                            affected_item_ids=[str(x.get("id") or x.get("closet_item_id") or "") for x in formal_offenders],
+                            replacement_role=_norm_role(formal_offenders[0]),
+                        )
+                    )
+                    score -= 18
 
     # Personal modesty guard
     mod_level = str(user_profile.get("modesty_level") or "").lower().strip()
@@ -2259,6 +2335,14 @@ def repair_outfit_aesthetics(
                     eligible_closet = compliant_closet
         except Exception as rag_exc:  # noqa: BLE001
             logger.debug("Repair RAG pre-filter skipped: %s", rag_exc)
+
+    if user_description and eligible_closet:
+        try:
+            from app.services.garment_scoring import filter_items_by_user_exclusions
+
+            eligible_closet, _excl = filter_items_by_user_exclusions(eligible_closet, user_description)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Repair user-exclusion pre-filter skipped: %s", exc)
 
     eligible_ids = {str(it.get("id") or "") for it in eligible_closet if it.get("id")}
 

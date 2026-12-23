@@ -230,6 +230,9 @@ async def prepare_stylist_prompt(
             user_profile=user_profile,
             user_gender=user_gender,
         )
+        from app.services.garment_scoring import filter_items_by_user_exclusions
+
+        clean_closet, _user_excluded = filter_items_by_user_exclusions(clean_closet, user_text)
 
     lang_code = ((user_profile or {}).get("preferred_language") or "en").lower()
     lang_name = _LANG_NAMES.get(lang_code, "English")

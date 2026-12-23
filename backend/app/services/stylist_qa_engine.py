@@ -3153,6 +3153,20 @@ async def evaluate_and_authorize_outfit(
         if cid:
             closet_map[cid] = item
 
+    # Enforce explicit single-item user exclusions (e.g. "no work clothes, no tailored jackets")
+    from app.services.garment_scoring import (
+        _item_matches_concepts as _qa_item_matches_concepts,
+        extract_excluded_concepts as _qa_extract_excluded_concepts,
+        filter_items_by_user_exclusions as _qa_filter_items_by_user_exclusions,
+    )
+
+    user_excluded_concepts = _qa_extract_excluded_concepts(user_text) if user_text else set()
+    qa_eligible_closet, _qa_excluded_items = (
+        _qa_filter_items_by_user_exclusions(all_closet_items, user_text)
+        if user_excluded_concepts
+        else (list(all_closet_items), [])
+    )
+
     raw_recs = advice_payload.get("outfit_recommendations") or []
     if not isinstance(raw_recs, list):
         raw_recs = []
@@ -3988,6 +4002,65 @@ async def evaluate_and_authorize_outfit(
                     roles_present.add("outerwear")
                     replacements_made.append(f"Added complementary outer shell: '{ex_name}'")
 
+        # 3a. Hard enforcement of explicit user exclusions (e.g. "לא ג'קטים מחויטים", "לא בגדי עבודה")
+        if user_excluded_concepts and valid_items:
+            _optional_roles = {"outerwear", "jacket", "accessory", "headwear", "glasses", "belt", "bag", "scarf"}
+            cur_ids_excl = {
+                str(it.get("closet_item_id") or it.get("id") or "")
+                for it in valid_items
+                if isinstance(it, dict)
+            }
+            enforced_items: list[dict[str, Any]] = []
+            for it in valid_items:
+                if not isinstance(it, dict):
+                    continue
+                cid = str(it.get("closet_item_id") or it.get("id") or "")
+                probe_doc = {**(closet_map.get(cid) or {}), **it}
+                is_forbidden = any(
+                    _qa_item_matches_concepts(probe_doc, {c}) for c in user_excluded_concepts
+                )
+                if not is_forbidden:
+                    enforced_items.append(it)
+                    continue
+                role_low = str(it.get("role") or probe_doc.get("category") or "").lower().strip()
+                bad_name = it.get("name") or probe_doc.get("title") or cid
+                if role_low in _optional_roles:
+                    replacements_made.append(
+                        f"Removed excluded item '{bad_name}' per user request"
+                    )
+                    continue
+                # Core role: find first non-excluded replacement of matching category
+                from app.services.garment_taxonomy import norm_category as _qa_norm_cat
+
+                target_cat = _qa_norm_cat(probe_doc.get("category") or role_low)
+                rep_doc = next(
+                    (
+                        cand for cand in qa_eligible_closet
+                        if str(cand.get("id") or cand.get("_id") or "") not in cur_ids_excl
+                        and _qa_norm_cat(cand.get("category") or "") == target_cat
+                    ),
+                    None,
+                )
+                if rep_doc:
+                    rep_id = str(rep_doc.get("id") or rep_doc.get("_id") or "")
+                    rep_name = rep_doc.get("title") or rep_doc.get("name") or rep_id
+                    enforced_items.append({
+                        "role": it.get("role") or role_low,
+                        "name": rep_name,
+                        "description": rep_name,
+                        "closet_item_id": rep_id,
+                        "image_url": rep_doc.get("image_url") or rep_doc.get("clean_image_url"),
+                    })
+                    cur_ids_excl.add(rep_id)
+                    replacements_made.append(
+                        f"Replaced excluded item '{bad_name}' with '{rep_name}' per user request"
+                    )
+                else:
+                    replacements_made.append(
+                        f"Removed excluded item '{bad_name}' per user request"
+                    )
+            valid_items = enforced_items
+
         # 3b. Deterministic RAG aesthetic check & repair gate so Stylist-crafted
         # outfits do not ship with "Outfit Needs Attention" violations.
         if valid_items:
@@ -4019,7 +4092,7 @@ async def evaluate_and_authorize_outfit(
                 ]
                 repaired_hydrated, aesthetic_eval = repair_outfit_aesthetics(
                     hydrated_items,
-                    all_closet_items,
+                    qa_eligible_closet,
                     user_profile=user_profile,
                     weather=effective_weather,
                     occasion=occasion or user_text,

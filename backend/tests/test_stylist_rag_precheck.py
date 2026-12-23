@@ -202,3 +202,99 @@ async def test_evaluate_and_authorize_outfit_keeps_clean_outfit_unchanged():
     assert ev["is_aesthetic_pass"] is True
     assert ev["issues"] == []
     assert {it["closet_item_id"] for it in rec["items"]} == {"top-tee", "bt-chinos", "sh-sneakers"}
+
+
+def test_user_exclusions_extract_hebrew_workwear_and_tailored_jackets():
+    from app.services.garment_scoring import extract_excluded_concepts, filter_items_by_user_exclusions
+
+    prompt = (
+        "מצא לבוש יומיומי מתאים לפעילות שלי מחר, לא בגדי עבודה ולא ג'קטים מחויטים, "
+        "מכיוון שעלה לנסוע ברכבת ולרכב על קורקינט חשמלי."
+    )
+    concepts = extract_excluded_concepts(prompt)
+    assert "workwear" in concepts
+    assert "tailored_jacket" in concepts
+    assert "blazer" not in concepts  # generic jacket/coat must not be excluded
+
+    items = [
+        {"id": "ow-blazer", "title": "Grey Single-Breasted Blazer", "category": "outerwear", "dress_code": "business"},
+        {"id": "bt-work", "title": "Work Safety Pants", "category": "bottom", "tags": ["workwear"]},
+        {"id": "ow-hoodie", "title": "Grey and Navy Zip Hoodie", "category": "outerwear", "dress_code": "casual"},
+        {"id": "ow-wind", "title": "Black Windbreaker Jacket", "category": "outerwear", "dress_code": "casual"},
+        {"id": "top-tee", "title": "Black Long-Sleeve Graphic Tee", "category": "top", "dress_code": "casual"},
+        {"id": "bt-jeans", "title": "Dark Blue Jeans", "category": "bottom", "dress_code": "casual"},
+    ]
+    kept, removed = filter_items_by_user_exclusions(items, prompt)
+    kept_ids = {i["id"] for i in kept}
+    removed_ids = {i["id"] for i in removed}
+    assert removed_ids == {"ow-blazer", "bt-work"}
+    assert kept_ids == {"ow-hoodie", "ow-wind", "top-tee", "bt-jeans"}
+
+
+def test_evaluate_outfit_aesthetics_flags_mixed_dress_codes_and_casual_tailored():
+    from app.services.outfit_aesthetics import evaluate_outfit_aesthetics
+
+    prompt = (
+        "מצא לבוש יומיומי מתאים לפעילות שלי מחר, לא בגדי עבודה ולא ג'קטים מחויטים, "
+        "מכיוון שעלה לנסוע ברכבת ולרכב על קורקינט חשמלי."
+    )
+    outfit = [
+        {"id": "ow-blazer", "title": "Grey Single-Breasted Blazer", "category": "outerwear", "role": "outerwear", "color": "grey", "dress_code": "business"},
+        {"id": "bt-trousers", "title": "Classic Black Flat-Front Trousers", "category": "bottom", "role": "bottom", "color": "black", "dress_code": "business"},
+        {"id": "top-tee", "title": "Black Long-Sleeve Graphic Tee", "category": "top", "role": "top", "color": "black", "dress_code": "casual"},
+        {"id": "sh-boots", "title": "Grey Leather Boots", "category": "shoes", "role": "shoes", "color": "grey", "dress_code": "casual"},
+    ]
+    ev = evaluate_outfit_aesthetics(outfit, user_profile={"sex": "male"}, occasion=prompt)
+    codes = {i["code"] for i in ev["issues"]}
+    assert "event_dresscode_mismatch" in codes
+    assert ev["is_aesthetic_pass"] is False
+
+
+@pytest.mark.asyncio
+async def test_evaluate_and_authorize_outfit_enforces_hebrew_exclusions_and_uniform_casual():
+    prompt = (
+        "מצא לבוש יומיומי מתאים לפעילות שלי מחר, לא בגדי עבודה ולא ג'קטים מחויטים, "
+        "מכיוון שעלה לנסוע ברכבת ולרכב על קורקינט חשמלי."
+    )
+    closet = [
+        {"id": "ow-blazer", "title": "Grey Single-Breasted Blazer", "name": "Grey Single-Breasted Blazer", "category": "outerwear", "sub_category": "blazer", "color": "grey", "colors": [{"name": "grey", "pct": 100}], "dress_code": "business"},
+        {"id": "bt-trousers", "title": "Classic Black Flat-Front Trousers", "name": "Classic Black Flat-Front Trousers", "category": "bottom", "sub_category": "trousers", "color": "black", "colors": [{"name": "black", "pct": 100}], "dress_code": "business"},
+        {"id": "bt-jeans", "title": "Dark Charcoal Casual Jeans", "name": "Dark Charcoal Casual Jeans", "category": "bottom", "sub_category": "jeans", "color": "charcoal", "colors": [{"name": "charcoal", "pct": 100}], "dress_code": "casual"},
+        {"id": "top-tee", "title": "Black Long-Sleeve Graphic Tee", "name": "Black Long-Sleeve Graphic Tee", "category": "top", "sub_category": "t-shirt", "color": "black", "colors": [{"name": "black", "pct": 100}], "dress_code": "casual"},
+        {"id": "sh-boots", "title": "Grey Leather Boots", "name": "Grey Leather Boots", "category": "shoes", "sub_category": "boots", "color": "grey", "colors": [{"name": "grey", "pct": 100}], "dress_code": "casual"},
+        {"id": "bt-work", "title": "Work Safety Pants", "name": "Work Safety Pants", "category": "bottom", "tags": ["workwear"], "color": "navy", "colors": [{"name": "navy", "pct": 100}], "dress_code": "casual"},
+    ]
+    advice = {
+        "outfit_recommendations": [
+            {
+                "name": "Casual Commute",
+                "why": "Comfortable look with Grey Single-Breasted Blazer and Classic Black Flat-Front Trousers.",
+                "items": [
+                    {"role": "outerwear", "name": "Grey Single-Breasted Blazer", "closet_item_id": "ow-blazer"},
+                    {"role": "top", "name": "Black Long-Sleeve Graphic Tee", "closet_item_id": "top-tee"},
+                    {"role": "bottom", "name": "Classic Black Flat-Front Trousers", "closet_item_id": "bt-trousers"},
+                    {"role": "shoes", "name": "Grey Leather Boots", "closet_item_id": "sh-boots"},
+                ],
+            }
+        ],
+        "reasoning_summary": "A casual outfit for riding your scooter tomorrow.",
+        "spoken_reply": "Here is your casual commute outfit.",
+        "shopping_suggestions": [],
+        "do_dont": [],
+    }
+    res = await evaluate_and_authorize_outfit(
+        user_text=prompt,
+        advice_payload=advice,
+        all_closet_items=closet,
+        user_profile={"sex": "male", "preferred_language": "he"},
+        weather={"temperature_c": 22, "condition": "partly cloudy"},
+    )
+    rec = res["outfit_recommendations"][0]
+    final_ids = {it["closet_item_id"] for it in rec["items"]}
+    assert "ow-blazer" not in final_ids
+    assert "bt-work" not in final_ids
+    assert "bt-trousers" not in final_ids
+    assert "bt-jeans" in final_ids
+    assert rec["aesthetic_evaluation"]["is_aesthetic_pass"] is True
+    assert rec["aesthetic_evaluation"]["issues"] == []
+

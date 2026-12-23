@@ -77,6 +77,20 @@ _GARMENT_CONCEPT_PATTERNS: dict[str, tuple[str, ...]] = {
     "sweater": ("sweater", "sweaters", "cardigan", "knit", "סוודר", "קרדיגן"),
     "tank": ("tank top", "tank", "sleeveless", "גופייה", "גופיה", "ללא שרוולים"),
     "blazer": ("blazer", "suit", "jacket", "coat", "בלייזר", "חליפה", "ז'קט", "ג'קט", "מעיל"),
+    "tailored_jacket": (
+        "tailored jacket", "tailored jackets", "suit jacket", "suit jackets",
+        "blazer", "blazers", "sport coat", "sportcoat",
+        "single-breasted", "single breasted", "double-breasted", "double breasted",
+        "ג'קט מחויט", "ג'קטים מחויטים", "ג׳קט מחויט", "ג׳קטים מחויטים",
+        "ז'קט מחויט", "ז'קטים מחויטים", "ז׳קט מחויט", "ז׳קטים מחויטים",
+        "בלייזר", "בלייזרים", "מעיל חליפה",
+    ),
+    "workwear": (
+        "work clothes", "workwear", "work wear", "work pants", "work shirt",
+        "work boots", "safety shoes", "high-vis", "hi-vis", "reflective",
+        "בגדי עבודה", "לבוש עבודה", "בגד עבודה", "מכנסי עבודה",
+        "חולצת עבודה", "נעלי עבודה", "נעלי בטיחות",
+    ),
     "sneakers": ("sneaker", "sneakers", "סניקרס", "נעלי ספורט"),
     "boots": ("boot", "boots", "work boots", "safety shoes", "מגפיים", "נעלי בטיחות", "נעלי עבודה"),
     "sandals": ("sandal", "sandals", "flip flop", "flip-flop", "slides", "סנדלים", "כפכפים"),
@@ -130,6 +144,34 @@ def _item_matches_concepts(item: dict[str, Any], concepts: set[str]) -> bool:
         elif c == "pants":
             if any(sp in text for sp in _GARMENT_CONCEPT_PATTERNS["shorts"]):
                 matched = False
+        elif c == "tailored_jacket":
+            casual_outer_tokens = (
+                "hoodie", "sweatshirt", "windbreaker", "bomber", "denim jacket",
+                "raincoat", "rain jacket", "parka", "anorak", "puffer", "fleece",
+                "קפוצ'ון", "סווטשירט", "מעיל רוח", "מעיל גשם", "ג'ינס", "בומבר",
+            )
+            if any(tok in text for tok in casual_outer_tokens) and not any(
+                b in text for b in ("blazer", "suit jacket", "sport coat", "sportcoat", "בלייזר", "חליפה")
+            ):
+                matched = False
+            elif not matched and cat == "outerwear":
+                dc = canonical_dress_code_slug(item)
+                if dc in ("business", "formal", "business_formal") and any(
+                    tok in text for tok in ("blazer", "suit", "tailored", "jacket", "בלייזר", "חליפה", "מחויט")
+                ):
+                    matched = True
+        elif c == "workwear":
+            if not matched:
+                dc = canonical_dress_code_slug(item)
+                tag_tokens: set[str] = {dc} if dc else set()
+                for tk in ("tags", "custom_tags", "cultural_tags"):
+                    vals = item.get(tk) or []
+                    if isinstance(vals, list):
+                        for v in vals:
+                            if v:
+                                tag_tokens.add(str(v).strip().lower())
+                if tag_tokens & {"work", "workwear", "עבודה", "בגדי עבודה", "בטיחות"}:
+                    matched = True
         if not matched:
             return False
     return True
@@ -147,11 +189,18 @@ def _extract_clause_concepts(text: str) -> set[str]:
     # If clause mentions shorts, don't treat generic pants tokens as separate requirement
     if "shorts" in found and "pants" in found and not any(w in low for w in ("long pants", "trousers", "jeans", "מכנסיים ארוכים")):
         found.discard("pants")
+    # If clause mentions tailored jacket, discard generic "blazer" so casual outerwear is not excluded
+    if "tailored_jacket" in found:
+        found.discard("blazer")
     return found
 
 
 _NEG_PREFIX_RE = re.compile(
-    r"(?:^|\b)(?:never|don't|do not|avoid|without|no|not)(?:\b|$)|(?:לעולם לא|אף פעם לא|בלי|ללא|אל)",
+    r"(?:^|[\s,.;:!?\-])(?:never|don't|do not|avoid|without|no|not|לעולם לא|אף פעם לא|ולא|לא|בלי|ללא|אל)(?=$|[\s,.;:!?\-])",
+    re.IGNORECASE,
+)
+_NEG_CONJ_SPLIT_RE = re.compile(
+    r"(?=(?:^|\s)(?:ולא|או לא|and\s+no|or\s+no|nor|without|בלי|ללא)(?=$|\s))",
     re.IGNORECASE,
 )
 _PAIR_CONN_RE = re.compile(r"\s+(?:with|paired with|alongside|together with|עם|ביחד עם)\s+", re.IGNORECASE)
@@ -234,6 +283,53 @@ def resolve_scheduler_preferences(
         "filter_tags": filter_tags,
         "is_tags_filter": is_tags_filter,
     }
+
+
+def _split_negated_subclauses(text: str) -> list[str]:
+    """Split user text into clauses and further split negated conjunctions preserving prefixes."""
+    subclauses: list[str] = []
+    for raw_clause in re.split(r"[.;!,\n]+", text):
+        cl = raw_clause.strip()
+        if not cl:
+            continue
+        parts = [p.strip() for p in _NEG_CONJ_SPLIT_RE.split(cl) if p and p.strip()]
+        subclauses.extend(parts or [cl])
+    return subclauses
+
+
+def extract_excluded_concepts(text: str | None) -> set[str]:
+    """Extract single-item concepts explicitly excluded by the user (e.g. 'no tailored jackets')."""
+    if not text or not text.strip():
+        return set()
+    excluded: set[str] = set()
+    for cl in _split_negated_subclauses(text):
+        if not _NEG_PREFIX_RE.search(cl):
+            continue
+        if _PAIR_CONN_RE.search(cl):
+            # Handled at outfit combination level (violates_description_pairing)
+            continue
+        excluded.update(_extract_clause_concepts(cl))
+    return excluded
+
+
+def filter_items_by_user_exclusions(
+    items: list[dict[str, Any]],
+    user_text: str | None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Filter out garments matching any explicit single-item exclusion in user_text."""
+    if not items or not user_text or not user_text.strip():
+        return list(items or []), []
+    excluded_concepts = extract_excluded_concepts(user_text)
+    if not excluded_concepts:
+        return list(items), []
+    kept: list[dict[str, Any]] = []
+    removed: list[dict[str, Any]] = []
+    for it in items:
+        if any(_item_matches_concepts(it, {c}) for c in excluded_concepts):
+            removed.append(it)
+        else:
+            kept.append(it)
+    return kept, removed
 
 
 def _extract_pairing_prohibitions(description: str | None) -> list[tuple[set[str], set[str]]]:
