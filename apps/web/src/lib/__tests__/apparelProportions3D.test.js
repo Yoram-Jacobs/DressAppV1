@@ -133,36 +133,28 @@ describe('Image-first shoulder-anchored & waist-anchored 3D apparel proportions'
     expect(src).not.toMatch(/require\(['"]three['"]\)/);
   });
 
-  test('cropped vs hip vs tunic tops titled generically "Shirt" derive length purely from shoulder-anchored cutout', () => {
-    const crop = makeUpperBodyCutout({ targetRatio: 0.85, sleeveMode: 'short_merged' });
-    const hip = makeUpperBodyCutout({ targetRatio: 1.38, sleeveMode: 'short_merged' });
-    const tunic = makeUpperBodyCutout({ targetRatio: 1.95, sleeveMode: 'long_sep' });
+  test('standard tees, sweaters, and tops stay full high-hip/hip length even with wide/merged sleeves, while explicit crop/tunic keywords apply', () => {
+    const wideTee = makeUpperBodyCutout({ targetRatio: 0.85, sleeveMode: 'short_merged' });
+    const wideSweater = makeUpperBodyCutout({ targetRatio: 0.80, sleeveMode: 'short_merged' });
 
-    const rCrop = resolveGarmentLength({ garment: { title: 'Shirt' }, garmentText: 'Shirt', slot: 'top', isMale: true, ...crop });
-    const rHip = resolveGarmentLength({ garment: { title: 'Shirt' }, garmentText: 'Shirt', slot: 'top', isMale: true, ...hip });
-    const rTunic = resolveGarmentLength({ garment: { title: 'Shirt' }, garmentText: 'Shirt', slot: 'top', isMale: true, ...tunic });
+    const rTee = resolveGarmentLength({ garment: { title: 'Green Graphic T-Shirt' }, garmentText: 'Green Graphic T-Shirt', slot: 'top', isMale: true, ...wideTee });
+    const rSweater = resolveGarmentLength({ garment: { title: 'Navy Argyle Sweater' }, garmentText: 'Navy Argyle Sweater', slot: 'outerwear', isMale: true, ...wideSweater });
+    const rCrop = resolveGarmentLength({ garment: { title: 'Cropped Top' }, garmentText: 'Cropped Top', slot: 'top', isMale: true, ...wideTee });
+    const rTunic = resolveGarmentLength({ garment: { title: 'Long Tunic' }, garmentText: 'Long Tunic', slot: 'top', isMale: true, ...wideTee });
 
-    expect(rCrop.source).toBe('photo');
-    expect(rHip.source).toBe('photo');
-    expect(rTunic.source).toBe('photo');
+    // Standard tee covers waist/high-hip (0.96m M) and sweater covers tee hem cleanly (0.89m M)
+    expect(rTee.yBottom).toBeCloseTo(0.96, 2);
+    expect(rSweater.yBottom).toBeCloseTo(0.89, 2);
+    expect(rSweater.yBottom).toBeLessThan(rTee.yBottom);
 
-    // Anchored at yShoulder=1.48, refShoulderM=0.41 -> 1.13, 0.91, 0.68 m
-    expect(rCrop.yBottom).toBeGreaterThan(1.06);
-    expect(rCrop.yBottom).toBeLessThan(1.19);
-    expect(rHip.yBottom).toBeGreaterThan(0.84);
-    expect(rHip.yBottom).toBeLessThan(0.98);
-    expect(rTunic.yBottom).toBeGreaterThan(0.60);
+    // Explicit crop & tunic keywords remain respected
+    expect(rCrop.yBottom).toBeGreaterThan(1.10);
     expect(rTunic.yBottom).toBeLessThan(0.75);
 
-    // Strictly monotonic top ordering
-    expect(rCrop.yBottom).toBeGreaterThan(rHip.yBottom + 0.16);
-    expect(rHip.yBottom).toBeGreaterThan(rTunic.yBottom + 0.16);
-
-    // End-to-end 3D geometry matches photo drop (compare torso hem yBottom; boundingBox.min.y includes hanging cuffs)
-    const cropGeo = createRealisticTopGeometry({ isMale: true, garmentText: 'Shirt', ...crop });
-    const tunicGeo = createRealisticTopGeometry({ isMale: true, garmentText: 'Shirt', ...tunic });
-    expect(cropGeo.userData.yBottom).toBeGreaterThan(tunicGeo.userData.yBottom + 0.35);
-    expect(cropGeo.boundingBox.min.y).toBeGreaterThan(tunicGeo.boundingBox.min.y + 0.25);
+    const teeGeo = createRealisticTopGeometry({ isMale: true, garmentText: 'Green Graphic T-Shirt', ...wideTee });
+    const sweaterGeo = createRealisticTopGeometry({ isMale: true, isOuterwear: true, garmentText: 'Navy Argyle Sweater', ...wideSweater });
+    expect(teeGeo.userData.yBottom).toBeCloseTo(0.96, 2);
+    expect(sweaterGeo.userData.yBottom).toBeCloseTo(0.89, 2);
   });
 
   test('protruding hood dome above shoulders is excluded from bodyHeightRows even when titled "Jacket"', () => {
@@ -180,58 +172,23 @@ describe('Image-first shoulder-anchored & waist-anchored 3D apparel proportions'
     expect(Math.abs(lenHooded.yBottom - lenPlain.yBottom)).toBeLessThan(0.06);
   });
 
-  test('short vs hip vs knee vs maxi outerwear titled generically "Jacket" / "Blazer" / "Coat" follow cutout ratios', () => {
+  test('outerwear restores hip length for jackets/blazers/sweaters/hoodies and knee/maxi length for explicit coats', () => {
     const shortJkt = makeUpperBodyCutout({ targetRatio: 0.85, sleeveMode: 'short_merged' });
-    const hipJkt = makeUpperBodyCutout({ targetRatio: 1.42, sleeveMode: 'long_sep' });
     const kneeCoat = makeUpperBodyCutout({ targetRatio: 2.38, sleeveMode: 'long_sep' });
-    const maxiCoat = makeUpperBodyCutout({ targetRatio: 3.18, sleeveMode: 'long_sep' });
 
-    const rShort = resolveGarmentLength({ garment: { title: 'Jacket' }, garmentText: 'Jacket', slot: 'outerwear', isMale: true, ...shortJkt });
-    const rHip = resolveGarmentLength({ garment: { title: 'Jacket' }, garmentText: 'Jacket', slot: 'outerwear', isMale: true, ...hipJkt });
-    const rKnee = resolveGarmentLength({ garment: { title: 'Jacket' }, garmentText: 'Jacket', slot: 'outerwear', isMale: true, ...kneeCoat });
-    const rMaxi = resolveGarmentLength({ garment: { title: 'Jacket' }, garmentText: 'Jacket', slot: 'outerwear', isMale: true, ...maxiCoat });
+    const rCropped = resolveGarmentLength({ garment: { title: 'Cropped Jacket' }, garmentText: 'Cropped Jacket', slot: 'outerwear', isMale: true, ...shortJkt });
+    const rJacket = resolveGarmentLength({ garment: { title: 'Jacket' }, garmentText: 'Jacket', slot: 'outerwear', isMale: true, ...shortJkt });
+    const rBlazer = resolveGarmentLength({ garment: { title: 'Blazer' }, garmentText: 'Blazer', slot: 'outerwear', isMale: true, ...shortJkt });
+    const rSweater = resolveGarmentLength({ garment: { title: 'סוודר כחול' }, garmentText: 'סוודר כחול', slot: 'outerwear', isMale: true, ...shortJkt });
+    const rCoat = resolveGarmentLength({ garment: { title: 'Overcoat' }, garmentText: 'Overcoat', slot: 'outerwear', isMale: true, ...kneeCoat });
+    const rMaxi = resolveGarmentLength({ garment: { title: 'Maxi Coat' }, garmentText: 'Maxi Coat', slot: 'outerwear', isMale: true, ...kneeCoat });
 
-    expect([rShort.source, rHip.source, rKnee.source, rMaxi.source]).toEqual(['photo', 'photo', 'photo', 'photo']);
-    expect(rShort.yBottom).toBeGreaterThan(1.06);
-    expect(rHip.yBottom).toBeGreaterThan(0.83);
-    expect(rHip.yBottom).toBeLessThan(0.96);
-    expect(rKnee.yBottom).toBeGreaterThan(0.42);
-    expect(rKnee.yBottom).toBeLessThan(0.58);
-    expect(rMaxi.yBottom).toBeGreaterThanOrEqual(0.16);
-    expect(rMaxi.yBottom).toBeLessThan(0.28);
-
-    // Generic blazer/coat/hoodie words must NOT bypass the image
-    const blazerLongPhoto = resolveGarmentLength({
-      garment: { title: 'Blazer', sub_category: 'Outerwear' },
-      garmentText: 'Blazer',
-      slot: 'outerwear',
-      isMale: true,
-      ...kneeCoat,
-    });
-    expect(blazerLongPhoto.source).toBe('photo');
-    expect(blazerLongPhoto.yBottom).toBeCloseTo(rKnee.yBottom, 2);
-
-    const coatShortPhoto = resolveGarmentLength({
-      garment: { title: 'Coat', sub_category: 'Outerwear' },
-      garmentText: 'Coat',
-      slot: 'outerwear',
-      isMale: true,
-      ...hipJkt,
-    });
-    expect(coatShortPhoto.source).toBe('photo');
-    expect(coatShortPhoto.yBottom).toBeGreaterThan(0.82);
-
-    // Explicit garment_anatomy.hem_landmark gently clamps extreme perspective distortion
-    const extremeLong = makeUpperBodyCutout({ targetRatio: 3.40, sleeveMode: 'long_sep' });
-    const clampedByLandmark = resolveGarmentLength({
-      garment: { title: 'Jacket', garment_anatomy: { hem_landmark: 'hip' } },
-      slot: 'outerwear',
-      isMale: true,
-      ...extremeLong,
-    });
-    expect(clampedByLandmark.source).toBe('photo');
-    expect(clampedByLandmark.yBottom).toBeGreaterThanOrEqual(0.72);
-    expect(clampedByLandmark.yBottom).toBeLessThanOrEqual(0.89);
+    expect(rCropped.yBottom).toBeGreaterThan(1.10);
+    expect(rJacket.yBottom).toBeCloseTo(0.89, 2);
+    expect(rBlazer.yBottom).toBeCloseTo(0.89, 2);
+    expect(rSweater.yBottom).toBeCloseTo(0.89, 2);
+    expect(rCoat.yBottom).toBeCloseTo(0.52, 2);
+    expect(rMaxi.yBottom).toBeCloseTo(0.22, 2);
   });
 
   test('mini vs knee vs maxi dresses derive length from shoulder-anchored cutout', () => {
