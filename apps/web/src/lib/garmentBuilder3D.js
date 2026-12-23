@@ -2804,7 +2804,9 @@ export function createRealisticTopGeometry({
         ? anatomySleeveFactor
         : hasExplicitShortFactor
           ? sleeveFactor
-          : Math.max(sleeveFactor || 0, (isKurta || isRobe) ? 1.0 : 0, profile?.sleeveFromMask?.factor || 0.44))
+          : (hasExplicitShortSleeveText && !isKurta && !isRobe && !isCoatOuter)
+            ? Math.min(sleeveFactor || 0.50, 0.55)
+            : Math.max(sleeveFactor || 0, (isKurta || isRobe) ? 1.0 : 0, profile?.sleeveFromMask?.factor || 0.44))
     : 0;
   const sleeveCuffScale = profile?.sleeveFromMask?.cuffScale || 1.0;
 

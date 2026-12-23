@@ -107,7 +107,7 @@ export function inferRoleFromName(title) {
   // 1. Wearable core apparel (outerwear, dress, bottom, top, shoes) takes precedence
   // over accessory details (e.g. "מעיל טרנץ' עם חגורה", "belted trench coat", "dress with tie", "pants with belt").
   if (/(?:^|[^\p{L}\p{N}])(?:overcoat|trench|coat|coats|jacket|jackets|blazer|blazers|cardigan|cardigans|parka|parkas|windbreaker|bomber|overshirt|cape|capes|poncho|ponchos|[הו]?(?:מעיל|ז['’׳]קט|ג['’׳]קט|טרנץ['’׳]?|בלייזר|קרדיגן|שכמי[הת]|פונצ['’׳]?ו)|عباءة\s*كاب|كاب|بونشو|capa|manteau\s*cape|umhang|mantella|накидка|пончо|斗篷|披肩外套|ケープ|ポンチョ|케이프|판초|केप|पोंचो)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'outerwear';
-  if (/(?:^|[^\p{L}\p{N}])(?:dress|dresses|gown|gowns|jumpsuit|jumpsuits|romper|rompers|overalls?|bodysuit|bodysuits|one[-\s]?piece\s+swimsuit|swimsuit|swimsuits|bathing\s+suit|maillot|kaftan|caftan|abaya|anarkali|saree|sari|lehenga|thobe|galabiya|jalabiya|achkan|sherwani|kurta\s+set|[הו]?(?:שמלה|שמלת|אוברול|סרבל|בגד\s*גוף|בגד\s*ים|גלבייה|גלביה|עבאיה|כפתן|סארי|להנגה|שרוואני|סט\s+קורטה)|جمبسوت|رومبر|سالوبيت|بودي\s*سوت|مايوه|ملابس\s*سباحة)(?=$|[^\p{L}\p{N}])/iu.test(text) && !/(?:^|[^\p{L}\p{N}])(?:dress\s+(?:shirt|shirts|pants|trousers|shoes|socks|tights|watch)|swim\s+(?:trunks|shorts|briefs))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'dress';
+  if (/(?:^|[^\p{L}\p{N}])(?:dress|dresses|gown|gowns|dirndl|jumpsuit|jumpsuits|romper|rompers|overalls?|bodysuit|bodysuits|one[-\s]?piece\s+swimsuit|swimsuit|swimsuits|bathing\s+suit|maillot|kaftan|caftan|abaya|anarkali|saree|sari|lehenga|thobe|galabiya|jalabiya|achkan|sherwani|kurta\s+set|[הו]?(?:שמלה|שמלת|אוברול|סרבל|בגד\s*גוף|בגד\s*ים|גלבייה|גלביה|עבאיה|כפתן|סארי|להנגה|שרוואני|סט\s+קורטה)|جمبسوت|رومبر|سالوبيت|بودي\s*سوت|مايوه|ملابس\s*سباحة)(?=$|[^\p{L}\p{N}])/iu.test(text) && !/(?:^|[^\p{L}\p{N}])(?:dress\s+(?:shirt|shirts|pants|trousers|shoes|socks|tights|watch)|swim\s+(?:trunks|shorts|briefs))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'dress';
   if (/(?:^|[^\p{L}\p{N}])(?:bikini\s+top|swim\s+top)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
   if (/(?:^|[^\p{L}\p{N}])(?:bikini\s+bottoms?|swim\s+(?:trunks|shorts|briefs)|board\s*shorts?)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bottom';
   if (/(?:^|[^\p{L}\p{N}])(?:bikini|bikinis|ביקיני|بيكيني|biquíni|бикини|比基尼|ビキニ|비키니|बिकिनी)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'dress';
@@ -117,9 +117,9 @@ export function inferRoleFromName(title) {
   if (/(?:^|[^\p{L}\p{N}])(?:socks?|ankle\s*socks?|crew\s*socks?|knee\s*socks?|no-?show\s*socks?|footies|[הו]?(?:גרביים|גרבי|גרב)|جورب|جوارب|calcetines?|chaussettes?|socken|calzini|calze|meias?|sokken|носки|袜子|短袜|长袜|靴下|ソックス|양말|मोज़े|मोजे)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'accessory';
   if (/(?:^|[^\p{L}\p{N}])(?:earrings?|studs?|hoops?(?:\s+earrings?)?|drop\s+earrings?|[הו]?(?:עגיל(?:ים)?)|أقراط|حلق|pendientes?|aretes?|boucles?\s*d['’]oreilles?|ohrringe?|orecchini|brincos?|oorbellen|серьги|сережки|耳环|耳钉|ピアス|イヤリング|귀걸이|झुमके|इयररिंग्स?)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'accessory';
   if (/(?:^|[^\p{L}\p{N}])(?:rings?|signet\s+ring|band\s+ring|cocktail\s+ring|[הו]?(?:טבעת|טבעות)|خاتم|خواتم|anillo|bague|anello|anel|кольцо|кольца|戒指|指环|指輪|リング|반지|अंगूठी)(?=$|[^\p{L}\p{N}])/iu.test(text) && !/(?:^|[^\p{L}\p{N}])(?:ring\s+spun|o-?ring|d-?ring|key\s*ring)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'accessory';
-  if (/(?:^|[^\p{L}\p{N}])(?:hats?|caps?|headwear|beanies?|berets?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|visors?|snapbacks?|skullcaps?|toques?|tuques?|watch\s*cap|fedoras?|trilby|panama|bowler|derby|boater|sun\s*hat|cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|kippahs?|yarmulkes?|newsboy|gatsby|cabbie|flat\s*cap|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|hair\s*scarf|head\s*scarf|headscarf|headscarves|head\s*wrap|headwrap|turban|hijabs?|khimar|shayla|al-?amira|chador|niqab|jilbab|tichel|mitpachat|[הו]?(?:כובע|מגבעת|פדורה|קאובוי|באולר|דרבי|מצחייה|קסקט|מטפחת|כיסוי\s*ראש|טורבן|טיכל|כיפה|ברט|בנדנה|בנדנות|סרט\s*ראש|סרט\s*זיעה|קשת|חיג['’׳]?אב|חג['’׳]?אב)|حجاب|خمار|شيلة|طرحة|히잡)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'headwear';
+  if (/(?:^|[^\p{L}\p{N}])(?:hats?|caps?|headwear|beanies?|berets?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|visors?|snapbacks?|skullcaps?|toques?|tuques?|watch\s*cap|fedoras?|trilby|panama|bowler|derby|boater|sun\s*hat|cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|kippahs?|yarmulkes?|shtreimel|tarboush|fez|keffiyeh|kaffiyeh|shemagh|ghutra|newsboy|gatsby|cabbie|flat\s*cap|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|hair\s*scarf|head\s*scarf|headscarf|headscarves|head\s*wrap|headwrap|turban|hijabs?|khimar|shayla|al-?amira|chador|niqab|jilbab|tichel|mitpachat|[הו]?(?:כובע|מגבעת|פדורה|קאובוי|באולר|דרבי|מצחייה|קסקט|מטפחת|כיסוי\s*ראש|טורבן|טיכל|כיפה|שטריימל|תרבוש|כאפייה|כאפיה|ברט|בנדנה|בנדנות|סרט\s*ראש|סרט\s*זיעה|קשת|חיג['’׳]?אב|חג['’׳]?אב)|حجاب|خمار|شيلة|طرحة|كوفية|شماغ|غترة|طربوش|히잡)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'headwear';
   if (/(?:^|[^\p{L}\p{N}])(?:glasses|sunglasses|eyewear|[הו]?משקפ(?:יים|י))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'glasses';
-  if (/(?:^|[^\p{L}\p{N}])(?:bags?|purse|tote|backpack|handbag|satchel|crossbody|[הו]?(?:תיק|ארנק))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bag';
+  if (/(?:^|[^\p{L}\p{N}])(?:bags?|purse|tote|backpack|handbag|satchel|crossbody|wallets?|billfold|card\s*holder|cardholder|[הו]?(?:תיק|ארנק))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bag';
   if (isGloveText(text)) return 'gloves';
   if (/(?:^|[^\p{L}\p{N}])(?:wristwatch|smartwatch|watch|watches|timepiece|bracelet|bracelets|bangle|[הו]?(?:שעון\s+יד|שעון|צמיד))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'watch';
   if (/(?:^|[^\p{L}\p{N}])(?:necktie|bow\s*tie|bowtie|cravat|necklace|pendant|choker|scarf|scarves|shawl|stole|pashmina|tie(?!\s*(?:dye|front|waist|belt|up|shoe))|[הו]?(?:עניבה|עניבת|פפיון|שרשרת|צ['’׳]?וקר|צעיף|צעיפים|שאל))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'necktie';
@@ -166,7 +166,7 @@ function normalizeDeclaredGarmentRole(role, category, title) {
     r === 'cape' || r === 'poncho'
   ) return 'outerwear';
   if (
-    r === 'dress' || r === 'full_body' || r === 'one_piece' ||
+    r === 'dress' || r === 'full_body' || r === 'full body' || r === 'full-body' || r === 'one_piece' ||
     r === 'jumpsuit' || r === 'romper' || r === 'overalls' ||
     r === 'swimsuit' || r === 'swimwear' || r === 'bikini' || r === 'bodysuit'
   ) return 'dress';
@@ -206,7 +206,7 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   }
 
   // 3. Multi-lingual Dress & Full Body (including cultural attire, swimwear, bodysuit)
-  if (/(?:(?:^|[^\p{L}\p{N}])(?:dress|dresses|gown|gowns|jumpsuits?|rompers?|overalls?|bodysuits?|swimsuits?|bikinis?|bathing\s*suits?|one_piece|full_body|abaya|kaftan|caftan|thobe|achkan|saree|sari|lehenga|anarkali|kurti|kimono|hanbok|kurta\s+set|cuerpo entero|vestido|mono|traje\s*de\s*baño|corps entier|robe|combinaison|maillot\s*de\s*bain|ganzkörper|kleid|badeanzug|completi e abiti|abito|tuta|costume\s*da\s*bagno|corpo inteiro|macacão|maiô|volledig lichaam|jurk|badpak|שמלה|שמלת|שמלות|אוברול|סרבל|בגד\s*גוף|בגד\s*ים|ביקיני|חלוק|גלבייה|גלביה|חלק\s*שלם|עבאיה|כפתן|סארי|להנגה|שרוואני|סט\s+קורטה|תוב|قطعة\s*كاملة|فستان|جمبسوت|رومبر|سالوبيت|بودي\s*سوت|مايوه|بيكيني|عباية|قفطان|ثوب|جلابية|полный\s*образ|плать[ея]|комбинезон|боди|купальник|бикини)(?=$|[^\p{L}\p{N}])|连体|套装|连衣裙|裙装|泳衣|比基尼|紧身衣|ワンピース|ドレス|オールインワン|水着|ビキニ|ボディスーツ|फुल बॉडी|साड़ी|लहंगा|स्विमसूट|बिकिनी|드레스|원피스|점프수트|수영복|비키니|바디수트)/iu.test(text) && !/(?:^|[^\p{L}\p{N}])(?:dress\s+(?:shirt|shirts|pants|trousers|shoes|socks|tights|watch)|swim\s+(?:trunks|shorts|briefs)|bikini\s+(?:top|bottom))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
+  if (/(?:(?:^|[^\p{L}\p{N}])(?:dress|dresses|gown|gowns|dirndl|jumpsuits?|rompers?|overalls?|bodysuits?|swimsuits?|bikinis?|bathing\s*suits?|one_piece|full[\s_-]?body|abaya|kaftan|caftan|thobe|achkan|saree|sari|lehenga|anarkali|kurti|kimono|hanbok|kurta\s+set|cuerpo entero|vestido|mono|traje\s*de\s*baño|corps entier|robe|combinaison|maillot\s*de\s*bain|ganzkörper|kleid|badeanzug|completi e abiti|abito|tuta|costume\s*da\s*bagno|corpo inteiro|macacão|maiô|volledig lichaam|jurk|badpak|שמלה|שמלת|שמלות|אוברול|סרבל|בגד\s*גוף|בגד\s*ים|ביקיני|חלוק|גלבייה|גלביה|חלק\s*שלם|עבאיה|כפתן|סארי|להנגה|שרוואני|סט\s+קורטה|תוב|قطعة\s*كاملة|فستان|جمبسوت|رومبر|سالوبيت|بودي\s*سوت|مايوه|بيكيني|عباية|قفطان|ثوب|جلابية|полный\s*образ|плать[ея]|комбинезон|боди|купальник|бикини)(?=$|[^\p{L}\p{N}])|连体|套装|连衣裙|裙装|泳衣|比基尼|紧身衣|ワンピース|ドレス|オールインワン|水着|ビキニ|ボディスーツ|फुल बॉडी|साड़ी|लहंगा|स्विमसूट|बिकिनी|드레스|원피스|점프수트|수영복|비키니|바디수트)/iu.test(text) && !/(?:^|[^\p{L}\p{N}])(?:dress\s+(?:shirt|shirts|pants|trousers|shoes|socks|tights|watch)|swim\s+(?:trunks|shorts|briefs)|bikini\s+(?:top|bottom))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
     return 'dress';
   }
 
@@ -226,7 +226,7 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   }
 
   // 7. Multi-lingual Headwear
-  if (/(?:(?:^|[^\p{L}\p{N}])(?:hats?|caps?|headwear|beanies?|berets?|turbans?|hijabs?|fedoras?|panamas?|sombreros?|bonnets?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|visors?|snapbacks?|skullcaps?|kippahs?|yarmulkes?|gorros?|chapeaux|chapeau|kopfbedeckung|mütze|hut|copricapo|cappello|chapéus|chapéu|hoofddeksels|hoed|pet|[הו]?(?:כובע|מצחייה|כיפה|ברט|בנדנה|בנדנות|סרט\s*ראש|סרט\s*זיעה|קשת|כיסויי?\s*ראש|מטפחת|טורבן)|أغطية\s*الرأس|غطاء\s*رأس|قبعة|головной\s*убор|шапка|шляпа|кепка)(?=$|[^\p{L}\p{N}])|头饰|帽子|キャップ|हेडवियर|टोपी|모자|캡|비니)/iu.test(text)) {
+  if (/(?:(?:^|[^\p{L}\p{N}])(?:hats?|caps?|headwear|beanies?|berets?|turbans?|hijabs?|fedoras?|panamas?|sombreros?|bonnets?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|visors?|snapbacks?|skullcaps?|kippahs?|yarmulkes?|shtreimel|tarboush|fez|keffiyeh|kaffiyeh|shemagh|ghutra|gorros?|chapeaux|chapeau|kopfbedeckung|mütze|hut|copricapo|cappello|chapéus|chapéu|hoofddeksels|hoed|pet|[הו]?(?:כובע|מצחייה|כיפה|שטריימל|תרבוש|כאפייה|כאפיה|ברט|בנדנה|בנדנות|סרט\s*ראש|סרט\s*זיעה|קשת|כיסויי?\s*ראש|מטפחת|טורבן)|أغطية\s*الرأس|غطاء\s*رأس|قبعة|كوفية|شماغ|غترة|طربوش|головной\s*убор|шапка|шляпа|кепка)(?=$|[^\p{L}\p{N}])|头饰|帽子|キャップ|हेडवियर|टोपी|모자|캡|비니)/iu.test(text)) {
     return 'headwear';
   }
 
@@ -241,7 +241,7 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   }
 
   // 10. Multi-lingual Bag / Purse
-  if (/(?:(?:^|[^\p{L}\p{N}])(?:bags?|purses?|totes?|backpacks?|handbags?|clutches?|satchels?|crossbody|bolso|mochila|sac|tasche|borsa|bolsa|tas|[הו]?(?:תיק|ארנק|תיק\s*יד|תרמיל)|حقيبة|شنطة|сумка|рюкзак)(?=$|[^\p{L}\p{N}])|包|手袋|背包|バッグ|鞄|बैग|पर्स|가방|핸드백|백팩)/iu.test(text)) {
+  if (/(?:(?:^|[^\p{L}\p{N}])(?:bags?|purses?|totes?|backpacks?|handbags?|clutches?|satchels?|crossbody|wallets?|billfold|card\s*holder|cardholder|bolso|mochila|sac|tasche|borsa|bolsa|tas|[הו]?(?:תיק|ארנק|תיק\s*יד|תרמיל)|حقيبة|شنطة|сумка|рюкзак)(?=$|[^\p{L}\p{N}])|包|手袋|背包|バッグ|鞄|बैग|पर्स|가방|핸드백|백팩)/iu.test(text)) {
     return 'bag';
   }
 
@@ -441,8 +441,8 @@ const RE_SLEEVE_LONG_EXPLICIT = buildUnicodeTermRegex([
 ]);
 
 const RE_SLEEVE_LONG_GARMENTS = buildUnicodeTermRegex([
-  'sweater', 'pullover', 'cardigan', 'blazer', 'coat', 'jacket', 'hoodie', 'sweatshirt',
-  'סוודר', 'בלייזר', "ג'קט", "ז'קט", 'ג׳קט', 'ז׳קט', 'מעיל', 'קרדיגן', "קפוצ'ון", 'קפוצ׳ון', 'סווטשירט',
+  'sweater', 'pullover', 'cardigan', 'knitwear', 'knit top', 'knitted', 'blazer', 'coat', 'jacket', 'hoodie', 'sweatshirt',
+  'סוודר', 'סריג', 'בלייזר', "ג'קט", "ז'קט", 'ג׳קט', 'ז׳קט', 'מעיל', 'קרדיגן', "קפוצ'ון", 'קפוצ׳ון', 'סווטשירט',
   'سويتر', 'بليزر', 'جاكيت', 'معطف', 'كارديجان', 'هودي', 'كنزة',
   'suéter', 'sudadera', 'chaqueta', 'abrigo', 'cárdigan',
   'pull', 'sweat', 'manteau', 'cardigan',
@@ -457,6 +457,12 @@ const RE_SLEEVE_LONG_GARMENTS = buildUnicodeTermRegex([
   'स्वेटर', 'हुडी', 'जैकेट', 'कोट', 'ब्लेज़र', 'कार्डिगन',
 ]);
 
+function makeSleeveResult(type, factor, source) {
+  const res = { type, factor };
+  Object.defineProperty(res, 'source', { value: source, enumerable: false });
+  return res;
+}
+
 /**
  * Detects sleeve style and relative arm-coverage factor (0.0 = sleeveless, 1.0 = wrist)
  * using garment taxonomy, multilingual name/description tokens (all 13 DressApp locales + ko),
@@ -464,17 +470,17 @@ const RE_SLEEVE_LONG_GARMENTS = buildUnicodeTermRegex([
  */
 export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0, garment = null } = {}) {
   const gaSleeve = garment?.garment_anatomy?.sleeve_length || garment?.rawItem?.garment_anatomy?.sleeve_length;
-  if (gaSleeve === 'sleeveless') return { type: 'sleeveless', factor: 0.0 };
-  if (gaSleeve === 'cap') return { type: 'cap', factor: 0.18 };
-  if (gaSleeve === 'short') return { type: 'short', factor: 0.50 };
-  if (gaSleeve === 'elbow' || gaSleeve === 'three_quarter') return { type: 'three_quarter', factor: 0.65 };
-  if (gaSleeve === 'long') return { type: 'long', factor: 1.0 };
+  if (gaSleeve === 'sleeveless') return makeSleeveResult('sleeveless', 0.0, 'anatomy');
+  if (gaSleeve === 'cap') return makeSleeveResult('cap', 0.18, 'anatomy');
+  if (gaSleeve === 'short') return makeSleeveResult('short', 0.50, 'anatomy');
+  if (gaSleeve === 'elbow' || gaSleeve === 'three_quarter') return makeSleeveResult('three_quarter', 0.65, 'anatomy');
+  if (gaSleeve === 'long') return makeSleeveResult('long', 1.0, 'anatomy');
 
   const text = (garmentText || '').toLowerCase();
 
   // 1. Explicit sleeveless keywords (highest precedence)
   if (hasUnicodeTerm(text, RE_SLEEVE_SLEEVELESS)) {
-    return { type: 'sleeveless', factor: 0.0 };
+    return makeSleeveResult('sleeveless', 0.0, 'explicit');
   }
 
   const hasExplicitLongTokens = hasUnicodeTerm(text, RE_SLEEVE_LONG_EXPLICIT);
@@ -484,23 +490,31 @@ export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0
 
   // 2. Explicit three-quarter / elbow sleeve
   if (isThreeQuarter && !hasExplicitLongTokens) {
-    return { type: 'three_quarter', factor: 0.65 };
+    return makeSleeveResult('three_quarter', 0.65, 'explicit');
   }
 
   // 3. Explicit cap sleeve
   if (isCapSleeve && !hasExplicitLongTokens) {
-    return { type: 'cap', factor: 0.18 };
+    return makeSleeveResult('cap', 0.18, 'explicit');
   }
 
   // 4. Explicit short sleeve / T-shirt / polo (prioritize before generic shirt/button-down)
   if (isExplicitShort && !hasExplicitLongTokens) {
-    return { type: 'short', factor: 0.50 };
+    return makeSleeveResult('short', 0.50, 'explicit');
   }
 
-  // 5. Long sleeve keywords / Outerwear / Knitwear / Cultural sleeved archetypes
-  const isExplicitLong =
+  // 5. Explicit long sleeve tokens
+  if (hasExplicitLongTokens) {
+    return makeSleeveResult('long', 1.0, 'explicit');
+  }
+
+  // 6. Outerwear / Knitwear / Cultural sleeved archetypes / Tailored Suit default to long
+  const isTailoredSuit =
+    (rawSlot === 'dress' || rawSlot === 'outerwear') &&
+    /(?:^|[^\p{L}\p{N}])suit(?=$|[^\p{L}\p{N}])/iu.test(text);
+  const isDefaultLong =
     rawSlot === 'outerwear' ||
-    hasExplicitLongTokens ||
+    isTailoredSuit ||
     hasUnicodeTerm(text, RE_KURTA_ARCHETYPE) ||
     hasUnicodeTerm(text, RE_ROBE_ARCHETYPE) ||
     hasUnicodeTerm(text, RE_SLEEVED_CULTURAL_ARCHETYPE) ||
@@ -518,18 +532,37 @@ export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0
       text.includes('חולצה אלגנטית')
     ));
 
-  if (isExplicitLong) {
-    return { type: 'long', factor: 1.0 };
+  if (isDefaultLong) {
+    return makeSleeveResult('long', 1.0, 'garment_default');
   }
 
-  // 6. Silhouette aspect ratio fallback
+  // 7. Silhouette aspect ratio fallback
   if (aspect < 0.78) {
-    return { type: 'sleeveless', factor: 0.0 };
+    return makeSleeveResult('sleeveless', 0.0, 'aspect_fallback');
   } else if (aspect < 1.20) {
-    return { type: 'short', factor: 0.50 };
+    return makeSleeveResult('short', 0.50, 'aspect_fallback');
   } else {
-    return { type: 'long', factor: 1.0 };
+    return makeSleeveResult('long', 1.0, 'aspect_fallback');
   }
+}
+
+/**
+ * Combines text/anatomy sleeve classification with an optional silhouette-mask estimate.
+ * Explicit sleeve declarations (e.g. `polo`, `t-shirt`, `short sleeve`, `cap`, `3/4`,
+ * `sleeveless`, or `garment_anatomy.sleeve_length`) are never inflated by flat-lay mask noise.
+ */
+export function resolveEffectiveSleeveFactor({ sleeveStyle, sleeveFromMask = null, suppress = false } = {}) {
+  if (suppress || !sleeveStyle || sleeveStyle.type === 'sleeveless') return 0;
+  const baseFactor = Number.isFinite(sleeveStyle.factor) ? sleeveStyle.factor : 0;
+  if (sleeveStyle.source === 'anatomy' || sleeveStyle.source === 'explicit') {
+    return baseFactor;
+  }
+  const maskFactor = Number.isFinite(sleeveFromMask?.factor) ? sleeveFromMask.factor : null;
+  if (sleeveStyle.source === 'garment_default') {
+    return maskFactor != null ? Math.max(baseFactor, maskFactor) : baseFactor;
+  }
+  // aspect_fallback: trust the actual photo mask when available
+  return maskFactor != null ? maskFactor : baseFactor;
 }
 
 // ─── Bottom Rise, Closure, Sleeve Cut, Graphic Placement & Archetype Classifiers ───
@@ -1012,7 +1045,7 @@ const ARCHETYPE_SUBTYPE_MATCHERS = [
     'jumpsuit', 'jumpsuits', 'catsuit', 'boiler suit', 'boilersuit', 'flight suit', 'unitard',
     'אוברול', 'ג׳אמפסוט', "ג'אמפסוט",
     'جمبسوت', 'أفرول',
-    'mono', 'combinaison', 'overall', 'tuta', 'macacão', 'комбинезон',
+    'mono', 'combinaison', 'tuta', 'macacão', 'комбинезон',
     '连体裤', '工装连体裤', 'ジャンプスーツ', 'オールインワン', '점프수트', 'जंपसूट',
   ])],
   ['romper', buildUnicodeTermRegex([
@@ -1023,7 +1056,7 @@ const ARCHETYPE_SUBTYPE_MATCHERS = [
     '连体短裤', 'ロンパース', '롬퍼', 'रोम्पर',
   ])],
   ['overalls', buildUnicodeTermRegex([
-    'overalls', 'dungarees', 'bib overalls', 'pinafore', 'shortalls',
+    'overalls', 'overall', 'dungarees', 'bib overalls', 'pinafore', 'shortalls',
     'סרבל', 'סרבל ג׳ינס', "סרבל ג'ינס",
     'سالوبيت', 'أفرول بحمالات',
     'peto', 'salopette', 'latzhose', 'salopette', 'jardineira', 'tuinbroek', 'комбинезон на лямках', 'сарафан-комбинезон',
@@ -1047,7 +1080,7 @@ const ARCHETYPE_SUBTYPE_MATCHERS = [
     'bodysuit', 'bodysuits', 'leotard', 'teddy',
     'בגד גוף',
     'بودي سوت', 'ليوتارد',
-    'body', 'bodysuit', 'leotardo', 'justaucorps', 'боди', 'леотард',
+    'leotardo', 'justaucorps', 'боди', 'леотард',
     '紧身衣', '连体衣', 'ボディスーツ', 'レオタード', '바디수트', '보디슈트', 'बॉडीसूट',
   ])],
   // Capes / Ponchos
@@ -1172,6 +1205,21 @@ export function detectGarmentArchetypeSubtype({ garmentText = '', rawSlot = '', 
 
   const fromFull = checkHay(fullHay);
   if (fromFull) return fromFull;
+
+  // Tailored full-body "suit" renders as a 2-legged sleeved jumpsuit archetype rather than a skirted dress
+  if (
+    r === 'dress' &&
+    /(?:^|[^\p{L}\p{N}])suit(?=$|[^\p{L}\p{N}])/iu.test(fullHay) &&
+    !/(?:^|[^\p{L}\p{N}])(?:dress|gown|skirt|dirndl|swimsuit|bikini|bodysuit|tracksuit|bath|wet|space|ski|snow|suit\s+(?:jacket|pants|trousers|skirt|vest))(?=$|[^\p{L}\p{N}])/iu.test(fullHay)
+  ) {
+    return 'jumpsuit';
+  }
+  // Generic jewelry items without a more specific earring/ring/bracelet keyword render as a necklace
+  if (
+    /(?:^|[^\p{L}\p{N}])(?:jewelry|jewellery|תכשיט|תכשיטים)(?=$|[^\p{L}\p{N}])/iu.test(fullHay)
+  ) {
+    return 'necklace';
+  }
 
   if (r === 'headwear') return 'headwear';
   if (r === 'shoes') return 'shoes';

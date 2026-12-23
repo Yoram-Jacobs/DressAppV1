@@ -198,6 +198,7 @@ const RE_BOTTOM_CAPRI = buildUnicodeTermRegex([
 
 const RE_BOTTOM_FULL_PANTS = buildUnicodeTermRegex([
   'pants', 'pant', 'trousers', 'trouser', 'chino', 'chinos', 'jean', 'jeans', 'slacks', 'sweatpants', 'jogger', 'joggers', 'leggings',
+  'dhoti', 'salwar', 'shalwar', 'churidar',
   'pantalon', 'pantalón', 'pantalones', 'vaqueros', 'pantaloni', 'calça', 'calças', 'hose', 'broek', 'spijkerbroek',
   'מכנס', 'מכנסי', 'מכנסיים', "ג'ינס", 'ג׳ינס', 'דגמ"ח', 'דגמ״ח', 'דגמח', 'צ\'ינו', 'טרנינג', 'טייץ',
   'بنطال', 'بنطلون', 'جينز', 'سروال',

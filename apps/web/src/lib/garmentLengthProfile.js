@@ -354,9 +354,9 @@ export const RE_HAT_HIJAB = buildUnicodeTermRegex([
 
 export const RE_HAT_HEADSCARF = buildUnicodeTermRegex([
   'headscarf', 'head scarf', 'head wrap', 'headwrap',
-  'tichel', 'mitpachat', 'turban', 'hijab',
-  'מטפחת', 'כיסוי ראש', 'טורבן', 'טיכל', 'חיג׳אב', "חיג'אב",
-  'حجاب', 'توربان', 'منديل',
+  'tichel', 'mitpachat', 'turban', 'hijab', 'keffiyeh', 'kaffiyeh', 'shemagh', 'ghutra',
+  'מטפחת', 'כיסוי ראש', 'טורבן', 'טיכל', 'כאפייה', 'כאפיה', 'חיג׳אב', "חיג'אב",
+  'حجاب', 'توربان', 'منديل', 'كوفية', 'شماغ', 'غترة',
   'foulard', 'kopftuch', 'pañuelo', 'turbante', 'платок', 'тюрбан',
   'スカーフ', 'ターバン', '두건', '히잡',
 ]);
@@ -1208,10 +1208,10 @@ export function extractApparelSilhouetteProfile({
     const longThresh = isLongBodyCanvas ? 0.44 : 0.68;
     const threeQThresh = isLongBodyCanvas ? 0.30 : 0.54;
     // Image-first sleeve classification: clearly measured wing reach (`wingMaxRel` + `sleeveSpanRatio`)
-    // overrides generic t-shirt/sweater/jacket text assumptions.
-    if ((wingMaxRel >= longThresh && sleeveSpanRatio >= 0.90) || sleeveSpanRatio >= 1.18 || maxLatReachRatio >= 0.72) {
+    // overrides generic t-shirt/sweater/jacket text assumptions without falsely promoting splayed flat-lay short sleeves.
+    if ((wingMaxRel >= longThresh && sleeveSpanRatio >= 0.90) || (wingMaxRel >= 0.52 && sleeveSpanRatio >= 1.18) || maxLatReachRatio >= 1.12) {
       sleeveFromMask = { type: 'long', factor: 1.0, cuffScale: isBellSleeve ? clamp(cuffRelW * 0.78, 1.10, 1.35) : 1.0 };
-    } else if (wingMaxRel >= threeQThresh || sleeveSpanRatio >= 0.82) {
+    } else if ((wingMaxRel >= threeQThresh && sleeveSpanRatio >= 0.72) || (wingMaxRel >= 0.46 && sleeveSpanRatio >= 0.88) || maxLatReachRatio >= 0.92) {
       sleeveFromMask = { type: 'three_quarter', factor: 0.66, cuffScale: 1.0 };
     } else if (wingMaxRel >= 0.16 || sleeveSpanRatio >= 0.28) {
       sleeveFromMask = { type: 'short', factor: 0.44, cuffScale: 1.0 };
