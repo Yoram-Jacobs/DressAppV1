@@ -3503,10 +3503,14 @@
       "hair_stylist": "Hair Stylist",
       "ai_fashion": "AI for Fashion",
       "ai_for_fashion": "AI for Fashion",
-      "dressapp": "DressApp"
+      "dressapp": "DressApp",
+      "dressapp_advisor": "DressApp Advisor"
     },
     "tabBar": "Expert Directory tabs",
-    "countLabel": "{{count}} experts"
+    "countLabel": "{{count}} experts",
+    "descriptions": {
+      "dressapp_advisor": "Help users take their first steps into DressApp World and help solve issues."
+    }
   },
   "ads": {
     "title": "My ad campaigns",

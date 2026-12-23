@@ -3510,10 +3510,14 @@
       "hair_stylist": "Haarstylist",
       "ai_fashion": "AI voor Mode",
       "ai_for_fashion": "AI voor Mode",
-      "dressapp": "DressApp"
+      "dressapp": "DressApp",
+      "dressapp_advisor": "DressApp-adviseur"
     },
     "tabBar": "Tabbladen Expert Directory",
-    "countLabel": "{{count}} experts"
+    "countLabel": "{{count}} experts",
+    "descriptions": {
+      "dressapp_advisor": "Helpt gebruikers bij hun eerste stappen in de wereld van DressApp en bij het oplossen van problemen."
+    }
   },
   "ads": {
     "title": "Mijn advertentiecampagnes",

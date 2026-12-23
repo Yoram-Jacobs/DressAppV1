@@ -3510,10 +3510,14 @@
       "hair_stylist": "Haarstylist",
       "ai_fashion": "KI für Mode",
       "ai_for_fashion": "KI für Mode",
-      "dressapp": "DressApp"
+      "dressapp": "DressApp",
+      "dressapp_advisor": "DressApp-Berater"
     },
     "tabBar": "Registerkarten des Expertenverzeichnisses",
-    "countLabel": "{{count}} Experten"
+    "countLabel": "{{count}} Experten",
+    "descriptions": {
+      "dressapp_advisor": "Unterstützt Nutzer bei ihren ersten Schritten in der DressApp-Welt und hilft bei der Lösung von Problemen."
+    }
   },
   "ads": {
     "title": "Meine Werbekampagnen",

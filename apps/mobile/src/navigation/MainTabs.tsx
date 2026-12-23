@@ -66,7 +66,7 @@ function CaptureFab(props: any) {
   );
 }
 
-import { Image } from 'react-native';
+import { Image } from 'expo-image';
 import { useUserStore } from '@mobile/lib/stores';
 
 import { resolveImageUrl } from '@mobile/lib/imageUtils';
@@ -91,7 +91,8 @@ function tabIcon(source: string, focused: boolean, color: string, facePhotoUrl?:
         <Image
           source={{ uri: resolvedUrl }}
           style={{ width: '100%', height: '100%' }}
-          resizeMode="cover"
+          contentFit="cover"
+          cachePolicy="memory-disk"
         />
       </View>
     );

@@ -3517,10 +3517,14 @@
       "hair_stylist": "हेयर स्टाइलिस्ट",
       "ai_fashion": "फैशन के लिए एआई",
       "ai_for_fashion": "फैशन के लिए एआई",
-      "dressapp": "DressApp"
+      "dressapp": "DressApp",
+      "dressapp_advisor": "DressApp सलाहकार"
     },
     "tabBar": "विशेषज्ञ निर्देशिका टैब",
-    "countLabel": "{{count}} विशेषज्ञ"
+    "countLabel": "{{count}} विशेषज्ञ",
+    "descriptions": {
+      "dressapp_advisor": "उपयोगकर्ताओं को DressApp की दुनिया में पहला कदम रखने और समस्याओं को हल करने में मदद करता है।"
+    }
   },
   "ads": {
     "title": "मेरे विज्ञापन अभियान",

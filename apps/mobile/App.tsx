@@ -8,7 +8,8 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { View, ActivityIndicator, StyleSheet, LogBox } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, AppState } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider as PaperProvider } from 'react-native-paper';
@@ -98,6 +99,17 @@ export default function App() {
     hydrateLanguage().finally(() => {
       setLangHydrated(true);
     });
+  }, []);
+
+  // Free decoded in-memory bitmaps whenever the app moves to the background
+  // to stay well below Android / Google Play P90 memory & bitmap thresholds.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background') {
+        ExpoImage.clearMemoryCache().catch(() => {});
+      }
+    });
+    return () => sub.remove();
   }, []);
 
   if ((!fontsLoaded && !fontError) || !langHydrated) {

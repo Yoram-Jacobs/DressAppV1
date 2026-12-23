@@ -29,6 +29,17 @@ import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { useExpertsStore } from '@mobile/lib/stores';
 import { labelForProfession } from '@mobile/lib/taxonomy';
+
+const OFFICIAL_ADVISOR_BIO =
+  'help users take their first steps into dressapp world and help solve issues';
+
+function getExpertDescription(raw: string, t: (key: string, opts: { defaultValue: string }) => string): string {
+  const normalized = (raw || '').trim().toLowerCase().replace(/\.+$/, '');
+  if (normalized === OFFICIAL_ADVISOR_BIO) {
+    return t('experts.descriptions.dressapp_advisor', { defaultValue: raw });
+  }
+  return raw;
+}
 import { HelpFloater } from '@mobile/components/help';
 import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
@@ -228,7 +239,7 @@ export function ExpertsDirectoryScreen() {
 
         {item.bio ? (
           <Text style={[s.bio, { textAlign: isRtl ? 'right' : 'left' }]} numberOfLines={3}>
-            {item.bio}
+            {getExpertDescription(item.bio, t)}
           </Text>
         ) : null}
 

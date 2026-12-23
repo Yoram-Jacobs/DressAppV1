@@ -21,11 +21,11 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  Image,
   Linking,
   I18nManager,
   Platform,
 } from 'react-native';
+import { Image } from 'expo-image';
 import Constants from 'expo-constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -281,7 +281,7 @@ export function AboutUsScreen() {
             <Image
               source={YORAM_PORTRAIT}
               style={styles.portraitImage}
-              resizeMode="cover"
+              contentFit="cover"
             />
             <View style={[styles.imageCaptionBar, { borderTopColor: colors.border }]}>
               <View>
@@ -339,7 +339,7 @@ export function AboutUsScreen() {
             <Image
               source={YORAM_SOUND_CONSOLE}
               style={styles.landscapeImage}
-              resizeMode="cover"
+              contentFit="cover"
             />
             <View style={[styles.imageCaptionBar, { borderTopColor: colors.border }]}>
               <Lucide.Volume2 size={16} color={colors.primary} style={{ marginEnd: 8 }} />
@@ -390,7 +390,7 @@ export function AboutUsScreen() {
             <Image
               source={YORAM_STUDIO_CODE}
               style={styles.landscapeImage}
-              resizeMode="cover"
+              contentFit="cover"
             />
             <View style={[styles.imageCaptionBar, { borderTopColor: colors.border }]}>
               <Lucide.Sliders size={16} color={colors.primary} style={{ marginEnd: 8 }} />

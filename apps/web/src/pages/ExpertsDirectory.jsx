@@ -44,6 +44,17 @@ function getProfessionLabel(raw, t) {
   return t(`experts.professions.${key}`, { defaultValue: raw });
 }
 
+const OFFICIAL_ADVISOR_BIO =
+  'help users take their first steps into dressapp world and help solve issues';
+
+function getExpertDescription(raw, t) {
+  const normalized = String(raw || '').trim().toLowerCase().replace(/\.+$/, '');
+  if (normalized === OFFICIAL_ADVISOR_BIO) {
+    return t('experts.descriptions.dressapp_advisor', { defaultValue: raw });
+  }
+  return raw;
+}
+
 export default function ExpertsDirectory() {
   const { t } = useTranslation();
   const loc = useLocation?.();
@@ -485,7 +496,9 @@ function ExpertCard({ expert }) {
         )}
 
         {biz.description && (
-          <p className="text-sm leading-relaxed text-[var(--text-color)] mb-5 min-h-[44px]">{biz.description}</p>
+          <p className="text-sm leading-relaxed text-[var(--text-color)] mb-5 min-h-[44px]">
+            {getExpertDescription(biz.description, t)}
+          </p>
         )}
 
         <div className="flex flex-wrap gap-2 max-[480px]:flex-col">

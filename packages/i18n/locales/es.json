@@ -3510,10 +3510,14 @@
       "hair_stylist": "Estilista capilar",
       "ai_fashion": "IA para Moda",
       "ai_for_fashion": "IA para Moda",
-      "dressapp": "DressApp"
+      "dressapp": "DressApp",
+      "dressapp_advisor": "Asesor de DressApp"
     },
     "tabBar": "Pestañas del directorio de expertos",
-    "countLabel": "{{count}} expertos"
+    "countLabel": "{{count}} expertos",
+    "descriptions": {
+      "dressapp_advisor": "Ayuda a los usuarios a dar sus primeros pasos en el mundo DressApp y a resolver problemas."
+    }
   },
   "ads": {
     "title": "Mis campañas publicitarias",

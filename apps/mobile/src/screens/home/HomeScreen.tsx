@@ -23,7 +23,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   I18nManager,
-  Image,
   Linking,
   Platform,
   RefreshControl,
@@ -34,6 +33,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
@@ -47,6 +47,7 @@ import { fonts, fontSizes, radii, shadows, spacing } from '@mobile/theme/tokens'
 import { api } from '@mobile/lib/api';
 import { toCountryCode } from '@mobile/lib/country';
 import { getItemImageUrl, resolveImageUrl } from '@mobile/lib/imageUtils';
+import { labelForProfession } from '@mobile/lib/taxonomy';
 import {
   useClosetStore,
   useDailySuggestionsStore,
@@ -462,7 +463,8 @@ export default function HomeScreen() {
                         key={item.id || idx}
                         source={{ uri }}
                         style={s.todayThumb}
-                        resizeMode="contain"
+                        contentFit="contain"
+                        cachePolicy="memory-disk"
                       />
                     ) : null;
                   })}
@@ -625,7 +627,8 @@ export default function HomeScreen() {
                         <Image
                           source={{ uri }}
                           style={s.closetTileImg}
-                          resizeMode="contain"
+                          contentFit="contain"
+                          cachePolicy="memory-disk"
                         />
                       ) : (
                         <Lucide.Shirt size={28} color={colors.mutedFg} />
@@ -876,7 +879,8 @@ export default function HomeScreen() {
                         <Image
                           source={{ uri: imgUri }}
                           style={s.marketImg}
-                          resizeMode="cover"
+                          contentFit="cover"
+                          cachePolicy="memory-disk"
                         />
                       ) : (
                         <Lucide.ShoppingBag size={28} color={colors.mutedFg} />
@@ -992,7 +996,8 @@ export default function HomeScreen() {
                       <Image
                         source={{ uri: imgUri }}
                         style={s.trendImage}
-                        resizeMode="cover"
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
                       />
                     ) : null}
 
@@ -1091,12 +1096,15 @@ export default function HomeScreen() {
                 const avatarUri = resolveImageUrl(
                   expert.face_photo_url || expert.avatar_url
                 );
-                const roleLabel =
+                const rawRole =
                   expert.specialty ||
                   expert.professional?.profession ||
-                  t('home.experts.roles.seniorFashionStylist', {
-                    defaultValue: 'Fashion Stylist',
-                  });
+                  '';
+                const roleLabel = rawRole
+                  ? labelForProfession(rawRole, t)
+                  : t('home.experts.roles.seniorFashionStylist', {
+                      defaultValue: 'Fashion Stylist',
+                    });
                 const location =
                   expert.location_summary?.city ||
                   expert.city ||
@@ -1119,7 +1127,8 @@ export default function HomeScreen() {
                         <Image
                           source={{ uri: avatarUri }}
                           style={s.expertAvatar}
-                          resizeMode="cover"
+                          contentFit="cover"
+                          cachePolicy="memory-disk"
                         />
                       ) : (
                         <Lucide.User size={24} color={colors.primary} />

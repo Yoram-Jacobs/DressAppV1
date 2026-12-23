@@ -2870,16 +2870,25 @@ export default function Home() {
                 const avatarSrc = resolveMediaUrl(
                   expert.face_photo_url || expert.avatar_url
                 );
-                const role =
+                const rawRole =
                   expert.professional?.profession ||
                   expert.specialty ||
-                  t("home.experts.roles.seniorFashionStylist", {
-                    defaultValue: "Fashion Stylist",
-                  });
-                const bio =
+                  "";
+                const roleKey = rawRole.toLowerCase().trim().replace(/[\s-]+/g, "_");
+                const role = rawRole
+                  ? t(`experts.professions.${roleKey}`, { defaultValue: rawRole })
+                  : t("home.experts.roles.seniorFashionStylist", {
+                      defaultValue: "Fashion Stylist",
+                    });
+                const rawBio =
                   expert.professional?.business?.description ||
                   expert.bio ||
                   "";
+                const bio =
+                  rawBio.trim().toLowerCase().replace(/\.+$/, "") ===
+                  "help users take their first steps into dressapp world and help solve issues"
+                    ? t("experts.descriptions.dressapp_advisor", { defaultValue: rawBio })
+                    : rawBio;
                 const city =
                   expert.location_summary?.city ||
                   expert.address?.city ||

@@ -3523,10 +3523,14 @@
       "hair_stylist": "מעצב שיער",
       "ai_fashion": "בינה מלאכותית לאופנה",
       "ai_for_fashion": "בינה מלאכותית לאופנה",
-      "dressapp": "DressApp"
+      "dressapp": "DressApp",
+      "dressapp_advisor": "יועץ DressApp"
     },
     "tabBar": "סרגל לשוניות מומחים",
-    "countLabel": "{{count}} מומחים"
+    "countLabel": "{{count}} מומחים",
+    "descriptions": {
+      "dressapp_advisor": "מסייע למשתמשים בצעדים הראשונים בעולם DressApp ובפתרון בעיות."
+    }
   },
   "ads": {
     "title": "קמפיינים שלי",

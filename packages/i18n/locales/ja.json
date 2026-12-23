@@ -3517,10 +3517,14 @@
       "hair_stylist": "ヘアスタイリスト",
       "ai_fashion": "ファッションAI",
       "ai_for_fashion": "ファッションAI",
-      "dressapp": "DressApp"
+      "dressapp": "DressApp",
+      "dressapp_advisor": "DressAppアドバイザー"
     },
     "tabBar": "エキスパートディレクトリタブ",
-    "countLabel": "{{count}}名の専門家"
+    "countLabel": "{{count}}名の専門家",
+    "descriptions": {
+      "dressapp_advisor": "DressAppの世界への第一歩をサポートし、お困りごとの解決をお手伝いします。"
+    }
   },
   "ads": {
     "title": "広告キャンペーン",

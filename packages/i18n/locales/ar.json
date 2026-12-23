@@ -3503,10 +3503,14 @@
       "hair_stylist": "مصفف شعر",
       "ai_fashion": "الذكاء الاصطناعي للموضة",
       "ai_for_fashion": "الذكاء الاصطناعي للموضة",
-      "dressapp": "DressApp"
+      "dressapp": "DressApp",
+      "dressapp_advisor": "مستشار DressApp"
     },
     "tabBar": "علامات تبويب دليل الخبراء",
-    "countLabel": "{{count}} خبراء"
+    "countLabel": "{{count}} خبراء",
+    "descriptions": {
+      "dressapp_advisor": "يساعد المستخدمين في خطواتهم الأولى في عالم DressApp وحل المشكلات."
+    }
   },
   "ads": {
     "title": "حملاتي الإعلانية",

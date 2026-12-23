@@ -3517,10 +3517,14 @@
       "hair_stylist": "发型师",
       "ai_fashion": "时尚AI",
       "ai_for_fashion": "时尚AI",
-      "dressapp": "DressApp"
+      "dressapp": "DressApp",
+      "dressapp_advisor": "DressApp 顾问"
     },
     "tabBar": "专家目录选项卡",
-    "countLabel": "{{count}} 位专家"
+    "countLabel": "{{count}} 位专家",
+    "descriptions": {
+      "dressapp_advisor": "帮助用户迈出进入 DressApp 世界的第一步，并协助解决问题。"
+    }
   },
   "ads": {
     "title": "我的广告活动",

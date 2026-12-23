@@ -16,10 +16,10 @@ import {
   Alert,
   Modal,
   ScrollView,
-  Image,
   ActivityIndicator,
   I18nManager,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -805,7 +805,7 @@ export function ImportWardrobeSection() {
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.previewStrip}>
                     {mediaAssets.map((item, idx) => (
                       <View key={`${item.uri}_${idx}`} style={[styles.previewThumbWrap, { borderColor: colors.border }]}>
-                        <Image source={{ uri: item.uri }} style={styles.previewThumb} resizeMode="cover" />
+                        <Image source={{ uri: item.uri }} style={styles.previewThumb} contentFit="cover" />
                         {item.type === 'video' && (
                           <View style={styles.videoBadge}>
                             <Lucide.Video size={12} color="#fff" />

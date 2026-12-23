@@ -3517,10 +3517,14 @@
       "hair_stylist": "Парикмахер-стилист",
       "ai_fashion": "ИИ для моды",
       "ai_for_fashion": "ИИ для моды",
-      "dressapp": "DressApp"
+      "dressapp": "DressApp",
+      "dressapp_advisor": "Консультант DressApp"
     },
     "tabBar": "Вкладки «Справочник экспертов»",
-    "countLabel": "{{count}} экспертов"
+    "countLabel": "{{count}} экспертов",
+    "descriptions": {
+      "dressapp_advisor": "Помогает пользователям сделать первые шаги в мире DressApp и решить возникающие вопросы."
+    }
   },
   "ads": {
     "title": "Мои рекламные кампании",
