@@ -1197,7 +1197,7 @@ export default function Stylist() {
   const [extraImages, setExtraImages] = useStoreState(stylistUIStore, 'extraImages');
   const [includeCalendar] = useStoreState(stylistUIStore, 'includeCalendar');
   const [occasion] = useStoreState(stylistUIStore, 'occasion');
-  const [, setCalendarConnected] = useStoreState(stylistUIStore, 'calendarConnected');
+  const [calendarConnected, setCalendarConnected] = useStoreState(stylistUIStore, 'calendarConnected');
   const [busy, setBusy] = useStoreState(stylistUIStore, 'busy');
   const [recording, setRecording] = useStoreState(stylistUIStore, 'recording');
   const [interim, setInterim] = useStoreState(stylistUIStore, 'interim');
@@ -1863,7 +1863,7 @@ export default function Stylist() {
       body.append('lat', String(loc.coords.lat));
       body.append('lng', String(loc.coords.lng));
     }
-    if (includeCalendar) {
+    if (includeCalendar || calendarConnected) {
       body.append('include_calendar', 'true');
       if (occasion) body.append('occasion', occasion);
     }
