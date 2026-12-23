@@ -60,7 +60,6 @@ export function createAnatomicalAccessoryGeometry(
     aspect = 1.0,
     beltSpec = null,
     beltLayout = null,
-    bagLayout = null,
     subtype = '',
     side = null,
     dropLength = null,
@@ -395,20 +394,20 @@ export function createAnatomicalAccessoryGeometry(
     }
   } else if (type === 'glasses') {
     // Align center of glasses directly to measured pupil/eyelash height (`1.6705 m` M / `1.569 m` F)
-    // matching the 2D outfit view, keeping lateral width & temple hinges locked to the avatar's exact
-    // ear/temple landmarks while scaling frameHalfH proportionally from 1 / aspect (0.014..0.028 m).
+    // matching the 2D outfit view, with proportional frame bounds and nose-bridge clearance.
     const yEye = isMale ? 1.6705 : 1.569;
     const frameW = isMale ? 0.138 : 0.132;
-    const safeAspect = Number.isFinite(aspect) && aspect > 0.4 ? aspect : 3.0;
-    const frameHalfH = Math.max(0.014, Math.min(0.028, (frameW * 0.5) / safeAspect));
-    const frameH = frameHalfH * 2;
+    const clampedAspect = Number.isFinite(aspect) && aspect > 0.4
+      ? Math.max(2.1, Math.min(3.6, aspect))
+      : 3.0;
+    const frameH = Math.max(0.038, Math.min(0.056, frameW / clampedAspect));
     const zFront = isMale ? 0.145 : 0.160;
     const zCurveDrop = 0.029;
     const nxG = 16;
     const nyG = 4;
     for (let i = 0; i <= nyG; i++) {
       const v = i / nyG;
-      const y = yEye + frameHalfH - v * frameH;
+      const y = yEye + frameH * 0.50 - v * frameH;
       for (let j = 0; j <= nxG; j++) {
         const u = j / nxG;
         const x = (u - 0.5) * frameW;
@@ -501,40 +500,14 @@ export function createAnatomicalAccessoryGeometry(
         indices.push(lastRing + k, tipCenterIdx, lastRing + k + 1);
       }
     }
-    geo.userData = {
-      ...(geo.userData || {}),
-      frameW,
-      frameHalfH,
-      frameH,
-      yEye,
-    };
   } else if (type === 'bag') {
-    // 1. Rigid Bag_Body (`deformWeight = 0.0`) slim rounded bag near right hip (-X side),
-    //    scaled proportionally from photo bodyScale/bodyAspect relative to avatar torso width.
+    // 1. Rigid Bag_Body (`deformWeight = 0.0`) slim rounded tote/handbag near right hip (-X side)
     const cx = isMale ? -0.235 : -0.21;
     const cy = isMale ? 0.84 : 0.80;
     const cz = 0.03;
-    const hipSlice = getTorsoSlice(cy, isMale);
-    const torsoScale = Math.max(0.88, Math.min(1.18, (hipSlice.rx || 0.17) / 0.17));
-    const isClutch = /(?:clutch|pouch|wallet|evening|wristlet|קלאץ|ארנק)/i.test(garmentText);
-    const isTote = /(?:tote|shopper|beach|weekender|duffel|backpack|טוט|שופר|תרמיל|תיק גב)/i.test(garmentText);
-    const baseScale = isClutch ? 0.72 : (isTote ? 1.24 : 1.0);
-    const photoScale = Number.isFinite(bagLayout?.bodyScale) ? Math.max(0.80, Math.min(1.25, bagLayout.bodyScale)) : 1.0;
-    const effAspect = Number.isFinite(bagLayout?.bodyAspect) && bagLayout.bodyAspect > 0.3
-      ? Math.max(0.50, Math.min(2.0, bagLayout.bodyAspect))
-      : (Number.isFinite(aspect) && aspect > 0.3 ? Math.max(0.50, Math.min(2.0, aspect)) : 0.84);
-    const sizeMult = baseScale * photoScale * torsoScale;
-    const hw = 0.032 * Math.max(0.70, Math.min(1.30, sizeMult));
-    const hd = Math.max(0.062, Math.min(0.145, 0.088 * sizeMult));
-    const hh = Math.max(0.052, Math.min(0.165, hd / effAspect));
-    geo.userData = {
-      ...(geo.userData || {}),
-      bagHalfW: hw,
-      bagHalfH: hh,
-      bagHalfD: hd,
-      bodyScale: photoScale,
-      bodyAspect: effAspect,
-    };
+    const hw = 0.032;
+    const hh = 0.105;
+    const hd = 0.088;
     const nyB = 8;
     const nxB = 20;
     for (let i = 0; i <= nyB; i++) {

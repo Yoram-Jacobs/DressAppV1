@@ -69,37 +69,24 @@ export function buildRealisticHeadwearGeometry({
   const identityText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''}`.toLowerCase();
   const fullText = `${identityText} ${garment?.caption || ''}`.toLowerCase();
 
-  // Infer hat brim flare, crown height-to-width ratio & overhead crown-to-visor UV seam from photo cutout
+  // Infer hat brim flare & overhead crown-to-visor UV seam from photo cutout
   let maskBrimRatio = 1.0;
-  let maskCrownHWRatio = null;
-  let hasMeasuredMask = false;
   let vCapSeam = 0.28;
   if (Array.isArray(shellMask?.runsByRow) && shellMask.runsByRow.length >= 6) {
     const runs = shellMask.runsByRow;
-    const nx = Math.max(1, shellMask.nx || 40);
     let jTop = 0;
     while (jTop < runs.length && !runs[jTop]?.length) jTop++;
     let jBot = runs.length - 1;
     while (jBot >= 0 && !runs[jBot]?.length) jBot--;
     const h = jBot - jTop;
     if (h >= 5) {
-      hasMeasuredMask = true;
       const spanAt = (j) => {
         const rs = runs[j] || [];
         return rs.length ? Math.max(...rs.map((r) => r[1])) - Math.min(...rs.map((r) => r[0])) : 0;
       };
       const midW = spanAt(jTop + Math.floor(h * 0.40));
-      let botW = spanAt(jTop + Math.floor(h * 0.84));
-      for (let j = jTop + Math.floor(h * 0.65); j <= jTop + Math.floor(h * 0.92); j++) {
-        botW = Math.max(botW, spanAt(j));
-      }
-      if (midW > 0) maskBrimRatio = clamp(botW / midW, 0.72, 3.2);
-
-      // Estimate crown H/W relative to image aspect (aspect = W / H)
-      const crownFracH = Math.max(0.18, maskBrimRatio > 1.24 ? (0.58 * h) / runs.length : h / runs.length);
-      const crownFracW = Math.max(0.08, midW / nx);
-      const safeAspect = Number.isFinite(aspect) && aspect > 0.25 ? aspect : 1.0;
-      maskCrownHWRatio = clamp((crownFracH / crownFracW) / safeAspect, 0.28, 2.0);
+      const botW = spanAt(jTop + Math.floor(h * 0.84));
+      if (midW > 0) maskBrimRatio = botW / midW;
 
       // Overhead cap cutouts narrow cleanly along the lower visor bill -> lift crown UV root
       let peakW = 0;
@@ -192,38 +179,6 @@ export function buildRealisticHeadwearGeometry({
   const isSunHat = /(?:sun\s*hat|sunhat|straw\s*hat|floppy|beach\s*hat|כובע שמש|כובע קש|草帽)/i.test(fullText);
   const isKippah = /(?:kippah|yarmulke|כיפה)/i.test(fullText);
   const isBeanieCuffed = kind === 'beanie' && !isKippah;
-
-  // Continuous photo-driven crown height & brim width scaling anchored to skull rx/rz
-  // (keeps default unmasked aspect=1.0 calls at 1.0x for backward compatibility).
-  const safeImgAspect = Number.isFinite(aspect) && aspect > 0.25 ? aspect : 1.0;
-  const hasAspectHint = Math.abs(safeImgAspect - 1.0) > 0.04;
-  const baseCrownHWByKind = {
-    baseball_cap: 0.62,
-    flat_cap: 0.52,
-    newsboy: 0.58,
-    beanie: 0.88,
-    fedora: 0.78,
-    cowboy: 0.86,
-    beret: 0.50,
-    trapper: 0.78,
-    legionnaire: 0.68,
-    headscarf: 0.85,
-  };
-  const baseBrimByKind = {
-    fedora: isSunHat ? 1.85 : (isBucket ? 1.38 : 1.48),
-    cowboy: 1.58,
-    legionnaire: 1.28,
-  };
-  const crownHeightScale = (hasMeasuredMask && maskCrownHWRatio !== null)
-    ? clamp(Math.pow(maskCrownHWRatio / (baseCrownHWByKind[kind] || 0.72), 0.55), 0.78, 1.38)
-    : (hasAspectHint && kind !== 'hijab' && kind !== 'bandana' && kind !== 'headband' && !isKippah)
-      ? clamp(Math.pow((1 / safeImgAspect) / (baseCrownHWByKind[kind] || 0.78), 0.38), 0.84, 1.28)
-      : 1.0;
-  const brimRadiusScale = (hasMeasuredMask && (kind === 'fedora' || kind === 'cowboy' || kind === 'legionnaire'))
-    ? clamp(Math.pow(maskBrimRatio / (baseBrimByKind[kind] || 1.45), 0.70), 0.72, 1.48)
-    : (hasAspectHint && (kind === 'fedora' || kind === 'cowboy' || kind === 'legionnaire'))
-      ? clamp(Math.pow(safeImgAspect / 1.15, 0.55), 0.78, 1.38)
-      : 1.0;
 
   // Measured skull & brow anchors (kept strictly above avatar eyes: F >= 1.59, M >= 1.685)
   const cz = isMale ? (kind === 'baseball_cap' ? 0.020 : 0.019) : (kind === 'baseball_cap' ? 0.045 : 0.045);
@@ -589,7 +544,7 @@ export function buildRealisticHeadwearGeometry({
     const fcRx = isMale ? 0.0840 : 0.0825;
     const fcRz = isMale ? 0.105 : 0.101;
     const yBand = isMale ? 1.696 : 1.606;
-    const crownRise = (isMale ? 0.089 : 0.082) * crownHeightScale;
+    const crownRise = isMale ? 0.089 : 0.082;
 
     const clothSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
     const vClothMin = clamp(maskInfo.vCrownBot + 0.10 * clothSpan, 0.14, 0.45);
@@ -739,7 +694,7 @@ export function buildRealisticHeadwearGeometry({
     const nbRx = isMale ? 0.091 : 0.088;
     const nbRz = isMale ? 0.111 : 0.106;
     const yBand = isMale ? 1.696 : 1.606;
-    const crownRise = (isMale ? 0.098 : 0.090) * crownHeightScale;
+    const crownRise = isMale ? 0.098 : 0.090;
 
     const clothSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
     const vClothMin = clamp(maskInfo.vCrownBot + 0.10 * clothSpan, 0.14, 0.45);
@@ -931,7 +886,7 @@ export function buildRealisticHeadwearGeometry({
     const trRx = (isMale ? 0.0845 : 0.0820) + capOff * 0.4;
     const trRz = (isMale ? 0.109 : 0.102) + capOff * 0.4;
     const yBand = isMale ? 1.696 : 1.608;
-    const crownH = (isMale ? 0.092 : 0.085) * crownHeightScale;
+    const crownH = isMale ? 0.092 : 0.085;
 
     const [uMinCrown, uMaxCrown] = sampleOpaqueUSpan(shellMask, 0.72, 'full');
     const [uMinMid, uMaxMid] = sampleOpaqueUSpan(shellMask, 0.56, 'full');
@@ -1170,7 +1125,7 @@ export function buildRealisticHeadwearGeometry({
     const lgRx = (isMale ? 0.0835 : 0.0805) + capOff * 0.35;
     const lgRz = (isMale ? 0.107 : 0.100) + capOff * 0.35;
     const yBand = isMale ? 1.696 : 1.608;
-    const crownH = (isMale ? (isWideBrimLegionnaire ? 0.095 : 0.091) : (isWideBrimLegionnaire ? 0.089 : 0.085)) * crownHeightScale;
+    const crownH = isMale ? (isWideBrimLegionnaire ? 0.095 : 0.091) : (isWideBrimLegionnaire ? 0.089 : 0.085);
 
     const vCrownLo = clamp(headwearLayout?.vCrownLo ?? 0.60, 0.50, 0.72);
     const vCrownHi = clamp(headwearLayout?.vCrownHi ?? 0.92, vCrownLo + 0.14, 0.96);
@@ -1271,8 +1226,7 @@ export function buildRealisticHeadwearGeometry({
     const effectiveWideBrim = isWideBrimLegionnaire && !hasHoodOn;
     const visorStart = verts.length / 3;
     const nxV = effectiveWideBrim ? 36 : 26;
-    const visorLen = (effectiveWideBrim ? (isMale ? 0.078 : 0.072) : (isMale ? 0.068 : 0.062))
-      * (effectiveWideBrim ? clamp(brimRadiusScale, 0.80, 1.38) : 1.0);
+    const visorLen = effectiveWideBrim ? (isMale ? 0.078 : 0.072) : (isMale ? 0.068 : 0.062);
     const vThetaMax = effectiveWideBrim ? (0.72 * Math.PI) : (0.35 * Math.PI);
     const lgVisorStations = [
       [-0.08,  1.0, 0.02],
@@ -1436,7 +1390,7 @@ export function buildRealisticHeadwearGeometry({
     const nyC = 12;
     const nxC = 28;
     const yBandBot = yBrim - 0.006;
-    const yCrownTop = yBrim + 0.088 * crownHeightScale;
+    const yCrownTop = yBrim + 0.088;
     for (let i = 0; i <= nyC; i++) {
       const v = i / nyC;
       // Soft mushroom disk bulging out at v=0.45 and closing cleanly to 0 at apex (compressed snugly under raised hood)
@@ -1796,12 +1750,12 @@ export function buildRealisticHeadwearGeometry({
     const nyCrown = (kind === 'baseball_cap' || kind === 'beanie') ? 16 : 11;
     const nxCrown = (kind === 'baseball_cap' || kind === 'beanie') ? 32 : 28;
     const crownH =
-      kind === 'headscarf' ? (isMale ? 0.104 : 0.096) * crownHeightScale :
+      kind === 'headscarf' ? (isMale ? 0.104 : 0.096) :
       isKippah ? 0.036 :
-      kind === 'beanie' ? (isMale ? 0.102 : 0.095) * crownHeightScale :
-      kind === 'cowboy' ? 0.112 * crownHeightScale :
-      kind === 'fedora' ? 0.098 * crownHeightScale :
-      kind === 'baseball_cap' ? (isMale ? 0.092 : 0.086) * crownHeightScale : 0.095 * crownHeightScale;
+      kind === 'beanie' ? (isMale ? 0.102 : 0.095) :
+      kind === 'cowboy' ? 0.112 :
+      kind === 'fedora' ? 0.098 :
+      kind === 'baseball_cap' ? (isMale ? 0.092 : 0.086) : 0.095;
     const yBaseStart = kind === 'headscarf' ? (yBrim - 0.012) : yBrim;
 
     const beanieCrownSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
@@ -2114,7 +2068,7 @@ export function buildRealisticHeadwearGeometry({
       const brimStartIdx = verts.length / 3;
       const nyB = 5;
       const nxB = 28;
-      const brimW = (kind === 'cowboy' ? 0.084 : (isSunHat ? 0.110 : (isBucket ? 0.056 : 0.064))) * brimRadiusScale;
+      const brimW = kind === 'cowboy' ? 0.084 : (isSunHat ? 0.110 : (isBucket ? 0.056 : 0.064));
       for (let i = 0; i <= nyB; i++) {
         const v = i / nyB; // 0 = crown seam, 1 = outer brim rim
         for (let j = 0; j <= nxB; j++) {
@@ -2201,8 +2155,6 @@ export function buildRealisticHeadwearGeometry({
     hatKind: kind,
     yBrim,
     yTop: geo.boundingBox?.max?.y || yBrim + 0.1,
-    crownHeightScale: Number(crownHeightScale.toFixed(3)),
-    brimRadiusScale: Number(brimRadiusScale.toFixed(3)),
     ...(hijabHemVertStart != null ? { hijabHemVertStart } : {}),
   };
   return geo;
