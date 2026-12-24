@@ -87,6 +87,8 @@ class CreateListingIn(BaseModel):
 
 class UpdateListingIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    source: ListingSource | None = None
+    mode: ListingMode | None = None
     title: str | None = None
     description: str | None = None
     category: str | None = None
@@ -128,7 +130,9 @@ async def fee_preview(
 
 @router.post("", status_code=201)
 async def create_listing(
-    payload: CreateListingIn, user: dict = Depends(get_current_user)
+    payload: CreateListingIn,
+    response: Response,
+    user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
     sub = user.get("subscription") or {}
     is_active = sub.get("is_active", False)
@@ -270,6 +274,69 @@ async def create_listing(
         fits_seller_body=False if payload.source == "Brand" else payload.fits_seller_body,
     )
 
+    existing_listing = None
+    if payload.closet_item_id:
+        existing_listing = await repos.find_one(
+            db.listings,
+            {
+                "seller_id": user["id"],
+                "closet_item_id": payload.closet_item_id,
+                "status": "active",
+            },
+        )
+        if not existing_listing and closet_item and closet_item.get("auto_listing_id"):
+            maybe_existing = await repos.find_one(
+                db.listings,
+                {
+                    "id": closet_item["auto_listing_id"],
+                    "seller_id": user["id"],
+                    "status": "active",
+                },
+            )
+            if maybe_existing:
+                existing_listing = maybe_existing
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    if existing_listing:
+        update_doc: dict[str, Any] = {
+            "source": payload.source,
+            "mode": payload.mode,
+            "title": payload.title,
+            "description": payload.description,
+            "category": payload.category,
+            "sub_category": (closet_item or {}).get("sub_category") or (closet_item or {}).get("subcategory") or existing_listing.get("sub_category"),
+            "item_type": (closet_item or {}).get("item_type") or existing_listing.get("item_type"),
+            "brand": brand if brand is not None else existing_listing.get("brand"),
+            "color": color if color is not None else existing_listing.get("color"),
+            "gender": gender or existing_listing.get("gender"),
+            "size": payload.size,
+            "condition": payload.condition,
+            "tags": tags or existing_listing.get("tags") or [],
+            "cultural_tags": cultural_tags or existing_listing.get("cultural_tags") or [],
+            "images": images or existing_listing.get("images") or [],
+            "clean_image_url": clean_img or existing_listing.get("clean_image_url"),
+            "reconstructed_image_url": reconstructed_img or existing_listing.get("reconstructed_image_url"),
+            "thumbnail_data_url": thumb_img or existing_listing.get("thumbnail_data_url"),
+            "location": location or existing_listing.get("location"),
+            "ships_to": payload.ships_to,
+            "financial_metadata": financial.model_dump(),
+            "shipping_fee_cents": payload.shipping_fee_cents,
+            "fits_seller_body": False if payload.source == "Brand" else payload.fits_seller_body,
+            "updated_at": now_iso,
+        }
+        if group_items_snapshot:
+            update_doc["group_items"] = group_items_snapshot
+        await db.listings.update_one({"id": existing_listing["id"]}, {"$set": update_doc})
+        if closet_item:
+            item_sync: dict[str, Any] = {"auto_listing_id": existing_listing["id"], "updated_at": now_iso}
+            if closet_item.get("source") == "Private":
+                item_sync["source"] = payload.source
+            if payload.currency and canonicalize_currency(closet_item.get("currency")) != payload.currency:
+                item_sync["currency"] = payload.currency
+            await db.closet_items.update_one({"id": closet_item["id"]}, {"$set": item_sync})
+        response.status_code = 200
+        return await repos.find_one(db.listings, {"id": existing_listing["id"]}) or existing_listing
+
     doc = listing.model_dump()
     if closet_item and closet_item.get("preferred_image_view"):
         doc["preferred_image_view"] = closet_item["preferred_image_view"]
@@ -278,19 +345,18 @@ async def create_listing(
     await attach_listing_clip_embedding(doc, source_item=closet_item)
     await repos.insert(db.listings, doc)
 
-    # Transition the closet_item's source (Private → Shared/Retail) and keep currency synchronized.
+    # Transition the closet_item's source (Private → Shared/Retail) and keep currency + auto_listing_id synchronized.
     if closet_item:
-        item_sync: dict[str, Any] = {}
+        item_sync: dict[str, Any] = {"auto_listing_id": doc["id"]}
         if closet_item.get("source") == "Private":
             item_sync["source"] = payload.source
         if payload.currency and canonicalize_currency(closet_item.get("currency")) != payload.currency:
             item_sync["currency"] = payload.currency
-        if item_sync:
-            item_sync["updated_at"] = datetime.now(timezone.utc).isoformat()
-            await db.closet_items.update_one(
-                {"id": closet_item["id"]},
-                {"$set": item_sync},
-            )
+        item_sync["updated_at"] = now_iso
+        await db.closet_items.update_one(
+            {"id": closet_item["id"]},
+            {"$set": item_sync},
+        )
 
     return doc
 

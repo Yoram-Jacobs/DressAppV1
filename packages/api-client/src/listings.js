@@ -25,6 +25,7 @@ export const listings = {
   getSimilarListings: (id, params = {}) =>
     client.get(`/listings/${id}/similar`, { params }).then((r) => r.data),
   createListing: (body) => client.post('/listings', body).then((r) => r.data),
+  updateListing: (id, body) => client.patch(`/listings/${id}`, body).then((r) => r.data),
   deleteListing: (id) => client.delete(`/listings/${id}`).then((r) => r.data),
 };
 

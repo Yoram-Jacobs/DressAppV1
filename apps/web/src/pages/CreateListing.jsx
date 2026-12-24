@@ -124,6 +124,7 @@ export default function CreateListing() {
   });
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [existingListingId, setExistingListingId] = useState(null);
 
   useEffect(() => {
     api.listCloset({ limit: 2000 }).then((r) => setCloset(r.items || [])).catch(() => { });
@@ -161,6 +162,56 @@ export default function CreateListing() {
       }
       return patch;
     });
+    const linkedListingId = it.auto_listing_id || it.listing_id || null;
+    if (!linkedListingId) {
+      setExistingListingId(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .getListing(linkedListingId)
+      .then((existing) => {
+        if (cancelled || !existing || existing.status !== 'active') {
+          if (!cancelled) setExistingListingId(null);
+          return;
+        }
+        setExistingListingId(existing.id);
+        const fm = existing.financial_metadata || {};
+        setForm((f) => {
+          const next = {
+            ...f,
+            source: existing.source || f.source,
+            mode: existing.mode || f.mode,
+            title: existing.title || f.title,
+            description: existing.description ?? f.description,
+            category: existing.category || f.category,
+            size: existing.size ?? f.size,
+            condition: existing.condition || f.condition,
+            currency: fm.currency ? normalizeCurrency(fm.currency) : f.currency,
+            fits_seller_body:
+              typeof existing.fits_seller_body === 'boolean'
+                ? existing.fits_seller_body
+                : f.fits_seller_body,
+          };
+          if (Number(fm.list_price_cents) > 0) {
+            const pc = Number(fm.list_price_cents);
+            next.list_price_cents = pc;
+            next.list_price_input = (pc / 100).toFixed(2).replace(/\.00$/, '');
+          }
+          if (Number.isFinite(Number(existing.shipping_fee_cents))) {
+            const sc = Math.max(0, Number(existing.shipping_fee_cents));
+            next.shipping_fee_cents = sc;
+            next.shipping_fee_input = sc > 0 ? (sc / 100).toFixed(2).replace(/\.00$/, '') : '';
+          }
+          return next;
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setExistingListingId(null);
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.closet_item_id, closet]);
 
@@ -218,7 +269,25 @@ export default function CreateListing() {
       if (groupImages.length > 0) {
         body.images = groupImages;
       }
-      await api.createListing(body);
+      if (existingListingId) {
+        const updateBody = {
+          source: body.source,
+          mode: body.mode,
+          title: body.title,
+          description: body.description,
+          category: body.category,
+          size: body.size,
+          condition: body.condition,
+          images: body.images,
+          list_price_cents: body.list_price_cents,
+          currency: body.currency,
+          shipping_fee_cents: body.shipping_fee_cents,
+          fits_seller_body: body.fits_seller_body,
+        };
+        await api.updateListing(existingListingId, updateBody);
+      } else {
+        await api.createListing(body);
+      }
       toast.success(t('createListing.created'));
       // Per UX spec: after publishing, take the user back to the
       // marketplace landing so they see their listing in the feed
