@@ -109,7 +109,9 @@ async def compose_outfit(
     # Merge LLM-rejected with previous rejects.
     rejected.extend(composition.get("rejected", []))
     slots: list[dict[str, Any]] = composition.get("slots", [])
-    summary: str = composition.get("summary") or _fallback_summary(brief, slots, language)
+    used_fallback_summary = not bool(composition.get("summary")) or (
+        composition.get("model_used") == "deterministic-fallback"
+    )
     detailed: str | None = composition.get("detailed_rationale")
 
     # Update brief_match_score / quality_score on candidates from LLM signal.
@@ -120,14 +122,51 @@ async def compose_outfit(
 
     # 4) Closet fallback for empty slots ---------------------------
     t3 = time.perf_counter()
-    if any(s.get("is_gap") for s in slots):
+    had_gaps_before_fill = any(s.get("is_gap") for s in slots)
+    if had_gaps_before_fill:
         await _fill_gaps_from_closet(
             user_id=user.get("id"),
             slots=slots,
             candidates=candidates,
             brief=brief,
+            language=language,
+            user_gender=user.get("sex") or user.get("gender"),
+            modesty_level=user.get("modesty_level"),
         )
     timings["closet_fill_ms"] = int((time.perf_counter() - t3) * 1000)
+
+    # Recompute headline summary & fallback rationale AFTER closet gap-fill so
+    # filled closet pieces are never miscounted as missing ("1 חסרים" bug).
+    remaining_gaps = sum(1 for s in slots if s.get("is_gap"))
+    if used_fallback_summary or (had_gaps_before_fill and remaining_gaps == 0):
+        summary = _fallback_summary(brief, slots, language)
+    else:
+        summary = composition.get("summary") or _fallback_summary(brief, slots, language)
+
+    if not detailed:
+        detailed = _build_fallback_rationale(brief, slots, candidates, language)
+
+    # Evaluate aesthetic harmony on the final assembled look for HarmonyBadge.
+    aesthetic_evaluation: dict[str, Any] | None = None
+    try:
+        from app.services.outfit_aesthetics import evaluate_outfit_aesthetics
+
+        cand_by_id = {c["candidate_id"]: c for c in candidates}
+        eval_items = []
+        for s in slots:
+            if s.get("is_gap") or not s.get("candidate_id"):
+                continue
+            cand = cand_by_id.get(s["candidate_id"])
+            if cand:
+                eval_items.append({**cand, "role": s["role"], "id": cand.get("closet_item_id") or cand["candidate_id"]})
+        if len(eval_items) >= 2:
+            aesthetic_evaluation = evaluate_outfit_aesthetics(
+                eval_items,
+                user_profile=user,
+                occasion=brief or "daily",
+            )
+    except Exception as aes_exc:  # noqa: BLE001
+        logger.debug("Composer aesthetic evaluation skipped: %s", aes_exc)
 
     # 5) Marketplace fill for still-empty slots --------------------
     t4 = time.perf_counter()
@@ -162,6 +201,7 @@ async def compose_outfit(
         "language": language,
         "summary": summary,
         "detailed_rationale": detailed,
+        "aesthetic_evaluation": aesthetic_evaluation,
         "slots": slots,
         "candidates": candidates,
         "rejected": rejected,
@@ -409,22 +449,38 @@ async def _compose_with_llm(
         "}\n"
     )
 
+    # Call GeminiClient directly in strict JSON mode using the composer schema
+    # (never route through StylistAdvice brain, whose incompatible system prompt
+    # wraps prose instead of returning {"slots": ..., "detailed_rationale": ...}).
+    system_msg = (
+        "You are DressApp's Senior Fashion Stylist composing a single outfit from "
+        "uploaded garment candidates. Return ONLY a raw JSON object matching the "
+        "requested schema (no markdown fences, no extra prose). "
+        f"Write `summary`, `detailed_rationale`, `rationale`, and `detail` in language code '{language}'."
+    )
+    if user_preferences_block:
+        system_msg = f"{system_msg}\n\n{user_preferences_block}"
+
+    raw_text: str | None = None
+    target_model = settings.DEFAULT_STYLIST_MODEL or "gemini-3.5-flash-lite"
     try:
-        from app.services.stylist_brain import stylist_brain_service
-        brain = stylist_brain_service(api_key=api_key)
-        out = await brain.advise(
-            session_id=f"compose-{uuid.uuid4().hex[:8]}",
+        from app.services.gemini_client import GeminiClient
+
+        client = GeminiClient(api_key=api_key or settings.GEMINI_API_KEY)
+        raw_text = await client.text(
+            system=system_msg,
             user_text=instruction,
-            image_base64=None,
-            user_preferences_block=user_preferences_block,
-            user_profile=user_profile,
+            model=target_model,
+            temperature=0.4,
+            response_mime_type="application/json",
         )
     except Exception as exc:  # noqa: BLE001
         logger.warning("Composer LLM call failed: %s — falling back", repr(exc)[:160])
         return _deterministic_compose(brief, candidates, language)
 
-    parsed = _extract_json(out) if out else None
+    parsed = _extract_json(raw_text) if raw_text else None
     if not parsed:
+        logger.warning("Composer LLM returned non-JSON payload — falling back")
         return _deterministic_compose(brief, candidates, language)
 
     # Sanitize: drop rejected entries whose candidate_id we don't know
@@ -457,7 +513,16 @@ async def _compose_with_llm(
             }
         )
     parsed["slots"] = cleaned_slots or _deterministic_compose(brief, candidates, language)["slots"]
-    parsed["model_used"] = settings.DEFAULT_STYLIST_MODEL
+    # Ensure core head-to-toe gap slots exist so closet fallback can complete them.
+    has_dress = any(s["role"] == "dress" for s in parsed["slots"])
+    if not has_dress:
+        if not any(s["role"] == "top" for s in parsed["slots"]):
+            parsed["slots"].append({"role": "top", "candidate_id": None, "rationale": None, "is_gap": True})
+        if not any(s["role"] == "bottom" for s in parsed["slots"]):
+            parsed["slots"].append({"role": "bottom", "candidate_id": None, "rationale": None, "is_gap": True})
+    if not any(s["role"] == "shoes" for s in parsed["slots"]):
+        parsed["slots"].append({"role": "shoes", "candidate_id": None, "rationale": None, "is_gap": True})
+    parsed["model_used"] = target_model
     return parsed
 
 
@@ -519,10 +584,17 @@ async def _fill_gaps_from_closet(
     slots: list[dict[str, Any]],
     candidates: list[dict[str, Any]],
     brief: str,
+    language: str = "en",
+    user_gender: str | None = None,
+    modesty_level: str | None = None,
 ) -> None:
-    """For every is_gap slot, try to fill it with the user's closet."""
+    """For every is_gap slot, pick the best brief-matching item from the user's closet."""
     if not user_id:
         return
+    from app.services.fashion_rules_rag import filter_gender_closet_items, filter_modesty_closet_items
+    from app.services.garment_scoring import calculate_garment_style_score
+
+    is_he = (language or "").lower().startswith("he")
     db = get_db()
     for slot in slots:
         if not slot.get("is_gap"):
@@ -531,40 +603,59 @@ async def _fill_gaps_from_closet(
         cat_filter = _slot_to_category_query(role)
         if not cat_filter:
             continue
-        item = await repos.find_one(
+        pool = await repos.find_many(
             db.closet_items,
             {
                 "user_id": user_id,
-                # Phase Z2 \u2014 skip user-approved duplicates so we
-                # never recommend the same polo twice in one outfit
-                # session and so the Stylist Brain can't hallucinate
-                # "you have two of these" advice.
                 "is_duplicate": {"$ne": True},
                 **cat_filter,
             },
             sort=[("wear_count", 1), ("created_at", -1)],
+            limit=30,
         )
-        if not item:
+        if not pool:
             continue
+        pool = filter_modesty_closet_items(
+            filter_gender_closet_items(pool, user_gender),
+            modesty_level,
+        )
+        if not pool:
+            continue
+        scored = sorted(
+            pool,
+            key=lambda it: (
+                calculate_garment_style_score(
+                    it,
+                    brief or "daily",
+                    user_gender=user_gender,
+                    description=brief or None,
+                ),
+                -int(it.get("wear_count") or 0),
+            ),
+            reverse=True,
+        )
+        item = scored[0]
         cid = str(uuid.uuid4())
+        item_title = item.get("title") or item.get("name") or ("פריט תואם" if is_he else "an item that matches")
         candidates.append(
             {
                 "candidate_id": cid,
                 "source": "closet",
-                "image_data_url": item.get("thumbnail_data_url")
-                or item.get("reconstructed_image_url")
+                "image_data_url": item.get("reconstructed_image_url")
                 or item.get("clean_image_url")
                 or item.get("segmented_image_url")
+                or item.get("thumbnail_data_url")
                 or item.get("original_image_url"),
                 "closet_item_id": item.get("id"),
-                "title": item.get("title") or item.get("name"),
+                "title": item_title,
                 "category": item.get("category"),
                 "sub_category": item.get("sub_category"),
+                "item_type": item.get("item_type"),
                 "color": item.get("color"),
                 "pattern": item.get("pattern"),
                 "material": item.get("material"),
                 "brand": item.get("brand"),
-                "formality": item.get("formality"),
+                "formality": item.get("formality") or item.get("dress_code"),
                 "season": item.get("season"),
                 "tags": item.get("tags") or [],
                 "quality_score": 0.85,
@@ -573,7 +664,11 @@ async def _fill_gaps_from_closet(
             }
         )
         slot["candidate_id"] = cid
-        slot["rationale"] = f"From your closet: {item.get('title') or 'an item that matches'}."
+        slot["rationale"] = (
+            f"מהארון שלך: {item_title}."
+            if is_he
+            else f"From your closet: {item_title}."
+        )
         slot["is_gap"] = False
 
 
@@ -630,5 +725,54 @@ def _fallback_summary(brief: str, slots: list[dict[str, Any]], language: str) ->
     used = sum(1 for s in slots if not s.get("is_gap"))
     gaps = sum(1 for s in slots if s.get("is_gap"))
     if language.lower().startswith("he"):
+        if gaps == 0:
+            return f"הרכבתי שילוב מלא ({used} פריטים) על בסיס: \"{brief[:80]}\"."
         return f"הרכבתי שילוב ({used} פריטים, {gaps} חסרים) על בסיס: \"{brief[:80]}\"."
+    if gaps == 0:
+        return f"Composed a complete outfit with {used} pieces."
     return f"Composed an outfit with {used} pieces, {gaps} open slot(s)."
+
+
+def _build_fallback_rationale(
+    brief: str,
+    slots: list[dict[str, Any]],
+    candidates: list[dict[str, Any]],
+    language: str,
+) -> str | None:
+    cand_by_id = {c["candidate_id"]: c for c in candidates}
+    uploaded: list[str] = []
+    from_closet: list[str] = []
+    for s in slots:
+        if s.get("is_gap") or not s.get("candidate_id"):
+            continue
+        c = cand_by_id.get(s["candidate_id"])
+        if not c:
+            continue
+        label = c.get("title") or s.get("role") or ""
+        if not label:
+            continue
+        if c.get("source") == "closet":
+            from_closet.append(label)
+        else:
+            uploaded.append(label)
+    if not uploaded and not from_closet:
+        return None
+    if (language or "").lower().startswith("he"):
+        parts = []
+        if uploaded:
+            parts.append(f"שילבתי את הפריטים שהעלית ({', '.join(uploaded)})")
+        if from_closet:
+            parts.append(f"והשלמתי מהארון שלך עם {', '.join(from_closet)}")
+        sentence = " ".join(parts) + "."
+        if brief:
+            sentence += f" ההרכב נבחר בהתאם לבקשה שלך: \"{brief[:80]}\"."
+        return sentence
+    parts = []
+    if uploaded:
+        parts.append(f"Paired your uploaded pieces ({', '.join(uploaded)})")
+    if from_closet:
+        parts.append(f"and completed the look from your closet with {', '.join(from_closet)}")
+    sentence = " ".join(parts) + "."
+    if brief:
+        sentence += f" Selected to match your brief: \"{brief[:80]}\"."
+    return sentence

@@ -16,7 +16,7 @@
  * Designed to be model-agnostic — the UI consumes a stable schema so
  * upgrading the backend model requires zero frontend changes.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, lazy, Suspense } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, AlertTriangle, ShoppingBag, UserRound, X, ImageOff, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -30,9 +30,47 @@ import {
 } from '@/components/ui/dialog';
 import ShareOutfitModal from '@/components/stylist/ShareOutfitModal';
 import HarmonyBadge from '@/components/stylist/HarmonyBadge';
+import OutfitAvatarViewer from '@/components/OutfitAvatarViewer';
+import { useAuth } from '@/lib/auth';
+import { closetStore } from '@/lib/closetStore';
+import { bestImageUrl } from '@/lib/itemImage';
 import { labelForRole } from '@/lib/taxonomy';
 
 import { useTranslation } from 'react-i18next';
+
+const DressingRoom3D = lazy(() => import('@/components/DressingRoom3D'));
+
+function buildCanvasOutfitItemsMap(slots, candidatesById) {
+  const localItems = (closetStore.getItemsSnapshot() || []).filter(Boolean);
+  const localMap = new Map(localItems.map((it) => [it.id, it]));
+  const map = {};
+  (slots || []).forEach((slot) => {
+    if (!slot || slot.is_gap || !slot.candidate_id || !slot.role) return;
+    const cand = candidatesById[slot.candidate_id];
+    if (!cand) return;
+    const closetId = cand.closet_item_id || null;
+    const localItem = closetId ? localMap.get(closetId) : null;
+    const resolvedUrl = cand.image_data_url || (localItem ? bestImageUrl(localItem) : null);
+    if (!resolvedUrl) return;
+    const roleKey = String(slot.role).toLowerCase().trim();
+    map[roleKey] = {
+      id: closetId || cand.candidate_id,
+      closet_item_id: closetId,
+      url: resolvedUrl,
+      imageUrl: resolvedUrl,
+      image_url: resolvedUrl,
+      clean_image_url: resolvedUrl,
+      role: slot.role,
+      category: localItem?.category || cand.category || '',
+      sub_category: localItem?.sub_category || cand.sub_category || '',
+      item_type: localItem?.item_type || cand.item_type || '',
+      color: localItem?.color || cand.color || '',
+      pattern: localItem?.pattern || cand.pattern || '',
+      name: localItem?.title || localItem?.name || cand.title || slot.role,
+    };
+  });
+  return map;
+}
 
 const REJECT_LABELS = {
   duplicate: 'Near-duplicate',
@@ -193,6 +231,8 @@ function ProfessionalCard({ pro }) {
 /** Compact in-chat preview. Tap to open the full canvas modal. */
 export function OutfitCanvasPreview({ canvas, onExpand }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const [dressingRoomOpen, setDressingRoomOpen] = useState(false);
 
   const candidatesById = useMemo(() => {
     const map = {};
@@ -204,6 +244,19 @@ export function OutfitCanvasPreview({ canvas, onExpand }) {
   const filled = slots.filter((s) => !s.is_gap).length;
   const gaps = slots.length - filled;
   const market = canvas.marketplace_suggestions || [];
+
+  const outfitItemsMap = useMemo(
+    () => buildCanvasOutfitItemsMap(slots, candidatesById),
+    [slots, candidatesById],
+  );
+  const tryOnItemsCount = Object.keys(outfitItemsMap).length;
+  const tryOnOutfit = useMemo(
+    () => ({
+      name: canvas.summary || canvas.brief || t('components.outfitCanvas.your_outfit', { defaultValue: 'Your outfit' }),
+      items: Object.values(outfitItemsMap),
+    }),
+    [canvas.summary, canvas.brief, outfitItemsMap, t],
+  );
 
   const outfitColors = useMemo(() => {
     return (canvas.slots || [])
@@ -232,6 +285,19 @@ export function OutfitCanvasPreview({ canvas, onExpand }) {
           </div>
         )}
       </div>
+      {tryOnItemsCount > 0 && (
+        <div className="w-full h-[220px] rounded-[12px] overflow-hidden bg-[#f8f6f2] border border-border/60">
+          <OutfitAvatarViewer
+            shapeParams={user?.avatar_shape_params || {}}
+            measurements={user?.body_measurements || user?.measurements}
+            skinColor={user?.skin_tone}
+            hair={user?.hair}
+            sex={user?.gender || user?.sex || 'female'}
+            outfitItemsMap={outfitItemsMap}
+            initialEvaluation={canvas?.aesthetic_evaluation || null}
+          />
+        </div>
+      )}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" data-testid="outfit-slot-strip">
         {slots.map((slot, i) => (
           <SlotCard
@@ -262,10 +328,40 @@ export function OutfitCanvasPreview({ canvas, onExpand }) {
             </>
           )}
         </div>
-        <Button onClick={onExpand} size="sm" data-testid="outfit-canvas-expand-btn">
-          {t('components.outfitCanvas.view_full_outfit', { defaultValue: 'View full outfit' })}
-        </Button>
+        <div className="flex items-center gap-1.5">
+          {tryOnItemsCount > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setDressingRoomOpen(true)}
+              className="rounded-full text-xs font-semibold bg-[#111315] hover:bg-[#1e2124] text-white border-[#111315] px-3 inline-flex items-center gap-1.5"
+              data-testid="outfit-canvas-preview-3d-tryon-btn"
+            >
+              <Sparkles className="!h-3.5 !w-3.5 text-sky-400" />
+              <span>{t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}</span>
+            </Button>
+          )}
+          <Button onClick={onExpand} size="sm" data-testid="outfit-canvas-expand-btn">
+            {t('components.outfitCanvas.view_full_outfit', { defaultValue: 'View full outfit' })}
+          </Button>
+        </div>
       </div>
+      {dressingRoomOpen && (
+        <Suspense fallback={null}>
+          <DressingRoom3D
+            open={dressingRoomOpen}
+            onOpenChange={setDressingRoomOpen}
+            outfit={tryOnOutfit}
+            outfitItems={outfitItemsMap}
+            measurements={user?.body_measurements || user?.measurements}
+            sex={user?.gender || user?.sex || 'female'}
+            skinColor={user?.skin_tone}
+            hair={user?.hair}
+            shapeParams={user?.avatar_shape_params || {}}
+            closetItems={closetStore.getItemsSnapshot() || []}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -273,8 +369,10 @@ export function OutfitCanvasPreview({ canvas, onExpand }) {
 /** Full canvas — used inside a modal or on /stylist/compose. */
 export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId = null }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [dressingRoomOpen, setDressingRoomOpen] = useState(false);
 
   const candidatesById = useMemo(() => {
     const map = {};
@@ -286,6 +384,19 @@ export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId 
   const rejected = canvas.rejected || [];
   const market = canvas.marketplace_suggestions || [];
   const pro = canvas.professional_suggestion;
+
+  const outfitItemsMap = useMemo(
+    () => buildCanvasOutfitItemsMap(slots, candidatesById),
+    [slots, candidatesById],
+  );
+  const tryOnItemsCount = Object.keys(outfitItemsMap).length;
+  const tryOnOutfit = useMemo(
+    () => ({
+      name: canvas.summary || canvas.brief || t('components.outfitCanvas.your_outfit', { defaultValue: 'Your outfit' }),
+      items: Object.values(outfitItemsMap),
+    }),
+    [canvas.summary, canvas.brief, outfitItemsMap, t],
+  );
 
   const outfitColors = useMemo(() => {
     return (canvas.slots || [])
@@ -349,6 +460,41 @@ export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId 
         <p className="text-[14px] text-text-brand font-semibold">{canvas.detailed_rationale}</p>
       )}
 
+      {/* 2D Avatar Try-On + 3D Try-On CTA */}
+      {tryOnItemsCount > 0 && (
+        <div className="space-y-2">
+          <div className="w-full h-[280px] sm:h-[320px] rounded-[12px] overflow-hidden bg-[#f8f6f2] border border-border">
+            <OutfitAvatarViewer
+              shapeParams={user?.avatar_shape_params || {}}
+              measurements={user?.body_measurements || user?.measurements}
+              skinColor={user?.skin_tone}
+              hair={user?.hair}
+              sex={user?.gender || user?.sex || 'female'}
+              outfitItemsMap={outfitItemsMap}
+              onItemClick={(id) => {
+                if (id) {
+                  onClose?.();
+                  navigate(`/closet/${id}`);
+                }
+              }}
+              initialEvaluation={canvas?.aesthetic_evaluation || null}
+            />
+          </div>
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setDressingRoomOpen(true)}
+              className="rounded-full text-xs font-semibold bg-[#111315] hover:bg-[#1e2124] text-white border-[#111315] px-4 inline-flex items-center gap-1.5"
+              data-testid="outfit-canvas-3d-tryon-btn"
+            >
+              <Sparkles className="!h-3.5 !w-3.5 text-sky-400" />
+              <span>{t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}</span>
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Selected slots */}
       <div>
         <div className="text-[14px] font-semibold text-text-brand mb-2">{t('components.outfitCanvas.the_look', { defaultValue: 'The look' })}</div>
@@ -372,6 +518,18 @@ export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId 
             );
           })}
         </div>
+        {slots.some((s) => !s.is_gap && s.rationale) && (
+          <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+            {slots
+              .filter((s) => !s.is_gap && s.rationale)
+              .map((s, i) => (
+                <li key={`rat-${s.role}-${i}`}>
+                  <span className="font-semibold text-foreground">{labelForRole(s.role, t)}:</span>{' '}
+                  {s.rationale}
+                </li>
+              ))}
+          </ul>
+        )}
       </div>
 
       {/* Rejected */}
@@ -416,6 +574,22 @@ export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId 
         outfit={canvas}
         sessionId={sessionId}
       />
+      {dressingRoomOpen && (
+        <Suspense fallback={null}>
+          <DressingRoom3D
+            open={dressingRoomOpen}
+            onOpenChange={setDressingRoomOpen}
+            outfit={tryOnOutfit}
+            outfitItems={outfitItemsMap}
+            measurements={user?.body_measurements || user?.measurements}
+            sex={user?.gender || user?.sex || 'female'}
+            skinColor={user?.skin_tone}
+            hair={user?.hair}
+            shapeParams={user?.avatar_shape_params || {}}
+            closetItems={closetStore.getItemsSnapshot() || []}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
