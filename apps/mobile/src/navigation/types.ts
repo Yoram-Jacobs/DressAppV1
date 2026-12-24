@@ -38,7 +38,7 @@ export type StylistStackParamList = {
 export type MarketStackParamList = {
   Marketplace: undefined;
   ListingDetail: { listingId: string };
-  CreateListing: undefined;
+  CreateListing: { itemId?: string } | undefined;
   TransactionLanding: { transactionId: string };
   Transactions: undefined;
   AdsManager: undefined;

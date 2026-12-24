@@ -15,6 +15,9 @@ import { bestImageUrl } from '@/lib/itemImage';
 import PricingBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 import { formatCurrency } from '@/lib/currency';
+import { getDefaultCurrency, normalizeCurrency } from '@dressapp/api-client';
+import { ALL_CURRENCY_OPTIONS } from '@/lib/garmentFormModel';
+import { useAuth } from '@/lib/auth';
 const fmt = (cents, cur = 'USD') => formatCurrency(cents, cur);
 
 /**
@@ -91,9 +94,10 @@ function LinkedItemThumb({ item, fallbackText }) {
 
 export default function CreateListing() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const initialItem = params.get('itemId');
+  const initialItem = params.get('itemId') || params.get('item_id');
   const [closet, setCloset] = useState([]);
   const [form, setForm] = useState({
     closet_item_id: initialItem || '',
@@ -104,6 +108,7 @@ export default function CreateListing() {
     category: 'base_layer',
     size: '',
     condition: 'like_new',
+    currency: getDefaultCurrency(user),
     list_price_cents: 2500,
     // Raw user-typed string. Kept in sync with list_price_cents so the
     // input preserves what the user actually typed (e.g. "12.5") instead
@@ -144,6 +149,7 @@ export default function CreateListing() {
         size: it.size || f.size,
         description: deriveDescription(it) || f.description,
         condition: deriveCondition(it) || f.condition,
+        currency: it.currency ? normalizeCurrency(it.currency) : f.currency,
       };
       // Price: suggest the user's recorded purchase price as a starting
       // point. Don't overwrite if the user already typed their own.
@@ -180,7 +186,7 @@ export default function CreateListing() {
         list_price_cents: Number(form.list_price_cents) || 0,
         shipping_fee_cents: Number(form.shipping_fee_cents) || 0,
         fits_seller_body: form.source === 'Retail' ? false : Boolean(form.fits_seller_body),
-        currency: 'USD',
+        currency: normalizeCurrency(form.currency || getDefaultCurrency(user)),
       };
       const linked = closet.find((c) => c.id === form.closet_item_id);
       const imageOf = (it) =>
@@ -380,26 +386,53 @@ export default function CreateListing() {
                     </Select>
                   </div>
                 </div>
-                <div>
-                  <Label>{t('createListing.priceUsd')}</Label>
-                  <Input
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={form.list_price_input}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      if (raw && !/^\d*([.,]\d{0,2})?$/.test(raw)) return;
-                      const normalised = raw.replace(',', '.');
-                      const cents =
-                        normalised && !isNaN(parseFloat(normalised))
-                          ? Math.max(0, Math.round(parseFloat(normalised) * 100))
-                          : 0;
-                      setForm({ ...form, list_price_input: raw, list_price_cents: cents });
-                    }}
-                    placeholder="0.00"
-                    data-testid="listing-price-input"
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="min-w-0">
+                    <Label className="block leading-snug mb-1.5">
+                      {t('itemDetail.edit.priceWithCurrency', {
+                        currency: form.currency || 'USD',
+                        defaultValue: `Price (${form.currency || 'USD'})`,
+                      })}
+                    </Label>
+                    <Input
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={form.list_price_input}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw && !/^\d*([.,]\d{0,2})?$/.test(raw)) return;
+                        const normalised = raw.replace(',', '.');
+                        const cents =
+                          normalised && !isNaN(parseFloat(normalised))
+                            ? Math.max(0, Math.round(parseFloat(normalised) * 100))
+                            : 0;
+                        setForm({ ...form, list_price_input: raw, list_price_cents: cents });
+                      }}
+                      placeholder="0.00"
+                      data-testid="listing-price-input"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <Label className="block leading-snug mb-1.5">
+                      {t('itemDetail.edit.currency', { defaultValue: 'Currency' })}
+                    </Label>
+                    <Select
+                      value={normalizeCurrency(form.currency || 'USD')}
+                      onValueChange={(v) => setForm({ ...form, currency: normalizeCurrency(v) })}
+                    >
+                      <SelectTrigger data-testid="listing-currency-select">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ALL_CURRENCY_OPTIONS.map((cur) => (
+                          <SelectItem key={cur} value={cur}>
+                            {cur}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
 
                 {/* Wave 3 — optional shipping fee. We lead with the
@@ -475,12 +508,12 @@ export default function CreateListing() {
           <Card className="rounded-[12px] bg-white border border-border shadow-sm h-fit" data-testid="marketplace-fee-breakdown">
             <CardContent className="p-5">
               <div className="text-[12px] text-primary-brand font-bold">{t('createListing.feePreview')}</div>
-              <div className="text-[25px] text-dark-brand font-extrabold my-2" data-testid="fee-gross">{fmt(preview?.gross_cents || form.list_price_cents)}</div>
+              <div className="text-[25px] text-dark-brand font-extrabold my-2" data-testid="fee-gross">{fmt(preview?.gross_cents || form.list_price_cents, form.currency)}</div>
               <dl className="mt-1 text-[12px] space-y-2 font-semibold">
-                <div className="flex justify-between"><dt className="text-text-brand font-semibold">{t('createListing.priceUsd')}</dt><dd>{fmt(preview?.gross_cents || form.list_price_cents)}</dd></div>
-                <div className="flex justify-between"><dt className="text-text-brand font-semibold">{t('market.processingFee')}</dt><dd>− {fmt(preview?.stripe_fee_cents || 0)}</dd></div>
-                <div className="flex justify-between"><dt className="text-text-brand font-semibold">{t('transactions.platform7')}</dt><dd>− {fmt(preview?.platform_fee_cents || 0)}</dd></div>
-                <div className="flex justify-between font-semibold border-t border-border pt-2"><dt>{t('createListing.youReceive')}</dt><dd data-testid="fee-seller-net">{fmt(preview?.seller_net_cents || 0)}</dd></div>
+                <div className="flex justify-between"><dt className="text-text-brand font-semibold">{t('itemDetail.edit.priceWithCurrency', { currency: form.currency || 'USD', defaultValue: `Price (${form.currency || 'USD'})` })}</dt><dd>{fmt(preview?.gross_cents || form.list_price_cents, form.currency)}</dd></div>
+                <div className="flex justify-between"><dt className="text-text-brand font-semibold">{t('market.processingFee')}</dt><dd>− {fmt(preview?.stripe_fee_cents || 0, form.currency)}</dd></div>
+                <div className="flex justify-between"><dt className="text-text-brand font-semibold">{t('transactions.platform7')}</dt><dd>− {fmt(preview?.platform_fee_cents || 0, form.currency)}</dd></div>
+                <div className="flex justify-between font-semibold border-t border-border pt-2"><dt>{t('createListing.youReceive')}</dt><dd data-testid="fee-seller-net">{fmt(preview?.seller_net_cents || 0, form.currency)}</dd></div>
               </dl>
               <p className="text-[12px] text-text-brand mt-3 font-semibold">{t('createListing.feeFootnote')}</p>
             </CardContent>

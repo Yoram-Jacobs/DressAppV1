@@ -99,6 +99,7 @@ class UpdateListingIn(BaseModel):
     location: dict[str, Any] | None = None
     ships_to: list[str] | None = None
     list_price_cents: int | None = None
+    currency: str | None = None
     shipping_fee_cents: int | None = Field(default=None, ge=0)
     fits_seller_body: bool | None = None
     status: ListingStatus | None = None
@@ -109,6 +110,13 @@ class UpdateListingIn(BaseModel):
         if v is None:
             return None
         return canonicalize_category(v)
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def _normalize_optional_currency(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        return canonicalize_currency(v)
 
 
 @router.get("/fee-preview")
@@ -270,13 +278,19 @@ async def create_listing(
     await attach_listing_clip_embedding(doc, source_item=closet_item)
     await repos.insert(db.listings, doc)
 
-    # Transition the closet_item's source (Private → Shared/Retail).
-    if closet_item and closet_item.get("source") == "Private":
-        await db.closet_items.update_one(
-            {"id": closet_item["id"]},
-            {"$set": {"source": payload.source,
-                      "updated_at": datetime.now(timezone.utc).isoformat()}},
-        )
+    # Transition the closet_item's source (Private → Shared/Retail) and keep currency synchronized.
+    if closet_item:
+        item_sync: dict[str, Any] = {}
+        if closet_item.get("source") == "Private":
+            item_sync["source"] = payload.source
+        if payload.currency and canonicalize_currency(closet_item.get("currency")) != payload.currency:
+            item_sync["currency"] = payload.currency
+        if item_sync:
+            item_sync["updated_at"] = datetime.now(timezone.utc).isoformat()
+            await db.closet_items.update_one(
+                {"id": closet_item["id"]},
+                {"$set": item_sync},
+            )
 
     return doc
 
@@ -831,8 +845,16 @@ async def update_listing(
         fees = compute_fees(patch["list_price_cents"])
         patch["financial_metadata.list_price_cents"] = patch.pop("list_price_cents")
         patch["financial_metadata.estimated_seller_net_cents"] = fees.seller_net_cents
+    synced_currency = patch.get("currency")
+    if synced_currency:
+        patch["financial_metadata.currency"] = synced_currency
     patch["updated_at"] = datetime.now(timezone.utc).isoformat()
     await db.listings.update_one({"id": listing_id}, {"$set": patch})
+    if synced_currency and listing.get("closet_item_id"):
+        await db.closet_items.update_one(
+            {"id": listing["closet_item_id"], "user_id": user["id"]},
+            {"$set": {"currency": synced_currency, "updated_at": patch["updated_at"]}},
+        )
     return await repos.find_one(db.listings, {"id": listing_id}) or {}
 
 

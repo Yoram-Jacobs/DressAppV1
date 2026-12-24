@@ -2207,7 +2207,7 @@ export function ItemDetailScreen() {
               <TouchableOpacity
                 style={[styles.listForSaleBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                 onPress={() => {
-                  (navigation as any).navigate('Market', {
+                  (navigation as any).navigate('MarketTab', {
                     screen: 'CreateListing',
                     params: { itemId },
                   });

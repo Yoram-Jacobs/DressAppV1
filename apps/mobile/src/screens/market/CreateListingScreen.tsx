@@ -11,7 +11,7 @@
  *   - 13-language i18next support with zero hardcoded text
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -27,7 +27,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
@@ -36,8 +36,17 @@ import { useTheme } from '@mobile/theme';
 import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
-import { useClosetStore, ClosetItem } from '@mobile/lib/stores/closetStore';
+import { useClosetStore, closetStore, ClosetItem } from '@mobile/lib/stores/closetStore';
+import { useUserStore } from '@mobile/lib/stores';
 import { marketplaceStore } from '@mobile/lib/stores/marketplaceStore';
+import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
+import {
+  ALL_CURRENCY_OPTIONS,
+  getDefaultCurrency,
+  normalizeCurrency,
+  formatCurrency,
+} from '@dressapp/api-client';
+import type { MarketStackParamList } from '@mobile/navigation/types';
 import { labelForCategory, labelForCondition } from '@mobile/lib/taxonomy';
 import { getItemImageUrl } from '@mobile/lib/imageUtils';
 
@@ -58,14 +67,19 @@ function deriveCondition(raw?: unknown): ListingCondition {
 export function CreateListingScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
+  const route = useRoute<RouteProp<MarketStackParamList, 'CreateListing'>>();
+  const routeItemId = route.params?.itemId || null;
   const { colors } = useTheme();
+  const { user } = useUserStore();
   const closet = useClosetStore({ prewarm: true });
+  const prefilledItemRef = useRef<string | null>(null);
 
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(routeItemId);
   const [listingType, setListingType] = useState<'sale' | 'swap' | 'donate' | 'rent'>('sale');
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState(() => getDefaultCurrency(user));
+  const [currencyModalOpen, setCurrencyModalOpen] = useState(false);
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
   const [size, setSize] = useState('');
@@ -75,18 +89,62 @@ export function CreateListingScreen() {
 
   const selectedItem = closet.items.find((it) => it.id === selectedItemId) || null;
 
-  // Auto-fill when item selected
+  // Auto-fill when item selected (from picker tap or route param)
+  const applyItemToForm = useCallback(
+    (item: ClosetItem, { force = false }: { force?: boolean } = {}) => {
+      const anyItem = item as any;
+      setSelectedItemId(item.id);
+      if (force || !title) setTitle(item.title || item.name || '');
+      const itemPriceCents = Number(anyItem.price_cents);
+      if (Number.isFinite(itemPriceCents) && itemPriceCents > 0) {
+        if (force || !price) {
+          setPrice((itemPriceCents / 100).toFixed(2).replace(/\.00$/, ''));
+        }
+      } else if (anyItem.price && (force || !price)) {
+        setPrice(String(anyItem.price));
+      }
+      if (anyItem.currency) {
+        setCurrency(normalizeCurrency(anyItem.currency));
+      }
+      if (anyItem.description || anyItem.notes || anyItem.caption) {
+        if (force || !description) {
+          setDescription(String(anyItem.notes || anyItem.description || anyItem.caption));
+        }
+      }
+      if (anyItem.size && (force || !size)) setSize(String(anyItem.size));
+      if (anyItem.condition || anyItem.wear) {
+        setCondition(deriveCondition(anyItem.condition || anyItem.wear));
+      }
+    },
+    [title, price, description, size]
+  );
+
   const handleSelectItem = (item: ClosetItem) => {
-    const anyItem = item as any;
-    setSelectedItemId(item.id);
-    if (!title) setTitle(item.title || item.name || '');
-    if (anyItem.price && !price) setPrice(String(anyItem.price));
-    if (anyItem.description && !description) setDescription(anyItem.description);
-    if (anyItem.size) setSize(String(anyItem.size));
-    if (anyItem.condition || anyItem.wear) {
-      setCondition(deriveCondition(anyItem.condition || anyItem.wear));
-    }
+    applyItemToForm(item, { force: true });
   };
+
+  // Pre-select & pre-fill when navigated from ItemDetailScreen ("List for sale")
+  useEffect(() => {
+    if (!routeItemId || prefilledItemRef.current === routeItemId) return;
+    const found = closet.items.find((it) => it.id === routeItemId);
+    if (found) {
+      prefilledItemRef.current = routeItemId;
+      applyItemToForm(found, { force: true });
+      return;
+    }
+    let cancelled = false;
+    api
+      .getItem(routeItemId)
+      .then((item: any) => {
+        if (cancelled || !item?.id || prefilledItemRef.current === routeItemId) return;
+        prefilledItemRef.current = routeItemId;
+        applyItemToForm(item, { force: true });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [routeItemId, closet.items, applyItemToForm]);
 
   const handleSubmit = async () => {
     if (!selectedItemId) {
@@ -129,6 +187,7 @@ export function CreateListingScreen() {
 
       marketplaceStore.fetchBrowse({}, { force: true }).catch(() => {});
       marketplaceStore.fetchMyListings(true).catch(() => {});
+      closetStore.refresh({ force: true }).catch(() => {});
 
       Alert.alert(t('common.success', { defaultValue: 'Listed!' }), t('market.listingPublished', { defaultValue: 'Your item is now live on the marketplace.' }));
       handleBack();
@@ -156,8 +215,11 @@ export function CreateListingScreen() {
   };
 
   const numericPrice = parseFloat(price) || 0;
-  const platformFee = listingType === 'sale' ? (numericPrice * 0.07).toFixed(2) : '0.00';
-  const sellerEarnings = listingType === 'sale' ? (numericPrice * 0.93).toFixed(2) : '0.00';
+  const safeCurrency = normalizeCurrency(currency || getDefaultCurrency(user));
+  const platformFeeCents = listingType === 'sale' ? Math.round(numericPrice * 100 * 0.07) : 0;
+  const sellerEarningsCents = listingType === 'sale' ? Math.round(numericPrice * 100 * 0.93) : 0;
+  const platformFeeFormatted = formatCurrency(platformFeeCents, safeCurrency);
+  const sellerEarningsFormatted = formatCurrency(sellerEarningsCents, safeCurrency);
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top']}>
@@ -263,7 +325,10 @@ export function CreateListingScreen() {
             <View>
               <View style={styles.priceRow}>
                 <TextInput
-                  label={t('taxonomy.price', { defaultValue: 'Price' })}
+                  label={t('itemDetail.edit.priceWithCurrency', {
+                    currency: safeCurrency,
+                    defaultValue: `Price (${safeCurrency})`,
+                  })}
                   value={price}
                   onChangeText={setPrice}
                   keyboardType="numeric"
@@ -271,26 +336,44 @@ export function CreateListingScreen() {
                   style={[styles.textInput, { flex: 2 }]}
                   outlineColor={colors.border}
                   activeOutlineColor={colors.accent}
-                accessibilityLabel={t('taxonomy.price', { defaultValue: 'Price' })} />
-                <TextInput
-                  label={t('taxonomy.currency', { defaultValue: 'Currency' })}
-                  value={currency}
-                  onChangeText={setCurrency}
-                  mode="outlined"
-                  style={[styles.textInput, { flex: 1 }]}
-                  outlineColor={colors.border}
-                  activeOutlineColor={colors.accent}
-                accessibilityLabel={t('taxonomy.currency', { defaultValue: 'Currency' })} />
+                  accessibilityLabel={t('itemDetail.edit.priceWithCurrency', {
+                    currency: safeCurrency,
+                    defaultValue: `Price (${safeCurrency})`,
+                  })}
+                />
+                <TouchableOpacity
+                  style={[
+                    styles.currencyPickerBtn,
+                    {
+                      flex: 1,
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  onPress={() => setCurrencyModalOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('taxonomy.currency', { defaultValue: 'Currency' })}
+                >
+                  <Text style={[styles.currencyPickerLabel, { color: colors.mutedFg }]}>
+                    {t('taxonomy.currency', { defaultValue: 'Currency' })}
+                  </Text>
+                  <View style={styles.currencyPickerValueRow}>
+                    <Text style={[styles.currencyPickerValue, { color: colors.foreground }]}>
+                      {safeCurrency}
+                    </Text>
+                    <Lucide.ChevronDown size={16} color={colors.mutedFg} />
+                  </View>
+                </TouchableOpacity>
               </View>
 
               {/* 7% Fee Breakdown banner */}
               <View style={[styles.feeCard, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
                 <Text style={[styles.feeText, { color: colors.mutedFg }]}>
                   {t('market.feeBreakdown', {
-                    defaultValue: 'Platform fee: 7% (${fee}) · You will receive: ${net}',
-                    fee: platformFee,
-                    net: sellerEarnings,
-                  })}
+                    defaultValue: 'Platform fee: 7% ({{fee}}) · You will receive: {{net}}',
+                    fee: platformFeeFormatted,
+                    net: sellerEarningsFormatted,
+                  }).replace('${fee}', platformFeeFormatted).replace('${net}', sellerEarningsFormatted)}
                 </Text>
               </View>
             </View>
@@ -410,6 +493,15 @@ export function CreateListingScreen() {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <TaxonomySelectModal
+        visible={currencyModalOpen}
+        title={t('itemDetail.edit.currency', { defaultValue: 'Currency' })}
+        options={ALL_CURRENCY_OPTIONS.map((cur) => ({ value: cur, label: cur }))}
+        selectedValue={safeCurrency}
+        onSelect={(v) => setCurrency(normalizeCurrency(v))}
+        onClose={() => setCurrencyModalOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -491,6 +583,28 @@ const styles = StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     gap: spacing[2],
+    alignItems: 'flex-end',
+  },
+  currencyPickerBtn: {
+    height: 50,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing[3],
+    justifyContent: 'center',
+  },
+  currencyPickerLabel: {
+    fontFamily: fonts.body,
+    fontSize: 10,
+  },
+  currencyPickerValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 1,
+  },
+  currencyPickerValue: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.sm,
   },
   feeCard: {
     padding: spacing[2.5],
