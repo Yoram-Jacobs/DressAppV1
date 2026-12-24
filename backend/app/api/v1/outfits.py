@@ -1051,6 +1051,8 @@ class EvaluateOutfitItemIn(BaseModel):
     role: str | None = None
     category: str | None = None
     sub_category: str | None = None
+    item_type: str | None = None
+    formality: str | None = None
     title: str | None = None
     name: str | None = None
     color: str | None = None

@@ -21,7 +21,7 @@ const DressingRoom3D = lazy(() => import('@/components/DressingRoom3D'));
  * Image fetching is lazy and memoized per card instance to avoid hammering
  * the API when the chat thread re-renders.
  */
-export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, onSave, draggable, onDragStart }) {
+export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, onSave, draggable, onDragStart, occasion = null }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const items = (rec?.items || []).filter(Boolean);
@@ -32,6 +32,7 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
   // Map of closet_item_id → fetched item object (for color extraction)
   const [itemData, setItemData] = useState({});
   const [dressingRoomOpen, setDressingRoomOpen] = useState(false);
+  const [liveEvaluation, setLiveEvaluation] = useState(null);
 
   const outfitItemsMap = useMemo(() => {
     const localItems = (closetStore.getItemsSnapshot() || []).filter(Boolean);
@@ -45,6 +46,8 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
         const resolvedUrl = (itId ? images[itId] : null) || (itemObj ? bestImageUrl(itemObj) : null) || it.clean_image_url || it.reconstructed_image_url || it.image_url || it.url || null;
         const roleKey = String(it.role).toLowerCase().trim();
         map[roleKey] = {
+          ...(itemObj || {}),
+          ...it,
           id: itId,
           closet_item_id: itId,
           url: resolvedUrl,
@@ -56,6 +59,8 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
           category: itemObj?.category || it.category || '',
           sub_category: itemObj?.sub_category || it.sub_category || '',
           item_type: itemObj?.item_type || it.item_type || '',
+          dress_code: itemObj?.dress_code || it.dress_code || '',
+          formality: itemObj?.formality || it.formality || '',
           name: itemObj?.name || itemObj?.title || it.name || it.title || it.description || ''
         };
       }
@@ -154,7 +159,9 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
           sex={user?.gender || user?.sex || 'female'}
           outfitItemsMap={outfitItemsMap}
           onItemClick={onItemClick}
+          occasion={occasion || rec?.occasion || rec?.prompt || 'daily'}
           initialEvaluation={rec?.aesthetic_evaluation || null}
+          onEvaluationChange={setLiveEvaluation}
         />
       </div>
       <div className="p-5">
@@ -167,7 +174,7 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
         {/* F1 — Colour Harmony Score Badge */}
         {outfitColors.length >= 2 && (
           <div className="mt-2">
-            <HarmonyBadge colors={outfitColors} evaluation={rec?.aesthetic_evaluation || null} />
+            <HarmonyBadge colors={outfitColors} evaluation={liveEvaluation || rec?.aesthetic_evaluation || null} />
           </div>
         )}
 
@@ -305,7 +312,7 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
             hair={user?.hair}
             shapeParams={user?.avatar_shape_params || {}}
             weather={rec?.weather || null}
-            occasion={rec?.occasion || rec?.prompt || 'daily'}
+            occasion={occasion || rec?.occasion || rec?.prompt || 'daily'}
             location={rec?.usage?.location || null}
             closetItems={closetStore.getItemsSnapshot() || []}
           />

@@ -67,6 +67,7 @@ export default function OutfitAvatarViewer({
           onReplaceItem={onReplaceItem}
           showAestheticNotice={showAestheticNotice}
           initialEvaluation={initialEvaluation}
+          onEvaluationChange={onEvaluationChange}
         />
       )}
       {badgeContent && (

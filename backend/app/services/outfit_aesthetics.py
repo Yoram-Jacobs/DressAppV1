@@ -345,7 +345,9 @@ def classify_garment_formality_tier(item: dict[str, Any]) -> int:
         "suit", "blazer", "dress shirt", "trouser", "slacks", "pump", "pumps", "heels",
         "briefcase", "oxford", "oxfords", "derby", "derbies", "silk tie", "necktie", "dress belt",
         "wool overcoat", "overcoat", "trench", "structured tote", "satchel",
+        "formal vest", "suit vest", "dress vest", "waistcoat",
         "חליפה", "בלייזר", "עקב", "עקבים", "תיק עבודה", "עניבה", "מעיל צמר", "טרנץ'",
+        "וסט מחויט", "אפודת חליפה",
     )) and not any(w in text for w in ("hoodie", "sweatpant", "joggers", "sneaker", "קפוצ'ון", "סניקרס")):
         return 4
     if any(w in text for w in (
@@ -1713,7 +1715,7 @@ def evaluate_outfit_aesthetics(
             _CORE_ROLES = {"top", "bottom", "outerwear", "dress"}
             _TAILORED_BIZ_DC = {"business", "formal", "business_formal"}
             _CASUAL_STREET_DC = {"casual", "streetwear", "athleisure", "athletic"}
-            _TAILORED_TOKENS = ("blazer", "suit", "flat-front trousers", "flat front trousers", "dress trousers", "dress pants", "slacks", "בלייזר", "חליפה", "מחויט")
+            _TAILORED_TOKENS = ("blazer", "suit", "flat-front trousers", "flat front trousers", "dress trousers", "dress pants", "slacks", "formal vest", "suit vest", "dress vest", "waistcoat", "בלייזר", "חליפה", "מחויט", "וסט מחויט", "אפודת חליפה")
             _CASUAL_STREET_TOKENS = ("graphic tee", "graphic t-shirt", "hoodie", "sweatshirt", "cargo", "ripped", "distressed", "joggers", "sweatpants", "קפוצ'ון", "סווטשירט", "טרנינג", "קרעים", "קרוע")
 
             tailored_core = [

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { userStore } from '@/lib/api';
@@ -10,6 +10,7 @@ import {
   resolveOnboardingAvatarFit,
 } from './AvatarViewer2D';
 import { isClosedOuterwear } from '@/lib/closetGarmentFitter';
+import { isSleevelessVestGarment } from '@/lib/avatarViewer2DMath';
 import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import { closetStore } from '@/lib/closetStore';
 import { normalizeOutfitPiecePreviewSlots } from '@/lib/garmentStageNormalizer';
@@ -40,6 +41,7 @@ export default function OutfitPiecePreview({
   onReplaceItem = null,
   showAestheticNotice = true,
   initialEvaluation = null,
+  onEvaluationChange = null,
 }) {
   // User profile resolution with instant local fallback
   const { user } = useAuth?.() || {};
@@ -115,6 +117,10 @@ export default function OutfitPiecePreview({
   }, [rawMeasurements, effectiveSex]);
 
   const hasDress = Boolean(slots.dress);
+  const hasOuterwear = Boolean(slots.outerwear);
+  const hasSleevedOuterwear = Boolean(
+    slots.outerwear && !isSleevelessVestGarment(slots.outerwear)
+  );
   const evalSlotList = useMemo(
     () =>
       [
@@ -149,6 +155,10 @@ export default function OutfitPiecePreview({
     return rawAestheticEval;
   }, [rawAestheticEval, outfit]);
   const tightOverLooseConflict = aestheticEval?.tightOverLooseConflict || null;
+
+  useEffect(() => {
+    onEvaluationChange?.(aestheticEval);
+  }, [aestheticEval, onEvaluationChange]);
   const totalPlaced =
     (slots.headwear ? 1 : 0) +
     (slots.outerwear ? 1 : 0) +
@@ -262,7 +272,8 @@ export default function OutfitPiecePreview({
             avatarFit={resolveOnboardingAvatarFit(slots.dress)}
             liveAnatomy={liveAnatomy}
             roleKey="dress"
-            hasOuterwear={Boolean(slots.outerwear)}
+            hasOuterwear={hasOuterwear}
+            hasSleevedOuterwear={hasSleevedOuterwear}
             tightOverLooseConflict={tightOverLooseConflict}
             clickable={Boolean(onItemClick && (slots.dress.id || slots.dress.closet_item_id))}
             onClick={
@@ -286,7 +297,8 @@ export default function OutfitPiecePreview({
             avatarFit={resolveOnboardingAvatarFit(slots.top)}
             liveAnatomy={liveAnatomy}
             roleKey="top"
-            hasOuterwear={Boolean(slots.outerwear)}
+            hasOuterwear={hasOuterwear}
+            hasSleevedOuterwear={hasSleevedOuterwear}
             tightOverLooseConflict={tightOverLooseConflict}
             clickable={Boolean(onItemClick && (slots.top.id || slots.top.closet_item_id))}
             onClick={
