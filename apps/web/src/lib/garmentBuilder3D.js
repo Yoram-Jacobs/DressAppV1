@@ -3293,6 +3293,29 @@ export function createRealisticTopGeometry({
     return { x, y: y + yTrapLift, z, rx: targetRx, cz: neckSample ? (czBase * (1 - neckBlend) + neckSample.cz * neckBlend) : czBase };
   };
 
+  // Solve a front V-neck / lapel top-edge height directly in 3D (x, y) space so the opening
+  // runs linearly from (x=0, y=yBase-vDepth) to (x=±rxTop*xNeckFrac, y=yBase) and never
+  // hooks inward where torso rx tapers rapidly between yShoulder and yTop.
+  const solveStraightVNeckY = (thetaIn, absSinIn, yBaseIn, vDepthIn, xNeckFrac = 0.88) => {
+    const yBottomV = yBaseIn - vDepthIn;
+    const rxTop = evalTorsoSurfaceAt(thetaIn, yBaseIn, { hemMaskWidthScale: 1.0 }).rx;
+    const xNeck = rxTop * xNeckFrac;
+    if (absSinIn * rxTop >= xNeck) return yBaseIn;
+    let lo = yBottomV;
+    let hi = yBaseIn;
+    const safeDepth = Math.max(0.001, vDepthIn);
+    for (let iter = 0; iter < 14; iter++) {
+      const mid = 0.5 * (lo + hi);
+      const rxMid = evalTorsoSurfaceAt(thetaIn, mid, { hemMaskWidthScale: 1.0 }).rx;
+      if (rxMid * absSinIn > xNeck * ((mid - yBottomV) / safeDepth)) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return 0.5 * (lo + hi);
+  };
+
   for (let i = 0; i <= ny; i++) {
     const vNorm = i / ny; // 0 = top edge, 1 = bottom hem
     const vTex = topVTop - vNorm * topVSpan;
@@ -3364,9 +3387,8 @@ export function createRealisticTopGeometry({
         const yFrontBase = isRoundNeckTop ? crewNeckSideY : yTop;
         const openScale = clamp((cosT - 0.05) / 0.95, 0, 1);
         if (resolvedNeckFinal === 'v_neck') {
-          const dip = Math.max(0, 1 - absSin / 0.58);
           const vDepth = isTailoredBlazer ? (isMale ? 0.175 : 0.168) : (isMale ? 0.155 : 0.155);
-          yLocalTop = yFrontBase - dip * vDepth * openScale;
+          yLocalTop = solveStraightVNeckY(theta, absSin, yFrontBase, vDepth, 0.88);
         } else if (resolvedNeckFinal === 'scoop') {
           const dip = Math.max(0, 1 - Math.pow(absSin / 0.58, 2));
           yLocalTop = yFrontBase - dip * (isMale ? 0.105 : 0.105) * openScale;
@@ -3375,16 +3397,14 @@ export function createRealisticTopGeometry({
           yLocalTop = yFrontBase - inSquare * 0.095 * openScale;
         } else if (isRoundNeckTop) {
           yLocalTop = crewNeckRimY(cosT);
+        } else if (isLapelOuterwear) {
+          // Carve a smooth anatomical straight-line V lapel/collar opening in 3D (x, y)
+          // space so jackets/coats blend smoothly into the collar without inward shoulder bulges.
+          const vDepth = isTailoredBlazer ? (isMale ? 0.165 : 0.158) : (isMale ? 0.095 : 0.088);
+          yLocalTop = solveStraightVNeckY(theta, absSin, yTop, vDepth, 0.88);
         }
       } else if (isRoundNeckTop) {
         yLocalTop = crewNeckRimY(cosT);
-      } else if (isLapelOuterwear && isFront && cosT > 0.05) {
-        // Carve a smooth anatomical front lapel/collar opening dip on jackets/coats/blazers
-        // with rounded shoulder-to-lapel corners so the neck emerges cleanly without notches.
-        const openScale = smoothstep(0.05, 0.92, cosT);
-        const dip = Math.max(0, 1 - smoothstep(0.0, 0.56, absSin));
-        const vDepth = isTailoredBlazer ? (isMale ? 0.165 : 0.158) : (isMale ? 0.095 : 0.088);
-        yLocalTop = yTop - dip * vDepth * openScale;
       }
 
       // Local bottom hem contour (preserves pointed corset basque tips, cropped/curved shirt hems)
