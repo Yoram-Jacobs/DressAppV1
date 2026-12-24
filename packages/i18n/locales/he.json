@@ -1811,7 +1811,9 @@
     "clearFilters": "ניקוי כל המסננים",
     "items": "פריטים",
     "paymentReceivedProcessing": "התשלום נשלח! העסקה תתעדכן לאחר האישור.",
-    "search": "חיפוש ותגיות"
+    "search": "חיפוש ותגיות",
+    "sizeDifferenceNotesHint": "תאר הבדלי מידה או הערות התאמה (מסונכרן עם כרטיס פרטי הפריט).",
+    "sizeDifferenceNotesPlaceholder": "לדוגמה: קטן במידה אחת, צר בכתפיים, מתאים ל-EU 38..."
   },
   "createListing": {
     "title": "צור מודעה",

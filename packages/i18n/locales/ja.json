@@ -1800,7 +1800,9 @@
     "donate": "譲渡・寄付",
     "items": "件",
     "paymentReceivedProcessing": "お支払いを送信しました！確認後に取引が更新されます。",
-    "search": "検索・タグ"
+    "search": "検索・タグ",
+    "sizeDifferenceNotesHint": "サイズの違いやフィット感のメモを入力してください（アイテム詳細カードと同期）。",
+    "sizeDifferenceNotesPlaceholder": "例：1サイズ小さめ、肩幅ややタイト、EU 38相当..."
   },
   "createListing": {
     "title": "出品を作成",

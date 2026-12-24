@@ -1800,7 +1800,9 @@
     "donate": "Doar",
     "items": "itens",
     "paymentReceivedProcessing": "Pagamento enviado! Sua transação será atualizada assim que confirmada.",
-    "search": "Busca e tags"
+    "search": "Busca e tags",
+    "sizeDifferenceNotesHint": "Descreva diferenças de tamanho ou notas de ajuste (sincronizado com a ficha da peça).",
+    "sizeDifferenceNotesPlaceholder": "ex. Forma pequena, mais justo nos ombros, veste EU 38..."
   },
   "createListing": {
     "title": "Criar anúncio",

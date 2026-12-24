@@ -1800,7 +1800,9 @@
     "donate": "Dona",
     "items": "articoli",
     "paymentReceivedProcessing": "Pagamento inviato! La transazione verrà aggiornata dopo la conferma.",
-    "search": "Ricerca e tag"
+    "search": "Ricerca e tag",
+    "sizeDifferenceNotesHint": "Descrivi differenze di taglia o note di vestibilità (sincronizzato con la scheda capo).",
+    "sizeDifferenceNotesPlaceholder": "es. Veste una taglia in meno, più stretto sulle spalle, veste EU 38..."
   },
   "createListing": {
     "title": "Crea annuncio",

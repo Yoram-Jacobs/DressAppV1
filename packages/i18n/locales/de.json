@@ -1800,7 +1800,9 @@
     "donate": "Verschenken",
     "items": "Artikel",
     "paymentReceivedProcessing": "Zahlung übermittelt! Deine Transaktion wird nach Bestätigung aktualisiert.",
-    "search": "Suche & Tags"
+    "search": "Suche & Tags",
+    "sizeDifferenceNotesHint": "Beschreibe Größenunterschiede oder Passformhinweise (synchronisiert mit der Artikelkarte).",
+    "sizeDifferenceNotesPlaceholder": "z. B. Fällt eine Größe kleiner aus, schmaler an den Schultern, passt EU 38..."
   },
   "createListing": {
     "title": "Inserat erstellen",

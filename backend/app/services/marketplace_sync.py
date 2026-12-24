@@ -442,6 +442,7 @@ async def sync_item_updated(
                         {
                             "$set": {
                                 "currency": chosen_currency,
+                                "notes": updated.get("notes"),
                                 "description": updated.get("notes")
                                 or updated.get("caption")
                                 or existing.get("description"),
@@ -455,6 +456,23 @@ async def sync_item_updated(
                     )
             except Exception as exc:  # noqa: BLE001
                 logger.warning("listing sync failed for closet item %s: %s", item_id, exc)
+        elif "notes" in patch and was_listed:
+            try:
+                await db.listings.update_many(
+                    {
+                        "closet_item_id": item_id,
+                        "seller_id": user["id"],
+                        "status": {"$in": ["draft", "active"]},
+                    },
+                    {
+                        "$set": {
+                            "notes": updated.get("notes"),
+                            "updated_at": datetime.now(timezone.utc).isoformat(),
+                        }
+                    },
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("listing notes sync failed for closet item %s: %s", item_id, exc)
 
     # Sync updated visuals to active/draft/reserved linked listings (sparing sold/removed)
     recon_img = updated.get("reconstructed_image_url") or updated.get("reconstruct_image_url")

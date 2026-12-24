@@ -1800,7 +1800,9 @@
     "donate": "Donar",
     "items": "artículos",
     "paymentReceivedProcessing": "¡Pago enviado! Tu transacción se actualizará una vez confirmada.",
-    "search": "Búsqueda y etiquetas"
+    "search": "Búsqueda y etiquetas",
+    "sizeDifferenceNotesHint": "Describe las diferencias de talla o notas de ajuste (sincronizado con la ficha del artículo).",
+    "sizeDifferenceNotesPlaceholder": "p. ej. Tallaje pequeño, más ajustado en los hombros, equivale a EU 38..."
   },
   "createListing": {
     "title": "Crear anuncio",

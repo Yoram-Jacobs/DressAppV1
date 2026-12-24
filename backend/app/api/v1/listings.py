@@ -55,6 +55,7 @@ class CreateListingIn(BaseModel):
     mode: ListingMode = "sell"
     title: str
     description: str | None = None
+    notes: str | None = None
     category: str
     gender: str | None = None
     size: str | None = None
@@ -91,6 +92,7 @@ class UpdateListingIn(BaseModel):
     mode: ListingMode | None = None
     title: str | None = None
     description: str | None = None
+    notes: str | None = None
     category: str | None = None
     gender: str | None = None
     size: str | None = None
@@ -247,6 +249,7 @@ async def create_listing(
         mode=payload.mode,
         title=payload.title,
         description=payload.description,
+        notes=payload.notes if "notes" in payload.model_fields_set else (closet_item or {}).get("notes"),
         category=payload.category,
         sub_category=(closet_item or {}).get("sub_category") or (closet_item or {}).get("subcategory"),
         item_type=(closet_item or {}).get("item_type"),
@@ -303,6 +306,7 @@ async def create_listing(
             "mode": payload.mode,
             "title": payload.title,
             "description": payload.description,
+            "notes": payload.notes if "notes" in payload.model_fields_set else existing_listing.get("notes") or (closet_item or {}).get("notes"),
             "category": payload.category,
             "sub_category": (closet_item or {}).get("sub_category") or (closet_item or {}).get("subcategory") or existing_listing.get("sub_category"),
             "item_type": (closet_item or {}).get("item_type") or existing_listing.get("item_type"),
@@ -333,6 +337,8 @@ async def create_listing(
                 item_sync["source"] = payload.source
             if payload.currency and canonicalize_currency(closet_item.get("currency")) != payload.currency:
                 item_sync["currency"] = payload.currency
+            if "notes" in payload.model_fields_set:
+                item_sync["notes"] = payload.notes
             await db.closet_items.update_one({"id": closet_item["id"]}, {"$set": item_sync})
         response.status_code = 200
         return await repos.find_one(db.listings, {"id": existing_listing["id"]}) or existing_listing
@@ -352,6 +358,8 @@ async def create_listing(
             item_sync["source"] = payload.source
         if payload.currency and canonicalize_currency(closet_item.get("currency")) != payload.currency:
             item_sync["currency"] = payload.currency
+        if "notes" in payload.model_fields_set:
+            item_sync["notes"] = payload.notes
         item_sync["updated_at"] = now_iso
         await db.closet_items.update_one(
             {"id": closet_item["id"]},
@@ -764,6 +772,8 @@ async def get_listing(
                     listing["gender"] = closet_item.get("gender")
                 if not listing.get("size") and closet_item.get("size"):
                     listing["size"] = closet_item.get("size")
+                if not listing.get("notes") and closet_item.get("notes"):
+                    listing["notes"] = closet_item.get("notes")
                 if not listing.get("sub_category") and (closet_item.get("sub_category") or closet_item.get("subcategory")):
                     listing["sub_category"] = closet_item.get("sub_category") or closet_item.get("subcategory")
                 if not listing.get("item_type") and closet_item.get("item_type"):
@@ -900,6 +910,9 @@ async def update_listing(
     if not listing:
         raise HTTPException(404, "Listing not found")
     patch = payload.model_dump(exclude_none=True)
+    notes_provided = "notes" in payload.model_fields_set
+    if notes_provided:
+        patch["notes"] = payload.notes
     if isinstance(patch.get("images"), list):
         patch["images"] = [
             await UploadManager.upload_data_url(img)
@@ -917,9 +930,17 @@ async def update_listing(
     patch["updated_at"] = datetime.now(timezone.utc).isoformat()
     await db.listings.update_one({"id": listing_id}, {"$set": patch})
     if synced_currency and listing.get("closet_item_id"):
+        item_patch: dict[str, Any] = {"currency": synced_currency, "updated_at": patch["updated_at"]}
+        if notes_provided:
+            item_patch["notes"] = payload.notes
         await db.closet_items.update_one(
             {"id": listing["closet_item_id"], "user_id": user["id"]},
-            {"$set": {"currency": synced_currency, "updated_at": patch["updated_at"]}},
+            {"$set": item_patch},
+        )
+    elif notes_provided and listing.get("closet_item_id"):
+        await db.closet_items.update_one(
+            {"id": listing["closet_item_id"], "user_id": user["id"]},
+            {"$set": {"notes": payload.notes, "updated_at": patch["updated_at"]}},
         )
     return await repos.find_one(db.listings, {"id": listing_id}) or {}
 

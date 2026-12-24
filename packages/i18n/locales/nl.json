@@ -1800,7 +1800,9 @@
     "donate": "Doneren",
     "items": "items",
     "paymentReceivedProcessing": "Betaling verzonden! Je transactie wordt bijgewerkt zodra deze is bevestigd.",
-    "search": "Zoeken & tags"
+    "search": "Zoeken & tags",
+    "sizeDifferenceNotesHint": "Beschrijf maatverschillen of pasvormnotities (gesynchroniseerd met de itemkaart).",
+    "sizeDifferenceNotesPlaceholder": "bijv. Valt een maat kleiner, strakker bij de schouders, past bij EU 38..."
   },
   "createListing": {
     "title": "Maak een vermelding",

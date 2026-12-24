@@ -85,6 +85,8 @@ export function CreateListingScreen() {
   const [size, setSize] = useState('');
   const [condition, setCondition] = useState<ListingCondition>('like_new');
   const [fitsSellerBody, setFitsSellerBody] = useState(true);
+  const [notes, setNotes] = useState('');
+  const [notesEdited, setNotesEdited] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const selectedItem = closet.items.find((it) => it.id === selectedItemId) || null;
@@ -115,6 +117,12 @@ export function CreateListingScreen() {
       if (anyItem.condition || anyItem.wear) {
         setCondition(deriveCondition(anyItem.condition || anyItem.wear));
       }
+      if (typeof anyItem.notes === 'string') {
+        setNotes(anyItem.notes);
+      } else {
+        setNotes('');
+      }
+      setNotesEdited(false);
     },
     [title, price, description, size]
   );
@@ -183,6 +191,7 @@ export function CreateListingScreen() {
         shipping_fee_cents: 0,
         currency: safeCurrency,
         fits_seller_body: fitsSellerBody,
+        ...(notesEdited ? { notes } : {}),
       });
 
       marketplaceStore.fetchBrowse({}, { force: true }).catch(() => {});
@@ -476,6 +485,41 @@ export function CreateListingScreen() {
               thumbColor="#fff"
             />
           </View>
+
+          {!fitsSellerBody && (
+            <View
+              style={[
+                styles.feeCard,
+                { backgroundColor: colors.card, borderColor: colors.border, gap: spacing[1.5] },
+              ]}
+            >
+              <Text style={{ fontFamily: fonts.bodyBold, fontSize: fontSizes.xs, color: colors.foreground }}>
+                {t('itemDetail.edit.notes', { defaultValue: 'Notes' })}
+              </Text>
+              <Text style={{ fontFamily: fonts.body, fontSize: 11, color: colors.mutedFg }}>
+                {t('market.sizeDifferenceNotesHint', {
+                  defaultValue: 'Describe size differences or fit notes (synced with your item details card).',
+                })}
+              </Text>
+              <TextInput
+                value={notes}
+                onChangeText={(v) => {
+                  setNotesEdited(true);
+                  setNotes(v);
+                }}
+                multiline
+                numberOfLines={3}
+                mode="outlined"
+                placeholder={t('market.sizeDifferenceNotesPlaceholder', {
+                  defaultValue: 'e.g. Runs one size small, tighter in the shoulders, fits EU 38...',
+                })}
+                style={[styles.textInput, { minHeight: 80 }]}
+                outlineColor={colors.border}
+                activeOutlineColor={colors.accent}
+                accessibilityLabel={t('itemDetail.edit.notes', { defaultValue: 'Notes' })}
+              />
+            </View>
+          )}
 
           {/* Submit CTA */}
           <TouchableOpacity

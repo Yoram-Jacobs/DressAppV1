@@ -533,6 +533,7 @@ class Listing(BaseDoc):
     mode: ListingMode = "sell"
     title: str
     description: str | None = None
+    notes: str | None = None
     category: str
     sub_category: str | None = None
     item_type: str | None = None

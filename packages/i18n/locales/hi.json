@@ -1800,7 +1800,9 @@
     "donate": "दान करें",
     "items": "आइटम",
     "paymentReceivedProcessing": "भुगतान सबमिट हो गया! पुष्टि होते ही आपका लेन-देन अपडेट हो जाएगा।",
-    "search": "खोज और टैग"
+    "search": "खोज और टैग",
+    "sizeDifferenceNotesHint": "साइज़ में अंतर या फिटिंग नोट्स लिखें (आइटम विवरण कार्ड के साथ सिंक)।",
+    "sizeDifferenceNotesPlaceholder": "उदा. एक साइज़ छोटा चलता है, कंधों पर तंग, EU 38 के लिए उपयुक्त..."
   },
   "createListing": {
     "title": "लिस्टिंग बनाएं",

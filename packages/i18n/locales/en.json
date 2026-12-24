@@ -1800,7 +1800,9 @@
     "donate": "Donate",
     "items": "items",
     "paymentReceivedProcessing": "Payment submitted! Your transaction will update once confirmed.",
-    "search": "Search & Tags"
+    "search": "Search & Tags",
+    "sizeDifferenceNotesHint": "Describe size differences or fit notes (synced with your item details card).",
+    "sizeDifferenceNotesPlaceholder": "e.g. Runs one size small, tighter in the shoulders, fits EU 38..."
   },
   "createListing": {
     "title": "Create a listing",

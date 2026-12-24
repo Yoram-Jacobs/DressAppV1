@@ -121,10 +121,12 @@ export default function CreateListing() {
     shipping_fee_cents: 0,
     shipping_fee_input: '',
     fits_seller_body: true,
+    notes: '',
   });
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [existingListingId, setExistingListingId] = useState(null);
+  const [notesEdited, setNotesEdited] = useState(false);
 
   useEffect(() => {
     api.listCloset({ limit: 2000 }).then((r) => setCloset(r.items || [])).catch(() => { });
@@ -151,6 +153,7 @@ export default function CreateListing() {
         description: deriveDescription(it) || f.description,
         condition: deriveCondition(it) || f.condition,
         currency: it.currency ? normalizeCurrency(it.currency) : f.currency,
+        notes: typeof it.notes === 'string' ? it.notes : f.notes,
       };
       // Price: suggest the user's recorded purchase price as a starting
       // point. Don't overwrite if the user already typed their own.
@@ -162,6 +165,7 @@ export default function CreateListing() {
       }
       return patch;
     });
+    setNotesEdited(false);
     const linkedListingId = it.auto_listing_id || it.listing_id || null;
     if (!linkedListingId) {
       setExistingListingId(null);
@@ -188,6 +192,7 @@ export default function CreateListing() {
             size: existing.size ?? f.size,
             condition: existing.condition || f.condition,
             currency: fm.currency ? normalizeCurrency(fm.currency) : f.currency,
+            notes: typeof existing.notes === 'string' ? existing.notes : f.notes,
             fits_seller_body:
               typeof existing.fits_seller_body === 'boolean'
                 ? existing.fits_seller_body
@@ -239,6 +244,9 @@ export default function CreateListing() {
         fits_seller_body: form.source === 'Retail' ? false : Boolean(form.fits_seller_body),
         currency: normalizeCurrency(form.currency || getDefaultCurrency(user)),
       };
+      if (notesEdited) {
+        body.notes = form.notes;
+      }
       const linked = closet.find((c) => c.id === form.closet_item_id);
       const imageOf = (it) =>
         bestImageUrl(it) ||
@@ -284,6 +292,9 @@ export default function CreateListing() {
           shipping_fee_cents: body.shipping_fee_cents,
           fits_seller_body: body.fits_seller_body,
         };
+        if (notesEdited) {
+          updateBody.notes = form.notes;
+        }
         await api.updateListing(existingListingId, updateBody);
       } else {
         await api.createListing(body);
@@ -542,31 +553,63 @@ export default function CreateListing() {
                 </div>
 
                 {form.source !== 'Retail' && (
-                  <label
-                    className="flex items-start gap-2.5 p-3 rounded-[12px] border border-border bg-secondary/10 cursor-pointer"
-                    data-testid="listing-fits-seller-body-row"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={Boolean(form.fits_seller_body)}
-                      onChange={(e) => setForm({ ...form, fits_seller_body: e.target.checked })}
-                      className="mt-0.5 h-4 w-4 rounded accent-[var(--primary-color)]"
-                      data-testid="listing-fits-seller-body-checkbox"
-                    />
-                    <span className="text-xs leading-snug">
-                      <span className="font-bold text-dark-brand block">
-                        {t('market.fitsSellerBodyLabel', {
-                          defaultValue: 'This item fits my body measurements',
-                        })}
+                  <div className="space-y-2.5">
+                    <label
+                      className="flex items-start gap-2.5 p-3 rounded-[12px] border border-border bg-secondary/10 cursor-pointer"
+                      data-testid="listing-fits-seller-body-row"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(form.fits_seller_body)}
+                        onChange={(e) => setForm({ ...form, fits_seller_body: e.target.checked })}
+                        className="mt-0.5 h-4 w-4 rounded accent-[var(--primary-color)]"
+                        data-testid="listing-fits-seller-body-checkbox"
+                      />
+                      <span className="text-xs leading-snug">
+                        <span className="font-bold text-dark-brand block">
+                          {t('market.fitsSellerBodyLabel', {
+                            defaultValue: 'This item fits my body measurements',
+                          })}
+                        </span>
+                        <span className="text-text-brand font-medium">
+                          {t('market.fitsSellerBodyHint', {
+                            defaultValue:
+                              'Helps buyers match across CN, EU, and US sizes without sharing your exact measurements. Uncheck for gifts or ill-fitting items.',
+                          })}
+                        </span>
                       </span>
-                      <span className="text-text-brand font-medium">
-                        {t('market.fitsSellerBodyHint', {
-                          defaultValue:
-                            'Helps buyers match across CN, EU, and US sizes without sharing your exact measurements. Uncheck for gifts or ill-fitting items.',
-                        })}
-                      </span>
-                    </span>
-                  </label>
+                    </label>
+                    {!form.fits_seller_body && (
+                      <div
+                        className="p-3 rounded-[12px] border border-border bg-white space-y-1.5"
+                        data-testid="listing-size-notes-block"
+                      >
+                        <Label htmlFor="listing-size-notes-input" className="block text-xs font-bold text-dark-brand mb-0">
+                          {t('itemDetail.edit.notes', { defaultValue: 'Notes' })}
+                        </Label>
+                        <p className="text-[11px] text-text-brand font-medium leading-snug">
+                          {t('market.sizeDifferenceNotesHint', {
+                            defaultValue:
+                              'Describe size differences or fit notes (synced with your item details card).',
+                          })}
+                        </p>
+                        <Textarea
+                          id="listing-size-notes-input"
+                          value={form.notes}
+                          onChange={(e) => {
+                            setNotesEdited(true);
+                            setForm({ ...form, notes: e.target.value });
+                          }}
+                          rows={3}
+                          placeholder={t('market.sizeDifferenceNotesPlaceholder', {
+                            defaultValue:
+                              'e.g. Runs one size small, tighter in the shoulders, fits EU 38...',
+                          })}
+                          data-testid="listing-size-notes-input"
+                        />
+                      </div>
+                    )}
+                  </div>
                 )}
                 <Button type="submit" disabled={busy || !form.title} className="w-full" data-testid="listing-publish-button">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : t('createListing.publish')}

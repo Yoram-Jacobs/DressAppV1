@@ -1800,7 +1800,9 @@
     "donate": "赠送",
     "items": "件",
     "paymentReceivedProcessing": "付款已提交！确认后将更新交易状态。",
-    "search": "搜索与标签"
+    "search": "搜索与标签",
+    "sizeDifferenceNotesHint": "请描述尺码差异或合身度备注（与单品详情卡同步）。",
+    "sizeDifferenceNotesPlaceholder": "例如：偏小一码，肩部略紧，适合 EU 38..."
   },
   "createListing": {
     "title": "创建商品",

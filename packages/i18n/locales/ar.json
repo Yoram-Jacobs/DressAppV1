@@ -1800,7 +1800,9 @@
     "donate": "تبرع",
     "items": "قطع",
     "paymentReceivedProcessing": "تم إرسال الدفع! سيتم تحديث المعاملة بمجرد التأكيد.",
-    "search": "البحث والوسوم"
+    "search": "البحث والوسوم",
+    "sizeDifferenceNotesHint": "اشرح فروقات المقاس أو ملاحظات الملاءمة (تتم مزامنتها مع بطاقة تفاصيل القطعة).",
+    "sizeDifferenceNotesPlaceholder": "مثال: أصغر بمقاس واحد، أضيق عند الكتفين، يناسب EU 38..."
   },
   "createListing": {
     "title": "إنشاء إعلان",

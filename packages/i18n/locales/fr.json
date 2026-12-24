@@ -1800,7 +1800,9 @@
     "donate": "Donner",
     "items": "articles",
     "paymentReceivedProcessing": "Paiement envoyé ! Votre transaction sera mise à jour une fois confirmée.",
-    "search": "Recherche et tags"
+    "search": "Recherche et tags",
+    "sizeDifferenceNotesHint": "Décrivez les différences de taille ou notes de coupe (synchronisé avec la fiche de l’article).",
+    "sizeDifferenceNotesPlaceholder": "ex. Taille petit, plus ajusté aux épaules, convient à un EU 38..."
   },
   "createListing": {
     "title": "Créer une annonce",
