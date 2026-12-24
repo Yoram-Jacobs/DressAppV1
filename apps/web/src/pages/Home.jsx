@@ -2410,7 +2410,7 @@ export default function Home() {
           <motion.div
             initial={{ opacity: 0, y: 40 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: false, amount: 0.2 }}
+            viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.7, delay: 0.2, ease: "easeOut" }}
             className="market-swiper relative"
           >
@@ -2438,17 +2438,7 @@ export default function Home() {
             >
               {displayMarketplaceItems.map((item, i) => (
                 <SwiperSlide key={item.id} className="h-full">
-                  <motion.div
-                    initial={{ opacity: 0, y: 30 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: false, amount: 0.3 }}
-                    transition={{
-                      duration: 0.5,
-                      delay: (i % 4) * 0.1,
-                      ease: "easeOut",
-                    }}
-                    className="group overflow-hidden rounded-[12px] border border-border my-[20px] bg-white transition-smooth hover:-translate-y-[5px] hover:shadow-md"
-                  >
+                  <div className="group overflow-hidden rounded-[12px] border border-border my-[20px] bg-white transition-smooth hover:-translate-y-[5px] hover:shadow-md">
                     {/* Image */}
                     <Link to={user ? (item.link || "/market") : "/onboarding"} className="relative block aspect-[4/3] w-full overflow-hidden bg-white">
                       <img
@@ -2509,7 +2499,7 @@ export default function Home() {
                         </Link>
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
                 </SwiperSlide>
               ))}
             </Swiper>
