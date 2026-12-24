@@ -464,13 +464,27 @@ export default function Home() {
       const defaultImg = DEFAULT_MARKETPLACE_ITEMS[idx % DEFAULT_MARKETPLACE_ITEMS.length]?.image || market1;
       const img = resolveMediaUrl(rawImg) || defaultImg;
 
+      const rawLoc = item.location || item.seller_public?.location;
+      let locationText = "Global";
+      if (typeof rawLoc === "string" && rawLoc.trim()) {
+        locationText = rawLoc.trim();
+      } else if (rawLoc && typeof rawLoc === "object") {
+        const { city, region, country } = rawLoc;
+        const parts = [city];
+        if (region && region !== city) parts.push(region);
+        if (country) parts.push(country);
+        locationText = parts.filter(Boolean).join(", ") || item.city || "Global";
+      } else if (typeof item.city === "string" && item.city.trim()) {
+        locationText = item.city.trim();
+      }
+
       return {
         id: item.id || `live-${idx}`,
         badge,
         title: item.title || item.name || t("market.item", { defaultValue: "Wardrobe Item" }),
         price: priceStr,
         condition: item.condition || "Good",
-        location: item.location || item.city || "Global",
+        location: locationText,
         image: img,
         fallbackImage: defaultImg,
         link: `/market`,
