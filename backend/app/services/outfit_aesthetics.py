@@ -577,6 +577,18 @@ def _extract_pattern_info(item: dict[str, Any]) -> tuple[str, str | None]:
     if pat == "geometric" and any(w in title_text for w in _KNIT_SURFACE_TERMS) and not any(w in title_text for w in _GEOMETRIC_PRINT_TERMS):
         return "solid", None
 
+    # Woven/knit/mesh footwear is routinely labeled "printed" by vision due to fabric texture;
+    # treat textured sneakers/shoes as solid unless they explicitly name a true print motif.
+    if pat in ("printed", "print", "geometric") and _norm_role(item) == "shoes":
+        shoe_tex_terms = ("knit", "mesh", "woven", "ribbed", "suede", "leather", "סרוג", "סרוגים", "רשת", "קלוע")
+        if any(w in full_text for w in shoe_tex_terms) and not any(
+            _has_any(title_text, (kw,))
+            for kws, _sc in _PATTERN_SCALE_MAP
+            for kw in kws
+            if kw not in ("printed", "print", "geometric", "הדפס")
+        ):
+            return "solid", None
+
     probe = pat
     if not probe:
         if any(w in title_text or w in full_text for w in _NEGATED_PATTERN_TERMS):
@@ -1390,7 +1402,7 @@ def evaluate_outfit_aesthetics(
                     action="Replace one patterned piece with a solid neutral anchor or clearly vary pattern scales.",
                     affected_roles=p_roles,
                     affected_item_ids=p_ids,
-                    replacement_role=p_roles[-1],
+                    replacement_role=next((r for r in p_roles if r != "shoes"), p_roles[-1]),
                 )
             )
             score -= 18 + 4 * max(0, len(patterned_items) - 2)

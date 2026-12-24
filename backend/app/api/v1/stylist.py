@@ -389,6 +389,10 @@ async def compose_outfit_endpoint(
     season: str | None = Form(None),
     must_include: str | None = Form(None),  # comma-separated
     avoid: str | None = Form(None),  # comma-separated
+    lat: float | None = Form(None),
+    lng: float | None = Form(None),
+    include_calendar: bool = Form(default=False),
+    occasion: str | None = Form(None),
     user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Multi-image outfit composer.
@@ -445,6 +449,34 @@ async def compose_outfit_endpoint(
     from app.services.auth import resolve_user_custom_gemini_api_key
     api_key_resolved = resolve_user_custom_gemini_api_key(user)
 
+    # Resolve live weather + optional calendar context via unified StylingContext
+    weather_data: dict[str, Any] | None = None
+    calendar_events: list[dict[str, Any]] | None = None
+    weather_summary: str | None = None
+    calendar_summary: str | None = None
+    try:
+        from app.services.styling_context import StylingContext
+
+        ctx = await StylingContext.build(
+            user,
+            intent="compose",
+            user_text=text or "",
+            occasion=occasion or dress_code,
+            lat=lat,
+            lng=lng,
+            language=(language or user.get("preferred_language") or "en").lower(),
+            include_weather=True,
+            include_calendar=include_calendar,
+            include_rotation=False,
+            prioritize=False,
+        )
+        weather_data = ctx.weather
+        calendar_events = ctx.calendar_events or None
+        weather_summary = ctx.weather_summary
+        calendar_summary = ctx.calendar_summary
+    except Exception as ctx_exc:  # noqa: BLE001
+        logger.warning("compose-outfit context build skipped: %s", repr(ctx_exc)[:160])
+
     try:
         canvas = await outfit_composer.compose_outfit(
             user=user,
@@ -454,6 +486,10 @@ async def compose_outfit_endpoint(
             constraints=constraints,
             user_preferences_block=prefs_block,
             api_key=api_key_resolved,
+            weather=weather_data,
+            calendar_events=calendar_events,
+            weather_summary=weather_summary,
+            calendar_summary=calendar_summary,
         )
         # Echo applied preferences for transparency in the canvas UI.
         canvas["applied_preferences"] = applied_prefs

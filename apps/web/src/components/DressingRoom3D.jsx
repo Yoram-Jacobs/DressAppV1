@@ -1320,29 +1320,29 @@ export default function DressingRoom3D({
   const studioContent = (
     <>
       {/* ─── Top Studio Header Bar (Creamy Luxury Boutique) ─── */}
-      <header className="relative z-20 flex items-center justify-between px-5 py-3.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E8E1D5]">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-primary-brand/10 border border-primary-brand/30 flex items-center justify-center text-primary-brand shadow-sm">
-            <Sparkles className="w-5 h-5 animate-pulse" />
+      <header className="relative z-20 flex items-center justify-between gap-2 px-3 sm:px-5 py-3 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E8E1D5]">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-primary-brand/10 border border-primary-brand/30 flex items-center justify-center text-primary-brand shadow-sm">
+            <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 animate-pulse" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm sm:text-base font-bold text-[#1C2024] tracking-wide">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-[#1C2024] tracking-wide truncate">
                 {t('dressing_room_3d.title', { defaultValue: '3D Try-On Dressing Room' })}
               </h2>
             </div>
-            <p className="text-xs text-[#6B7280] truncate max-w-[280px] sm:max-w-md">
+            <p className="text-xs text-[#6B7280] truncate">
               {outfitName}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Button
             variant="ghost"
             size="icon"
             onClick={toggleFullscreen}
-            className="text-[#6B7280] hover:text-[#111827] hover:bg-[#EFEAE0] rounded-lg h-8 w-8"
+            className="text-[#6B7280] hover:text-[#111827] hover:bg-[#EFEAE0] rounded-lg h-8 w-8 shrink-0"
             title={isFullscreen ? t('dressing_room_3d.exit_fullscreen', { defaultValue: 'Exit full screen' }) : t('dressing_room_3d.fullscreen', { defaultValue: 'Full screen' })}
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -1352,8 +1352,9 @@ export default function DressingRoom3D({
               variant="ghost"
               size="icon"
               onClick={() => handleOpenChange(false)}
-              className="text-[#6B7280] hover:text-rose-600 hover:bg-rose-50 rounded-lg h-8 w-8 transition-colors"
+              className="text-[#6B7280] hover:text-rose-600 hover:bg-rose-50 rounded-lg h-8 w-8 shrink-0 transition-colors"
               aria-label={t('common.close', { defaultValue: 'Close' })}
+              data-testid="dressing-room-3d-close-btn"
             >
               <X className="w-5 h-5" />
             </Button>

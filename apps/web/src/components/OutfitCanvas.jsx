@@ -286,16 +286,18 @@ export function OutfitCanvasPreview({ canvas, onExpand }) {
         )}
       </div>
       {tryOnItemsCount > 0 && (
-        <div className="w-full h-[220px] rounded-[12px] overflow-hidden bg-[#f8f6f2] border border-border/60">
-          <OutfitAvatarViewer
-            shapeParams={user?.avatar_shape_params || {}}
-            measurements={user?.body_measurements || user?.measurements}
-            skinColor={user?.skin_tone}
-            hair={user?.hair}
-            sex={user?.gender || user?.sex || 'female'}
-            outfitItemsMap={outfitItemsMap}
-            initialEvaluation={canvas?.aesthetic_evaluation || null}
-          />
+        <div className="w-full rounded-[12px] overflow-hidden bg-[#f8f6f2] border border-border/60 flex justify-center">
+          <div className="w-full max-w-[240px]">
+            <OutfitAvatarViewer
+              shapeParams={user?.avatar_shape_params || {}}
+              measurements={user?.body_measurements || user?.measurements}
+              skinColor={user?.skin_tone}
+              hair={user?.hair}
+              sex={user?.gender || user?.sex || 'female'}
+              outfitItemsMap={outfitItemsMap}
+              initialEvaluation={canvas?.aesthetic_evaluation || null}
+            />
+          </div>
         </div>
       )}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" data-testid="outfit-slot-strip">
@@ -456,6 +458,21 @@ export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId 
         </div>
       </div>
 
+      {(canvas.weather_summary || canvas.calendar_summary) && (
+        <div className="flex flex-wrap gap-1.5 text-[11px] text-text-brand">
+          {canvas.weather_summary && (
+            <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 font-medium">
+              {canvas.weather_summary}
+            </span>
+          )}
+          {canvas.calendar_summary && (
+            <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 font-medium line-clamp-1">
+              {canvas.calendar_summary}
+            </span>
+          )}
+        </div>
+      )}
+
       {canvas.detailed_rationale && (
         <p className="text-[14px] text-text-brand font-semibold">{canvas.detailed_rationale}</p>
       )}
@@ -463,22 +480,24 @@ export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId 
       {/* 2D Avatar Try-On + 3D Try-On CTA */}
       {tryOnItemsCount > 0 && (
         <div className="space-y-2">
-          <div className="w-full h-[280px] sm:h-[320px] rounded-[12px] overflow-hidden bg-[#f8f6f2] border border-border">
-            <OutfitAvatarViewer
-              shapeParams={user?.avatar_shape_params || {}}
-              measurements={user?.body_measurements || user?.measurements}
-              skinColor={user?.skin_tone}
-              hair={user?.hair}
-              sex={user?.gender || user?.sex || 'female'}
-              outfitItemsMap={outfitItemsMap}
-              onItemClick={(id) => {
-                if (id) {
-                  onClose?.();
-                  navigate(`/closet/${id}`);
-                }
-              }}
-              initialEvaluation={canvas?.aesthetic_evaluation || null}
-            />
+          <div className="w-full rounded-[12px] overflow-hidden bg-[#f8f6f2] border border-border flex justify-center">
+            <div className="w-full max-w-[290px]">
+              <OutfitAvatarViewer
+                shapeParams={user?.avatar_shape_params || {}}
+                measurements={user?.body_measurements || user?.measurements}
+                skinColor={user?.skin_tone}
+                hair={user?.hair}
+                sex={user?.gender || user?.sex || 'female'}
+                outfitItemsMap={outfitItemsMap}
+                onItemClick={(id) => {
+                  if (id) {
+                    onClose?.();
+                    navigate(`/closet/${id}`);
+                  }
+                }}
+                initialEvaluation={canvas?.aesthetic_evaluation || null}
+              />
+            </div>
           </div>
           <div className="flex justify-end">
             <Button

@@ -1808,6 +1808,14 @@ export default function Stylist() {
       if (outgoingText) body.append('text', outgoingText);
       body.append('language', userLang);
       if (activeSessionId) body.append('session_id', activeSessionId);
+      if (loc?.coords?.lat != null && loc?.coords?.lng != null) {
+        body.append('lat', String(loc.coords.lat));
+        body.append('lng', String(loc.coords.lng));
+      }
+      if (includeCalendar || calendarConnected) {
+        body.append('include_calendar', 'true');
+        if (occasion) body.append('occasion', occasion);
+      }
       allImages.forEach((f) => body.append('images', f, f.name || 'upload.jpg'));
 
       const previews = allImages.map((f) => URL.createObjectURL(f));

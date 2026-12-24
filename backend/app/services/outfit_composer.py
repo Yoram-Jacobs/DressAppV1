@@ -64,6 +64,10 @@ async def compose_outfit(
     constraints: dict[str, Any] | None = None,
     user_preferences_block: str | None = None,
     api_key: str | None = None,
+    weather: dict[str, Any] | None = None,
+    calendar_events: list[dict[str, Any]] | None = None,
+    weather_summary: str | None = None,
+    calendar_summary: str | None = None,
 ) -> dict[str, Any]:
     """Run the full composer pipeline and return a serialised
     ``OutfitCanvas`` dict ready to ship to the frontend / persist.
@@ -103,6 +107,8 @@ async def compose_outfit(
         user_preferences_block=user_preferences_block,
         user_profile=user_profile,
         api_key=api_key,
+        weather_summary=weather_summary,
+        calendar_summary=calendar_summary,
     )
     timings["compose_ms"] = int((time.perf_counter() - t2) * 1000)
 
@@ -163,6 +169,8 @@ async def compose_outfit(
             aesthetic_evaluation = evaluate_outfit_aesthetics(
                 eval_items,
                 user_profile=user,
+                weather=weather,
+                calendar_events=calendar_events,
                 occasion=brief or "daily",
             )
     except Exception as aes_exc:  # noqa: BLE001
@@ -201,6 +209,8 @@ async def compose_outfit(
         "language": language,
         "summary": summary,
         "detailed_rationale": detailed,
+        "weather_summary": weather_summary,
+        "calendar_summary": calendar_summary,
         "aesthetic_evaluation": aesthetic_evaluation,
         "slots": slots,
         "candidates": candidates,
@@ -382,6 +392,8 @@ async def _compose_with_llm(
     user_preferences_block: str | None = None,
     user_profile: dict[str, Any] | None = None,
     api_key: str | None = None,
+    weather_summary: str | None = None,
+    calendar_summary: str | None = None,
 ) -> dict[str, Any]:
     """Ask the Stylist LLM to assign candidates to outfit slots.
 
@@ -426,9 +438,16 @@ async def _compose_with_llm(
         )
     cand_block = "\n".join(cand_lines)
     constraint_block = _render_constraints(constraints)
+    context_lines = []
+    if weather_summary:
+        context_lines.append(f"Today's weather: {weather_summary}")
+    if calendar_summary:
+        context_lines.append(f"Today's calendar events: {calendar_summary}")
+    live_context_block = ("\n".join(context_lines) + "\n\n") if context_lines else ""
 
     instruction = (
         f"You are a fashion stylist. The user said:\n\"{brief}\"\n\n"
+        f"{live_context_block}"
         f"They uploaded {len(candidates)} garment candidates:\n{cand_block}\n\n"
         f"{constraint_block}\n"
         "Choose the BEST single candidate per outfit slot (top, bottom OR dress, "
