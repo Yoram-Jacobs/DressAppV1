@@ -356,7 +356,7 @@ class GeminiStylistService:
                     user_parts=user_parts,
                     model=self.model,
                     response_mime_type="application/json",
-                    max_tokens=2048,
+                    max_tokens=3072,
                 )
             except Exception as exc:
                 if self.api_key and settings.GEMINI_API_KEY and self.api_key != settings.GEMINI_API_KEY:
@@ -367,11 +367,34 @@ class GeminiStylistService:
                         user_parts=user_parts,
                         model=self.model,
                         response_mime_type="application/json",
-                        max_tokens=2048,
+                        max_tokens=3072,
                     )
                 else:
                     raise
         res = _parse_json(raw)
+        if res.get("_parse_failed") or (
+            isinstance(raw, str)
+            and '"outfit_recommendations"' in raw
+            and not res.get("outfit_recommendations")
+        ):
+            logger.warning("Stylist JSON parse lost outfits; retrying once with strict quoting hint")
+            retry_parts = list(user_parts) + [
+                "\n\nIMPORTANT: Return strictly valid JSON. Replace Hebrew gershayim ASCII quotes (e.g. ת\"א, דגמ\"ח) with Unicode ״ or escape them as \\\". Never omit outfit_recommendations."
+            ]
+            try:
+                raw_retry = await self._client.vision(
+                    system=sys_msg,
+                    user_parts=retry_parts,
+                    model=self.model,
+                    response_mime_type="application/json",
+                    max_tokens=3072,
+                )
+                res_retry = _parse_json(raw_retry)
+                if res_retry.get("outfit_recommendations") or not res_retry.get("_parse_failed"):
+                    res = res_retry
+            except Exception as retry_exc:  # noqa: BLE001
+                logger.warning("Stylist JSON retry failed: %s", retry_exc)
+        res.pop("_parse_failed", None)
         lang = (user_profile or {}).get("preferred_language") or "en"
         return sanitize_stylist_payload(res, lang=lang, closet_summary=closet_summary)
 
@@ -822,33 +845,54 @@ def _repair_truncated_json(text: str) -> dict[str, Any] | None:
     return None
 
 
+_HEBREW_GERSHAYIM_RE = re.compile(r'([\u0590-\u05FF])"([\u0590-\u05FF])')
+_TRAILING_COMMA_RE = re.compile(r",\s*([}\]])")
+
+
+def _repair_json_syntax(text: str) -> str:
+    """Repair common LLM JSON syntax errors (Hebrew ASCII gershayim like בת\"א, trailing commas)."""
+    fixed = _HEBREW_GERSHAYIM_RE.sub(r"\1״\2", text)
+    # Handle repeated adjacent abbreviations too (e.g. X"Y"Z)
+    fixed = _HEBREW_GERSHAYIM_RE.sub(r"\1״\2", fixed)
+    fixed = _TRAILING_COMMA_RE.sub(r"\1", fixed)
+    return fixed
+
+
 def _parse_json(raw: str) -> dict[str, Any]:
     if isinstance(raw, dict):
         return raw  # defensive
     text = raw or ""
     # Strip ```json fences if present
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
-    try:
-        parsed = json.loads(text)
-        if isinstance(parsed, dict):
-            _sanitize_spoken_reply_field(parsed)
-            return parsed
-    except json.JSONDecodeError:
-        pass
-
-    match = _JSON_RE.search(text)
-    if match:
+    repaired_text = _repair_json_syntax(text)
+    for candidate in (text, repaired_text):
         try:
-            parsed = json.loads(match.group(0))
+            parsed = json.loads(candidate, strict=False)
             if isinstance(parsed, dict):
                 _sanitize_spoken_reply_field(parsed)
                 return parsed
-        except json.JSONDecodeError as exc:
-            logger.error("Stylist regex JSON parse failed: %s", exc)
+        except json.JSONDecodeError:
+            pass
 
-    # Try stream repair of truncated JSON
-    repaired = _repair_truncated_json(text)
+    for candidate_src in (text, repaired_text):
+        match = _JSON_RE.search(candidate_src)
+        if match:
+            try:
+                parsed = json.loads(match.group(0), strict=False)
+                if isinstance(parsed, dict):
+                    _sanitize_spoken_reply_field(parsed)
+                    return parsed
+            except json.JSONDecodeError as exc:
+                if candidate_src is repaired_text:
+                    logger.error("Stylist regex JSON parse failed: %s", exc)
+
+    # Try stream repair of truncated JSON (do not accept a truncated stub that dropped outfits)
+    repaired = _repair_truncated_json(repaired_text)
     if repaired and isinstance(repaired, dict):
+        repaired_recs = repaired.get("outfit_recommendations") or []
+        has_populated_rec = any(isinstance(r, dict) and r.get("items") for r in repaired_recs)
+        if '"outfit_recommendations"' in repaired_text and not has_populated_rec:
+            repaired["_parse_failed"] = True
         _sanitize_spoken_reply_field(repaired)
         return repaired
 
@@ -860,6 +904,7 @@ def _parse_json(raw: str) -> dict[str, Any]:
         "do_dont": [],
         "spoken_reply": "Here are your curated outfit recommendations.",
         "_raw": text,
+        "_parse_failed": True,
     }
 
 
