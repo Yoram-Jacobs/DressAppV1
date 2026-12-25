@@ -1576,17 +1576,20 @@ export default function Home() {
                     )}
                   </span>
                 </div>
-                {/* Garments Auto-Spinning Carousel */}
-                <div className="closet-swiper relative">
+                {/* Garments Smooth Continuous Carousel */}
+                <div className="closet-swiper smooth-carousel-swiper relative">
                   <Swiper
                     modules={[Navigation, Autoplay]}
                     slidesPerView={2}
+                    slidesPerGroup={1}
                     spaceBetween={14}
-                    loop={false}
-                    rewind={displayClosetGarments.length > 3}
-                    speed={700}
+                    loop={displayClosetGarments.length > 3}
+                    speed={5200}
+                    allowTouchMove={true}
+                    observer={false}
+                    observeParents={false}
                     autoplay={{
-                      delay: 2500,
+                      delay: 0,
                       disableOnInteraction: false,
                       pauseOnMouseEnter: true,
                     }}
@@ -1603,14 +1606,14 @@ export default function Home() {
                     {displayClosetGarments.map((garment, idx) => (
                       <SwiperSlide key={`${garment.id}-${idx}`} className="!h-auto">
                         <div
-                          className="group relative flex flex-col items-center pb-2 transition-transform duration-300 ease-out hover:-translate-y-2"
+                          className="group relative flex flex-col items-center pb-2"
                           style={{ backfaceVisibility: "hidden", transform: "translateZ(0)" }}
                         >
                           <div className="h-[26px] w-[2px] bg-[var(--dark-color)]" />
                           <div className="aspect-[4/5] w-full max-w-[190px] overflow-hidden rounded-[14px] border-[6px] border-white bg-white shadow-[0_22px_40px_-18px_rgba(23,20,15,0.35)] max-[991px]:max-w-[140px]">
                             <img
                               src={garment.image}
-                              loading="eager"
+                              loading={idx < 12 ? "eager" : "auto"}
                               decoding="async"
                               onError={(e) => {
                                 if (garment.fallbackImage && e.target.src !== garment.fallbackImage) {
@@ -2466,16 +2469,20 @@ export default function Home() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.7, delay: 0.2, ease: "easeOut" }}
-            className="market-swiper relative"
+            className="market-swiper smooth-carousel-swiper relative"
           >
             <Swiper
               modules={[Navigation, Autoplay]}
               slidesPerView={1}
+              slidesPerGroup={1}
               spaceBetween={15}
-              loop={true}
-              speed={800}
+              loop={displayMarketplaceItems.length > 4}
+              speed={5200}
+              allowTouchMove={true}
+              observer={false}
+              observeParents={false}
               autoplay={{
-                delay: 2500,
+                delay: 0,
                 disableOnInteraction: false,
                 pauseOnMouseEnter: true,
               }}
@@ -2490,13 +2497,18 @@ export default function Home() {
               }}
               navigation={{ prevEl: null, nextEl: null }}
             >
-              {displayMarketplaceItems.map((item, i) => (
-                <SwiperSlide key={item.id} className="h-full">
-                  <div className="group overflow-hidden rounded-[12px] border border-border my-[20px] bg-white transition-smooth hover:-translate-y-[5px] hover:shadow-md">
+              {displayMarketplaceItems.map((item, idx) => (
+                <SwiperSlide key={`${item.id}-${idx}`} className="h-full">
+                  <div
+                    className="group overflow-hidden rounded-[12px] border border-border my-[20px] bg-white hover:shadow-md"
+                    style={{ backfaceVisibility: "hidden", transform: "translateZ(0)" }}
+                  >
                     {/* Image */}
                     <Link to={user ? (item.link || "/market") : "/onboarding"} className="relative block aspect-[4/3] w-full overflow-hidden bg-white">
                       <img
                         src={item.image}
+                        loading={idx < 8 ? "eager" : "auto"}
+                        decoding="async"
                         onError={(e) => {
                           if (item.fallbackImage && e.target.src !== item.fallbackImage) {
                             e.target.src = item.fallbackImage;

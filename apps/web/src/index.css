@@ -452,3 +452,14 @@ img {
 iframe.zoid-component-frame {
   z-index: 1 !important;
 }
+
+/* --- SMOOTH CONTINUOUS CAROUSELS (no stop/start jump, GPU-composited) --- */
+.smooth-carousel-swiper .swiper-wrapper {
+  transition-timing-function: linear !important;
+  will-change: transform;
+}
+.smooth-carousel-swiper .swiper-slide {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0);
+}

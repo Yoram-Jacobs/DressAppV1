@@ -303,6 +303,7 @@ export default function HomeScreen() {
   const closetIndexRef = useRef(0);
   const closetPausedRef = useRef(false);
   const closetResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closetWrapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Hero Banner Carousel state ──────────────────────────────────────
   const heroListRef = useRef<FlatList<number>>(null);
@@ -312,9 +313,11 @@ export default function HomeScreen() {
 
   // ── Marketplace Carousel state ──────────────────────────────────────
   const marketListRef = useRef<FlatList<MarketDisplayItem>>(null);
+  const marketIndexRef = useRef(0);
   const [marketIndex, setMarketIndex] = useState(0);
   const marketPausedRef = useRef(false);
   const marketResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const marketWrapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Trend-Scout Carousel state ──────────────────────────────────────
   const trendListRef = useRef<FlatList<TrendCard>>(null);
@@ -325,8 +328,10 @@ export default function HomeScreen() {
   useEffect(() => {
     return () => {
       if (closetResumeTimerRef.current) clearTimeout(closetResumeTimerRef.current);
+      if (closetWrapTimerRef.current) clearTimeout(closetWrapTimerRef.current);
       if (heroResumeTimerRef.current) clearTimeout(heroResumeTimerRef.current);
       if (marketResumeTimerRef.current) clearTimeout(marketResumeTimerRef.current);
+      if (marketWrapTimerRef.current) clearTimeout(marketWrapTimerRef.current);
       if (trendResumeTimerRef.current) clearTimeout(trendResumeTimerRef.current);
     };
   }, []);
@@ -498,9 +503,14 @@ export default function HomeScreen() {
 
   // Safe offset scrolling helper (avoids Android Fabric scrollToIndex layout jumps)
   const scrollListToOffset = useCallback(
-    (ref: React.RefObject<FlatList<any> | null>, idx: number, itemSpan: number) => {
+    (
+      ref: React.RefObject<FlatList<any> | null>,
+      idx: number,
+      itemSpan: number,
+      animated = true
+    ) => {
       try {
-        ref.current?.scrollToOffset({ offset: idx * itemSpan, animated: true });
+        ref.current?.scrollToOffset({ offset: idx * itemSpan, animated });
       } catch {
         // Ignore transient layout races
       }
@@ -508,14 +518,36 @@ export default function HomeScreen() {
     []
   );
 
-  // Auto-spin Digital Closet Carousel across ALL closet items (2500ms, matching marketplace)
+  // Head-clone buffers so wrapping forward never whips backwards across all cards
+  const closetCarouselData = useMemo(() => {
+    if (recentClosetItems.length <= 3) return recentClosetItems;
+    return [...recentClosetItems, ...recentClosetItems.slice(0, 4)];
+  }, [recentClosetItems]);
+
+  const marketCarouselData = useMemo(() => {
+    if (marketListings.length <= 1) return marketListings;
+    return [...marketListings, ...marketListings.slice(0, 2)];
+  }, [marketListings]);
+
+  // Auto-spin Digital Closet Carousel seamlessly across ALL closet items (no whip-back jump)
   useEffect(() => {
-    if (!canAutoPlay || recentClosetItems.length <= 1) return;
+    const baseLen = recentClosetItems.length;
+    if (!canAutoPlay || baseLen <= 1) return;
     const id = setInterval(() => {
       if (closetPausedRef.current) return;
-      const next = (closetIndexRef.current + 1) % recentClosetItems.length;
+      const next = closetIndexRef.current + 1;
       closetIndexRef.current = next;
-      scrollListToOffset(closetListRef, next, CLOSET_SNAP_INTERVAL);
+      scrollListToOffset(closetListRef, next, CLOSET_SNAP_INTERVAL, true);
+      if (baseLen > 3 && next >= baseLen) {
+        if (closetWrapTimerRef.current) clearTimeout(closetWrapTimerRef.current);
+        closetWrapTimerRef.current = setTimeout(() => {
+          const wrapped = next % baseLen;
+          closetIndexRef.current = wrapped;
+          scrollListToOffset(closetListRef, wrapped, CLOSET_SNAP_INTERVAL, false);
+        }, 520);
+      } else if (next >= baseLen) {
+        closetIndexRef.current = 0;
+      }
     }, CAROUSEL_AUTOPLAY_MS);
     return () => clearInterval(id);
   }, [canAutoPlay, recentClosetItems.length, scrollListToOffset]);
@@ -534,16 +566,24 @@ export default function HomeScreen() {
     return () => clearInterval(id);
   }, [canAutoPlay, heroSlideWidth, scrollListToOffset]);
 
-  // Auto-spin Marketplace Carousel (2500ms, matching web Home.jsx Swiper autoplay)
+  // Auto-spin Marketplace Carousel seamlessly (no whip-back jump, ref-driven)
   useEffect(() => {
-    if (!canAutoPlay || marketListings.length <= 1) return;
+    const baseLen = marketListings.length;
+    if (!canAutoPlay || baseLen <= 1) return;
     const id = setInterval(() => {
       if (marketPausedRef.current) return;
-      setMarketIndex((prev) => {
-        const next = (prev + 1) % marketListings.length;
-        scrollListToOffset(marketListRef, next, marketSnapInterval);
-        return next;
-      });
+      const next = marketIndexRef.current + 1;
+      marketIndexRef.current = next;
+      setMarketIndex(next % baseLen);
+      scrollListToOffset(marketListRef, next, marketSnapInterval, true);
+      if (next >= baseLen) {
+        if (marketWrapTimerRef.current) clearTimeout(marketWrapTimerRef.current);
+        marketWrapTimerRef.current = setTimeout(() => {
+          const wrapped = next % baseLen;
+          marketIndexRef.current = wrapped;
+          scrollListToOffset(marketListRef, wrapped, marketSnapInterval, false);
+        }, 520);
+      }
     }, CAROUSEL_AUTOPLAY_MS);
     return () => clearInterval(id);
   }, [canAutoPlay, marketListings.length, marketSnapInterval, scrollListToOffset]);
@@ -584,20 +624,28 @@ export default function HomeScreen() {
   };
 
   const onClosetScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const baseLen = recentClosetItems.length;
+    if (baseLen <= 0) return;
     const x = e.nativeEvent.contentOffset.x;
     const idx = Math.round(x / CLOSET_SNAP_INTERVAL);
-    if (idx >= 0 && idx < recentClosetItems.length) {
+    if (idx >= baseLen) {
+      const wrapped = idx % baseLen;
+      closetIndexRef.current = wrapped;
+      scrollListToOffset(closetListRef, wrapped, CLOSET_SNAP_INTERVAL, false);
+    } else if (idx >= 0) {
       closetIndexRef.current = idx;
     }
     scheduleResume(closetPausedRef, closetResumeTimerRef);
   };
 
   const handleMarketStep = (delta: number) => {
-    if (marketListings.length <= 1) return;
+    const baseLen = marketListings.length;
+    if (baseLen <= 1) return;
     marketPausedRef.current = true;
-    const next = (marketIndex + delta + marketListings.length) % marketListings.length;
+    const next = (marketIndexRef.current % baseLen + delta + baseLen) % baseLen;
+    marketIndexRef.current = next;
     setMarketIndex(next);
-    scrollListToOffset(marketListRef, next, marketSnapInterval);
+    scrollListToOffset(marketListRef, next, marketSnapInterval, true);
     scheduleResume(marketPausedRef, marketResumeTimerRef);
   };
 
@@ -618,9 +666,19 @@ export default function HomeScreen() {
   };
 
   const onMarketScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const baseLen = marketListings.length;
+    if (baseLen <= 0) return;
     const x = e.nativeEvent.contentOffset.x;
     const idx = Math.round(x / marketSnapInterval);
-    if (idx >= 0 && idx < marketListings.length) setMarketIndex(idx);
+    if (idx >= baseLen) {
+      const wrapped = idx % baseLen;
+      marketIndexRef.current = wrapped;
+      setMarketIndex(wrapped);
+      scrollListToOffset(marketListRef, wrapped, marketSnapInterval, false);
+    } else if (idx >= 0) {
+      marketIndexRef.current = idx;
+      setMarketIndex(idx);
+    }
     scheduleResume(marketPausedRef, marketResumeTimerRef);
   };
 
@@ -1127,12 +1185,11 @@ export default function HomeScreen() {
               <View style={s.carouselContainer}>
                 <FlatList
                   ref={closetListRef}
-                  data={recentClosetItems}
-                  keyExtractor={(item: any, idx: number) => String(item.id || `closet-${idx}`)}
+                  data={closetCarouselData}
+                  keyExtractor={(item: any, idx: number) => `${String(item.id || 'closet')}-${idx}`}
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  snapToInterval={CLOSET_SNAP_INTERVAL}
-                  decelerationRate="fast"
+                  decelerationRate="normal"
                   initialNumToRender={7}
                   maxToRenderPerBatch={6}
                   windowSize={7}
@@ -1146,6 +1203,7 @@ export default function HomeScreen() {
                   })}
                   onScrollBeginDrag={() => {
                     closetPausedRef.current = true;
+                    if (closetWrapTimerRef.current) clearTimeout(closetWrapTimerRef.current);
                   }}
                   onScrollEndDrag={onClosetScrollEnd}
                   onMomentumScrollEnd={onClosetScrollEnd}
@@ -1624,12 +1682,15 @@ export default function HomeScreen() {
           <View style={s.carouselContainer}>
             <FlatList
               ref={marketListRef}
-              data={marketListings}
-              keyExtractor={(item) => item.id}
+              data={marketCarouselData}
+              keyExtractor={(item, idx) => `${item.id}-${idx}`}
               horizontal
               showsHorizontalScrollIndicator={false}
-              snapToInterval={marketSnapInterval}
-              decelerationRate="fast"
+              decelerationRate="normal"
+              initialNumToRender={5}
+              maxToRenderPerBatch={4}
+              windowSize={5}
+              removeClippedSubviews={false}
               contentContainerStyle={s.carouselContent}
               ItemSeparatorComponent={CardSeparator}
               getItemLayout={(_, index) => ({
@@ -1639,6 +1700,7 @@ export default function HomeScreen() {
               })}
               onScrollBeginDrag={() => {
                 marketPausedRef.current = true;
+                if (marketWrapTimerRef.current) clearTimeout(marketWrapTimerRef.current);
               }}
               onScrollEndDrag={onMarketScrollEnd}
               onMomentumScrollEnd={onMarketScrollEnd}
