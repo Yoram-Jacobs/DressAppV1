@@ -28,7 +28,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   AppState,
-  FlatList,
   I18nManager,
   Linking,
   Platform,
@@ -41,7 +40,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -70,6 +68,7 @@ import { HelpFloater } from '@mobile/components/help';
 import { AdTicker } from '@mobile/components/AdTicker';
 import { MobileFooter, ScrollToTopFloater } from '@mobile/components/common';
 import { MigrationStepShowcase } from '@mobile/components/home/MigrationStepShowcase';
+import { SmoothAutoCarousel } from '@mobile/components/home/SmoothAutoCarousel';
 import { ImportWardrobeSection } from '@mobile/components/profile/ImportWardrobeSection';
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
 import type { MainTabsParamList, MeStackParamList } from '@mobile/navigation/types';
@@ -191,46 +190,11 @@ const FALLBACK_TREND_BUCKETS: Record<(typeof FALLBACK_TREND_KEYS)[number], strin
 
 const HERO_AUTOPLAY_MS = 4200;
 const CAROUSEL_AUTOPLAY_MS = 3000;
-const CAROUSEL_RESUME_DELAY_MS = 4500;
 const CARD_GAP = 12;
 const CLOSET_TILE_WIDTH = 132;
-const CLOSET_SNAP_INTERVAL = CLOSET_TILE_WIDTH + CARD_GAP;
-
-function CardSeparator() {
-  return <View style={{ width: CARD_GAP }} />;
-}
-
-/**
- * Converts a logical item index (0 = first card) to a native horizontal ScrollView x offset.
- * On Android/iOS with I18nManager.isRTL === true, x = 0 is the leftmost (end) edge and
- * x = maxScroll is the rightmost (start / item 0) edge.
- */
-function logicalToScrollX(
-  idx: number,
-  span: number,
-  maxScroll: number,
-  isRTL: boolean
-): number {
-  const raw = Math.max(0, idx * span);
-  if (!isRTL) {
-    return maxScroll > 0 ? Math.min(maxScroll, raw) : raw;
-  }
-  if (maxScroll <= 0) return 0;
-  return Math.max(0, maxScroll - raw);
-}
-
-/** Converts a native horizontal ScrollView x offset back to a logical item index. */
-function scrollXToLogical(
-  x: number,
-  span: number,
-  maxScroll: number,
-  isRTL: boolean
-): number {
-  if (span <= 0) return 0;
-  if (!isRTL) return Math.max(0, Math.round(x / span));
-  if (maxScroll <= 0) return 0;
-  return Math.max(0, Math.round((maxScroll - x) / span));
-}
+const CLOSET_TILE_HEIGHT = 192;
+const HERO_HEIGHT = 220;
+const TREND_CARD_HEIGHT = 368;
 
 function formatPrice(item: ListingItem): string | null {
   if (item.listing_type === 'swap' || item.listing_type === 'donate') return null;
@@ -289,8 +253,6 @@ export default function HomeScreen() {
   const writingDirection = isRTL ? 'rtl' : 'ltr';
   const BackIcon = isRTL ? Lucide.ChevronRight : Lucide.ChevronLeft;
   const ForwardIcon = isRTL ? Lucide.ArrowLeft : Lucide.ArrowRight;
-  const PrevChevron = isRTL ? Lucide.ChevronRight : Lucide.ChevronLeft;
-  const NextChevron = isRTL ? Lucide.ChevronLeft : Lucide.ChevronRight;
   const language = i18n.language || 'en';
 
   const { user } = useUserStore();
@@ -318,9 +280,8 @@ export default function HomeScreen() {
   // Carousel sizing (responsive for phones & tablets)
   const heroSlideWidth = Math.max(240, screenWidth - spacing[4] * 2);
   const marketCardWidth = Math.min(310, Math.round(screenWidth * 0.78));
-  const marketSnapInterval = marketCardWidth + CARD_GAP;
+  const marketCardHeight = Math.round(marketCardWidth * 0.75) + 130;
   const trendCardWidth = Math.min(320, Math.round(screenWidth * 0.82));
-  const trendSnapInterval = trendCardWidth + CARD_GAP;
 
   // Track foreground state so auto-carousels pause in background
   useEffect(() => {
@@ -332,53 +293,10 @@ export default function HomeScreen() {
 
   const canAutoPlay = isFocused && appActive;
 
-  // ── Digital Closet Carousel state ───────────────────────────────────
-  const closetListRef = useRef<FlatList<any>>(null);
-  const closetIndexRef = useRef(0);
-  const closetPausedRef = useRef(false);
-  const closetResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closetWrapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closetContentWRef = useRef(0);
-  const closetViewWRef = useRef(0);
-
-  // ── Hero Banner Carousel state ──────────────────────────────────────
-  const heroListRef = useRef<FlatList<number>>(null);
-  const heroIndexRef = useRef(0);
+  // Dot-indicator & jump state
   const [heroIndex, setHeroIndex] = useState(0);
-  const heroPausedRef = useRef(false);
-  const heroResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const heroContentWRef = useRef(0);
-  const heroViewWRef = useRef(0);
-
-  // ── Marketplace Carousel state ──────────────────────────────────────
-  const marketListRef = useRef<FlatList<MarketDisplayItem>>(null);
-  const marketIndexRef = useRef(0);
+  const [heroJump, setHeroJump] = useState<{ index: number; token: number } | null>(null);
   const [marketIndex, setMarketIndex] = useState(0);
-  const marketPausedRef = useRef(false);
-  const marketResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const marketWrapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const marketContentWRef = useRef(0);
-  const marketViewWRef = useRef(0);
-
-  // ── Trend-Scout Carousel state ──────────────────────────────────────
-  const trendListRef = useRef<FlatList<TrendCard>>(null);
-  const trendIndexRef = useRef(0);
-  const [trendIndex, setTrendIndex] = useState(0);
-  const trendPausedRef = useRef(false);
-  const trendResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const trendContentWRef = useRef(0);
-  const trendViewWRef = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      if (closetResumeTimerRef.current) clearTimeout(closetResumeTimerRef.current);
-      if (closetWrapTimerRef.current) clearTimeout(closetWrapTimerRef.current);
-      if (heroResumeTimerRef.current) clearTimeout(heroResumeTimerRef.current);
-      if (marketResumeTimerRef.current) clearTimeout(marketResumeTimerRef.current);
-      if (marketWrapTimerRef.current) clearTimeout(marketWrapTimerRef.current);
-      if (trendResumeTimerRef.current) clearTimeout(trendResumeTimerRef.current);
-    };
-  }, []);
 
   const firstName =
     user?.first_name || (user?.display_name ? user.display_name.split(' ')[0] : '');
@@ -545,260 +463,17 @@ export default function HomeScreen() {
       ? trendStore.cards.slice(0, 6)
       : fallbackTrends;
 
-  // RTL-safe logical scrolling helper (handles Android/iOS inverted x in RTL)
-  const scrollListToLogical = useCallback(
-    (
-      ref: React.RefObject<FlatList<any> | null>,
-      idx: number,
-      itemSpan: number,
-      contentWRef: React.MutableRefObject<number>,
-      viewWRef: React.MutableRefObject<number>,
-      animated = true
-    ) => {
-      const maxScroll = Math.max(0, contentWRef.current - viewWRef.current);
-      if (isRTL && maxScroll <= 0) return;
-      const offset = logicalToScrollX(idx, itemSpan, maxScroll, isRTL);
-      try {
-        ref.current?.scrollToOffset({ offset, animated });
-      } catch {
-        // Ignore transient layout races
-      }
-    },
-    [isRTL]
+  // Stable keyExtractors for SmoothAutoCarousel
+  const closetKeyExtractor = useCallback(
+    (item: any, idx: number) => String(item.id || `closet-${idx}`),
+    []
   );
-
-  // Head-clone buffers so wrapping forward never whips backwards across all cards
-  const closetCarouselData = useMemo(() => {
-    if (recentClosetItems.length <= 3) return recentClosetItems;
-    return [...recentClosetItems, ...recentClosetItems.slice(0, 4)];
-  }, [recentClosetItems]);
-
-  const marketCarouselData = useMemo(() => {
-    if (marketListings.length <= 1) return marketListings;
-    return [...marketListings, ...marketListings.slice(0, 2)];
-  }, [marketListings]);
-
-  // Auto-spin Digital Closet Carousel seamlessly across ALL closet items (RTL+LTR safe)
-  useEffect(() => {
-    const baseLen = recentClosetItems.length;
-    if (!canAutoPlay || baseLen <= 1) return;
-    const id = setInterval(() => {
-      if (closetPausedRef.current) return;
-      const maxScroll = Math.max(0, closetContentWRef.current - closetViewWRef.current);
-      if (isRTL && maxScroll <= 0) return;
-      const next = closetIndexRef.current + 1;
-      closetIndexRef.current = next;
-      scrollListToLogical(
-        closetListRef,
-        next,
-        CLOSET_SNAP_INTERVAL,
-        closetContentWRef,
-        closetViewWRef,
-        true
-      );
-      if (baseLen > 3 && next >= baseLen) {
-        if (closetWrapTimerRef.current) clearTimeout(closetWrapTimerRef.current);
-        closetWrapTimerRef.current = setTimeout(() => {
-          const wrapped = next % baseLen;
-          closetIndexRef.current = wrapped;
-          scrollListToLogical(
-            closetListRef,
-            wrapped,
-            CLOSET_SNAP_INTERVAL,
-            closetContentWRef,
-            closetViewWRef,
-            false
-          );
-        }, 520);
-      } else if (next >= baseLen) {
-        closetIndexRef.current = 0;
-      }
-    }, CAROUSEL_AUTOPLAY_MS);
-    return () => clearInterval(id);
-  }, [canAutoPlay, isRTL, recentClosetItems.length, scrollListToLogical]);
-
-  // Auto-spin Hero Banner (4200ms, matching web Home.jsx, RTL+LTR safe)
-  useEffect(() => {
-    if (!canAutoPlay || HERO_SLIDES.length <= 1) return;
-    const id = setInterval(() => {
-      if (heroPausedRef.current) return;
-      const maxScroll = Math.max(0, heroContentWRef.current - heroViewWRef.current);
-      if (isRTL && maxScroll <= 0) return;
-      const next = (heroIndexRef.current + 1) % HERO_SLIDES.length;
-      heroIndexRef.current = next;
-      setHeroIndex(next);
-      scrollListToLogical(heroListRef, next, heroSlideWidth, heroContentWRef, heroViewWRef, true);
-    }, HERO_AUTOPLAY_MS);
-    return () => clearInterval(id);
-  }, [canAutoPlay, isRTL, heroSlideWidth, scrollListToLogical]);
-
-  // Auto-spin Marketplace Carousel seamlessly (RTL+LTR safe, no whip-back jump)
-  useEffect(() => {
-    const baseLen = marketListings.length;
-    if (!canAutoPlay || baseLen <= 1) return;
-    const id = setInterval(() => {
-      if (marketPausedRef.current) return;
-      const maxScroll = Math.max(0, marketContentWRef.current - marketViewWRef.current);
-      if (isRTL && maxScroll <= 0) return;
-      const next = marketIndexRef.current + 1;
-      marketIndexRef.current = next;
-      setMarketIndex(next % baseLen);
-      scrollListToLogical(
-        marketListRef,
-        next,
-        marketSnapInterval,
-        marketContentWRef,
-        marketViewWRef,
-        true
-      );
-      if (next >= baseLen) {
-        if (marketWrapTimerRef.current) clearTimeout(marketWrapTimerRef.current);
-        marketWrapTimerRef.current = setTimeout(() => {
-          const wrapped = next % baseLen;
-          marketIndexRef.current = wrapped;
-          scrollListToLogical(
-            marketListRef,
-            wrapped,
-            marketSnapInterval,
-            marketContentWRef,
-            marketViewWRef,
-            false
-          );
-        }, 520);
-      }
-    }, CAROUSEL_AUTOPLAY_MS);
-    return () => clearInterval(id);
-  }, [canAutoPlay, isRTL, marketListings.length, marketSnapInterval, scrollListToLogical]);
-
-  // Auto-spin Trend-Scout Carousel (RTL+LTR safe)
-  useEffect(() => {
-    if (!canAutoPlay || trends.length <= 1) return;
-    const id = setInterval(() => {
-      if (trendPausedRef.current) return;
-      const maxScroll = Math.max(0, trendContentWRef.current - trendViewWRef.current);
-      if (isRTL && maxScroll <= 0) return;
-      const next = (trendIndexRef.current + 1) % trends.length;
-      trendIndexRef.current = next;
-      setTrendIndex(next);
-      scrollListToLogical(trendListRef, next, trendSnapInterval, trendContentWRef, trendViewWRef, true);
-    }, CAROUSEL_AUTOPLAY_MS);
-    return () => clearInterval(id);
-  }, [canAutoPlay, isRTL, trends.length, trendSnapInterval, scrollListToLogical]);
-
-  const scheduleResume = (
-    pausedRef: React.MutableRefObject<boolean>,
-    timerRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>
-  ) => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      pausedRef.current = false;
-    }, CAROUSEL_RESUME_DELAY_MS);
-  };
-
-  const handleClosetStep = (delta: number) => {
-    const baseLen = recentClosetItems.length;
-    if (baseLen <= 1) return;
-    closetPausedRef.current = true;
-    const next = (closetIndexRef.current % baseLen + delta + baseLen) % baseLen;
-    closetIndexRef.current = next;
-    scrollListToLogical(closetListRef, next, CLOSET_SNAP_INTERVAL, closetContentWRef, closetViewWRef, true);
-    scheduleResume(closetPausedRef, closetResumeTimerRef);
-  };
-
-  const onClosetScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const baseLen = recentClosetItems.length;
-    if (baseLen <= 0) return;
-    const maxScroll = Math.max(0, closetContentWRef.current - closetViewWRef.current);
-    if (isRTL && maxScroll <= 0) {
-      scheduleResume(closetPausedRef, closetResumeTimerRef);
-      return;
-    }
-    const idx = scrollXToLogical(
-      e.nativeEvent.contentOffset.x,
-      CLOSET_SNAP_INTERVAL,
-      maxScroll,
-      isRTL
-    );
-    if (idx >= baseLen) {
-      const wrapped = idx % baseLen;
-      closetIndexRef.current = wrapped;
-      scrollListToLogical(closetListRef, wrapped, CLOSET_SNAP_INTERVAL, closetContentWRef, closetViewWRef, false);
-    } else if (idx >= 0) {
-      closetIndexRef.current = idx;
-    }
-    scheduleResume(closetPausedRef, closetResumeTimerRef);
-  };
-
-  const handleMarketStep = (delta: number) => {
-    const baseLen = marketListings.length;
-    if (baseLen <= 1) return;
-    marketPausedRef.current = true;
-    const next = (marketIndexRef.current % baseLen + delta + baseLen) % baseLen;
-    marketIndexRef.current = next;
-    setMarketIndex(next);
-    scrollListToLogical(marketListRef, next, marketSnapInterval, marketContentWRef, marketViewWRef, true);
-    scheduleResume(marketPausedRef, marketResumeTimerRef);
-  };
-
-  const handleTrendStep = (delta: number) => {
-    if (trends.length <= 1) return;
-    trendPausedRef.current = true;
-    const next = (trendIndexRef.current + delta + trends.length) % trends.length;
-    trendIndexRef.current = next;
-    setTrendIndex(next);
-    scrollListToLogical(trendListRef, next, trendSnapInterval, trendContentWRef, trendViewWRef, true);
-    scheduleResume(trendPausedRef, trendResumeTimerRef);
-  };
-
-  const onHeroScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const maxScroll = Math.max(0, heroContentWRef.current - heroViewWRef.current);
-    if (!isRTL || maxScroll > 0) {
-      const idx = scrollXToLogical(e.nativeEvent.contentOffset.x, heroSlideWidth, maxScroll, isRTL);
-      if (idx >= 0 && idx < HERO_SLIDES.length) {
-        heroIndexRef.current = idx;
-        setHeroIndex(idx);
-      }
-    }
-    scheduleResume(heroPausedRef, heroResumeTimerRef);
-  };
-
-  const onMarketScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const baseLen = marketListings.length;
-    if (baseLen <= 0) return;
-    const maxScroll = Math.max(0, marketContentWRef.current - marketViewWRef.current);
-    if (isRTL && maxScroll <= 0) {
-      scheduleResume(marketPausedRef, marketResumeTimerRef);
-      return;
-    }
-    const idx = scrollXToLogical(
-      e.nativeEvent.contentOffset.x,
-      marketSnapInterval,
-      maxScroll,
-      isRTL
-    );
-    if (idx >= baseLen) {
-      const wrapped = idx % baseLen;
-      marketIndexRef.current = wrapped;
-      setMarketIndex(wrapped);
-      scrollListToLogical(marketListRef, wrapped, marketSnapInterval, marketContentWRef, marketViewWRef, false);
-    } else if (idx >= 0) {
-      marketIndexRef.current = idx;
-      setMarketIndex(idx);
-    }
-    scheduleResume(marketPausedRef, marketResumeTimerRef);
-  };
-
-  const onTrendScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const maxScroll = Math.max(0, trendContentWRef.current - trendViewWRef.current);
-    if (!isRTL || maxScroll > 0) {
-      const idx = scrollXToLogical(e.nativeEvent.contentOffset.x, trendSnapInterval, maxScroll, isRTL);
-      if (idx >= 0 && idx < trends.length) {
-        trendIndexRef.current = idx;
-        setTrendIndex(idx);
-      }
-    }
-    scheduleResume(trendPausedRef, trendResumeTimerRef);
-  };
+  const heroKeyExtractor = useCallback((_: number, idx: number) => `hero-slide-${idx}`, []);
+  const marketKeyExtractor = useCallback((item: MarketDisplayItem) => item.id, []);
+  const trendKeyExtractor = useCallback(
+    (card: TrendCard, idx: number) => String(card.id || `trend-${idx}`),
+    []
+  );
 
   const suggestion = dailyStore.suggestion;
   const suggestionItems: any[] = useMemo(() => {
@@ -853,7 +528,7 @@ export default function HomeScreen() {
   );
 
   const renderClosetItem = useCallback(
-    ({ item, index }: { item: any; index: number }) => {
+    (item: any, index: number) => {
       const uri = getItemImageUrl(item);
       const categoryText = labelForCategory(item.category, t) || '';
       const subLabel = item.sub_category
@@ -1031,35 +706,23 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Auto-Spinning Hero Slide Carousel (matches web Swiper 4200ms) */}
+          {/* Auto-Spinning Hero Slide Carousel (RTL-proof 60fps native driver) */}
           <View style={s.heroCarouselWrap}>
-            <FlatList
-              ref={heroListRef}
-              data={HERO_SLIDES}
-              keyExtractor={(_, idx) => `hero-slide-${idx}`}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              getItemLayout={(_, index) => ({
-                length: heroSlideWidth,
-                offset: heroSlideWidth * index,
-                index,
-              })}
-              onContentSizeChange={(w) => {
-                heroContentWRef.current = w;
-              }}
-              onLayout={(e) => {
-                heroViewWRef.current = e.nativeEvent.layout.width;
-              }}
-              onScrollBeginDrag={() => {
-                heroPausedRef.current = true;
-                scheduleResume(heroPausedRef, heroResumeTimerRef);
-              }}
-              onScrollEndDrag={onHeroScrollEnd}
-              onMomentumScrollEnd={onHeroScrollEnd}
-              onScrollToIndexFailed={() => {}}
-              renderItem={({ item }) => (
-                <View style={{ width: heroSlideWidth, height: 220 }}>
+            <SmoothAutoCarousel
+              items={HERO_SLIDES}
+              itemWidth={heroSlideWidth}
+              gap={0}
+              height={HERO_HEIGHT}
+              mode="step"
+              stepPauseMs={HERO_AUTOPLAY_MS}
+              stepTransitionMs={500}
+              autoPlay={canAutoPlay}
+              showArrows={false}
+              keyExtractor={heroKeyExtractor}
+              onIndexChange={setHeroIndex}
+              jumpTo={heroJump}
+              renderItem={(item) => (
+                <View style={{ width: heroSlideWidth, height: HERO_HEIGHT }}>
                   <Image
                     source={item}
                     style={s.heroSlideImg}
@@ -1094,11 +757,8 @@ export default function HomeScreen() {
                 <TouchableOpacity
                   key={`dot-${idx}`}
                   onPress={() => {
-                    heroPausedRef.current = true;
-                    heroIndexRef.current = idx;
                     setHeroIndex(idx);
-                    scrollListToLogical(heroListRef, idx, heroSlideWidth, heroContentWRef, heroViewWRef, true);
-                    scheduleResume(heroPausedRef, heroResumeTimerRef);
+                    setHeroJump({ index: idx, token: Date.now() });
                   }}
                   style={[s.heroDot, idx === heroIndex && s.heroDotActive]}
                   accessibilityRole="button"
@@ -1301,67 +961,25 @@ export default function HomeScreen() {
 
           {recentClosetItems.length > 0 ? (
             <>
-              <View style={s.carouselContainer}>
-                <FlatList
-                  ref={closetListRef}
-                  data={closetCarouselData}
-                  keyExtractor={(item: any, idx: number) => `${String(item.id || 'closet')}-${idx}`}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  decelerationRate="normal"
-                  initialNumToRender={7}
-                  maxToRenderPerBatch={6}
-                  windowSize={7}
-                  removeClippedSubviews={false}
-                  contentContainerStyle={s.carouselContent}
-                  ItemSeparatorComponent={CardSeparator}
-                  getItemLayout={(_, index) => ({
-                    length: CLOSET_SNAP_INTERVAL,
-                    offset: CLOSET_SNAP_INTERVAL * index,
-                    index,
-                  })}
-                  onContentSizeChange={(w) => {
-                    closetContentWRef.current = w;
-                  }}
-                  onLayout={(e) => {
-                    closetViewWRef.current = e.nativeEvent.layout.width;
-                  }}
-                  onScrollBeginDrag={() => {
-                    closetPausedRef.current = true;
-                    if (closetWrapTimerRef.current) clearTimeout(closetWrapTimerRef.current);
-                    scheduleResume(closetPausedRef, closetResumeTimerRef);
-                  }}
-                  onScrollEndDrag={onClosetScrollEnd}
-                  onMomentumScrollEnd={onClosetScrollEnd}
-                  onScrollToIndexFailed={() => {}}
-                  renderItem={renderClosetItem}
-                />
-
-                {recentClosetItems.length > 1 ? (
-                  <>
-                    <TouchableOpacity
-                      style={[s.carouselArrow, s.carouselArrowStart]}
-                      onPress={() => handleClosetStep(-1)}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('home.marketplace.prevAria', {
-                        defaultValue: 'Previous slide',
-                      })}
-                    >
-                      <PrevChevron size={18} color="#FFFFFF" />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[s.carouselArrow, s.carouselArrowEnd]}
-                      onPress={() => handleClosetStep(1)}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('home.marketplace.nextAria', {
-                        defaultValue: 'Next slide',
-                      })}
-                    >
-                      <NextChevron size={18} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  </>
-                ) : null}
-              </View>
+              <SmoothAutoCarousel
+                items={recentClosetItems}
+                itemWidth={CLOSET_TILE_WIDTH}
+                gap={CARD_GAP}
+                height={CLOSET_TILE_HEIGHT}
+                durationPerItemMs={CAROUSEL_AUTOPLAY_MS}
+                mode="continuous"
+                autoPlay={canAutoPlay}
+                showArrows={recentClosetItems.length > 1}
+                arrowColor={colors.primary}
+                prevAriaLabel={t('home.marketplace.prevAria', {
+                  defaultValue: 'Previous slide',
+                })}
+                nextAriaLabel={t('home.marketplace.nextAria', {
+                  defaultValue: 'Next slide',
+                })}
+                keyExtractor={closetKeyExtractor}
+                renderItem={renderClosetItem}
+              />
 
               {/* Recently added mini-row matching web home.closet.recentlyAdded */}
               <View style={[s.recentBar, { flexDirection: rowDir }]}>
@@ -1804,160 +1422,119 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Auto-Spinning Carousel with Prev/Next Arrows */}
-          <View style={s.carouselContainer}>
-            <FlatList
-              ref={marketListRef}
-              data={marketCarouselData}
-              keyExtractor={(item, idx) => `${item.id}-${idx}`}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              decelerationRate="normal"
-              initialNumToRender={5}
-              maxToRenderPerBatch={4}
-              windowSize={5}
-              removeClippedSubviews={false}
-              contentContainerStyle={s.carouselContent}
-              ItemSeparatorComponent={CardSeparator}
-              getItemLayout={(_, index) => ({
-                length: marketSnapInterval,
-                offset: marketSnapInterval * index,
-                index,
-              })}
-              onContentSizeChange={(w) => {
-                marketContentWRef.current = w;
-              }}
-              onLayout={(e) => {
-                marketViewWRef.current = e.nativeEvent.layout.width;
-              }}
-              onScrollBeginDrag={() => {
-                marketPausedRef.current = true;
-                if (marketWrapTimerRef.current) clearTimeout(marketWrapTimerRef.current);
-                scheduleResume(marketPausedRef, marketResumeTimerRef);
-              }}
-              onScrollEndDrag={onMarketScrollEnd}
-              onMomentumScrollEnd={onMarketScrollEnd}
-              onScrollToIndexFailed={() => {}}
-              renderItem={({ item }) => (
-                <View style={[s.marketCard, { width: marketCardWidth }]}>
-                  <TouchableOpacity
-                    activeOpacity={0.88}
-                    onPress={() => openMarketListing(item)}
-                    accessibilityRole="button"
-                    style={s.marketImgWrap}
+          {/* Smooth Continuous Auto-Spinning Carousel (RTL-proof 60fps native driver) */}
+          <SmoothAutoCarousel
+            items={marketListings}
+            itemWidth={marketCardWidth}
+            gap={CARD_GAP}
+            height={marketCardHeight}
+            durationPerItemMs={CAROUSEL_AUTOPLAY_MS}
+            mode="continuous"
+            autoPlay={canAutoPlay}
+            showArrows={marketListings.length > 1}
+            arrowColor={colors.primary}
+            prevAriaLabel={t('home.marketplace.prevAria', {
+              defaultValue: 'Previous marketplace slide',
+            })}
+            nextAriaLabel={t('home.marketplace.nextAria', {
+              defaultValue: 'Next marketplace slide',
+            })}
+            keyExtractor={marketKeyExtractor}
+            onIndexChange={setMarketIndex}
+            renderItem={(item) => (
+              <View style={[s.marketCard, { width: marketCardWidth, height: marketCardHeight }]}>
+                <TouchableOpacity
+                  activeOpacity={0.88}
+                  onPress={() => openMarketListing(item)}
+                  accessibilityRole="button"
+                  style={s.marketImgWrap}
+                >
+                  <Image
+                    source={item.imageUri ? { uri: item.imageUri } : item.fallbackImage}
+                    placeholder={item.fallbackImage}
+                    recyclingKey={item.id}
+                    transition={0}
+                    style={s.marketImg}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                  />
+                  <View
+                    style={[
+                      s.marketBadge,
+                      isRTL ? { right: 10 } : { left: 10 },
+                    ]}
                   >
-                    <Image
-                      source={item.imageUri ? { uri: item.imageUri } : item.fallbackImage}
-                      placeholder={item.fallbackImage}
-                      recyclingKey={item.id}
-                      transition={0}
-                      style={s.marketImg}
-                      contentFit="cover"
-                      cachePolicy="memory-disk"
-                    />
-                    <View
-                      style={[
-                        s.marketBadge,
-                        isRTL ? { right: 10 } : { left: 10 },
-                      ]}
-                    >
-                      <Text style={s.marketBadgeText} numberOfLines={1}>
-                        {item.badge}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
+                    <Text style={s.marketBadgeText} numberOfLines={1}>
+                      {item.badge}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
 
-                  <View style={s.marketBody}>
-                    <View style={[s.marketTitleRow, { flexDirection: rowDir }]}>
-                      <Text
-                        style={[s.marketTitle, { textAlign, writingDirection }]}
-                        numberOfLines={1}
-                      >
-                        {item.title}
-                      </Text>
-                      <Text style={s.marketPrice} numberOfLines={1}>
-                        {item.price}
-                      </Text>
-                    </View>
-
+                <View style={s.marketBody}>
+                  <View style={[s.marketTitleRow, { flexDirection: rowDir }]}>
                     <Text
-                      style={[s.marketMeta, { textAlign, writingDirection }]}
+                      style={[s.marketTitle, { textAlign, writingDirection }]}
                       numberOfLines={1}
                     >
-                      {t('home.marketplace.conditionLine', {
-                        condition: item.condition,
-                        defaultValue: `Condition: ${item.condition}`,
-                      })}
+                      {item.title}
                     </Text>
-                    <Text
-                      style={[s.marketMeta, { textAlign, writingDirection, marginBottom: spacing[2.5] }]}
-                      numberOfLines={1}
-                    >
-                      {t('home.marketplace.locationLine', {
-                        location: item.location,
-                        defaultValue: `Located in ${item.location}`,
-                      })}
+                    <Text style={s.marketPrice} numberOfLines={1}>
+                      {item.price}
                     </Text>
+                  </View>
 
-                    <View style={[s.marketActionRow, { flexDirection: rowDir }]}>
-                      <TouchableOpacity
-                        style={s.marketActionPrimary}
-                        onPress={() => openMarketListing(item)}
-                        accessibilityRole="button"
-                      >
-                        <Text style={s.marketActionPrimaryText} numberOfLines={1}>
-                          {t('home.marketplace.buy', { defaultValue: 'Buy' })}
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={s.marketActionOutline}
-                        onPress={() => openMarketListing(item)}
-                        accessibilityRole="button"
-                      >
-                        <Text style={s.marketActionOutlineText} numberOfLines={1}>
-                          {t('home.marketplace.swap', { defaultValue: 'Swap' })}
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={s.marketActionOutline}
-                        onPress={() => openMarketListing(item)}
-                        accessibilityRole="button"
-                      >
-                        <Text style={s.marketActionOutlineText} numberOfLines={1}>
-                          {t('home.marketplace.donate', { defaultValue: 'Donate' })}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
+                  <Text
+                    style={[s.marketMeta, { textAlign, writingDirection }]}
+                    numberOfLines={1}
+                  >
+                    {t('home.marketplace.conditionLine', {
+                      condition: item.condition,
+                      defaultValue: `Condition: ${item.condition}`,
+                    })}
+                  </Text>
+                  <Text
+                    style={[s.marketMeta, { textAlign, writingDirection, marginBottom: spacing[2.5] }]}
+                    numberOfLines={1}
+                  >
+                    {t('home.marketplace.locationLine', {
+                      location: item.location,
+                      defaultValue: `Located in ${item.location}`,
+                    })}
+                  </Text>
+
+                  <View style={[s.marketActionRow, { flexDirection: rowDir }]}>
+                    <TouchableOpacity
+                      style={s.marketActionPrimary}
+                      onPress={() => openMarketListing(item)}
+                      accessibilityRole="button"
+                    >
+                      <Text style={s.marketActionPrimaryText} numberOfLines={1}>
+                        {t('home.marketplace.buy', { defaultValue: 'Buy' })}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={s.marketActionOutline}
+                      onPress={() => openMarketListing(item)}
+                      accessibilityRole="button"
+                    >
+                      <Text style={s.marketActionOutlineText} numberOfLines={1}>
+                        {t('home.marketplace.swap', { defaultValue: 'Swap' })}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={s.marketActionOutline}
+                      onPress={() => openMarketListing(item)}
+                      accessibilityRole="button"
+                    >
+                      <Text style={s.marketActionOutlineText} numberOfLines={1}>
+                        {t('home.marketplace.donate', { defaultValue: 'Donate' })}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
-              )}
-            />
-
-            {marketListings.length > 1 ? (
-              <>
-                <TouchableOpacity
-                  style={[s.carouselArrow, s.carouselArrowStart]}
-                  onPress={() => handleMarketStep(-1)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('home.marketplace.prevAria', {
-                    defaultValue: 'Previous marketplace slide',
-                  })}
-                >
-                  <PrevChevron size={18} color="#FFFFFF" />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[s.carouselArrow, s.carouselArrowEnd]}
-                  onPress={() => handleMarketStep(1)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('home.marketplace.nextAria', {
-                    defaultValue: 'Next marketplace slide',
-                  })}
-                >
-                  <NextChevron size={18} color="#FFFFFF" />
-                </TouchableOpacity>
-              </>
-            ) : null}
-          </View>
+              </View>
+            )}
+          />
 
           {/* Carousel dots */}
           {marketListings.length > 1 ? (
@@ -2038,151 +1615,114 @@ export default function HomeScreen() {
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
           ) : (
-            <View style={s.carouselContainer}>
-              <FlatList
-                ref={trendListRef}
-                data={trends}
-                keyExtractor={(card, idx) => String(card.id || idx)}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                snapToInterval={trendSnapInterval}
-                decelerationRate="fast"
-                contentContainerStyle={s.carouselContent}
-                ItemSeparatorComponent={CardSeparator}
-                getItemLayout={(_, index) => ({
-                  length: trendSnapInterval,
-                  offset: trendSnapInterval * index,
-                  index,
-                })}
-                onContentSizeChange={(w) => {
-                  trendContentWRef.current = w;
-                }}
-                onLayout={(e) => {
-                  trendViewWRef.current = e.nativeEvent.layout.width;
-                }}
-                onScrollBeginDrag={() => {
-                  trendPausedRef.current = true;
-                  scheduleResume(trendPausedRef, trendResumeTimerRef);
-                }}
-                onScrollEndDrag={onTrendScrollEnd}
-                onMomentumScrollEnd={onTrendScrollEnd}
-                onScrollToIndexFailed={() => {}}
-                renderItem={({ item: card }) => {
-                  const BucketIcon =
-                    (card.bucket && BUCKET_ICONS[card.bucket]) || DEFAULT_BUCKET_ICON;
-                  const localizedBucket = card.bucket
-                    ? t(`trends.bucket.${card.bucket}`, { defaultValue: '' })
-                    : '';
-                  const chip =
-                    localizedBucket ||
-                    card.label ||
-                    (card.bucket || '')
-                      .replace(/[-_]+/g, ' ')
-                      .replace(/\b\w/g, (ch) => ch.toUpperCase());
-                  const headline = card.headline || card.title || '';
-                  const summary = card.summary || '';
-                  const imageUri = resolveImageUrl(card.image_url);
+            <SmoothAutoCarousel
+              items={trends}
+              itemWidth={trendCardWidth}
+              gap={CARD_GAP}
+              height={TREND_CARD_HEIGHT}
+              mode="step"
+              stepPauseMs={CAROUSEL_AUTOPLAY_MS}
+              stepTransitionMs={480}
+              autoPlay={canAutoPlay}
+              showArrows={trends.length > 1}
+              arrowColor="#1F6F6B"
+              prevAriaLabel={t('home.trendScoutSection.prevAria', {
+                defaultValue: 'Previous trend',
+              })}
+              nextAriaLabel={t('home.trendScoutSection.nextAria', {
+                defaultValue: 'Next trend',
+              })}
+              keyExtractor={trendKeyExtractor}
+              renderItem={(card) => {
+                const BucketIcon =
+                  (card.bucket && BUCKET_ICONS[card.bucket]) || DEFAULT_BUCKET_ICON;
+                const localizedBucket = card.bucket
+                  ? t(`trends.bucket.${card.bucket}`, { defaultValue: '' })
+                  : '';
+                const chip =
+                  localizedBucket ||
+                  card.label ||
+                  (card.bucket || '')
+                    .replace(/[-_]+/g, ' ')
+                    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+                const headline = card.headline || card.title || '';
+                const summary = card.summary || '';
+                const imageUri = resolveImageUrl(card.image_url);
 
-                  return (
-                    <View style={[s.trendCard, { width: trendCardWidth }]}>
-                      {imageUri ? (
-                        <Image
-                          source={{ uri: imageUri }}
-                          recyclingKey={String(card.id || headline)}
-                          transition={0}
-                          style={s.trendImage}
-                          contentFit="cover"
-                          cachePolicy="memory-disk"
-                        />
-                      ) : (
-                        <View style={[s.trendImage, s.trendImageFallback]}>
-                          <BucketIcon size={32} color={colors.primary} />
-                        </View>
-                      )}
-                      <View style={[s.trendHeaderBand, { flexDirection: rowDir }]}>
-                        <View style={[s.trendChipWrap, { flexDirection: rowDir }]}>
-                          <BucketIcon size={14} color={colors.primary} />
-                          <Text style={s.trendChip} numberOfLines={1}>
-                            {chip}
-                          </Text>
-                        </View>
-                        {card.gender ? (
-                          <View style={s.trendGenderPill}>
-                            <Text style={s.trendGenderText}>
-                              {card.gender === 'male'
-                                ? t('trends.men', { defaultValue: 'Men' })
-                                : t('trends.women', { defaultValue: 'Women' })}
-                            </Text>
-                          </View>
-                        ) : null}
+                return (
+                  <View style={[s.trendCard, { width: trendCardWidth, height: TREND_CARD_HEIGHT }]}>
+                    {imageUri ? (
+                      <Image
+                        source={{ uri: imageUri }}
+                        recyclingKey={String(card.id || headline)}
+                        transition={0}
+                        style={s.trendImage}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                      />
+                    ) : (
+                      <View style={[s.trendImage, s.trendImageFallback]}>
+                        <BucketIcon size={32} color={colors.primary} />
                       </View>
-                      <View style={s.trendBody}>
-                        {headline ? (
-                          <Text
-                            style={[s.trendHeadline, { textAlign, writingDirection }]}
-                            numberOfLines={2}
-                          >
-                            {headline}
-                          </Text>
-                        ) : null}
-                        {summary ? (
-                          <Text
-                            style={[s.trendSummary, { textAlign, writingDirection }]}
-                            numberOfLines={3}
-                          >
-                            {summary}
-                          </Text>
-                        ) : null}
-                        {card.source_url ? (
-                          <TouchableOpacity
-                            style={[s.sourceLink, { flexDirection: rowDir }]}
-                            onPress={() => Linking.openURL(card.source_url!)}
-                            accessibilityRole="link"
-                          >
-                            <Lucide.ExternalLink size={12} color={colors.primary} />
-                            <Text style={s.sourceText} numberOfLines={1}>
-                              {card.source_name
-                                ? t('home.trendReadAt', {
-                                    source: card.source_name,
-                                    defaultValue: `Read at ${card.source_name}`,
-                                  })
-                                : t('home.trendReadSource', {
-                                    defaultValue: 'Read source',
-                                  })}
-                            </Text>
-                          </TouchableOpacity>
-                        ) : null}
+                    )}
+                    <View style={[s.trendHeaderBand, { flexDirection: rowDir }]}>
+                      <View style={[s.trendChipWrap, { flexDirection: rowDir }]}>
+                        <BucketIcon size={14} color={colors.primary} />
+                        <Text style={s.trendChip} numberOfLines={1}>
+                          {chip}
+                        </Text>
                       </View>
+                      {card.gender ? (
+                        <View style={s.trendGenderPill}>
+                          <Text style={s.trendGenderText}>
+                            {card.gender === 'male'
+                              ? t('trends.men', { defaultValue: 'Men' })
+                              : t('trends.women', { defaultValue: 'Women' })}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
-                  );
-                }}
-              />
-
-              {trends.length > 1 ? (
-                <>
-                  <TouchableOpacity
-                    style={[s.carouselArrow, s.carouselArrowStart, { backgroundColor: '#1F6F6B' }]}
-                    onPress={() => handleTrendStep(-1)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('home.trendScoutSection.prevAria', {
-                      defaultValue: 'Previous trend',
-                    })}
-                  >
-                    <PrevChevron size={18} color="#FFFFFF" />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[s.carouselArrow, s.carouselArrowEnd, { backgroundColor: '#1F6F6B' }]}
-                    onPress={() => handleTrendStep(1)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('home.trendScoutSection.nextAria', {
-                      defaultValue: 'Next trend',
-                    })}
-                  >
-                    <NextChevron size={18} color="#FFFFFF" />
-                  </TouchableOpacity>
-                </>
-              ) : null}
-            </View>
+                    <View style={s.trendBody}>
+                      {headline ? (
+                        <Text
+                          style={[s.trendHeadline, { textAlign, writingDirection }]}
+                          numberOfLines={2}
+                        >
+                          {headline}
+                        </Text>
+                      ) : null}
+                      {summary ? (
+                        <Text
+                          style={[s.trendSummary, { textAlign, writingDirection }]}
+                          numberOfLines={3}
+                        >
+                          {summary}
+                        </Text>
+                      ) : null}
+                      {card.source_url ? (
+                        <TouchableOpacity
+                          style={[s.sourceLink, { flexDirection: rowDir }]}
+                          onPress={() => Linking.openURL(card.source_url!)}
+                          accessibilityRole="link"
+                        >
+                          <Lucide.ExternalLink size={12} color={colors.primary} />
+                          <Text style={s.sourceText} numberOfLines={1}>
+                            {card.source_name
+                              ? t('home.trendReadAt', {
+                                  source: card.source_name,
+                                  defaultValue: `Read at ${card.source_name}`,
+                                })
+                              : t('home.trendReadSource', {
+                                  defaultValue: 'Read source',
+                                })}
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              }}
+            />
           )}
         </View>
 
