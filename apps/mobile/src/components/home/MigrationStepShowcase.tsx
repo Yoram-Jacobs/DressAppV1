@@ -87,13 +87,15 @@ export function MigrationStepShowcase({
   const [step, setStep] = useState(0);
   const [scanCount, setScanCount] = useState(5);
   const [pickerVisible, setPickerVisible] = useState(false);
-  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  const [appActive, setAppActive] = useState(
+    AppState.currentState !== 'background' && AppState.currentState !== 'inactive'
+  );
   const [paused, setPaused] = useState(false);
   const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      setAppActive(state === 'active');
+      setAppActive(state !== 'background' && state !== 'inactive');
     });
     return () => sub.remove();
   }, []);

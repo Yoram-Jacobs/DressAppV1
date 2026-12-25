@@ -271,7 +271,9 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [activeShopStep, setActiveShopStep] = useState<number>(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
-  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  const [appActive, setAppActive] = useState(
+    AppState.currentState !== 'background' && AppState.currentState !== 'inactive'
+  );
 
   // Migration Agent modal bridge -> reuses ImportWardrobeSection directly
   const [migrationAppName, setMigrationAppName] = useState<string | null>(null);
@@ -291,7 +293,7 @@ export default function HomeScreen() {
   // Track foreground state so auto-carousels pause in background
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      setAppActive(state === 'active');
+      setAppActive(state !== 'background' && state !== 'inactive');
     });
     return () => sub.remove();
   }, []);
@@ -936,6 +938,7 @@ export default function HomeScreen() {
               })}
               onScrollBeginDrag={() => {
                 heroPausedRef.current = true;
+                scheduleResume(heroPausedRef, heroResumeTimerRef);
               }}
               onScrollEndDrag={onHeroScrollEnd}
               onMomentumScrollEnd={onHeroScrollEnd}
@@ -1204,6 +1207,7 @@ export default function HomeScreen() {
                   onScrollBeginDrag={() => {
                     closetPausedRef.current = true;
                     if (closetWrapTimerRef.current) clearTimeout(closetWrapTimerRef.current);
+                    scheduleResume(closetPausedRef, closetResumeTimerRef);
                   }}
                   onScrollEndDrag={onClosetScrollEnd}
                   onMomentumScrollEnd={onClosetScrollEnd}
@@ -1701,6 +1705,7 @@ export default function HomeScreen() {
               onScrollBeginDrag={() => {
                 marketPausedRef.current = true;
                 if (marketWrapTimerRef.current) clearTimeout(marketWrapTimerRef.current);
+                scheduleResume(marketPausedRef, marketResumeTimerRef);
               }}
               onScrollEndDrag={onMarketScrollEnd}
               onMomentumScrollEnd={onMarketScrollEnd}
@@ -1923,6 +1928,7 @@ export default function HomeScreen() {
                 })}
                 onScrollBeginDrag={() => {
                   trendPausedRef.current = true;
+                  scheduleResume(trendPausedRef, trendResumeTimerRef);
                 }}
                 onScrollEndDrag={onTrendScrollEnd}
                 onMomentumScrollEnd={onTrendScrollEnd}
