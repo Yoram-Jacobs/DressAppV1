@@ -683,6 +683,72 @@ export default function HomeScreen() {
     [navigation]
   );
 
+  const renderClosetItem = useCallback(
+    ({ item, index }: { item: any; index: number }) => {
+      const uri = getItemImageUrl(item);
+      const categoryText = labelForCategory(item.category, t) || '';
+      const subLabel = item.sub_category
+        ? labelForSubCategory(item.sub_category, t)
+        : '';
+      const label =
+        (subLabel && subLabel !== String(item.sub_category).trim()
+          ? subLabel
+          : '') ||
+        item.title ||
+        item.name ||
+        item.brand ||
+        '';
+      const colorText = item.color ? labelForColor(item.color, t) : '';
+      const itemKey = String(item.id || `closet-${index}`);
+      return (
+        <TouchableOpacity
+          style={s.closetTile}
+          activeOpacity={0.82}
+          onPress={() =>
+            item.id
+              ? navigation.navigate('ItemDetail', { itemId: String(item.id) })
+              : navigation.navigate('ClosetTab', { screen: 'Closet' })
+          }
+          accessibilityRole="button"
+        >
+          <View style={s.closetTileImgWrap}>
+            {uri ? (
+              <Image
+                source={{ uri }}
+                recyclingKey={itemKey}
+                transition={0}
+                style={s.closetTileImg}
+                contentFit="contain"
+                cachePolicy="memory-disk"
+              />
+            ) : (
+              <Lucide.Shirt size={28} color={colors.mutedFg} />
+            )}
+          </View>
+          <Text
+            style={[s.closetTileCat, { textAlign, writingDirection }]}
+            numberOfLines={1}
+          >
+            {categoryText}
+          </Text>
+          <Text
+            style={[s.closetTileLabel, { textAlign, writingDirection }]}
+            numberOfLines={1}
+          >
+            {label}
+          </Text>
+          <Text
+            style={[s.closetTileMeta, { textAlign, writingDirection }]}
+            numberOfLines={1}
+          >
+            {colorText}
+          </Text>
+        </TouchableOpacity>
+      );
+    },
+    [colors.mutedFg, navigation, s, t, textAlign, writingDirection]
+  );
+
   return (
     <SafeAreaView style={[s.safe, { paddingTop: topInset }]} edges={['bottom']}>
       {/* ── Fixed Top Bar ─────────────────────────────────────────────── */}
@@ -1067,9 +1133,10 @@ export default function HomeScreen() {
                   showsHorizontalScrollIndicator={false}
                   snapToInterval={CLOSET_SNAP_INTERVAL}
                   decelerationRate="fast"
-                  initialNumToRender={5}
-                  maxToRenderPerBatch={5}
-                  windowSize={5}
+                  initialNumToRender={7}
+                  maxToRenderPerBatch={6}
+                  windowSize={7}
+                  removeClippedSubviews={false}
                   contentContainerStyle={s.carouselContent}
                   ItemSeparatorComponent={CardSeparator}
                   getItemLayout={(_, index) => ({
@@ -1083,65 +1150,7 @@ export default function HomeScreen() {
                   onScrollEndDrag={onClosetScrollEnd}
                   onMomentumScrollEnd={onClosetScrollEnd}
                   onScrollToIndexFailed={() => {}}
-                  renderItem={({ item }) => {
-                    const uri = getItemImageUrl(item);
-                    const categoryText = labelForCategory(item.category, t) || '';
-                    const subLabel = item.sub_category
-                      ? labelForSubCategory(item.sub_category, t)
-                      : '';
-                    const label =
-                      (subLabel && subLabel !== String(item.sub_category).trim()
-                        ? subLabel
-                        : '') ||
-                      item.title ||
-                      item.name ||
-                      item.brand ||
-                      '';
-                    const colorText = item.color ? labelForColor(item.color, t) : '';
-                    return (
-                      <TouchableOpacity
-                        style={s.closetTile}
-                        activeOpacity={0.82}
-                        onPress={() =>
-                          item.id
-                            ? navigation.navigate('ItemDetail', { itemId: String(item.id) })
-                            : navigation.navigate('ClosetTab', { screen: 'Closet' })
-                        }
-                        accessibilityRole="button"
-                      >
-                        <View style={s.closetTileImgWrap}>
-                          {uri ? (
-                            <Image
-                              source={{ uri }}
-                              style={s.closetTileImg}
-                              contentFit="contain"
-                              cachePolicy="memory-disk"
-                            />
-                          ) : (
-                            <Lucide.Shirt size={28} color={colors.mutedFg} />
-                          )}
-                        </View>
-                        <Text
-                          style={[s.closetTileCat, { textAlign, writingDirection }]}
-                          numberOfLines={1}
-                        >
-                          {categoryText}
-                        </Text>
-                        <Text
-                          style={[s.closetTileLabel, { textAlign, writingDirection }]}
-                          numberOfLines={1}
-                        >
-                          {label}
-                        </Text>
-                        <Text
-                          style={[s.closetTileMeta, { textAlign, writingDirection }]}
-                          numberOfLines={1}
-                        >
-                          {colorText}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  }}
+                  renderItem={renderClosetItem}
                 />
 
                 {recentClosetItems.length > 1 ? (
@@ -1645,6 +1654,8 @@ export default function HomeScreen() {
                     <Image
                       source={item.imageUri ? { uri: item.imageUri } : item.fallbackImage}
                       placeholder={item.fallbackImage}
+                      recyclingKey={item.id}
+                      transition={0}
                       style={s.marketImg}
                       contentFit="cover"
                       cachePolicy="memory-disk"
@@ -1875,6 +1886,8 @@ export default function HomeScreen() {
                       {imageUri ? (
                         <Image
                           source={{ uri: imageUri }}
+                          recyclingKey={String(card.id || headline)}
+                          transition={0}
                           style={s.trendImage}
                           contentFit="cover"
                           cachePolicy="memory-disk"

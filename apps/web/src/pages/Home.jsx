@@ -1582,8 +1582,9 @@ export default function Home() {
                     modules={[Navigation, Autoplay]}
                     slidesPerView={2}
                     spaceBetween={14}
-                    loop={displayClosetGarments.length > 3}
-                    speed={800}
+                    loop={false}
+                    rewind={displayClosetGarments.length > 3}
+                    speed={700}
                     autoplay={{
                       delay: 2500,
                       disableOnInteraction: false,
@@ -1599,13 +1600,18 @@ export default function Home() {
                     }}
                     navigation={{ prevEl: null, nextEl: null }}
                   >
-                    {displayClosetGarments.map((garment) => (
-                      <SwiperSlide key={garment.id} className="!h-auto">
-                        <div className="group relative flex flex-col items-center pb-2 transition-transform duration-300 ease-in hover:-translate-y-2">
+                    {displayClosetGarments.map((garment, idx) => (
+                      <SwiperSlide key={`${garment.id}-${idx}`} className="!h-auto">
+                        <div
+                          className="group relative flex flex-col items-center pb-2 transition-transform duration-300 ease-out hover:-translate-y-2"
+                          style={{ backfaceVisibility: "hidden", transform: "translateZ(0)" }}
+                        >
                           <div className="h-[26px] w-[2px] bg-[var(--dark-color)]" />
                           <div className="aspect-[4/5] w-full max-w-[190px] overflow-hidden rounded-[14px] border-[6px] border-white bg-white shadow-[0_22px_40px_-18px_rgba(23,20,15,0.35)] max-[991px]:max-w-[140px]">
                             <img
                               src={garment.image}
+                              loading="eager"
+                              decoding="async"
                               onError={(e) => {
                                 if (garment.fallbackImage && e.target.src !== garment.fallbackImage) {
                                   e.target.src = garment.fallbackImage;
