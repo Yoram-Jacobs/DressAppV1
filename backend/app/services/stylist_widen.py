@@ -49,14 +49,14 @@ _VISUALIZE_RE = re.compile(
 # Light category lexicon (English + Hebrew) used to *infer* which slots
 # the Stylist's advice references.
 _CATEGORY_LEXICON: dict[str, list[str]] = {
-    "shoes": ["shoe", "shoes", "sneaker", "boot", "heel", "loafer", "sandal", "trainer", "נעל", "סנדל", "מגף"],
-    "top": ["shirt", "t-shirt", "tshirt", "blouse", "top", "sweater", "knit", "polo", "hoodie", "חולצה", "סוודר", "גופייה"],
-    "bottom": ["pant", "pants", "trouser", "jean", "jeans", "short", "shorts", "skirt", "מכנס", "גינס", "חצאית"],
-    "dress": ["dress", "gown", "שמלה"],
-    "outerwear": ["jacket", "coat", "blazer", "parka", "מעיל", "ז'קט", "בלייזר"],
-    "accessory": ["belt", "watch", "scarf", "bracelet", "necklace", "earring", "חגורה", "שעון", "צעיף"],
-    "bag": ["bag", "handbag", "clutch", "backpack", "purse", "תיק", "תרמיל"],
-    "headwear": ["hat", "cap", "beanie", "כובע"],
+    "shoes": ["shoe", "shoes", "sneaker", "sneakers", "boot", "boots", "heel", "heels", "loafer", "loafers", "sandal", "sandals", "trainer", "trainers", "נעל", "סנדל", "מגף"],
+    "top": ["shirt", "shirts", "t-shirt", "t-shirts", "tshirt", "tshirts", "blouse", "blouses", "top", "tops", "sweater", "sweaters", "knit", "polo", "hoodie", "hoodies", "חולצה", "סוודר", "גופייה"],
+    "bottom": ["pant", "pants", "trouser", "trousers", "jean", "jeans", "short", "shorts", "skirt", "skirts", "מכנס", "גינס", "חצאית"],
+    "dress": ["dress", "dresses", "gown", "gowns", "שמלה"],
+    "outerwear": ["jacket", "jackets", "coat", "coats", "blazer", "blazers", "parka", "מעיל", "ז'קט", "בלייזר"],
+    "accessory": ["belt", "belts", "watch", "watches", "scarf", "scarves", "bracelet", "necklace", "earring", "earrings", "חגורה", "שעון", "צעיף"],
+    "bag": ["bag", "bags", "handbag", "handbags", "clutch", "backpack", "purse", "תיק", "תרמיל"],
+    "headwear": ["hat", "hats", "cap", "caps", "beanie", "beanies", "כובע"],
 }
 
 
@@ -91,6 +91,11 @@ async def widen_stylist_response(
         # closet has the item, because the user explicitly asked.
         if user_requested_widen and not gap_categories:
             gap_categories = _all_referenced_categories(advice, user_text)
+        # Never infer a dress/gown gap for male users unless they explicitly asked for one.
+        user_sex = str(user.get("sex") or user.get("gender") or "").strip().lower()
+        if user_sex in {"male", "man", "men", "boy", "m"} and "dress" in gap_categories:
+            if not _user_explicitly_requested_dress(user_text):
+                gap_categories.discard("dress")
         if not gap_categories:
             return out
         out["widened_for"] = sorted(gap_categories)
@@ -139,6 +144,22 @@ def _infer_gap_categories(
     return referenced - have_in_closet
 
 
+_DRESS_NON_GARMENT_RE = re.compile(
+    r"\bdress(?:es|ed|ing)?\s+(?:code|codes|tier|tiers|level|levels|standard|standards|style|sense|"
+    r"up|down|shirt|shirts|shoe|shoes|boot|boots|pant|pants|trouser|trousers|slacks|belt|watch|"
+    r"coat|jacket|attire|occasion|appropriately|formally|casually|comfortably|warmly|well|smartly|"
+    r"like|for|in)\b",
+    re.IGNORECASE,
+)
+
+
+def _user_explicitly_requested_dress(user_text: str) -> bool:
+    if not user_text:
+        return False
+    scrubbed = _DRESS_NON_GARMENT_RE.sub(" ", user_text.lower())
+    return bool(re.search(r"\b(?:dress|dresses|gown|gowns)\b", scrubbed) or "שמלה" in scrubbed)
+
+
 def _all_referenced_categories(advice: dict[str, Any], user_text: str) -> set[str]:
     haystack_parts: list[str] = []
     haystack_parts.append(user_text or "")
@@ -152,10 +173,16 @@ def _all_referenced_categories(advice: dict[str, Any], user_text: str) -> set[st
     for s in advice.get("shopping_suggestions") or []:
         haystack_parts.append(str(s))
     haystack = " ".join(p.lower() for p in haystack_parts)
+    dress_haystack = _DRESS_NON_GARMENT_RE.sub(" ", haystack)
     found: set[str] = set()
     for cat, words in _CATEGORY_LEXICON.items():
+        probe = dress_haystack if cat == "dress" else haystack
         for w in words:
-            if w in haystack:
+            if w.isascii():
+                if re.search(rf"\b{re.escape(w)}\b", probe):
+                    found.add(cat)
+                    break
+            elif w in probe:
                 found.add(cat)
                 break
     return found

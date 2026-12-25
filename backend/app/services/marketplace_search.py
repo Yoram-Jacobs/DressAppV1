@@ -101,6 +101,15 @@ async def _suggest_for_role(
     if not listings:
         return []
 
+    # Respect user gender so male users are never suggested dresses/skirts/heels/etc.
+    user_gender = user.get("sex") or user.get("gender")
+    if user_gender:
+        from app.services.fashion_rules_rag import filter_gender_closet_items
+
+        listings = filter_gender_closet_items(listings, user_gender)
+        if not listings:
+            return []
+
     # Score each listing.
     keywords = _extract_keywords(brief)
     scored = []
