@@ -1584,7 +1584,7 @@ export default function Home() {
                     slidesPerGroup={1}
                     spaceBetween={14}
                     loop={displayClosetGarments.length > 3}
-                    speed={5200}
+                    speed={3000}
                     allowTouchMove={true}
                     observer={false}
                     observeParents={false}
@@ -2477,7 +2477,7 @@ export default function Home() {
               slidesPerGroup={1}
               spaceBetween={15}
               loop={displayMarketplaceItems.length > 4}
-              speed={5200}
+              speed={3000}
               allowTouchMove={true}
               observer={false}
               observeParents={false}
