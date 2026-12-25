@@ -1,27 +1,34 @@
 /**
  * apps/mobile/src/screens/home/HomeScreen.tsx
  *
- * Refactored Mobile Homepage — native editorial parity with apps/web/src/pages/Home.jsx.
+ * Mobile Homepage — full visual, structural, and interactive parity with apps/web/src/pages/Home.jsx.
  *
- * Sections:
+ * Sections (matching web section order & alternating card/sand editorial bands):
  *   1. Safe-area top bar (back button, DressApp wordmark, LanguagePicker, HelpFloater)
- *   2. Hero banner (greeting, CTAs, weather/calendar chips, live Today's Look preview)
+ *   2. Hero banner (sand): eyebrow, greeting, CTAs, weather/calendar chips,
+ *      auto-spinning 3-slide fashion hero carousel (4200ms), live Today's Look preview
  *   3. KPI strip (Pieces in Closet, Active Listings, Platform Fee)
- *   4. How It Works (4-step 2×2 grid)
- *   5. Digital Closet live strip (recent real cutouts + Open Closet / Add Item CTAs)
- *   6. Shopping Assistant interactive 3-step showcase -> ShoppingHub
- *   7. AI Stylist showcase -> Stylist / Scheduled Outfits
- *   8. Circular Marketplace live carousel -> ListingDetail / Marketplace
- *   9. Trend-Scout editorial cards (real images + localized fallback cards) -> TrendScout
- *  10. Experts & Stylists live showcase -> ExpertsDirectory
- *  11. AdTicker + MobileFooter + ScrollToTopFloater
+ *   4. How It Works (white): 4-step 2×2 grid
+ *   5. Digital Closet (sand): live 3-card cutout showcase + Recently Added 4-thumb strip
+ *   6. Wardrobe Migration Agent (white): interactive 3-step MigrationStepShowcase
+ *      wired to native ImportWardrobeSection modal (Screenshots/Video + WebView Scanner)
+ *   7. Shopping Assistant (sand): interactive 3-step showcase -> ShoppingHub
+ *   8. AI Stylist Showcase (white): live chat mockup card + speed badge + CTAs
+ *   9. Circular Marketplace (sand): inline stat bar + AUTO-SPINNING carousel (2500ms)
+ *      with prev/next arrows, Buy/Swap/Donate buttons, object-safe location formatting,
+ *      and dark pill feeNotice bar
+ *  10. Trend-Scout (white): AUTO-SPINNING editorial carousel (2500ms) + prev/next arrows
+ *  11. Experts & Stylists (sand): live approved experts horizontal strip
+ *  12. AdTicker + MobileFooter + ScrollToTopFloater
  *
  * Zero hardcoded user-facing strings — reuses existing 13-language keys from packages/i18n.
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
+  FlatList,
   I18nManager,
   Linking,
   Platform,
@@ -32,10 +39,12 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -47,7 +56,7 @@ import { fonts, fontSizes, radii, shadows, spacing } from '@mobile/theme/tokens'
 import { api } from '@mobile/lib/api';
 import { toCountryCode } from '@mobile/lib/country';
 import { getItemImageUrl, resolveImageUrl } from '@mobile/lib/imageUtils';
-import { labelForProfession } from '@mobile/lib/taxonomy';
+import { labelForCategory, labelForColor, labelForProfession, labelForSubCategory } from '@mobile/lib/taxonomy';
 import {
   useClosetStore,
   useDailySuggestionsStore,
@@ -60,6 +69,8 @@ import { LanguagePicker } from '@mobile/components/LanguagePicker';
 import { HelpFloater } from '@mobile/components/help';
 import { AdTicker } from '@mobile/components/AdTicker';
 import { MobileFooter, ScrollToTopFloater } from '@mobile/components/common';
+import { MigrationStepShowcase } from '@mobile/components/home/MigrationStepShowcase';
+import { ImportWardrobeSection } from '@mobile/components/profile/ImportWardrobeSection';
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
 import type { MainTabsParamList, MeStackParamList } from '@mobile/navigation/types';
 import type { ListingItem } from '@mobile/lib/stores/marketplaceStore';
@@ -82,8 +93,35 @@ interface TrendCard {
   source_url?: string;
   source_name?: string;
   date?: string;
+  gender?: string;
   is_local?: boolean;
 }
+
+interface MarketDisplayItem {
+  id: string;
+  badge: string;
+  title: string;
+  price: string;
+  condition: string;
+  location: string;
+  imageUri?: string;
+  fallbackImage: number;
+  isLive: boolean;
+}
+
+// Local web-parity assets (resized/optimized in assets/home/)
+const HERO_SLIDES: number[] = [
+  require('../../../assets/home/slide1.webp'),
+  require('../../../assets/home/slide2.webp'),
+  require('../../../assets/home/slide3.webp'),
+];
+
+const MARKET_FALLBACK_IMAGES: number[] = [
+  require('../../../assets/home/market1.jpg'),
+  require('../../../assets/home/market2.jpg'),
+  require('../../../assets/home/market3.jpg'),
+  require('../../../assets/home/market4.jpg'),
+];
 
 const BUCKET_ICONS: Record<string, any> = {
   'ss26-runway': Lucide.Crown,
@@ -109,12 +147,52 @@ const SHOPPING_STEPS = [
   { key: 'match', num: '03', icon: Lucide.CheckCircle2 },
 ] as const;
 
+const STYLIST_PREVIEW_TABS = [
+  { id: 'chat', labelKey: 'home.stylistPreview.tabs.chat', labelDefault: 'Chat' },
+  {
+    id: 'outfitPlanner',
+    labelKey: 'home.stylistPreview.tabs.outfitPlanner',
+    labelDefault: 'Outfit Planner',
+  },
+  {
+    id: 'dailySuggestion',
+    labelKey: 'home.stylistPreview.tabs.dailySuggestion',
+    labelDefault: 'Daily Suggestion',
+  },
+] as const;
+
+const STYLIST_PREVIEW_CHIPS = [
+  {
+    id: 'dailySuggestion',
+    labelKey: 'home.stylistPreview.chips.dailySuggestion',
+    labelDefault: 'Daily Suggestion',
+    icon: Lucide.Sparkles,
+  },
+  {
+    id: 'planEventOutfit',
+    labelKey: 'home.stylistPreview.chips.planEventOutfit',
+    labelDefault: 'Plan Event Outfit',
+    icon: Lucide.Calendar,
+  },
+  {
+    id: 'trendScout',
+    labelKey: 'home.stylistPreview.chips.trendScout',
+    labelDefault: 'Trend-Scout',
+    icon: Lucide.TrendingUp,
+  },
+] as const;
+
 const FALLBACK_TREND_KEYS = ['fb1', 'fb2', 'fb3'] as const;
 const FALLBACK_TREND_BUCKETS: Record<(typeof FALLBACK_TREND_KEYS)[number], string> = {
   fb1: 'ss26-runway',
   fb2: 'street',
   fb3: 'sustainability',
 };
+
+const HERO_AUTOPLAY_MS = 4200;
+const CAROUSEL_AUTOPLAY_MS = 2500;
+const CAROUSEL_RESUME_DELAY_MS = 4500;
+const CARD_GAP = 12;
 
 function formatPrice(item: ListingItem): string | null {
   if (item.listing_type === 'swap' || item.listing_type === 'donate') return null;
@@ -128,11 +206,35 @@ function formatPrice(item: ListingItem): string | null {
         ? '€'
         : currency === 'GBP'
           ? '£'
-          : currency === 'JPY'
-            ? '¥'
-            : '$';
-  const formatted = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
-  return `${symbol}${formatted}`;
+          : currency === 'USD'
+            ? '$'
+            : `${currency} `;
+  return `${symbol}${amount % 1 === 0 ? amount.toFixed(0) : amount.toFixed(2)}`;
+}
+
+/** Formats string or { city, region, country } location objects safely (mirrors web 008fe054). */
+function formatListingLocation(item: any): string {
+  const rawLoc = item?.location || item?.seller_public?.location;
+  if (typeof rawLoc === 'string' && rawLoc.trim()) {
+    return rawLoc.trim();
+  }
+  if (rawLoc && typeof rawLoc === 'object') {
+    const { city, region, country } = rawLoc as {
+      city?: string;
+      region?: string;
+      country?: string;
+    };
+    const parts: string[] = [];
+    if (city) parts.push(city);
+    if (region && region !== city) parts.push(region);
+    if (country) parts.push(country);
+    const joined = parts.filter(Boolean).join(', ');
+    if (joined) return joined;
+  }
+  if (typeof item?.city === 'string' && item.city.trim()) {
+    return item.city.trim();
+  }
+  return 'Global';
 }
 
 export default function HomeScreen() {
@@ -140,14 +242,18 @@ export default function HomeScreen() {
   const { colors, isDark } = useTheme();
   const navigation = useNavigation<HomeNavProp>();
   const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
+  const { width: screenWidth } = useWindowDimensions();
 
-  const language = (i18n.language || 'en').split('-')[0].toLowerCase();
-  const isRtl = I18nManager.isRTL || language === 'he' || language === 'ar';
-  const rowDir = isRtl ? 'row-reverse' : 'row';
-  const textAlign = isRtl ? 'right' : 'left';
-  const writingDirection = isRtl ? 'rtl' : 'ltr';
-  const ForwardIcon = isRtl ? Lucide.ArrowLeft : Lucide.ArrowRight;
-  const BackIcon = isRtl ? Lucide.ArrowRight : Lucide.ArrowLeft;
+  const isRTL = I18nManager.isRTL;
+  const rowDir = isRTL ? 'row-reverse' : 'row';
+  const textAlign = isRTL ? 'right' : 'left';
+  const writingDirection = isRTL ? 'rtl' : 'ltr';
+  const BackIcon = isRTL ? Lucide.ChevronRight : Lucide.ChevronLeft;
+  const ForwardIcon = isRTL ? Lucide.ArrowLeft : Lucide.ArrowRight;
+  const PrevChevron = isRTL ? Lucide.ChevronRight : Lucide.ChevronLeft;
+  const NextChevron = isRTL ? Lucide.ChevronLeft : Lucide.ChevronRight;
+  const language = i18n.language || 'en';
 
   const { user } = useUserStore();
   const closet = useClosetStore({ prewarm: true });
@@ -159,6 +265,58 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [activeShopStep, setActiveShopStep] = useState<number>(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+
+  // Migration Agent modal bridge -> reuses ImportWardrobeSection directly
+  const [migrationAppName, setMigrationAppName] = useState<string | null>(null);
+  const [migrationOpenToken, setMigrationOpenToken] = useState<number>(0);
+  const handleLaunchMigration = useCallback((appName: string) => {
+    setMigrationAppName(appName);
+    setMigrationOpenToken((tok) => tok + 1);
+  }, []);
+
+  // Carousel sizing (responsive for phones & tablets)
+  const heroSlideWidth = Math.max(240, screenWidth - spacing[4] * 2);
+  const marketCardWidth = Math.min(310, Math.round(screenWidth * 0.78));
+  const marketSnapInterval = marketCardWidth + CARD_GAP;
+  const trendCardWidth = Math.min(320, Math.round(screenWidth * 0.82));
+  const trendSnapInterval = trendCardWidth + CARD_GAP;
+
+  // Track foreground state so auto-carousels pause in background
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      setAppActive(state === 'active');
+    });
+    return () => sub.remove();
+  }, []);
+
+  const canAutoPlay = isFocused && appActive;
+
+  // ── Hero Banner Carousel state ──────────────────────────────────────
+  const heroListRef = useRef<FlatList<number>>(null);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const heroPausedRef = useRef(false);
+  const heroResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // ── Marketplace Carousel state ──────────────────────────────────────
+  const marketListRef = useRef<FlatList<MarketDisplayItem>>(null);
+  const [marketIndex, setMarketIndex] = useState(0);
+  const marketPausedRef = useRef(false);
+  const marketResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // ── Trend-Scout Carousel state ──────────────────────────────────────
+  const trendListRef = useRef<FlatList<TrendCard>>(null);
+  const [trendIndex, setTrendIndex] = useState(0);
+  const trendPausedRef = useRef(false);
+  const trendResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (heroResumeTimerRef.current) clearTimeout(heroResumeTimerRef.current);
+      if (marketResumeTimerRef.current) clearTimeout(marketResumeTimerRef.current);
+      if (trendResumeTimerRef.current) clearTimeout(trendResumeTimerRef.current);
+    };
+  }, []);
 
   const firstName =
     user?.first_name || (user?.display_name ? user.display_name.split(' ')[0] : '');
@@ -213,15 +371,93 @@ export default function HomeScreen() {
   };
 
   const closetCount = closet.total || closet.items.length;
+
   const recentClosetItems = useMemo(() => {
     return (closet.items || [])
       .filter((item: any) => Boolean(getItemImageUrl(item)))
-      .slice(0, 8);
+      .slice(0, 6);
   }, [closet.items]);
 
-  const marketListings = useMemo(() => {
-    return (marketplace.browseItems || []).slice(0, 8);
-  }, [marketplace.browseItems]);
+  const recentlyAddedThumbs = useMemo(() => recentClosetItems.slice(0, 4), [recentClosetItems]);
+  const recentlyAddedMoreCount = Math.max(0, closetCount - recentlyAddedThumbs.length);
+
+  // Marketplace items — live listings first, graceful fallback cards if empty
+  const marketListings = useMemo<MarketDisplayItem[]>(() => {
+    const live = (marketplace.browseItems || []).slice(0, 10);
+    if (live.length > 0) {
+      return live.map((item, idx) => {
+        const priceStr = formatPrice(item);
+        const typeBadge =
+          item.listing_type === 'swap'
+            ? t('home.marketplace.swap', { defaultValue: 'Swap' })
+            : item.listing_type === 'donate'
+              ? t('home.marketplace.donate', { defaultValue: 'Donate' })
+              : t('home.marketplace.buy', { defaultValue: 'Buy' });
+        const imgUri =
+          resolveImageUrl(item.image_url) ||
+          (item.thumbnail_data_url ? resolveImageUrl(item.thumbnail_data_url) : undefined);
+
+        return {
+          id: String(item.id || `live-${idx}`),
+          badge: typeBadge,
+          title: item.title || t('market.item', { defaultValue: 'Wardrobe Item' }),
+          price:
+            item.listing_type === 'swap' || item.listing_type === 'donate'
+              ? typeBadge
+              : priceStr || typeBadge,
+          condition: item.condition || 'Good',
+          location: formatListingLocation(item),
+          imageUri: imgUri || undefined,
+          fallbackImage: MARKET_FALLBACK_IMAGES[idx % MARKET_FALLBACK_IMAGES.length],
+          isLive: true,
+        };
+      });
+    }
+
+    // Visual fallback matching web DEFAULT_MARKETPLACE_ITEMS when no live listings exist yet
+    return [
+      {
+        id: 'fb-m1',
+        badge: t('home.marketplace.buy', { defaultValue: 'Buy' }),
+        title: t('market.item', { defaultValue: 'Tailored Wool Coat' }),
+        price: '$85',
+        condition: 'Like New',
+        location: 'Global',
+        fallbackImage: MARKET_FALLBACK_IMAGES[0],
+        isLive: false,
+      },
+      {
+        id: 'fb-m2',
+        badge: t('home.marketplace.swap', { defaultValue: 'Swap' }),
+        title: t('market.item', { defaultValue: 'Cashmere Knit Sweater' }),
+        price: t('home.marketplace.swap', { defaultValue: 'Swap' }),
+        condition: 'Good',
+        location: 'Global',
+        fallbackImage: MARKET_FALLBACK_IMAGES[1],
+        isLive: false,
+      },
+      {
+        id: 'fb-m3',
+        badge: t('home.marketplace.buy', { defaultValue: 'Buy' }),
+        title: t('market.item', { defaultValue: 'Classic Leather Boots' }),
+        price: '$120',
+        condition: 'Excellent',
+        location: 'Global',
+        fallbackImage: MARKET_FALLBACK_IMAGES[2],
+        isLive: false,
+      },
+      {
+        id: 'fb-m4',
+        badge: t('home.marketplace.donate', { defaultValue: 'Donate' }),
+        title: t('market.item', { defaultValue: 'Linen Summer Shirt' }),
+        price: t('home.marketplace.donate', { defaultValue: 'Donate' }),
+        condition: 'Good',
+        location: 'Global',
+        fallbackImage: MARKET_FALLBACK_IMAGES[3],
+        isLive: false,
+      },
+    ];
+  }, [marketplace.browseItems, t]);
 
   const marketCount =
     typeof marketplace.totalBrowse === 'number' && marketplace.totalBrowse > 0
@@ -229,7 +465,7 @@ export default function HomeScreen() {
       : marketplace.browseItems.length;
 
   const featuredExperts = useMemo(() => {
-    return (expertsStore.experts || []).slice(0, 6);
+    return (expertsStore.experts || []).slice(0, 8);
   }, [expertsStore.experts]);
 
   const fallbackTrends = useMemo<TrendCard[]>(
@@ -246,8 +482,111 @@ export default function HomeScreen() {
 
   const trends: TrendCard[] =
     trendStore.cards && trendStore.cards.length > 0
-      ? trendStore.cards.slice(0, 4)
+      ? trendStore.cards.slice(0, 6)
       : fallbackTrends;
+
+  // Safe index scrolling helpers
+  const scrollListToIndex = useCallback(
+    (ref: React.RefObject<FlatList<any> | null>, idx: number) => {
+      try {
+        ref.current?.scrollToIndex({ index: idx, animated: true });
+      } catch {
+        // Ignore transient layout races
+      }
+    },
+    []
+  );
+
+  // Auto-spin Hero Banner (4200ms, matching web Home.jsx)
+  useEffect(() => {
+    if (!canAutoPlay || HERO_SLIDES.length <= 1) return;
+    const id = setInterval(() => {
+      if (heroPausedRef.current) return;
+      setHeroIndex((prev) => {
+        const next = (prev + 1) % HERO_SLIDES.length;
+        scrollListToIndex(heroListRef, next);
+        return next;
+      });
+    }, HERO_AUTOPLAY_MS);
+    return () => clearInterval(id);
+  }, [canAutoPlay, scrollListToIndex]);
+
+  // Auto-spin Marketplace Carousel (2500ms, matching web Home.jsx Swiper autoplay)
+  useEffect(() => {
+    if (!canAutoPlay || marketListings.length <= 1) return;
+    const id = setInterval(() => {
+      if (marketPausedRef.current) return;
+      setMarketIndex((prev) => {
+        const next = (prev + 1) % marketListings.length;
+        scrollListToIndex(marketListRef, next);
+        return next;
+      });
+    }, CAROUSEL_AUTOPLAY_MS);
+    return () => clearInterval(id);
+  }, [canAutoPlay, marketListings.length, scrollListToIndex]);
+
+  // Auto-spin Trend-Scout Carousel (2500ms, matching web Home.jsx Swiper autoplay)
+  useEffect(() => {
+    if (!canAutoPlay || trends.length <= 1) return;
+    const id = setInterval(() => {
+      if (trendPausedRef.current) return;
+      setTrendIndex((prev) => {
+        const next = (prev + 1) % trends.length;
+        scrollListToIndex(trendListRef, next);
+        return next;
+      });
+    }, CAROUSEL_AUTOPLAY_MS);
+    return () => clearInterval(id);
+  }, [canAutoPlay, trends.length, scrollListToIndex]);
+
+  const scheduleResume = (
+    pausedRef: React.MutableRefObject<boolean>,
+    timerRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>
+  ) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      pausedRef.current = false;
+    }, CAROUSEL_RESUME_DELAY_MS);
+  };
+
+  const handleMarketStep = (delta: number) => {
+    if (marketListings.length <= 1) return;
+    marketPausedRef.current = true;
+    const next = (marketIndex + delta + marketListings.length) % marketListings.length;
+    setMarketIndex(next);
+    scrollListToIndex(marketListRef, next);
+    scheduleResume(marketPausedRef, marketResumeTimerRef);
+  };
+
+  const handleTrendStep = (delta: number) => {
+    if (trends.length <= 1) return;
+    trendPausedRef.current = true;
+    const next = (trendIndex + delta + trends.length) % trends.length;
+    setTrendIndex(next);
+    scrollListToIndex(trendListRef, next);
+    scheduleResume(trendPausedRef, trendResumeTimerRef);
+  };
+
+  const onHeroScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = e.nativeEvent.contentOffset.x;
+    const idx = Math.round(x / heroSlideWidth);
+    if (idx >= 0 && idx < HERO_SLIDES.length) setHeroIndex(idx);
+    scheduleResume(heroPausedRef, heroResumeTimerRef);
+  };
+
+  const onMarketScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = e.nativeEvent.contentOffset.x;
+    const idx = Math.round(x / marketSnapInterval);
+    if (idx >= 0 && idx < marketListings.length) setMarketIndex(idx);
+    scheduleResume(marketPausedRef, marketResumeTimerRef);
+  };
+
+  const onTrendScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = e.nativeEvent.contentOffset.x;
+    const idx = Math.round(x / trendSnapInterval);
+    if (idx >= 0 && idx < trends.length) setTrendIndex(idx);
+    scheduleResume(trendPausedRef, trendResumeTimerRef);
+  };
 
   const suggestion = dailyStore.suggestion;
   const suggestionItems: any[] = useMemo(() => {
@@ -286,6 +625,20 @@ export default function HomeScreen() {
   };
 
   const activeShopKey = SHOPPING_STEPS[activeShopStep]?.key ?? 'open';
+
+  const openMarketListing = useCallback(
+    (item: MarketDisplayItem) => {
+      if (item.isLive) {
+        navigation.navigate('MarketTab', {
+          screen: 'ListingDetail',
+          params: { listingId: item.id },
+        });
+      } else {
+        navigation.navigate('MarketTab', { screen: 'Marketplace' });
+      }
+    },
+    [navigation]
+  );
 
   return (
     <SafeAreaView style={[s.safe, { paddingTop: topInset }]} edges={['bottom']}>
@@ -327,16 +680,16 @@ export default function HomeScreen() {
           />
         }
       >
-        {/* ── 1. Hero Banner ─────────────────────────────────────────── */}
-        <View style={s.hero}>
-          <View style={[s.eyebrowPill, { flexDirection: rowDir }]}>
+        {/* ── 1. Hero Banner (sand — mirrors web #home) ─────────────── */}
+        <View style={s.heroBand}>
+          <View style={[s.eyebrowRow, { flexDirection: rowDir }]}>
             <Lucide.Sparkles size={13} color={colors.primary} />
             <Text
               style={[s.eyebrowText, { color: colors.primary, writingDirection }]}
               numberOfLines={1}
             >
               {t('home.eyebrow', {
-                defaultValue: 'AI wardrobe assistant for everyday styling',
+                defaultValue: 'Personal wardrobe assistant for everyday outfits',
               })}
             </Text>
           </View>
@@ -345,34 +698,38 @@ export default function HomeScreen() {
             style={[s.greeting, { textAlign, writingDirection }]}
             testID="home-greeting"
           >
-            {t('home.greeting', { defaultValue: 'Good morning,' })}{' '}
+            {t('home.greeting', { defaultValue: 'Good to see you,' })}{' '}
             <Text style={{ color: colors.primary }}>{displayName}</Text>
           </Text>
 
           <Text style={[s.stylistWarm, { textAlign, writingDirection }]}>
             {t('home.stylistWarmed', {
               defaultValue:
-                'Your AI Stylist is ready — what are you dressing for today?',
+                'Your stylist is warmed up and your closet is one tap away.',
             })}
           </Text>
 
-          {/* Primary CTAs — clean equal row with zero overlap */}
+          {/* Primary CTAs */}
           <View style={[s.ctaRow, { flexDirection: rowDir }]}>
             <TouchableOpacity
               testID="home-ask-stylist-cta"
-              style={[s.ctaBtn, s.ctaPrimary, { backgroundColor: colors.primary, flexDirection: rowDir }]}
+              style={[
+                s.ctaBtn,
+                s.ctaPrimary,
+                { backgroundColor: colors.primary, flexDirection: rowDir },
+              ]}
               activeOpacity={0.85}
               onPress={() => navigation.navigate('StylistTab', { screen: 'Stylist' })}
               accessibilityRole="button"
             >
-              <Lucide.Sparkles size={16} color="#FFFFFF" />
+              <Lucide.Sparkles size={15} color="#FFFFFF" />
               <Text style={s.ctaPrimaryLabel} numberOfLines={1}>
-                {t('home.askStylist', { defaultValue: 'Ask Stylist' })}
+                {t('home.askStylist', { defaultValue: 'Ask the stylist' })}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              testID="home-add-item-button"
+              testID="home-closet-cta"
               style={[
                 s.ctaBtn,
                 s.ctaSecondary,
@@ -383,34 +740,88 @@ export default function HomeScreen() {
                 },
               ]}
               activeOpacity={0.85}
-              onPress={() => navigation.navigate('ClosetTab', { screen: 'ClosetAdd' })}
+              onPress={() => navigation.navigate('ClosetTab', { screen: 'Closet' })}
               accessibilityRole="button"
             >
-              <Lucide.Plus size={16} color={colors.primary} />
+              <Lucide.Shirt size={15} color={colors.primary} />
               <Text
                 style={[s.ctaSecondaryLabel, { color: colors.foreground }]}
                 numberOfLines={1}
               >
-                {t('closet.addItem', { defaultValue: 'Add Item' })}
+                {t('home.openCloset', { defaultValue: 'Open closet' })}
               </Text>
             </TouchableOpacity>
           </View>
 
-          {/* Capability chips */}
-          <View style={[s.chipRow, { flexDirection: rowDir }]}>
-            <View style={[s.chip, { flexDirection: rowDir }]}>
-              <Lucide.CloudSun size={13} color={colors.mutedFg} />
-              <Text style={[s.chipText, { color: colors.mutedFg }]}>
-                {typeof suggestion?.temperature === 'number'
-                  ? `${Math.round(suggestion.temperature)}°C`
-                  : t('home.weatherAware', { defaultValue: 'Weather-aware' })}
-              </Text>
+          {/* Auto-Spinning Hero Slide Carousel (matches web Swiper 4200ms) */}
+          <View style={s.heroCarouselWrap}>
+            <FlatList
+              ref={heroListRef}
+              data={HERO_SLIDES}
+              keyExtractor={(_, idx) => `hero-slide-${idx}`}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              getItemLayout={(_, index) => ({
+                length: heroSlideWidth,
+                offset: heroSlideWidth * index,
+                index,
+              })}
+              onScrollBeginDrag={() => {
+                heroPausedRef.current = true;
+              }}
+              onScrollEndDrag={onHeroScrollEnd}
+              onMomentumScrollEnd={onHeroScrollEnd}
+              onScrollToIndexFailed={() => {}}
+              renderItem={({ item }) => (
+                <View style={{ width: heroSlideWidth, height: 220 }}>
+                  <Image
+                    source={item}
+                    style={s.heroSlideImg}
+                    contentFit="cover"
+                    contentPosition="top"
+                  />
+                </View>
+              )}
+            />
+
+            {/* Floating Weather / Calendar Pills */}
+            <View style={[s.heroOverlayChips, { flexDirection: rowDir }]}>
+              <View style={[s.heroFloatChip, { flexDirection: rowDir }]}>
+                <Lucide.CloudSun size={12} color={colors.primary} />
+                <Text style={s.heroFloatChipText}>
+                  {typeof suggestion?.temperature === 'number'
+                    ? `${Math.round(suggestion.temperature)}°C`
+                    : t('home.weatherAware', { defaultValue: 'Weather-aware' })}
+                </Text>
+              </View>
+              <View style={[s.heroFloatChip, { flexDirection: rowDir }]}>
+                <Lucide.Calendar size={12} color={colors.primary} />
+                <Text style={s.heroFloatChipText}>
+                  {t('home.calendarSmart', { defaultValue: 'Calendar-smart' })}
+                </Text>
+              </View>
             </View>
-            <View style={[s.chip, { flexDirection: rowDir }]}>
-              <Lucide.Calendar size={13} color={colors.mutedFg} />
-              <Text style={[s.chipText, { color: colors.mutedFg }]}>
-                {t('home.calendarSmart', { defaultValue: 'Calendar-smart' })}
-              </Text>
+
+            {/* Pagination Dots */}
+            <View style={[s.heroDots, { flexDirection: rowDir }]}>
+              {HERO_SLIDES.map((_, idx) => (
+                <TouchableOpacity
+                  key={`dot-${idx}`}
+                  onPress={() => {
+                    heroPausedRef.current = true;
+                    setHeroIndex(idx);
+                    scrollListToIndex(heroListRef, idx);
+                    scheduleResume(heroPausedRef, heroResumeTimerRef);
+                  }}
+                  style={[s.heroDot, idx === heroIndex && s.heroDotActive]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('home.showSlide', {
+                    number: idx + 1,
+                    defaultValue: `Show slide ${idx + 1}`,
+                  })}
+                />
+              ))}
             </View>
           </View>
 
@@ -456,17 +867,18 @@ export default function HomeScreen() {
 
               {suggestionItems.length > 0 ? (
                 <View style={[s.todayThumbs, { flexDirection: rowDir }]}>
-                  {suggestionItems.slice(0, 3).map((item, idx) => {
-                    const uri = getItemImageUrl(item);
-                    return uri ? (
+                  {suggestionItems.map((it: any, idx: number) => {
+                    const uri = getItemImageUrl(it);
+                    if (!uri) return null;
+                    return (
                       <Image
-                        key={item.id || idx}
+                        key={it.id || idx}
                         source={{ uri }}
                         style={s.todayThumb}
                         contentFit="contain"
                         cachePolicy="memory-disk"
                       />
-                    ) : null;
+                    );
                   })}
                 </View>
               ) : (
@@ -474,93 +886,101 @@ export default function HomeScreen() {
               )}
             </TouchableOpacity>
           ) : null}
-        </View>
 
-        {/* ── 2. KPI Strip ───────────────────────────────────────────── */}
-        <View style={[s.kpiSection, { flexDirection: rowDir }]} testID="home-kpis">
-          <TouchableOpacity
-            style={s.kpiCard}
-            onPress={() => navigation.navigate('ClosetTab', { screen: 'Closet' })}
-            activeOpacity={0.8}
-            testID="home-kpi-closet"
-            accessibilityRole="button"
-          >
-            <Text style={[s.kpiLabel, { textAlign, writingDirection }]} numberOfLines={2}>
-              {t('home.piecesInCloset', { defaultValue: 'PIECES IN CLOSET' })}
-            </Text>
-            <Text style={[s.kpiValue, { textAlign }]}>
-              {closet.loading && !closetCount ? '…' : closetCount}
-            </Text>
-            <View style={[s.kpiLinkRow, { flexDirection: rowDir }]}>
-              <Text style={s.kpiLink}>{t('common.open', { defaultValue: 'Open' })}</Text>
-              <ForwardIcon size={12} color={colors.primary} />
+          {/* KPI Strip */}
+          <View style={[s.kpiSection, { flexDirection: rowDir }]} testID="home-kpis">
+            <TouchableOpacity
+              style={s.kpiCard}
+              activeOpacity={0.82}
+              onPress={() => navigation.navigate('ClosetTab', { screen: 'Closet' })}
+              testID="home-kpi-closet"
+              accessibilityRole="button"
+            >
+              <Text style={[s.kpiLabel, { textAlign, writingDirection }]} numberOfLines={2}>
+                {t('home.piecesInCloset', { defaultValue: 'PIECES IN CLOSET' })}
+              </Text>
+              <Text style={[s.kpiValue, { textAlign }]}>
+                {closet.loading && !closetCount ? '…' : closetCount}
+              </Text>
+              <View style={[s.kpiLinkRow, { flexDirection: rowDir }]}>
+                <Text style={s.kpiLink} numberOfLines={1}>
+                  {t('home.openCloset', { defaultValue: 'Open closet' })}
+                </Text>
+                <ForwardIcon size={12} color={colors.primary} />
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={s.kpiCard}
+              activeOpacity={0.82}
+              onPress={() => navigation.navigate('MarketTab', { screen: 'Marketplace' })}
+              testID="home-kpi-market"
+              accessibilityRole="button"
+            >
+              <Text style={[s.kpiLabel, { textAlign, writingDirection }]} numberOfLines={2}>
+                {t('home.activeListings', { defaultValue: 'ACTIVE LISTINGS' })}
+              </Text>
+              <Text style={[s.kpiValue, { textAlign }]}>
+                {marketplace.loading && !marketCount ? '…' : marketCount}
+              </Text>
+              <View style={[s.kpiLinkRow, { flexDirection: rowDir }]}>
+                <Text style={s.kpiLink} numberOfLines={1}>
+                  {t('home.browseMarket', { defaultValue: 'Browse' })}
+                </Text>
+                <ForwardIcon size={12} color={colors.primary} />
+              </View>
+            </TouchableOpacity>
+
+            <View style={s.kpiCard}>
+              <Text style={[s.kpiLabel, { textAlign, writingDirection }]} numberOfLines={2}>
+                {t('home.platformFee', { defaultValue: 'PLATFORM FEE' })}
+              </Text>
+              <Text style={[s.kpiValue, { textAlign }]}>7%</Text>
+              <Text style={[s.kpiSub, { textAlign }]} numberOfLines={2}>
+                {t('home.afterProcessing', { defaultValue: 'After processing' })}
+              </Text>
             </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={s.kpiCard}
-            onPress={() => navigation.navigate('MarketTab', { screen: 'Marketplace' })}
-            activeOpacity={0.8}
-            testID="home-kpi-market"
-            accessibilityRole="button"
-          >
-            <Text style={[s.kpiLabel, { textAlign, writingDirection }]} numberOfLines={2}>
-              {t('home.activeListings', { defaultValue: 'ACTIVE LISTINGS' })}
-            </Text>
-            <Text style={[s.kpiValue, { textAlign }]}>{marketCount}</Text>
-            <View style={[s.kpiLinkRow, { flexDirection: rowDir }]}>
-              <Text style={s.kpiLink}>{t('common.open', { defaultValue: 'Open' })}</Text>
-              <ForwardIcon size={12} color={colors.primary} />
-            </View>
-          </TouchableOpacity>
-
-          <View style={s.kpiCard} testID="home-kpi-fee">
-            <Text style={[s.kpiLabel, { textAlign, writingDirection }]} numberOfLines={2}>
-              {t('home.platformFee', { defaultValue: 'PLATFORM FEE' })}
-            </Text>
-            <Text style={[s.kpiValue, { textAlign }]}>7%</Text>
-            <Text style={[s.kpiSub, { textAlign, writingDirection }]} numberOfLines={2}>
-              {t('home.platformFeeSub', { defaultValue: 'on sales only' })}
-            </Text>
           </View>
         </View>
 
-        {/* ── 3. How It Works (4-Step Grid) ──────────────────────────── */}
-        <View style={s.section}>
-          <Text style={[s.sectionTag, { textAlign, writingDirection }]}>
-            {t('home.howItWorks.tag', { defaultValue: 'How it works' })}
-          </Text>
-          <Text style={[s.sectionTitle, { textAlign, writingDirection }]}>
-            {t('home.howItWorks.heading', {
-              defaultValue: 'Revolutionizing Wardrobe Management',
-            })}
-          </Text>
-          <Text style={[s.sectionDesc, { textAlign, writingDirection }]}>
-            {t('home.howItWorks.description', {
-              defaultValue: 'Four quick steps from closet photo to finished outfit.',
-            })}
-          </Text>
+        {/* ── 2. How It Works (white — mirrors web #how-it-works) ───── */}
+        <View style={[s.band, { backgroundColor: colors.card }]}>
+          <View style={s.sectionCenterHeader}>
+            <View style={[s.pillTag, { flexDirection: rowDir }]}>
+              <View style={s.pillDot} />
+              <Text style={s.pillTagText}>
+                {t('home.howItWorks.tag', { defaultValue: 'How it works' })}
+              </Text>
+            </View>
+            <Text style={[s.sectionTitleCenter]}>
+              {t('home.howItWorks.heading', {
+                defaultValue: 'Revolutionizing Wardrobe Management',
+              })}
+            </Text>
+            <Text style={s.sectionDescCenter}>
+              {t('home.howItWorks.description', {
+                defaultValue: 'Four quick steps from closet photo to finished outfit.',
+              })}
+            </Text>
+          </View>
 
           <View style={[s.stepsGrid, { flexDirection: rowDir }]}>
             {HOW_IT_WORKS_STEPS.map((step) => {
-              const StepIcon = step.icon;
+              const Icon = step.icon;
               return (
                 <View key={step.key} style={s.stepCard}>
                   <View style={[s.stepCardHeader, { flexDirection: rowDir }]}>
                     <View style={s.stepIconBox}>
-                      <StepIcon size={18} color={colors.primary} />
+                      <Icon size={18} color={colors.primary} />
                     </View>
                     <Text style={s.stepNum}>{step.num}</Text>
                   </View>
-                  <Text
-                    style={[s.stepTitle, { textAlign, writingDirection }]}
-                    numberOfLines={2}
-                  >
+                  <Text style={[s.stepTitle, { textAlign, writingDirection }]}>
                     {t(`home.howItWorks.steps.${step.key}.title`)}
                   </Text>
                   <Text
                     style={[s.stepDesc, { textAlign, writingDirection }]}
-                    numberOfLines={3}
+                    numberOfLines={4}
                   >
                     {t(`home.howItWorks.steps.${step.key}.description`)}
                   </Text>
@@ -570,27 +990,20 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* ── 4. Digital Closet Live Strip ───────────────────────────── */}
-        <View style={s.section}>
+        {/* ── 3. Digital Closet Live Showcase (sand — mirrors web #closet) */}
+        <View style={[s.band, { backgroundColor: colors.sand }]}>
           <View style={[s.sectionHeaderRow, { flexDirection: rowDir }]}>
             <View style={{ flex: 1 }}>
-              <Text style={[s.sectionTag, { textAlign, writingDirection }]}>
-                {t('home.closet.tag', { defaultValue: 'Your Digital Wardrobe' })}
-              </Text>
+              <View style={[s.pillTag, { flexDirection: rowDir, alignSelf: isRTL ? 'flex-end' : 'flex-start' }]}>
+                <View style={s.pillDot} />
+                <Text style={s.pillTagText}>
+                  {t('home.closet.tag', { defaultValue: 'Your Digital Wardrobe' })}
+                </Text>
+              </View>
               <Text style={[s.sectionTitle, { textAlign, writingDirection }]}>
                 {t('home.closet.heading', { defaultValue: 'Every Piece Finds Its Place' })}
               </Text>
             </View>
-            <TouchableOpacity
-              style={[s.viewAllBtn, { flexDirection: rowDir }]}
-              onPress={() => navigation.navigate('ClosetTab', { screen: 'Closet' })}
-              accessibilityRole="button"
-            >
-              <Text style={s.viewAllText}>
-                {t('home.openCloset', { defaultValue: 'Open Closet' })}
-              </Text>
-              <ForwardIcon size={14} color={colors.primary} />
-            </TouchableOpacity>
           </View>
 
           <Text style={[s.sectionDesc, { textAlign, writingDirection }]}>
@@ -601,49 +1014,107 @@ export default function HomeScreen() {
           </Text>
 
           {recentClosetItems.length > 0 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[s.hStrip, { flexDirection: rowDir }]}
-            >
-              {recentClosetItems.map((item: any, idx: number) => {
-                const uri = getItemImageUrl(item);
-                const label =
-                  item.title || item.name || item.subcategory || item.category || '';
-                return (
-                  <TouchableOpacity
-                    key={item.id || idx}
-                    style={s.closetTile}
-                    activeOpacity={0.82}
-                    onPress={() =>
-                      item.id
-                        ? navigation.navigate('ItemDetail', { itemId: String(item.id) })
-                        : navigation.navigate('ClosetTab', { screen: 'Closet' })
-                    }
-                    accessibilityRole="button"
-                  >
-                    <View style={s.closetTileImgWrap}>
-                      {uri ? (
-                        <Image
-                          source={{ uri }}
-                          style={s.closetTileImg}
-                          contentFit="contain"
-                          cachePolicy="memory-disk"
-                        />
-                      ) : (
-                        <Lucide.Shirt size={28} color={colors.mutedFg} />
-                      )}
-                    </View>
-                    <Text
-                      style={[s.closetTileLabel, { textAlign, writingDirection }]}
-                      numberOfLines={1}
+            <>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={[s.hStrip, { flexDirection: rowDir }]}
+              >
+                {recentClosetItems.map((item: any, idx: number) => {
+                  const uri = getItemImageUrl(item);
+                  const categoryText = labelForCategory(item.category, t) || '';
+                  const subLabel = item.sub_category
+                    ? labelForSubCategory(item.sub_category, t)
+                    : '';
+                  const label =
+                    (subLabel && subLabel !== String(item.sub_category).trim()
+                      ? subLabel
+                      : '') ||
+                    item.title ||
+                    item.name ||
+                    item.brand ||
+                    '';
+                  const colorText = item.color ? labelForColor(item.color, t) : '';
+                  return (
+                    <TouchableOpacity
+                      key={item.id || idx}
+                      style={s.closetTile}
+                      activeOpacity={0.82}
+                      onPress={() =>
+                        item.id
+                          ? navigation.navigate('ItemDetail', { itemId: String(item.id) })
+                          : navigation.navigate('ClosetTab', { screen: 'Closet' })
+                      }
+                      accessibilityRole="button"
                     >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                      <View style={s.closetTileImgWrap}>
+                        {uri ? (
+                          <Image
+                            source={{ uri }}
+                            style={s.closetTileImg}
+                            contentFit="contain"
+                            cachePolicy="memory-disk"
+                          />
+                        ) : (
+                          <Lucide.Shirt size={28} color={colors.mutedFg} />
+                        )}
+                      </View>
+                      {categoryText ? (
+                        <Text
+                          style={[s.closetTileCat, { textAlign, writingDirection }]}
+                          numberOfLines={1}
+                        >
+                          {categoryText}
+                        </Text>
+                      ) : null}
+                      <Text
+                        style={[s.closetTileLabel, { textAlign, writingDirection }]}
+                        numberOfLines={1}
+                      >
+                        {label}
+                      </Text>
+                      {colorText ? (
+                        <Text
+                          style={[s.closetTileMeta, { textAlign, writingDirection }]}
+                          numberOfLines={1}
+                        >
+                          {colorText}
+                        </Text>
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              {/* Recently added mini-row matching web home.closet.recentlyAdded */}
+              <View style={[s.recentBar, { flexDirection: rowDir }]}>
+                <Text style={s.recentBarLabel}>
+                  {t('home.closet.recentlyAdded', { defaultValue: 'Recently added' })}
+                </Text>
+                <View style={[s.recentThumbsRow, { flexDirection: rowDir }]}>
+                  {recentlyAddedThumbs.map((it: any, i: number) => {
+                    const uri = getItemImageUrl(it);
+                    return (
+                      <View key={it.id || i} style={s.recentThumbWrap}>
+                        {uri ? (
+                          <Image
+                            source={{ uri }}
+                            style={s.recentThumbImg}
+                            contentFit="contain"
+                            cachePolicy="memory-disk"
+                          />
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                  {recentlyAddedMoreCount > 0 ? (
+                    <View style={s.recentMoreBadge}>
+                      <Text style={s.recentMoreText}>+{recentlyAddedMoreCount}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            </>
           ) : (
             <TouchableOpacity
               style={[s.emptyStripCard, { flexDirection: rowDir }]}
@@ -658,16 +1129,67 @@ export default function HomeScreen() {
               </Text>
             </TouchableOpacity>
           )}
+
+          <View style={[s.ctaRow, { flexDirection: rowDir, marginTop: spacing[4], marginBottom: 0 }]}>
+            <TouchableOpacity
+              style={[
+                s.ctaBtn,
+                s.ctaPrimary,
+                { backgroundColor: colors.primary, flexDirection: rowDir },
+              ]}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('ClosetTab', { screen: 'Closet' })}
+              accessibilityRole="button"
+            >
+              <Lucide.Shirt size={15} color="#FFFFFF" />
+              <Text style={s.ctaPrimaryLabel} numberOfLines={1}>
+                {t('home.openCloset', { defaultValue: 'Open closet' })}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                s.ctaBtn,
+                s.ctaSecondary,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  flexDirection: rowDir,
+                },
+              ]}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('ClosetTab', { screen: 'ClosetAdd' })}
+              accessibilityRole="button"
+              testID="home-add-item-button"
+            >
+              <Lucide.Plus size={15} color={colors.primary} />
+              <Text
+                style={[s.ctaSecondaryLabel, { color: colors.foreground }]}
+                numberOfLines={1}
+              >
+                {t('closet.addItem', { defaultValue: 'Add Item' })}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* ── 5. Shopping Assistant Showcase ─────────────────────────── */}
-        <View style={s.section}>
+        {/* ── 4. Wardrobe Migration Agent (white — mirrors web #migration) */}
+        <MigrationStepShowcase onLaunchMigration={handleLaunchMigration} />
+
+        {/* Hidden modal host reusing native ImportWardrobeSection (zero duplication) */}
+        <ImportWardrobeSection
+          hideInlineSection
+          externalAppName={migrationAppName}
+          externalOpenToken={migrationOpenToken}
+        />
+
+        {/* ── 5. Shopping Assistant Showcase (sand — mirrors web) ───── */}
+        <View style={[s.band, { backgroundColor: colors.sand }]}>
           <View style={s.featureHighlightCard}>
-            <View style={[s.featureTagRow, { flexDirection: rowDir }]}>
-              <Lucide.Ruler size={14} color={colors.primary} />
-              <Text style={s.sectionTagInline}>
-                {t('home.shoppingAssistant.title', {
-                  defaultValue: 'DressApp Shopping Assistant',
+            <View style={[s.pillTag, { flexDirection: rowDir, alignSelf: isRTL ? 'flex-end' : 'flex-start' }]}>
+              <Lucide.Ruler size={12} color={colors.primary} />
+              <Text style={s.pillTagText}>
+                {t('home.shoppingAssistant.tag', {
+                  defaultValue: 'Shopping Assistant',
                 })}
               </Text>
             </View>
@@ -740,184 +1262,428 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* ── 6. AI Stylist Showcase ─────────────────────────────────── */}
-        <View style={s.section}>
-          <View style={s.stylistShowcaseCard}>
-            <View style={[s.speedBadgeRow, { flexDirection: rowDir }]}>
-              <View style={[s.speedBadge, { flexDirection: rowDir }]}>
-                <Lucide.Zap size={13} color={colors.primary} />
-                <Text style={s.speedBadgeText}>
-                  {t('home.stylist.speedHighlightBadge', { defaultValue: 'Ready fast' })}
-                </Text>
-              </View>
-              <Text style={s.sectionTagInline}>
+        {/* ── 6. AI Stylist Interactive Preview (white — mirrors web #stylist) */}
+        <View style={[s.band, { backgroundColor: colors.card }]}>
+          <View style={[s.speedBadgeRow, { flexDirection: rowDir }]}>
+            <View style={[s.pillTag, { flexDirection: rowDir }]}>
+              <View style={s.pillDot} />
+              <Text style={s.pillTagText}>
                 {t('home.stylist.tag', {
                   defaultValue: 'Empathetic Design Intelligence',
                 })}
               </Text>
             </View>
-
-            <Text style={[s.sectionTitle, { textAlign, writingDirection }]}>
-              {t('home.stylist.heading', {
-                defaultValue: 'A Stylist That Fits Real Life',
-              })}
-            </Text>
-            <Text style={[s.sectionDesc, { textAlign, writingDirection }]}>
-              {t('home.stylist.conciergeDescription', {
-                defaultValue:
-                  'Get daily outfit ideas matched to local weather, your calendar events, and clothes you have not worn lately.',
-              })}
-            </Text>
-
-            <View style={[s.ctaRow, { flexDirection: rowDir, marginBottom: 0 }]}>
-              <TouchableOpacity
-                style={[s.ctaBtn, s.ctaPrimary, { backgroundColor: colors.primary, flexDirection: rowDir }]}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('StylistTab', { screen: 'Stylist' })}
-                accessibilityRole="button"
-              >
-                <Lucide.Sparkles size={15} color="#FFFFFF" />
-                <Text style={s.ctaPrimaryLabel} numberOfLines={1}>
-                  {t('home.stylist.cta', { defaultValue: 'Ask the stylist' })}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  s.ctaBtn,
-                  s.ctaSecondary,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                    flexDirection: rowDir,
-                  },
-                ]}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('Outfits')}
-                accessibilityRole="button"
-              >
-                <Lucide.CalendarDays size={15} color={colors.primary} />
-                <Text
-                  style={[s.ctaSecondaryLabel, { color: colors.foreground }]}
-                  numberOfLines={1}
-                >
-                  {t('home.stylist.scheduledOutfitsCta', {
-                    defaultValue: 'Scheduled Outfits',
-                  })}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-
-        {/* ── 7. Circular Marketplace Carousel ───────────────────────── */}
-        <View style={s.section}>
-          <View style={[s.sectionHeaderRow, { flexDirection: rowDir }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={[s.sectionTag, { textAlign, writingDirection }]}>
-                {t('home.marketplace.tag', { defaultValue: 'Zero Waste Initiative' })}
-              </Text>
-              <Text style={[s.sectionTitle, { textAlign, writingDirection }]}>
-                {t('home.marketplace.heading', {
-                  defaultValue: 'Circular Wardrobe Marketplace',
-                })}
+            <View style={[s.speedBadge, { flexDirection: rowDir }]}>
+              <Lucide.Zap size={12} color={colors.primary} />
+              <Text style={s.speedBadgeText}>
+                {t('home.stylist.speedHighlightBadge', { defaultValue: 'Ready fast' })}
               </Text>
             </View>
-            <TouchableOpacity
-              style={[s.viewAllBtn, { flexDirection: rowDir }]}
-              onPress={() => navigation.navigate('MarketTab', { screen: 'Marketplace' })}
-              accessibilityRole="button"
-            >
-              <Text style={s.viewAllText}>
-                {t('home.marketplace.explore', { defaultValue: 'Explore' })}
-              </Text>
-              <ForwardIcon size={14} color={colors.primary} />
-            </TouchableOpacity>
           </View>
 
+          <Text style={[s.sectionTitle, { textAlign, writingDirection }]}>
+            {t('home.stylist.heading', {
+              defaultValue: 'A Stylist That Fits Real Life',
+            })}
+          </Text>
           <Text style={[s.sectionDesc, { textAlign, writingDirection }]}>
-            {t('home.marketplace.description', {
+            {t('home.stylist.conciergeDescription', {
               defaultValue:
-                'Buy, sell, or donate directly from your digital closet.',
+                'Get daily outfit ideas matched to local weather, your calendar events, and clothes you have not worn lately.',
             })}
           </Text>
 
-          {marketListings.length > 0 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[s.hStrip, { flexDirection: rowDir }]}
-            >
-              {marketListings.map((listing) => {
-                const imgUri =
-                  resolveImageUrl(listing.image_url) ||
-                  (listing.thumbnail_data_url
-                    ? resolveImageUrl(listing.thumbnail_data_url)
-                    : undefined);
-                const price = formatPrice(listing);
-                const typeLabel =
-                  listing.listing_type === 'swap'
-                    ? t('home.marketplace.swap', { defaultValue: 'Swap' })
-                    : listing.listing_type === 'donate'
-                      ? t('home.marketplace.donate', { defaultValue: 'Donate' })
-                      : price || t('home.marketplace.buy', { defaultValue: 'Buy' });
+          {/* Interactive Chat Mockup Card matching web Home.jsx */}
+          <View style={s.stylistMockCard}>
+            <View style={[s.stylistMockHeader, { flexDirection: rowDir }]}>
+              <View style={[s.stylistAvatarRow, { flexDirection: rowDir }]}>
+                <View style={s.stylistAvatarCircle}>
+                  <Lucide.Sparkles size={16} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.stylistMockTitle, { textAlign }]} numberOfLines={1}>
+                    {t('home.stylistPreview.brandName', {
+                      defaultValue: 'DressApp AI Personal Stylist',
+                    })}
+                  </Text>
+                  <View style={[s.stylistStatusRow, { flexDirection: rowDir }]}>
+                    <View style={s.statusGreenDot} />
+                    <Text style={s.stylistStatusText} numberOfLines={1}>
+                      {t('home.stylistPreview.activeStatus', {
+                        defaultValue: 'Active & Ready to Consult',
+                      })}
+                    </Text>
+                  </View>
+                </View>
+              </View>
 
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={[s.mockTabsRow, { flexDirection: rowDir }]}
+              >
+                {STYLIST_PREVIEW_TABS.map((tab, i) => (
+                  <View
+                    key={tab.id}
+                    style={[s.mockTabPill, i === 0 && s.mockTabPillActive]}
+                  >
+                    <Text
+                      style={[
+                        s.mockTabText,
+                        i === 0 && s.mockTabTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {t(tab.labelKey, { defaultValue: tab.labelDefault })}
+                    </Text>
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+
+            {/* User Bubble */}
+            <View style={s.userBubble}>
+              <Text style={[s.userBubbleText, { writingDirection }]}>
+                {t('home.stylistPreview.userMessage', {
+                  defaultValue: '“What should I wear tomorrow?”',
+                })}
+              </Text>
+            </View>
+
+            {/* AI Bubble */}
+            <View style={s.aiBubble}>
+              <Text style={[s.aiBubbleText, { textAlign, writingDirection }]}>
+                {t('home.stylistPreview.aiMessagePrefix', {
+                  defaultValue: '“Tomorrow is forecast for',
+                })}{' '}
+                <Text style={s.aiBubbleBold}>
+                  {t('home.stylistPreview.aiMessageWeather', {
+                    defaultValue: '18°C with light morning rain',
+                  })}
+                </Text>{' '}
+                {t('home.stylistPreview.aiMessageCalendarLead', {
+                  defaultValue: 'and your calendar notes a',
+                })}{' '}
+                <Text style={s.aiBubbleBold}>
+                  {t('home.stylistPreview.aiMessageMeeting', {
+                    defaultValue: '10 AM Business Meeting',
+                  })}
+                </Text>
+                {t('home.stylistPreview.aiMessageSuffix', {
+                  defaultValue:
+                    '. I recommend structuring a clean professional look built with technical weather protection.”',
+                })}
+              </Text>
+            </View>
+
+            {/* Quick Prompt Chips */}
+            <View style={[s.previewChipsRow, { flexDirection: rowDir }]}>
+              {STYLIST_PREVIEW_CHIPS.map((chip) => {
+                const ChipIcon = chip.icon;
                 return (
                   <TouchableOpacity
-                    key={listing.id}
-                    style={s.marketCard}
-                    activeOpacity={0.85}
-                    onPress={() =>
-                      navigation.navigate('MarketTab', {
-                        screen: 'ListingDetail',
-                        params: { listingId: listing.id },
-                      })
-                    }
+                    key={chip.id}
+                    style={[s.previewChip, { flexDirection: rowDir }]}
+                    onPress={() => navigation.navigate('StylistTab', { screen: 'Stylist' })}
                     accessibilityRole="button"
                   >
-                    <View style={s.marketImgWrap}>
-                      {imgUri ? (
-                        <Image
-                          source={{ uri: imgUri }}
-                          style={s.marketImg}
-                          contentFit="cover"
-                          cachePolicy="memory-disk"
-                        />
-                      ) : (
-                        <Lucide.ShoppingBag size={28} color={colors.mutedFg} />
-                      )}
-                      <View style={s.marketBadge}>
-                        <Text style={s.marketBadgeText} numberOfLines={1}>
-                          {typeLabel}
-                        </Text>
-                      </View>
+                    <ChipIcon size={12} color={colors.primary} />
+                    <Text style={s.previewChipText}>
+                      {t(chip.labelKey, { defaultValue: chip.labelDefault })}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Tappable Input Bar */}
+            <TouchableOpacity
+              style={[s.mockInputBar, { flexDirection: rowDir }]}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('StylistTab', { screen: 'Stylist' })}
+              accessibilityRole="button"
+            >
+              <Lucide.ImagePlus size={17} color={colors.mutedFg} />
+              <Text
+                style={[s.mockInputPlaceholder, { textAlign, writingDirection }]}
+                numberOfLines={1}
+              >
+                {t('home.stylistPreview.inputPlaceholder', {
+                  defaultValue: 'Tell your stylist what you need…',
+                })}
+              </Text>
+              <View style={s.mockSendBtn}>
+                <Lucide.Send size={13} color="#FFFFFF" />
+              </View>
+            </TouchableOpacity>
+          </View>
+
+          <View style={[s.ctaRow, { flexDirection: rowDir, marginTop: spacing[4], marginBottom: 0 }]}>
+            <TouchableOpacity
+              style={[
+                s.ctaBtn,
+                s.ctaPrimary,
+                { backgroundColor: colors.primary, flexDirection: rowDir },
+              ]}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('StylistTab', { screen: 'Stylist' })}
+              accessibilityRole="button"
+            >
+              <Lucide.Sparkles size={15} color="#FFFFFF" />
+              <Text style={s.ctaPrimaryLabel} numberOfLines={1}>
+                {t('home.stylist.cta', { defaultValue: 'Ask the stylist' })}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                s.ctaBtn,
+                s.ctaSecondary,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.primary,
+                  flexDirection: rowDir,
+                },
+              ]}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('Outfits')}
+              accessibilityRole="button"
+            >
+              <Lucide.CalendarCheck size={15} color={colors.primary} />
+              <Text
+                style={[s.ctaSecondaryLabel, { color: colors.primary }]}
+                numberOfLines={1}
+              >
+                {t('home.stylist.scheduledOutfitsCta', {
+                  defaultValue: 'Scheduled Outfits',
+                })}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* ── 7. Circular Marketplace — AUTO-SPINNING Carousel (sand) ── */}
+        <View style={[s.band, { backgroundColor: colors.sand }]}>
+          <View style={[s.pillTag, { flexDirection: rowDir, alignSelf: isRTL ? 'flex-end' : 'flex-start' }]}>
+            <View style={s.pillDot} />
+            <Text style={s.pillTagText}>
+              {t('home.marketplace.tag', { defaultValue: 'Zero Waste Initiative' })}
+            </Text>
+          </View>
+
+          <Text style={[s.sectionTitle, { textAlign, writingDirection }]}>
+            {t('home.marketplace.heading', {
+              defaultValue: 'Circular Wardrobe Marketplace',
+            })}
+          </Text>
+          <Text style={[s.sectionDesc, { textAlign, writingDirection }]}>
+            {t('home.marketplace.description', {
+              defaultValue:
+                'Buy, sell, or donate. Our integrated marketplace allows you to monetize under-utilized garments natively from your digital closet.',
+            })}
+          </Text>
+
+          {/* Inline Stats Bar matching web home.marketplace */}
+          <View style={[s.marketStatsBar, { flexDirection: rowDir }]}>
+            <View style={[s.marketStatItem, { flexDirection: rowDir }]}>
+              <View style={s.marketStatIcon}>
+                <Lucide.Store size={16} color={colors.primary} />
+              </View>
+              <View>
+                <Text style={[s.marketStatVal, { textAlign }]}>
+                  {marketCount || marketListings.length}
+                </Text>
+                <Text style={[s.marketStatLbl, { textAlign }]}>
+                  {t('home.marketplace.activeListings', { defaultValue: 'Active listings' })}
+                </Text>
+              </View>
+            </View>
+
+            <View style={s.marketStatDivider} />
+
+            <View style={[s.marketStatItem, { flexDirection: rowDir }]}>
+              <View style={s.marketStatIcon}>
+                <Lucide.Repeat size={16} color={colors.primary} />
+              </View>
+              <View>
+                <Text style={[s.marketStatBold, { textAlign }]}>
+                  {t('home.marketplace.buySwap', { defaultValue: 'Buy, swap' })}
+                </Text>
+                <Text style={[s.marketStatLbl, { textAlign }]}>
+                  {t('home.marketplace.orDonate', { defaultValue: 'or donate' })}
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={[s.marketExploreBtn, { flexDirection: rowDir }]}
+              onPress={() => navigation.navigate('MarketTab', { screen: 'Marketplace' })}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+            >
+              <Text style={s.marketExploreText} numberOfLines={1}>
+                {t('home.marketplace.explore', { defaultValue: 'Explore Marketplace' })}
+              </Text>
+              <ForwardIcon size={13} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Auto-Spinning Carousel with Prev/Next Arrows */}
+          <View style={s.carouselContainer}>
+            <FlatList
+              ref={marketListRef}
+              data={marketListings}
+              keyExtractor={(item) => item.id}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={marketSnapInterval}
+              decelerationRate="fast"
+              contentContainerStyle={s.carouselContent}
+              ItemSeparatorComponent={() => <View style={{ width: CARD_GAP }} />}
+              getItemLayout={(_, index) => ({
+                length: marketSnapInterval,
+                offset: marketSnapInterval * index,
+                index,
+              })}
+              onScrollBeginDrag={() => {
+                marketPausedRef.current = true;
+              }}
+              onScrollEndDrag={onMarketScrollEnd}
+              onMomentumScrollEnd={onMarketScrollEnd}
+              onScrollToIndexFailed={() => {}}
+              renderItem={({ item }) => (
+                <View style={[s.marketCard, { width: marketCardWidth }]}>
+                  <TouchableOpacity
+                    activeOpacity={0.88}
+                    onPress={() => openMarketListing(item)}
+                    accessibilityRole="button"
+                    style={s.marketImgWrap}
+                  >
+                    <Image
+                      source={item.imageUri ? { uri: item.imageUri } : item.fallbackImage}
+                      placeholder={item.fallbackImage}
+                      style={s.marketImg}
+                      contentFit="cover"
+                      cachePolicy="memory-disk"
+                    />
+                    <View
+                      style={[
+                        s.marketBadge,
+                        isRTL ? { right: 10 } : { left: 10 },
+                      ]}
+                    >
+                      <Text style={s.marketBadgeText} numberOfLines={1}>
+                        {item.badge}
+                      </Text>
                     </View>
-                    <View style={s.marketBody}>
+                  </TouchableOpacity>
+
+                  <View style={s.marketBody}>
+                    <View style={[s.marketTitleRow, { flexDirection: rowDir }]}>
                       <Text
                         style={[s.marketTitle, { textAlign, writingDirection }]}
                         numberOfLines={1}
                       >
-                        {listing.title}
+                        {item.title}
                       </Text>
-                      {listing.condition ? (
-                        <Text
-                          style={[s.marketMeta, { textAlign, writingDirection }]}
-                          numberOfLines={1}
-                        >
-                          {t('home.marketplace.conditionLine', {
-                            condition: listing.condition,
-                            defaultValue: `Condition: ${listing.condition}`,
-                          })}
-                        </Text>
-                      ) : null}
+                      <Text style={s.marketPrice} numberOfLines={1}>
+                        {item.price}
+                      </Text>
                     </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+
+                    <Text
+                      style={[s.marketMeta, { textAlign, writingDirection }]}
+                      numberOfLines={1}
+                    >
+                      {t('home.marketplace.conditionLine', {
+                        condition: item.condition,
+                        defaultValue: `Condition: ${item.condition}`,
+                      })}
+                    </Text>
+                    <Text
+                      style={[s.marketMeta, { textAlign, writingDirection, marginBottom: spacing[2.5] }]}
+                      numberOfLines={1}
+                    >
+                      {t('home.marketplace.locationLine', {
+                        location: item.location,
+                        defaultValue: `Located in ${item.location}`,
+                      })}
+                    </Text>
+
+                    <View style={[s.marketActionRow, { flexDirection: rowDir }]}>
+                      <TouchableOpacity
+                        style={s.marketActionPrimary}
+                        onPress={() => openMarketListing(item)}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.marketActionPrimaryText} numberOfLines={1}>
+                          {t('home.marketplace.buy', { defaultValue: 'Buy' })}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={s.marketActionOutline}
+                        onPress={() => openMarketListing(item)}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.marketActionOutlineText} numberOfLines={1}>
+                          {t('home.marketplace.swap', { defaultValue: 'Swap' })}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={s.marketActionOutline}
+                        onPress={() => openMarketListing(item)}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.marketActionOutlineText} numberOfLines={1}>
+                          {t('home.marketplace.donate', { defaultValue: 'Donate' })}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              )}
+            />
+
+            {marketListings.length > 1 ? (
+              <>
+                <TouchableOpacity
+                  style={[s.carouselArrow, s.carouselArrowStart]}
+                  onPress={() => handleMarketStep(-1)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('home.marketplace.prevAria', {
+                    defaultValue: 'Previous marketplace slide',
+                  })}
+                >
+                  <PrevChevron size={18} color="#FFFFFF" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[s.carouselArrow, s.carouselArrowEnd]}
+                  onPress={() => handleMarketStep(1)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('home.marketplace.nextAria', {
+                    defaultValue: 'Next marketplace slide',
+                  })}
+                >
+                  <NextChevron size={18} color="#FFFFFF" />
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </View>
+
+          {/* Carousel dots */}
+          {marketListings.length > 1 ? (
+            <View style={[s.carouselDots, { flexDirection: rowDir }]}>
+              {marketListings.map((it, idx) => (
+                <View
+                  key={`mdot-${it.id}`}
+                  style={[s.carouselDot, idx === marketIndex && s.carouselDotActive]}
+                />
+              ))}
+            </View>
           ) : null}
 
-          <View style={[s.feeNoticeBar, { flexDirection: rowDir }]}>
-            <Lucide.ShieldCheck size={14} color={colors.primary} />
+          {/* Dark Fee Notice Pill matching web */}
+          <View style={[s.feeNoticePill, { flexDirection: rowDir }]}>
+            <Lucide.Info size={14} color={colors.primary} />
             <Text style={[s.feeNoticeText, { textAlign, writingDirection }]}>
               {t('home.marketplace.feeNotice', {
                 defaultValue:
@@ -927,15 +1693,18 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* ── 8. Trend-Scout Editorial Feed ──────────────────────────── */}
-        <View style={s.section}>
+        {/* ── 8. Trend-Scout — AUTO-SPINNING Carousel (white) ───────── */}
+        <View style={[s.band, { backgroundColor: colors.card }]}>
           <View style={[s.sectionHeaderRow, { flexDirection: rowDir }]}>
             <View style={{ flex: 1 }}>
-              <Text style={[s.sectionTag, { textAlign, writingDirection }]}>
-                {t('home.trendScoutSection.tag', {
-                  defaultValue: 'Fashion Intelligence',
-                })}
-              </Text>
+              <View style={[s.pillTag, { flexDirection: rowDir, alignSelf: isRTL ? 'flex-end' : 'flex-start' }]}>
+                <View style={s.pillDot} />
+                <Text style={s.pillTagText}>
+                  {t('home.trendScoutSection.tag', {
+                    defaultValue: 'Fashion Intelligence',
+                  })}
+                </Text>
+              </View>
               <Text style={[s.sectionTitle, { textAlign, writingDirection }]}>
                 {t('home.trendScout', { defaultValue: 'Trend-Scout' })}
               </Text>
@@ -960,7 +1729,7 @@ export default function HomeScreen() {
                 accessibilityRole="button"
               >
                 <Text style={s.viewAllText}>
-                  {t('common.viewAll', { defaultValue: 'View All' })}
+                  {t('common.viewAll', { defaultValue: 'View all' })}
                 </Text>
                 <ForwardIcon size={14} color={colors.primary} />
               </TouchableOpacity>
@@ -979,88 +1748,155 @@ export default function HomeScreen() {
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
           ) : (
-            <View style={s.trendList}>
-              {trends.map((card, i) => {
-                const BucketIcon =
-                  BUCKET_ICONS[card.bucket || ''] || DEFAULT_BUCKET_ICON;
-                const chip = card.bucket
-                  ? t(`trends.bucket.${card.bucket}`, {
-                      defaultValue: card.label || card.bucket,
-                    })
-                  : card.label || '';
-                const imgUri = resolveImageUrl(card.image_url);
+            <View style={s.carouselContainer}>
+              <FlatList
+                ref={trendListRef}
+                data={trends}
+                keyExtractor={(card, idx) => String(card.id || idx)}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                snapToInterval={trendSnapInterval}
+                decelerationRate="fast"
+                contentContainerStyle={s.carouselContent}
+                ItemSeparatorComponent={() => <View style={{ width: CARD_GAP }} />}
+                getItemLayout={(_, index) => ({
+                  length: trendSnapInterval,
+                  offset: trendSnapInterval * index,
+                  index,
+                })}
+                onScrollBeginDrag={() => {
+                  trendPausedRef.current = true;
+                }}
+                onScrollEndDrag={onTrendScrollEnd}
+                onMomentumScrollEnd={onTrendScrollEnd}
+                onScrollToIndexFailed={() => {}}
+                renderItem={({ item: card }) => {
+                  const BucketIcon =
+                    (card.bucket && BUCKET_ICONS[card.bucket]) || DEFAULT_BUCKET_ICON;
+                  const localizedBucket = card.bucket
+                    ? t(`trends.bucket.${card.bucket}`, { defaultValue: '' })
+                    : '';
+                  const chip =
+                    localizedBucket ||
+                    card.label ||
+                    (card.bucket || '')
+                      .replace(/[-_]+/g, ' ')
+                      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+                  const headline = card.headline || card.title || '';
+                  const summary = card.summary || '';
+                  const imageUri = resolveImageUrl(card.image_url);
 
-                return (
-                  <View key={card.id || i} style={s.trendCard}>
-                    {imgUri ? (
-                      <Image
-                        source={{ uri: imgUri }}
-                        style={s.trendImage}
-                        contentFit="cover"
-                        cachePolicy="memory-disk"
-                      />
-                    ) : null}
-
-                    <View style={[s.trendHeaderBand, { flexDirection: rowDir }]}>
-                      <BucketIcon size={14} color={colors.primary} />
-                      <Text style={s.trendChip} numberOfLines={1}>
-                        {chip}
-                      </Text>
-                    </View>
-
-                    <View style={s.trendBody}>
-                      {card.headline ? (
-                        <Text
-                          style={[s.trendHeadline, { textAlign, writingDirection }]}
-                          numberOfLines={2}
-                        >
-                          {card.headline}
-                        </Text>
-                      ) : null}
-                      {card.summary ? (
-                        <Text
-                          style={[s.trendSummary, { textAlign, writingDirection }]}
-                          numberOfLines={3}
-                        >
-                          {card.summary}
-                        </Text>
-                      ) : null}
-                      {card.source_url ? (
-                        <TouchableOpacity
-                          onPress={() =>
-                            Linking.openURL(card.source_url!).catch(() => {})
-                          }
-                          style={[s.sourceLink, { flexDirection: rowDir }]}
-                          accessibilityRole="link"
-                        >
-                          <Lucide.ExternalLink size={12} color={colors.primary} />
-                          <Text style={s.sourceText} numberOfLines={1}>
-                            {card.source_name
-                              ? t('home.trendReadAt', {
-                                  source: card.source_name,
-                                  defaultValue: `Read at ${card.source_name}`,
-                                })
-                              : t('home.trendReadSource', {
-                                  defaultValue: 'Read source',
-                                })}
+                  return (
+                    <View style={[s.trendCard, { width: trendCardWidth }]}>
+                      {imageUri ? (
+                        <Image
+                          source={{ uri: imageUri }}
+                          style={s.trendImage}
+                          contentFit="cover"
+                          cachePolicy="memory-disk"
+                        />
+                      ) : (
+                        <View style={[s.trendImage, s.trendImageFallback]}>
+                          <BucketIcon size={32} color={colors.primary} />
+                        </View>
+                      )}
+                      <View style={[s.trendHeaderBand, { flexDirection: rowDir }]}>
+                        <View style={[s.trendChipWrap, { flexDirection: rowDir }]}>
+                          <BucketIcon size={14} color={colors.primary} />
+                          <Text style={s.trendChip} numberOfLines={1}>
+                            {chip}
                           </Text>
-                        </TouchableOpacity>
-                      ) : null}
+                        </View>
+                        {card.gender ? (
+                          <View style={s.trendGenderPill}>
+                            <Text style={s.trendGenderText}>
+                              {card.gender === 'male'
+                                ? t('trends.men', { defaultValue: 'Men' })
+                                : t('trends.women', { defaultValue: 'Women' })}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <View style={s.trendBody}>
+                        {headline ? (
+                          <Text
+                            style={[s.trendHeadline, { textAlign, writingDirection }]}
+                            numberOfLines={2}
+                          >
+                            {headline}
+                          </Text>
+                        ) : null}
+                        {summary ? (
+                          <Text
+                            style={[s.trendSummary, { textAlign, writingDirection }]}
+                            numberOfLines={3}
+                          >
+                            {summary}
+                          </Text>
+                        ) : null}
+                        {card.source_url ? (
+                          <TouchableOpacity
+                            style={[s.sourceLink, { flexDirection: rowDir }]}
+                            onPress={() => Linking.openURL(card.source_url!)}
+                            accessibilityRole="link"
+                          >
+                            <Lucide.ExternalLink size={12} color={colors.primary} />
+                            <Text style={s.sourceText} numberOfLines={1}>
+                              {card.source_name
+                                ? t('home.trendReadAt', {
+                                    source: card.source_name,
+                                    defaultValue: `Read at ${card.source_name}`,
+                                  })
+                                : t('home.trendReadSource', {
+                                    defaultValue: 'Read source',
+                                  })}
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
                     </View>
-                  </View>
-                );
-              })}
+                  );
+                }}
+              />
+
+              {trends.length > 1 ? (
+                <>
+                  <TouchableOpacity
+                    style={[s.carouselArrow, s.carouselArrowStart, { backgroundColor: '#1F6F6B' }]}
+                    onPress={() => handleTrendStep(-1)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('home.trendScoutSection.prevAria', {
+                      defaultValue: 'Previous trend',
+                    })}
+                  >
+                    <PrevChevron size={18} color="#FFFFFF" />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[s.carouselArrow, s.carouselArrowEnd, { backgroundColor: '#1F6F6B' }]}
+                    onPress={() => handleTrendStep(1)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('home.trendScoutSection.nextAria', {
+                      defaultValue: 'Next trend',
+                    })}
+                  >
+                    <NextChevron size={18} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </>
+              ) : null}
             </View>
           )}
         </View>
 
-        {/* ── 9. Experts & Stylists Showcase ─────────────────────────── */}
-        <View style={s.section}>
+        {/* ── 9. Experts & Stylists Showcase (sand — mirrors web #experts) */}
+        <View style={[s.band, { backgroundColor: colors.sand }]}>
           <View style={[s.sectionHeaderRow, { flexDirection: rowDir }]}>
             <View style={{ flex: 1 }}>
-              <Text style={[s.sectionTag, { textAlign, writingDirection }]}>
-                {t('home.experts.tag', { defaultValue: 'Meet The Specialists' })}
-              </Text>
+              <View style={[s.pillTag, { flexDirection: rowDir, alignSelf: isRTL ? 'flex-end' : 'flex-start' }]}>
+                <View style={s.pillDot} />
+                <Text style={s.pillTagText}>
+                  {t('home.experts.tag', { defaultValue: 'Meet The Specialists' })}
+                </Text>
+              </View>
               <Text style={[s.sectionTitle, { textAlign, writingDirection }]}>
                 {t('home.experts.title', {
                   defaultValue: 'Talk To A Real Style Expert',
@@ -1097,9 +1933,7 @@ export default function HomeScreen() {
                   expert.face_photo_url || expert.avatar_url
                 );
                 const rawRole =
-                  expert.specialty ||
-                  expert.professional?.profession ||
-                  '';
+                  expert.specialty || expert.professional?.profession || '';
                 const roleLabel = rawRole
                   ? labelForProfession(rawRole, t)
                   : t('home.experts.roles.seniorFashionStylist', {
@@ -1223,57 +2057,79 @@ const makeStyles = (
     },
     scroll: {
       flexGrow: 1,
-      paddingTop: spacing[3],
       paddingBottom: spacing[8],
     },
 
-    // Hero
-    hero: {
-      backgroundColor: colors.sand,
-      borderRadius: radii['2xl'],
-      marginHorizontal: spacing[4],
-      marginBottom: spacing[4],
-      padding: spacing[5],
-      borderWidth: 1,
-      borderColor: colors.border,
-      ...shadows.sm,
+    // Full-width alternating editorial bands matching web Home.jsx
+    band: {
+      paddingHorizontal: spacing[4],
+      paddingVertical: spacing[7],
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
     },
-    eyebrowPill: {
+    heroBand: {
+      backgroundColor: colors.sand,
+      paddingHorizontal: spacing[4],
+      paddingTop: spacing[5],
+      paddingBottom: spacing[6],
+    },
+
+    // Shared web pill tag
+    pillTag: {
       alignItems: 'center',
-      alignSelf: 'flex-start',
       gap: 6,
+      borderRadius: radii.full,
+      borderWidth: 1,
+      borderColor: isDark ? colors.border : '#D7E1DE',
+      backgroundColor: colors.primaryShadow,
       paddingHorizontal: spacing[3],
       paddingVertical: 5,
-      borderRadius: radii.full,
-      backgroundColor: colors.card,
-      borderWidth: 1,
-      borderColor: colors.border,
-      marginBottom: spacing[3],
+      marginBottom: spacing[2.5],
+    },
+    pillDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 3.5,
+      backgroundColor: colors.primary,
+    },
+    pillTagText: {
+      fontFamily: fonts.bodyBold,
+      fontSize: 10,
+      letterSpacing: 1.2,
+      textTransform: 'uppercase',
+      color: colors.primary,
+    },
+
+    // Hero
+    eyebrowRow: {
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: spacing[2.5],
     },
     eyebrowText: {
       fontFamily: fonts.bodyBold,
       fontSize: 10,
-      letterSpacing: 0.6,
+      letterSpacing: 1.2,
       textTransform: 'uppercase',
       flexShrink: 1,
     },
     greeting: {
       fontFamily: fonts.displayBold,
-      fontSize: fontSizes['3xl'],
+      fontSize: 32,
+      lineHeight: 38,
       color: colors.foreground,
-      lineHeight: fontSizes['3xl'] * 1.15,
       marginBottom: spacing[2],
     },
     stylistWarm: {
       fontFamily: fonts.body,
       fontSize: fontSizes.sm,
+      lineHeight: fontSizes.sm * 1.55,
       color: colors.mutedFg,
-      lineHeight: fontSizes.sm * 1.5,
       marginBottom: spacing[4],
     },
     ctaRow: {
       gap: spacing[2.5],
-      marginBottom: spacing[3.5],
+      marginBottom: spacing[4],
     },
     ctaBtn: {
       flex: 1,
@@ -1299,24 +2155,64 @@ const makeStyles = (
       fontFamily: fonts.bodyBold,
       fontSize: fontSizes.xs + 1,
     },
-    chipRow: {
+
+    heroCarouselWrap: {
+      borderRadius: radii['2xl'],
+      overflow: 'hidden',
+      position: 'relative',
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...shadows.md,
+    },
+    heroSlideImg: {
+      width: '100%',
+      height: '100%',
+    },
+    heroOverlayChips: {
+      position: 'absolute',
+      top: spacing[3],
+      left: spacing[3],
+      right: spacing[3],
       gap: spacing[2],
       flexWrap: 'wrap',
     },
-    chip: {
+    heroFloatChip: {
       alignItems: 'center',
       gap: 5,
       borderRadius: radii.full,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.card,
+      backgroundColor: isDark ? 'rgba(24, 34, 28, 0.9)' : 'rgba(255, 255, 255, 0.92)',
       paddingHorizontal: spacing[2.5],
-      paddingVertical: 4,
+      paddingVertical: 5,
+      ...shadows.sm,
     },
-    chipText: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 11,
+    heroFloatChipText: {
+      fontFamily: fonts.bodyBold,
+      fontSize: 10,
+      color: colors.foreground,
     },
+    heroDots: {
+      position: 'absolute',
+      bottom: spacing[3],
+      alignSelf: 'center',
+      gap: 6,
+      alignItems: 'center',
+      backgroundColor: 'rgba(0,0,0,0.28)',
+      borderRadius: radii.full,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+    },
+    heroDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 3.5,
+      backgroundColor: 'rgba(255,255,255,0.55)',
+    },
+    heroDotActive: {
+      width: 20,
+      backgroundColor: '#FFFFFF',
+    },
+
     todayCard: {
       marginTop: spacing[4],
       borderRadius: radii.xl,
@@ -1325,6 +2221,7 @@ const makeStyles = (
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing[3],
+      ...shadows.sm,
     },
     todayInfo: {
       flex: 1,
@@ -1358,8 +2255,7 @@ const makeStyles = (
     // KPIs
     kpiSection: {
       gap: spacing[2.5],
-      paddingHorizontal: spacing[4],
-      marginBottom: spacing[5],
+      marginTop: spacing[4],
     },
     kpiCard: {
       flex: 1,
@@ -1369,7 +2265,7 @@ const makeStyles = (
       borderWidth: 1,
       padding: spacing[3],
       justifyContent: 'space-between',
-      minHeight: 102,
+      minHeight: 98,
       ...shadows.sm,
     },
     kpiLabel: {
@@ -1400,10 +2296,10 @@ const makeStyles = (
       color: colors.mutedFg,
     },
 
-    // Shared Section Typography
-    section: {
-      paddingHorizontal: spacing[4],
-      marginBottom: spacing[6],
+    // Shared section typography
+    sectionCenterHeader: {
+      alignItems: 'center',
+      marginBottom: spacing[4],
     },
     sectionHeaderRow: {
       alignItems: 'flex-end',
@@ -1411,38 +2307,38 @@ const makeStyles = (
       gap: spacing[2],
       marginBottom: 4,
     },
-    sectionTag: {
-      fontFamily: fonts.bodyBold,
-      fontSize: 10,
-      letterSpacing: 1.1,
-      textTransform: 'uppercase',
-      color: colors.primary,
-      marginBottom: 4,
-    },
-    sectionTagInline: {
-      fontFamily: fonts.bodyBold,
-      fontSize: 10,
-      letterSpacing: 0.9,
-      textTransform: 'uppercase',
-      color: colors.primary,
-    },
     sectionTitle: {
       fontFamily: fonts.displayBold,
-      fontSize: fontSizes.xl,
+      fontSize: fontSizes['2xl'] - 2,
       color: colors.foreground,
-      marginBottom: 4,
+      marginBottom: 6,
+    },
+    sectionTitleCenter: {
+      fontFamily: fonts.displayBold,
+      fontSize: fontSizes['2xl'] - 2,
+      color: colors.foreground,
+      textAlign: 'center',
+      marginBottom: 6,
     },
     sectionDesc: {
-      fontFamily: fonts.body,
+      fontFamily: fonts.bodySemiBold,
       fontSize: fontSizes.xs + 1,
       color: colors.mutedFg,
-      lineHeight: (fontSizes.xs + 1) * 1.48,
-      marginBottom: spacing[3],
+      lineHeight: (fontSizes.xs + 1) * 1.5,
+      marginBottom: spacing[4],
+    },
+    sectionDescCenter: {
+      fontFamily: fonts.bodySemiBold,
+      fontSize: fontSizes.xs + 1,
+      color: colors.mutedFg,
+      lineHeight: (fontSizes.xs + 1) * 1.5,
+      textAlign: 'center',
+      maxWidth: 420,
     },
     viewAllBtn: {
       alignItems: 'center',
       gap: 3,
-      paddingBottom: 4,
+      paddingBottom: 6,
     },
     viewAllText: {
       fontFamily: fonts.bodyBold,
@@ -1458,7 +2354,7 @@ const makeStyles = (
     },
     stepCard: {
       width: '48%',
-      backgroundColor: colors.card,
+      backgroundColor: colors.sand,
       borderColor: colors.border,
       borderWidth: 1,
       borderRadius: radii.xl,
@@ -1471,17 +2367,20 @@ const makeStyles = (
       marginBottom: spacing[2],
     },
     stepIconBox: {
-      width: 34,
-      height: 34,
+      width: 36,
+      height: 36,
       borderRadius: radii.md,
-      backgroundColor: colors.secondary,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
     stepNum: {
       fontFamily: fonts.displayBold,
       fontSize: fontSizes.lg,
-      color: colors.border,
+      color: colors.primary,
+      opacity: 0.35,
     },
     stepTitle: {
       fontFamily: fonts.bodyBold,
@@ -1496,38 +2395,104 @@ const makeStyles = (
       lineHeight: 16,
     },
 
-    // Horizontal strip
+    // Horizontal strip & Digital Closet
     hStrip: {
       gap: spacing[2.5],
       paddingVertical: 2,
     },
     closetTile: {
-      width: 112,
+      width: 132,
       backgroundColor: colors.card,
       borderColor: colors.border,
       borderWidth: 1,
-      borderRadius: radii.lg,
-      padding: spacing[2],
+      borderRadius: radii.xl,
+      padding: spacing[2.5],
       ...shadows.sm,
     },
     closetTileImgWrap: {
       width: '100%',
-      height: 98,
-      borderRadius: radii.md,
+      height: 112,
+      borderRadius: radii.lg,
       backgroundColor: isDark ? '#1F2937' : '#F8F6F2',
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: 6,
+      marginBottom: 8,
       overflow: 'hidden',
     },
     closetTileImg: {
       width: '92%',
       height: '92%',
     },
+    closetTileCat: {
+      fontFamily: fonts.bodyBold,
+      fontSize: 9,
+      letterSpacing: 0.7,
+      textTransform: 'uppercase',
+      color: colors.primary,
+      marginBottom: 2,
+    },
     closetTileLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 11,
+      fontFamily: fonts.bodyBold,
+      fontSize: fontSizes.xs,
       color: colors.foreground,
+    },
+    closetTileMeta: {
+      fontFamily: fonts.body,
+      fontSize: 10,
+      color: colors.mutedFg,
+      marginTop: 1,
+    },
+    recentBar: {
+      marginTop: spacing[3],
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radii.xl,
+      paddingHorizontal: spacing[3],
+      paddingVertical: spacing[2.5],
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing[2],
+    },
+    recentBarLabel: {
+      fontFamily: fonts.bodyBold,
+      fontSize: fontSizes.xs,
+      color: colors.foreground,
+    },
+    recentThumbsRow: {
+      alignItems: 'center',
+      gap: 6,
+    },
+    recentThumbWrap: {
+      width: 34,
+      height: 34,
+      borderRadius: radii.md,
+      backgroundColor: isDark ? '#1F2937' : '#F4F4F5',
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    recentThumbImg: {
+      width: '90%',
+      height: '90%',
+    },
+    recentMoreBadge: {
+      height: 34,
+      minWidth: 34,
+      paddingHorizontal: 8,
+      borderRadius: radii.md,
+      backgroundColor: colors.primaryShadow,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    recentMoreText: {
+      fontFamily: fonts.bodyBold,
+      fontSize: 10,
+      color: colors.primary,
     },
     emptyStripCard: {
       backgroundColor: colors.card,
@@ -1546,19 +2511,14 @@ const makeStyles = (
       color: colors.foreground,
     },
 
-    // Feature Highlight Cards (Shopping Assistant & Stylist)
+    // Shopping Assistant
     featureHighlightCard: {
       backgroundColor: colors.card,
       borderColor: colors.border,
       borderWidth: 1,
       borderRadius: radii['2xl'],
       padding: spacing[4],
-      ...shadows.sm,
-    },
-    featureTagRow: {
-      alignItems: 'center',
-      gap: 6,
-      marginBottom: 6,
+      ...shadows.md,
     },
     shopStepPills: {
       gap: spacing[2],
@@ -1612,39 +2572,290 @@ const makeStyles = (
       color: '#FFFFFF',
     },
 
-    stylistShowcaseCard: {
-      backgroundColor: colors.sand,
-      borderColor: colors.border,
-      borderWidth: 1,
-      borderRadius: radii['2xl'],
-      padding: spacing[4],
-      ...shadows.sm,
-    },
+    // AI Stylist Mockup Card
     speedBadgeRow: {
       alignItems: 'center',
       flexWrap: 'wrap',
       gap: spacing[2],
-      marginBottom: 8,
+      marginBottom: 2,
     },
     speedBadge: {
       alignItems: 'center',
       gap: 4,
-      backgroundColor: colors.card,
+      backgroundColor: colors.sand,
       borderColor: colors.border,
       borderWidth: 1,
       borderRadius: radii.full,
       paddingHorizontal: spacing[2.5],
-      paddingVertical: 3,
+      paddingVertical: 5,
+      marginBottom: spacing[2.5],
     },
     speedBadgeText: {
       fontFamily: fonts.bodyBold,
       fontSize: 10,
       color: colors.primary,
     },
+    stylistMockCard: {
+      backgroundColor: colors.background,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radii['2xl'],
+      padding: spacing[4],
+      gap: spacing[3],
+      ...shadows.md,
+    },
+    stylistMockHeader: {
+      gap: spacing[2.5],
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingBottom: spacing[2.5],
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    stylistAvatarRow: {
+      alignItems: 'center',
+      gap: spacing[2.5],
+      flex: 1,
+      minWidth: 180,
+    },
+    stylistAvatarCircle: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stylistMockTitle: {
+      fontFamily: fonts.bodyBold,
+      fontSize: fontSizes.xs + 1,
+      color: colors.foreground,
+    },
+    stylistStatusRow: {
+      alignItems: 'center',
+      gap: 5,
+      marginTop: 2,
+    },
+    statusGreenDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 3.5,
+      backgroundColor: '#3CA76B',
+    },
+    stylistStatusText: {
+      fontFamily: fonts.body,
+      fontSize: 10,
+      color: colors.mutedFg,
+    },
+    mockTabsRow: {
+      gap: 4,
+      backgroundColor: colors.sand,
+      borderRadius: radii.full,
+      padding: 3,
+    },
+    mockTabPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: radii.full,
+    },
+    mockTabPillActive: {
+      backgroundColor: colors.card,
+      ...shadows.sm,
+    },
+    mockTabText: {
+      fontFamily: fonts.bodyBold,
+      fontSize: 10,
+      color: colors.mutedFg,
+    },
+    mockTabTextActive: {
+      color: colors.primary,
+    },
+    userBubble: {
+      alignSelf: 'flex-end',
+      maxWidth: '80%',
+      backgroundColor: colors.primary,
+      borderRadius: radii.lg,
+      borderBottomRightRadius: 2,
+      paddingHorizontal: spacing[3.5],
+      paddingVertical: spacing[2.5],
+    },
+    userBubbleText: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: fontSizes.xs,
+      color: '#FFFFFF',
+      lineHeight: 18,
+    },
+    aiBubble: {
+      alignSelf: 'flex-start',
+      maxWidth: '94%',
+      backgroundColor: colors.sand,
+      borderRadius: radii.lg,
+      borderBottomLeftRadius: 2,
+      paddingHorizontal: spacing[3.5],
+      paddingVertical: spacing[2.5],
+    },
+    aiBubbleText: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: fontSizes.xs,
+      color: colors.mutedFg,
+      lineHeight: 18,
+    },
+    aiBubbleBold: {
+      fontFamily: fonts.bodyBold,
+      color: colors.foreground,
+    },
+    previewChipsRow: {
+      flexWrap: 'wrap',
+      gap: spacing[2],
+    },
+    previewChip: {
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radii.full,
+      paddingHorizontal: spacing[3],
+      paddingVertical: 6,
+    },
+    previewChipText: {
+      fontFamily: fonts.bodySemiBold,
+      fontSize: 10,
+      color: colors.foreground,
+    },
+    mockInputBar: {
+      alignItems: 'center',
+      gap: spacing[2],
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radii.full,
+      paddingStart: spacing[3.5],
+      paddingEnd: 6,
+      paddingVertical: 6,
+    },
+    mockInputPlaceholder: {
+      flex: 1,
+      fontFamily: fonts.body,
+      fontSize: fontSizes.xs,
+      color: colors.mutedFg,
+    },
+    mockSendBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
 
-    // Marketplace
+    // Marketplace Inline Stats Bar
+    marketStatsBar: {
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radii.xl,
+      padding: spacing[3],
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: spacing[2.5],
+      marginBottom: spacing[4],
+      ...shadows.sm,
+    },
+    marketStatItem: {
+      alignItems: 'center',
+      gap: spacing[2],
+    },
+    marketStatIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.primaryShadow,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    marketStatVal: {
+      fontFamily: fonts.displayBold,
+      fontSize: fontSizes.sm + 1,
+      color: colors.foreground,
+    },
+    marketStatBold: {
+      fontFamily: fonts.bodyBold,
+      fontSize: 11,
+      color: colors.foreground,
+    },
+    marketStatLbl: {
+      fontFamily: fonts.body,
+      fontSize: 10,
+      color: colors.mutedFg,
+    },
+    marketStatDivider: {
+      width: 1,
+      height: 28,
+      backgroundColor: colors.border,
+    },
+    marketExploreBtn: {
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      borderRadius: radii.full,
+      paddingHorizontal: spacing[3.5],
+      paddingVertical: spacing[2],
+    },
+    marketExploreText: {
+      fontFamily: fonts.bodyBold,
+      fontSize: 11,
+      color: '#FFFFFF',
+    },
+
+    // Shared Carousel Container & Arrows
+    carouselContainer: {
+      position: 'relative',
+    },
+    carouselContent: {
+      paddingVertical: 4,
+    },
+    carouselArrow: {
+      position: 'absolute',
+      top: '38%',
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.3)',
+      ...shadows.md,
+      zIndex: 10,
+    },
+    carouselArrowStart: {
+      left: -6,
+    },
+    carouselArrowEnd: {
+      right: -6,
+    },
+    carouselDots: {
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: spacing[3],
+    },
+    carouselDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.18)',
+    },
+    carouselDotActive: {
+      width: 18,
+      backgroundColor: colors.primary,
+    },
+
+    // Marketplace Cards (web parity)
     marketCard: {
-      width: 156,
       backgroundColor: colors.card,
       borderColor: colors.border,
       borderWidth: 1,
@@ -1654,10 +2865,8 @@ const makeStyles = (
     },
     marketImgWrap: {
       width: '100%',
-      height: 140,
+      aspectRatio: 4 / 3,
       backgroundColor: colors.secondary,
-      alignItems: 'center',
-      justifyContent: 'center',
       position: 'relative',
     },
     marketImg: {
@@ -1666,47 +2875,94 @@ const makeStyles = (
     },
     marketBadge: {
       position: 'absolute',
-      top: 8,
-      left: 8,
+      top: 10,
       backgroundColor: colors.primary,
       borderRadius: radii.full,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      ...shadows.sm,
     },
     marketBadgeText: {
-      fontFamily: fonts.bodyBold,
-      fontSize: 10,
+      fontFamily: fonts.bodyExtraBold,
+      fontSize: 9,
+      letterSpacing: 0.7,
+      textTransform: 'uppercase',
       color: '#FFFFFF',
     },
     marketBody: {
-      padding: spacing[2.5],
+      padding: spacing[3.5],
+    },
+    marketTitleRow: {
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing[2],
+      marginBottom: 4,
     },
     marketTitle: {
-      fontFamily: fonts.bodySemiBold,
-      fontSize: fontSizes.xs + 1,
+      flex: 1,
+      fontFamily: fonts.displayBold,
+      fontSize: fontSizes.sm,
       color: colors.foreground,
-      marginBottom: 2,
+    },
+    marketPrice: {
+      fontFamily: fonts.displayBold,
+      fontSize: fontSizes.sm,
+      color: colors.foreground,
     },
     marketMeta: {
-      fontFamily: fonts.body,
-      fontSize: 10,
-      color: colors.mutedFg,
-    },
-    feeNoticeBar: {
-      marginTop: spacing[3],
-      backgroundColor: colors.secondary,
-      borderRadius: radii.lg,
-      paddingHorizontal: spacing[3],
-      paddingVertical: spacing[2],
-      alignItems: 'center',
-      gap: spacing[2],
-    },
-    feeNoticeText: {
-      flex: 1,
-      fontFamily: fonts.body,
+      fontFamily: fonts.bodySemiBold,
       fontSize: 11,
       color: colors.mutedFg,
       lineHeight: 16,
+    },
+    marketActionRow: {
+      gap: 6,
+    },
+    marketActionPrimary: {
+      flex: 1,
+      backgroundColor: colors.primary,
+      borderRadius: radii.full,
+      paddingVertical: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    marketActionPrimaryText: {
+      fontFamily: fonts.bodyBold,
+      fontSize: 11,
+      color: '#FFFFFF',
+    },
+    marketActionOutline: {
+      flex: 1,
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radii.full,
+      paddingVertical: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    marketActionOutlineText: {
+      fontFamily: fonts.bodyBold,
+      fontSize: 11,
+      color: colors.foreground,
+    },
+
+    feeNoticePill: {
+      marginTop: spacing[4],
+      backgroundColor: isDark ? '#0B0F0D' : '#111827',
+      borderRadius: radii.full,
+      paddingHorizontal: spacing[3.5],
+      paddingVertical: spacing[2.5],
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing[2],
+      alignSelf: 'center',
+    },
+    feeNoticeText: {
+      flexShrink: 1,
+      fontFamily: fonts.bodyMedium,
+      fontSize: 11,
+      color: '#FFFFFF',
     },
 
     // Trend-Scout
@@ -1715,22 +2971,21 @@ const makeStyles = (
       gap: spacing[2],
     },
     adminRefreshBtn: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
       backgroundColor: colors.secondary,
+      borderWidth: 1,
+      borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
     loadingBox: {
-      paddingVertical: spacing[5],
+      paddingVertical: spacing[6],
       alignItems: 'center',
     },
-    trendList: {
-      gap: spacing[3],
-    },
     trendCard: {
-      backgroundColor: colors.card,
+      backgroundColor: colors.sand,
       borderColor: colors.border,
       borderWidth: 1,
       borderRadius: radii.xl,
@@ -1739,44 +2994,67 @@ const makeStyles = (
     },
     trendImage: {
       width: '100%',
-      height: 150,
+      aspectRatio: 16 / 10,
+      backgroundColor: colors.secondary,
+    },
+    trendImageFallback: {
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     trendHeaderBand: {
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: spacing[3],
-      paddingVertical: spacing[1.5],
-      backgroundColor: colors.secondary,
+      backgroundColor: colors.card,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 6,
+      paddingHorizontal: spacing[3],
+      paddingVertical: spacing[2],
+    },
+    trendChipWrap: {
+      alignItems: 'center',
+      gap: 6,
+      flex: 1,
     },
     trendChip: {
       fontFamily: fonts.bodyBold,
       fontSize: 10,
+      letterSpacing: 0.7,
       textTransform: 'uppercase',
-      letterSpacing: 0.6,
       color: colors.foreground,
+      flexShrink: 1,
+    },
+    trendGenderPill: {
+      backgroundColor: colors.primary,
+      borderRadius: radii.full,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
+    trendGenderText: {
+      fontFamily: fonts.bodyBold,
+      fontSize: 9,
+      textTransform: 'uppercase',
+      color: '#FFFFFF',
     },
     trendBody: {
       padding: spacing[3],
+      gap: 4,
     },
     trendHeadline: {
       fontFamily: fonts.displayBold,
-      fontSize: fontSizes.base,
+      fontSize: fontSizes.sm,
       color: colors.foreground,
-      marginBottom: 4,
     },
     trendSummary: {
       fontFamily: fonts.body,
       fontSize: fontSizes.xs,
       color: colors.mutedFg,
-      lineHeight: fontSizes.xs * 1.45,
-      marginBottom: spacing[2],
+      lineHeight: 17,
     },
     sourceLink: {
       alignItems: 'center',
-      gap: 4,
-      marginTop: 2,
+      gap: 5,
+      marginTop: 6,
     },
     sourceText: {
       fontFamily: fonts.bodyBold,
@@ -1786,25 +3064,26 @@ const makeStyles = (
 
     // Experts
     expertCard: {
-      width: 132,
+      width: 148,
       backgroundColor: colors.card,
       borderColor: colors.border,
       borderWidth: 1,
       borderRadius: radii.xl,
       padding: spacing[3],
       alignItems: 'center',
-      gap: 4,
       ...shadows.sm,
     },
     expertAvatarWrap: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
+      width: 62,
+      height: 62,
+      borderRadius: 31,
       backgroundColor: colors.secondary,
+      borderWidth: 2,
+      borderColor: colors.primary,
+      overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
-      overflow: 'hidden',
-      marginBottom: 4,
+      marginBottom: spacing[2],
     },
     expertAvatar: {
       width: '100%',
@@ -1814,33 +3093,36 @@ const makeStyles = (
       fontFamily: fonts.bodyBold,
       fontSize: fontSizes.xs + 1,
       color: colors.foreground,
+      marginBottom: 2,
     },
     expertRole: {
       fontFamily: fonts.body,
       fontSize: 10,
       color: colors.mutedFg,
-    },
-    expertMeta: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 10,
-      color: colors.primary,
+      marginBottom: 4,
     },
     ratingRow: {
       alignItems: 'center',
-      gap: 3,
-      marginTop: 2,
+      gap: 4,
     },
     ratingText: {
       fontFamily: fonts.bodyBold,
       fontSize: 11,
       color: colors.foreground,
     },
+    expertMeta: {
+      fontFamily: fonts.body,
+      fontSize: 10,
+      color: colors.mutedFg,
+    },
 
-    // Footer
+    // Ad & Footer
     adTickerWrap: {
-      marginBottom: spacing[2],
+      paddingHorizontal: spacing[4],
+      paddingTop: spacing[4],
+      marginBottom: spacing[4],
     },
     footerWrap: {
-      paddingHorizontal: spacing[4],
+      marginTop: spacing[2],
     },
   });

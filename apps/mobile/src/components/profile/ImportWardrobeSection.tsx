@@ -7,7 +7,7 @@
  *   - #3: In-App <WebView> Auto-Scanner (react-native-webview DOM harvester)
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -34,7 +34,7 @@ import { useTierLimits } from '@mobile/hooks/useTierLimits';
 import { api } from '@mobile/lib/api';
 import { closetStore } from '@mobile/lib/stores/closetStore';
 
-interface PresetApp {
+export interface PresetApp {
   name: string;
   domain: string;
   loginUrl: string;
@@ -42,7 +42,7 @@ interface PresetApp {
   items: string;
 }
 
-const PRESET_APPS: PresetApp[] = [
+export const PRESET_APPS: PresetApp[] = [
   { name: 'Whering', domain: 'app.whering.co.uk', loginUrl: 'https://app.whering.co.uk/login', icon: '👗', items: '95+ items' },
   { name: 'Acloset', domain: 'web.acloset.app', loginUrl: 'https://web.acloset.app/login', icon: '📱', items: '48+ items' },
   { name: 'Stylebook', domain: 'www.stylebookapp.com', loginUrl: 'https://www.stylebookapp.com', icon: '🎨', items: '65+ items' },
@@ -315,7 +315,17 @@ interface SelectedMediaAsset {
   base64?: string | null;
 }
 
-export function ImportWardrobeSection() {
+export interface ImportWardrobeSectionProps {
+  hideInlineSection?: boolean;
+  externalAppName?: string | null;
+  externalOpenToken?: number;
+}
+
+export function ImportWardrobeSection({
+  hideInlineSection = false,
+  externalAppName = null,
+  externalOpenToken = 0,
+}: ImportWardrobeSectionProps = {}) {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
   const navigation = useNavigation<any>();
@@ -387,6 +397,18 @@ export function ImportWardrobeSection() {
     setIsOnAuthPage(isAuthUrl(app.loginUrl));
     setModalVisible(true);
   };
+
+  useEffect(() => {
+    if (!externalOpenToken) return;
+    const match =
+      (externalAppName &&
+        PRESET_APPS.find(
+          (a) => a.name.toLowerCase() === externalAppName.toLowerCase()
+        )) ||
+      PRESET_APPS[0];
+    handleStartImport(match);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalOpenToken, externalAppName]);
 
   const handlePickScreenshotsOrVideo = async () => {
     try {
@@ -597,8 +619,10 @@ export function ImportWardrobeSection() {
   };
 
   return (
-    <View style={styles.container}>
-      {!canAccessMigration && (
+    <View style={hideInlineSection ? undefined : styles.container}>
+      {!hideInlineSection && (
+        <>
+          {!canAccessMigration && (
         <View style={[styles.upgradeBanner, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
           <Lucide.Sparkles size={20} color={colors.primary} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -674,6 +698,8 @@ export function ImportWardrobeSection() {
           </TouchableOpacity>
         ))}
       </View>
+        </>
+      )}
 
       {/* Full-Screen Native Mobile Migration Modal (#2 Screenshots/Video + #3 In-App WebView Scanner) */}
       <Modal
