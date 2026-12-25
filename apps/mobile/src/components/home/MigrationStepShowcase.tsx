@@ -285,8 +285,9 @@ export function MigrationStepShowcase({
           })}
         </View>
 
-        {/* Preview Stage */}
+        {/* Preview Stage — locked fixed height so step transitions never shift page vertically */}
         <View style={s.previewBox}>
+          <View style={s.previewStageInner}>
           {step === 0 ? (
             <View style={s.stageCenter}>
               <View style={s.modalIconCircle}>
@@ -515,6 +516,7 @@ export function MigrationStepShowcase({
           ) : null}
 
           {/* Step Dots */}
+          </View>
           <View style={[s.stepDotsRow, { flexDirection: rowDir }]}>
             {steps.map((it, idx) => (
               <TouchableOpacity
@@ -802,8 +804,13 @@ function createStyles(
       borderWidth: 1,
       borderRadius: radii.xl,
       padding: spacing[3.5],
-      minHeight: 230,
+      height: 440,
       justifyContent: 'space-between',
+      overflow: 'hidden',
+    },
+    previewStageInner: {
+      flex: 1,
+      justifyContent: 'center',
     },
     stageCenter: {
       alignItems: 'center',

@@ -193,6 +193,12 @@ const HERO_AUTOPLAY_MS = 4200;
 const CAROUSEL_AUTOPLAY_MS = 2500;
 const CAROUSEL_RESUME_DELAY_MS = 4500;
 const CARD_GAP = 12;
+const CLOSET_TILE_WIDTH = 132;
+const CLOSET_SNAP_INTERVAL = CLOSET_TILE_WIDTH + CARD_GAP;
+
+function CardSeparator() {
+  return <View style={{ width: CARD_GAP }} />;
+}
 
 function formatPrice(item: ListingItem): string | null {
   if (item.listing_type === 'swap' || item.listing_type === 'donate') return null;
@@ -292,6 +298,12 @@ export default function HomeScreen() {
 
   const canAutoPlay = isFocused && appActive;
 
+  // ── Digital Closet Carousel state ───────────────────────────────────
+  const closetListRef = useRef<FlatList<any>>(null);
+  const closetIndexRef = useRef(0);
+  const closetPausedRef = useRef(false);
+  const closetResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // ── Hero Banner Carousel state ──────────────────────────────────────
   const heroListRef = useRef<FlatList<number>>(null);
   const [heroIndex, setHeroIndex] = useState(0);
@@ -312,6 +324,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     return () => {
+      if (closetResumeTimerRef.current) clearTimeout(closetResumeTimerRef.current);
       if (heroResumeTimerRef.current) clearTimeout(heroResumeTimerRef.current);
       if (marketResumeTimerRef.current) clearTimeout(marketResumeTimerRef.current);
       if (trendResumeTimerRef.current) clearTimeout(trendResumeTimerRef.current);
@@ -373,9 +386,7 @@ export default function HomeScreen() {
   const closetCount = closet.total || closet.items.length;
 
   const recentClosetItems = useMemo(() => {
-    return (closet.items || [])
-      .filter((item: any) => Boolean(getItemImageUrl(item)))
-      .slice(0, 6);
+    return (closet.items || []).filter((item: any) => Boolean(getItemImageUrl(item)));
   }, [closet.items]);
 
   const recentlyAddedThumbs = useMemo(() => recentClosetItems.slice(0, 4), [recentClosetItems]);
@@ -485,17 +496,29 @@ export default function HomeScreen() {
       ? trendStore.cards.slice(0, 6)
       : fallbackTrends;
 
-  // Safe index scrolling helpers
-  const scrollListToIndex = useCallback(
-    (ref: React.RefObject<FlatList<any> | null>, idx: number) => {
+  // Safe offset scrolling helper (avoids Android Fabric scrollToIndex layout jumps)
+  const scrollListToOffset = useCallback(
+    (ref: React.RefObject<FlatList<any> | null>, idx: number, itemSpan: number) => {
       try {
-        ref.current?.scrollToIndex({ index: idx, animated: true });
+        ref.current?.scrollToOffset({ offset: idx * itemSpan, animated: true });
       } catch {
         // Ignore transient layout races
       }
     },
     []
   );
+
+  // Auto-spin Digital Closet Carousel across ALL closet items (2500ms, matching marketplace)
+  useEffect(() => {
+    if (!canAutoPlay || recentClosetItems.length <= 1) return;
+    const id = setInterval(() => {
+      if (closetPausedRef.current) return;
+      const next = (closetIndexRef.current + 1) % recentClosetItems.length;
+      closetIndexRef.current = next;
+      scrollListToOffset(closetListRef, next, CLOSET_SNAP_INTERVAL);
+    }, CAROUSEL_AUTOPLAY_MS);
+    return () => clearInterval(id);
+  }, [canAutoPlay, recentClosetItems.length, scrollListToOffset]);
 
   // Auto-spin Hero Banner (4200ms, matching web Home.jsx)
   useEffect(() => {
@@ -504,12 +527,12 @@ export default function HomeScreen() {
       if (heroPausedRef.current) return;
       setHeroIndex((prev) => {
         const next = (prev + 1) % HERO_SLIDES.length;
-        scrollListToIndex(heroListRef, next);
+        scrollListToOffset(heroListRef, next, heroSlideWidth);
         return next;
       });
     }, HERO_AUTOPLAY_MS);
     return () => clearInterval(id);
-  }, [canAutoPlay, scrollListToIndex]);
+  }, [canAutoPlay, heroSlideWidth, scrollListToOffset]);
 
   // Auto-spin Marketplace Carousel (2500ms, matching web Home.jsx Swiper autoplay)
   useEffect(() => {
@@ -518,12 +541,12 @@ export default function HomeScreen() {
       if (marketPausedRef.current) return;
       setMarketIndex((prev) => {
         const next = (prev + 1) % marketListings.length;
-        scrollListToIndex(marketListRef, next);
+        scrollListToOffset(marketListRef, next, marketSnapInterval);
         return next;
       });
     }, CAROUSEL_AUTOPLAY_MS);
     return () => clearInterval(id);
-  }, [canAutoPlay, marketListings.length, scrollListToIndex]);
+  }, [canAutoPlay, marketListings.length, marketSnapInterval, scrollListToOffset]);
 
   // Auto-spin Trend-Scout Carousel (2500ms, matching web Home.jsx Swiper autoplay)
   useEffect(() => {
@@ -532,12 +555,12 @@ export default function HomeScreen() {
       if (trendPausedRef.current) return;
       setTrendIndex((prev) => {
         const next = (prev + 1) % trends.length;
-        scrollListToIndex(trendListRef, next);
+        scrollListToOffset(trendListRef, next, trendSnapInterval);
         return next;
       });
     }, CAROUSEL_AUTOPLAY_MS);
     return () => clearInterval(id);
-  }, [canAutoPlay, trends.length, scrollListToIndex]);
+  }, [canAutoPlay, trends.length, trendSnapInterval, scrollListToOffset]);
 
   const scheduleResume = (
     pausedRef: React.MutableRefObject<boolean>,
@@ -549,12 +572,32 @@ export default function HomeScreen() {
     }, CAROUSEL_RESUME_DELAY_MS);
   };
 
+  const handleClosetStep = (delta: number) => {
+    if (recentClosetItems.length <= 1) return;
+    closetPausedRef.current = true;
+    const next =
+      (closetIndexRef.current + delta + recentClosetItems.length) %
+      recentClosetItems.length;
+    closetIndexRef.current = next;
+    scrollListToOffset(closetListRef, next, CLOSET_SNAP_INTERVAL);
+    scheduleResume(closetPausedRef, closetResumeTimerRef);
+  };
+
+  const onClosetScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = e.nativeEvent.contentOffset.x;
+    const idx = Math.round(x / CLOSET_SNAP_INTERVAL);
+    if (idx >= 0 && idx < recentClosetItems.length) {
+      closetIndexRef.current = idx;
+    }
+    scheduleResume(closetPausedRef, closetResumeTimerRef);
+  };
+
   const handleMarketStep = (delta: number) => {
     if (marketListings.length <= 1) return;
     marketPausedRef.current = true;
     const next = (marketIndex + delta + marketListings.length) % marketListings.length;
     setMarketIndex(next);
-    scrollListToIndex(marketListRef, next);
+    scrollListToOffset(marketListRef, next, marketSnapInterval);
     scheduleResume(marketPausedRef, marketResumeTimerRef);
   };
 
@@ -563,7 +606,7 @@ export default function HomeScreen() {
     trendPausedRef.current = true;
     const next = (trendIndex + delta + trends.length) % trends.length;
     setTrendIndex(next);
-    scrollListToIndex(trendListRef, next);
+    scrollListToOffset(trendListRef, next, trendSnapInterval);
     scheduleResume(trendPausedRef, trendResumeTimerRef);
   };
 
@@ -811,7 +854,7 @@ export default function HomeScreen() {
                   onPress={() => {
                     heroPausedRef.current = true;
                     setHeroIndex(idx);
-                    scrollListToIndex(heroListRef, idx);
+                    scrollListToOffset(heroListRef, idx, heroSlideWidth);
                     scheduleResume(heroPausedRef, heroResumeTimerRef);
                   }}
                   style={[s.heroDot, idx === heroIndex && s.heroDotActive]}
@@ -1015,76 +1058,117 @@ export default function HomeScreen() {
 
           {recentClosetItems.length > 0 ? (
             <>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={[s.hStrip, { flexDirection: rowDir }]}
-              >
-                {recentClosetItems.map((item: any, idx: number) => {
-                  const uri = getItemImageUrl(item);
-                  const categoryText = labelForCategory(item.category, t) || '';
-                  const subLabel = item.sub_category
-                    ? labelForSubCategory(item.sub_category, t)
-                    : '';
-                  const label =
-                    (subLabel && subLabel !== String(item.sub_category).trim()
-                      ? subLabel
-                      : '') ||
-                    item.title ||
-                    item.name ||
-                    item.brand ||
-                    '';
-                  const colorText = item.color ? labelForColor(item.color, t) : '';
-                  return (
-                    <TouchableOpacity
-                      key={item.id || idx}
-                      style={s.closetTile}
-                      activeOpacity={0.82}
-                      onPress={() =>
-                        item.id
-                          ? navigation.navigate('ItemDetail', { itemId: String(item.id) })
-                          : navigation.navigate('ClosetTab', { screen: 'Closet' })
-                      }
-                      accessibilityRole="button"
-                    >
-                      <View style={s.closetTileImgWrap}>
-                        {uri ? (
-                          <Image
-                            source={{ uri }}
-                            style={s.closetTileImg}
-                            contentFit="contain"
-                            cachePolicy="memory-disk"
-                          />
-                        ) : (
-                          <Lucide.Shirt size={28} color={colors.mutedFg} />
-                        )}
-                      </View>
-                      {categoryText ? (
+              <View style={s.carouselContainer}>
+                <FlatList
+                  ref={closetListRef}
+                  data={recentClosetItems}
+                  keyExtractor={(item: any, idx: number) => String(item.id || `closet-${idx}`)}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  snapToInterval={CLOSET_SNAP_INTERVAL}
+                  decelerationRate="fast"
+                  initialNumToRender={5}
+                  maxToRenderPerBatch={5}
+                  windowSize={5}
+                  contentContainerStyle={s.carouselContent}
+                  ItemSeparatorComponent={CardSeparator}
+                  getItemLayout={(_, index) => ({
+                    length: CLOSET_SNAP_INTERVAL,
+                    offset: CLOSET_SNAP_INTERVAL * index,
+                    index,
+                  })}
+                  onScrollBeginDrag={() => {
+                    closetPausedRef.current = true;
+                  }}
+                  onScrollEndDrag={onClosetScrollEnd}
+                  onMomentumScrollEnd={onClosetScrollEnd}
+                  onScrollToIndexFailed={() => {}}
+                  renderItem={({ item }) => {
+                    const uri = getItemImageUrl(item);
+                    const categoryText = labelForCategory(item.category, t) || '';
+                    const subLabel = item.sub_category
+                      ? labelForSubCategory(item.sub_category, t)
+                      : '';
+                    const label =
+                      (subLabel && subLabel !== String(item.sub_category).trim()
+                        ? subLabel
+                        : '') ||
+                      item.title ||
+                      item.name ||
+                      item.brand ||
+                      '';
+                    const colorText = item.color ? labelForColor(item.color, t) : '';
+                    return (
+                      <TouchableOpacity
+                        style={s.closetTile}
+                        activeOpacity={0.82}
+                        onPress={() =>
+                          item.id
+                            ? navigation.navigate('ItemDetail', { itemId: String(item.id) })
+                            : navigation.navigate('ClosetTab', { screen: 'Closet' })
+                        }
+                        accessibilityRole="button"
+                      >
+                        <View style={s.closetTileImgWrap}>
+                          {uri ? (
+                            <Image
+                              source={{ uri }}
+                              style={s.closetTileImg}
+                              contentFit="contain"
+                              cachePolicy="memory-disk"
+                            />
+                          ) : (
+                            <Lucide.Shirt size={28} color={colors.mutedFg} />
+                          )}
+                        </View>
                         <Text
                           style={[s.closetTileCat, { textAlign, writingDirection }]}
                           numberOfLines={1}
                         >
                           {categoryText}
                         </Text>
-                      ) : null}
-                      <Text
-                        style={[s.closetTileLabel, { textAlign, writingDirection }]}
-                        numberOfLines={1}
-                      >
-                        {label}
-                      </Text>
-                      {colorText ? (
+                        <Text
+                          style={[s.closetTileLabel, { textAlign, writingDirection }]}
+                          numberOfLines={1}
+                        >
+                          {label}
+                        </Text>
                         <Text
                           style={[s.closetTileMeta, { textAlign, writingDirection }]}
                           numberOfLines={1}
                         >
                           {colorText}
                         </Text>
-                      ) : null}
+                      </TouchableOpacity>
+                    );
+                  }}
+                />
+
+                {recentClosetItems.length > 1 ? (
+                  <>
+                    <TouchableOpacity
+                      style={[s.carouselArrow, s.carouselArrowStart]}
+                      onPress={() => handleClosetStep(-1)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('home.marketplace.prevAria', {
+                        defaultValue: 'Previous slide',
+                      })}
+                    >
+                      <PrevChevron size={18} color="#FFFFFF" />
                     </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+                    <TouchableOpacity
+                      style={[s.carouselArrow, s.carouselArrowEnd]}
+                      onPress={() => handleClosetStep(1)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('home.marketplace.nextAria', {
+                        defaultValue: 'Next slide',
+                      })}
+                    >
+                      <NextChevron size={18} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  </>
+                ) : null}
+              </View>
 
               {/* Recently added mini-row matching web home.closet.recentlyAdded */}
               <View style={[s.recentBar, { flexDirection: rowDir }]}>
@@ -1538,7 +1622,7 @@ export default function HomeScreen() {
               snapToInterval={marketSnapInterval}
               decelerationRate="fast"
               contentContainerStyle={s.carouselContent}
-              ItemSeparatorComponent={() => <View style={{ width: CARD_GAP }} />}
+              ItemSeparatorComponent={CardSeparator}
               getItemLayout={(_, index) => ({
                 length: marketSnapInterval,
                 offset: marketSnapInterval * index,
@@ -1758,7 +1842,7 @@ export default function HomeScreen() {
                 snapToInterval={trendSnapInterval}
                 decelerationRate="fast"
                 contentContainerStyle={s.carouselContent}
-                ItemSeparatorComponent={() => <View style={{ width: CARD_GAP }} />}
+                ItemSeparatorComponent={CardSeparator}
                 getItemLayout={(_, index) => ({
                   length: trendSnapInterval,
                   offset: trendSnapInterval * index,
@@ -2401,7 +2485,8 @@ const makeStyles = (
       paddingVertical: 2,
     },
     closetTile: {
-      width: 132,
+      width: CLOSET_TILE_WIDTH,
+      height: 192,
       backgroundColor: colors.card,
       borderColor: colors.border,
       borderWidth: 1,
@@ -2891,6 +2976,8 @@ const makeStyles = (
     },
     marketBody: {
       padding: spacing[3.5],
+      height: 130,
+      justifyContent: 'space-between',
     },
     marketTitleRow: {
       alignItems: 'center',
@@ -3010,6 +3097,7 @@ const makeStyles = (
       gap: 6,
       paddingHorizontal: spacing[3],
       paddingVertical: spacing[2],
+      height: 38,
     },
     trendChipWrap: {
       alignItems: 'center',
@@ -3039,6 +3127,8 @@ const makeStyles = (
     trendBody: {
       padding: spacing[3],
       gap: 4,
+      height: 146,
+      justifyContent: 'space-between',
     },
     trendHeadline: {
       fontFamily: fonts.displayBold,

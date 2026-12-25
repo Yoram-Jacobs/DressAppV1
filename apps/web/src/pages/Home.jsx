@@ -388,6 +388,8 @@ export default function Home() {
   const slides = [slide1, slide2, slide3];
   const bannerSwiperRef = useRef(null);
   //
+  const closetPrevRef = useRef(null);
+  const closetNextRef = useRef(null);
   const marketPrevRef = useRef(null);
   const marketNextRef = useRef(null);
   const trendPrevRef = useRef(null);
@@ -748,7 +750,7 @@ export default function Home() {
 
   const displayClosetGarments = useMemo(() => {
     if (!closet.items || closet.items.length === 0) return CLOSET_GARMENTS;
-    return closet.items.slice(0, 3).map((item, idx) => {
+    return closet.items.map((item, idx) => {
       const fallback = CLOSET_GARMENTS[idx % CLOSET_GARMENTS.length];
       const resolvedImg =
         bestImageUrl(item) || item.clean_image_url || item.image_url || fallback.image;
@@ -1574,51 +1576,97 @@ export default function Home() {
                     )}
                   </span>
                 </div>
-                {/* Garments */}
-                <div className="flex items-start justify-between gap-6 max-[991px]:gap-[14px] max-[575px]:flex-wrap max-[575px]:justify-center">
-                  {displayClosetGarments.map((garment) => (
-                    <div
-                      key={garment.id}
-                      className="group relative flex flex-1 flex-col items-center transition-transform duration-300 ease-in hover:-translate-y-2 max-[575px]:basis-[45%]"
-                    >
-                      <div className="h-[26px] w-[2px] bg-[var(--dark-color)]" />
-                      <div className="aspect-[4/5] w-full max-w-[190px] overflow-hidden rounded-[14px] border-[6px] border-white bg-white shadow-[0_22px_40px_-18px_rgba(23,20,15,0.35)] max-[991px]:max-w-[140px]">
-                        <img
-                          src={garment.image}
-                          onError={(e) => {
-                            if (garment.fallbackImage && e.target.src !== garment.fallbackImage) {
-                              e.target.src = garment.fallbackImage;
-                            }
-                          }}
-                          alt={
-                            garment.isDynamic
-                              ? garment.altText
-                              : t(garment.altKey, { defaultValue: garment.altDefault })
-                          }
-                          className="block h-full w-full object-cover"
-                        />
-                      </div>
-                      <div className="relative mt-[22px] w-[88%] rounded-[8px] border border-[#e5e5e5] bg-white px-[14px] pb-3 pt-[10px] text-left shadow-[0_12px_22px_-14px_rgba(23,20,15,0.25)] max-[991px]:px-[10px] max-[991px]:pb-[10px] max-[991px]:pt-2">
-                        <span className="absolute left-1/2 top-[-22px] h-[22px] w-px -translate-x-1/2 bg-[repeating-linear-gradient(to_bottom,var(--dark-color)_0,var(--dark-color)_3px,transparent_3px,transparent_6px)]" />
-                        <span className="absolute left-1/2 top-[-3px] h-[6px] w-[6px] -translate-x-1/2 rounded-full bg-[var(--primary-color)]" />
-                        <span className="mb-[3px] block text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--primary-color)]">
-                          {garment.isDynamic
-                            ? garment.categoryText
-                            : t(garment.categoryKey, { defaultValue: garment.categoryDefault })}
-                        </span>
-                        <span className="block text-[14px] font-bold leading-[1.3] text-[var(--dark-color)] max-[991px]:text-[0.8rem] truncate">
-                          {garment.isDynamic
-                            ? garment.nameText
-                            : t(garment.nameKey, { defaultValue: garment.nameDefault })}
-                        </span>
-                        <span className="mt-1 block text-[12px] text-[var(--text-color)] font-semibold">
-                          {garment.isDynamic
-                            ? garment.metaText
-                            : t(garment.metaKey, { defaultValue: garment.metaDefault })}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                {/* Garments Auto-Spinning Carousel */}
+                <div className="closet-swiper relative">
+                  <Swiper
+                    modules={[Navigation, Autoplay]}
+                    slidesPerView={2}
+                    spaceBetween={14}
+                    loop={displayClosetGarments.length > 3}
+                    speed={800}
+                    autoplay={{
+                      delay: 2500,
+                      disableOnInteraction: false,
+                      pauseOnMouseEnter: true,
+                    }}
+                    breakpoints={{
+                      640: { slidesPerView: 3, spaceBetween: 20 },
+                      992: { slidesPerView: 3, spaceBetween: 24 },
+                    }}
+                    onBeforeInit={(swiper) => {
+                      swiper.params.navigation.prevEl = closetPrevRef.current;
+                      swiper.params.navigation.nextEl = closetNextRef.current;
+                    }}
+                    navigation={{ prevEl: null, nextEl: null }}
+                  >
+                    {displayClosetGarments.map((garment) => (
+                      <SwiperSlide key={garment.id} className="!h-auto">
+                        <div className="group relative flex flex-col items-center pb-2 transition-transform duration-300 ease-in hover:-translate-y-2">
+                          <div className="h-[26px] w-[2px] bg-[var(--dark-color)]" />
+                          <div className="aspect-[4/5] w-full max-w-[190px] overflow-hidden rounded-[14px] border-[6px] border-white bg-white shadow-[0_22px_40px_-18px_rgba(23,20,15,0.35)] max-[991px]:max-w-[140px]">
+                            <img
+                              src={garment.image}
+                              onError={(e) => {
+                                if (garment.fallbackImage && e.target.src !== garment.fallbackImage) {
+                                  e.target.src = garment.fallbackImage;
+                                }
+                              }}
+                              alt={
+                                garment.isDynamic
+                                  ? garment.altText
+                                  : t(garment.altKey, { defaultValue: garment.altDefault })
+                              }
+                              className="block h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="relative mt-[22px] w-[88%] rounded-[8px] border border-[#e5e5e5] bg-white px-[14px] pb-3 pt-[10px] text-left shadow-[0_12px_22px_-14px_rgba(23,20,15,0.25)] max-[991px]:px-[10px] max-[991px]:pb-[10px] max-[991px]:pt-2">
+                            <span className="absolute left-1/2 top-[-22px] h-[22px] w-px -translate-x-1/2 bg-[repeating-linear-gradient(to_bottom,var(--dark-color)_0,var(--dark-color)_3px,transparent_3px,transparent_6px)]" />
+                            <span className="absolute left-1/2 top-[-3px] h-[6px] w-[6px] -translate-x-1/2 rounded-full bg-[var(--primary-color)]" />
+                            <span className="mb-[3px] block truncate text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--primary-color)]">
+                              {garment.isDynamic
+                                ? garment.categoryText
+                                : t(garment.categoryKey, { defaultValue: garment.categoryDefault })}
+                            </span>
+                            <span className="block truncate text-[14px] font-bold leading-[1.3] text-[var(--dark-color)] max-[991px]:text-[0.8rem]">
+                              {garment.isDynamic
+                                ? garment.nameText
+                                : t(garment.nameKey, { defaultValue: garment.nameDefault })}
+                            </span>
+                            <span className="mt-1 block truncate text-[12px] font-semibold text-[var(--text-color)]">
+                              {garment.isDynamic
+                                ? garment.metaText
+                                : t(garment.metaKey, { defaultValue: garment.metaDefault })}
+                            </span>
+                          </div>
+                        </div>
+                      </SwiperSlide>
+                    ))}
+                  </Swiper>
+
+                  {displayClosetGarments.length > 3 && (
+                    <>
+                      <button
+                        ref={closetPrevRef}
+                        type="button"
+                        className="closet-swiper-prev !absolute !start-0 !top-[38%] !z-20 !m-0 !flex !h-10 !w-10 !-translate-y-1/2 !items-center !justify-center !rounded-full !border !border-black/10 !bg-primary-brand !text-white !shadow-[0_8px_20px_rgba(23,20,15,0.15)] transition-smooth hover:!bg-dark-brand"
+                        aria-label={t("home.marketplace.prevAria", {
+                          defaultValue: "Previous slide",
+                        })}
+                      >
+                        <i className="bi bi-chevron-left rtl:rotate-180 text-[14px]" />
+                      </button>
+                      <button
+                        ref={closetNextRef}
+                        type="button"
+                        className="closet-swiper-next !absolute !end-0 !top-[38%] !z-20 !m-0 !flex !h-10 !w-10 !-translate-y-1/2 !items-center !justify-center !rounded-full !border !border-black/10 !bg-primary-brand !text-white !shadow-[0_8px_20px_rgba(23,20,15,0.15)] transition-smooth hover:!bg-dark-brand"
+                        aria-label={t("home.marketplace.nextAria", {
+                          defaultValue: "Next slide",
+                        })}
+                      >
+                        <i className="bi bi-chevron-right rtl:rotate-180 text-[14px]" />
+                      </button>
+                    </>
+                  )}
                 </div>
                 {/* Recently Added */}
                 <div className="mt-[56px] flex flex-wrap items-center gap-[18px] border-t border-dashed border-[#e5e5e5] pt-[26px] max-[575px]:mt-0 max-[575px]:flex-col max-[575px]:items-start max-[575px]:border-0">
