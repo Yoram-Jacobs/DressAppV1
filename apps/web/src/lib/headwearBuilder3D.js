@@ -4,6 +4,13 @@ import {
   RE_HAT_TRAPPER,
   RE_HAT_LEGIONNAIRE,
   RE_HAT_HIKING_WIDE_BRIM,
+  RE_HAT_FASCINATOR,
+  RE_HAT_PILLBOX,
+  RE_HAT_CLOCHE,
+  RE_HAT_BOATER,
+  RE_HAT_SUN_FLOPPY,
+  RE_HAT_VISOR,
+  RE_HAT_BUCKET,
   RE_HAT_NEWSBOY,
   RE_HAT_FLAT_CAP,
   RE_HAT_CAP_EXPLICIT,
@@ -69,24 +76,37 @@ export function buildRealisticHeadwearGeometry({
   const identityText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''}`.toLowerCase();
   const fullText = `${identityText} ${garment?.caption || ''}`.toLowerCase();
 
-  // Infer hat brim flare & overhead crown-to-visor UV seam from photo cutout
+  // Infer hat brim flare, crown height-to-width ratio & overhead crown-to-visor UV seam from photo cutout
   let maskBrimRatio = 1.0;
+  let maskCrownHWRatio = null;
+  let hasMeasuredMask = false;
   let vCapSeam = 0.28;
   if (Array.isArray(shellMask?.runsByRow) && shellMask.runsByRow.length >= 6) {
     const runs = shellMask.runsByRow;
+    const nx = Math.max(1, shellMask.nx || 40);
     let jTop = 0;
     while (jTop < runs.length && !runs[jTop]?.length) jTop++;
     let jBot = runs.length - 1;
     while (jBot >= 0 && !runs[jBot]?.length) jBot--;
     const h = jBot - jTop;
     if (h >= 5) {
+      hasMeasuredMask = true;
       const spanAt = (j) => {
         const rs = runs[j] || [];
         return rs.length ? Math.max(...rs.map((r) => r[1])) - Math.min(...rs.map((r) => r[0])) : 0;
       };
       const midW = spanAt(jTop + Math.floor(h * 0.40));
-      const botW = spanAt(jTop + Math.floor(h * 0.84));
-      if (midW > 0) maskBrimRatio = botW / midW;
+      let botW = spanAt(jTop + Math.floor(h * 0.84));
+      for (let j = jTop + Math.floor(h * 0.65); j <= jTop + Math.floor(h * 0.92); j++) {
+        botW = Math.max(botW, spanAt(j));
+      }
+      if (midW > 0) maskBrimRatio = clamp(botW / midW, 0.72, 3.2);
+
+      // Estimate crown H/W relative to image aspect (aspect = W / H)
+      const crownFracH = Math.max(0.18, maskBrimRatio > 1.24 ? (0.58 * h) / runs.length : h / runs.length);
+      const crownFracW = Math.max(0.08, midW / nx);
+      const safeAspect = Number.isFinite(aspect) && aspect > 0.25 ? aspect : 1.0;
+      maskCrownHWRatio = clamp((crownFracH / crownFracW) / safeAspect, 0.28, 2.0);
 
       // Overhead cap cutouts narrow cleanly along the lower visor bill -> lift crown UV root
       let peakW = 0;
@@ -140,6 +160,14 @@ export function buildRealisticHeadwearGeometry({
     if (hasUnicodeTerm(txt, RE_HAT_BANDANA)) return 'bandana';
     if (hasUnicodeTerm(txt, RE_HAT_HEADSCARF)) return 'headscarf';
     if (hasUnicodeTerm(txt, RE_HAT_BERET)) return 'beret';
+    if (hasUnicodeTerm(txt, RE_HAT_FASCINATOR)) return 'fascinator';
+    if (hasUnicodeTerm(txt, RE_HAT_PILLBOX)) return 'pillbox';
+    if (hasUnicodeTerm(txt, RE_HAT_CLOCHE)) return 'cloche';
+    if (hasUnicodeTerm(txt, RE_HAT_BOATER)) return 'boater';
+    if (/(?:^|[^\p{L}\p{N}])(?:fedora|trilby|panama|bowler|derby)(?=$|[^\p{L}\p{N}])|פדורה|מגבעת|באולר|فيدورا|федора|フェドラ|페도라/iu.test(txt)) return 'fedora';
+    if (hasUnicodeTerm(txt, RE_HAT_SUN_FLOPPY)) return 'sun_hat';
+    if (hasUnicodeTerm(txt, RE_HAT_VISOR)) return 'visor';
+    if (hasUnicodeTerm(txt, RE_HAT_BUCKET)) return 'bucket';
     if (hasUnicodeTerm(txt, RE_HAT_TRAPPER)) return 'trapper';
     if (hasUnicodeTerm(txt, RE_HAT_LEGIONNAIRE)) return 'legionnaire';
     if (hasUnicodeTerm(txt, RE_HAT_BEANIE)) return 'beanie';
@@ -153,7 +181,7 @@ export function buildRealisticHeadwearGeometry({
 
   let kind = classifyHatText(identityText);
   if (
-    (!kind || kind === 'fedora' || kind === 'baseball_cap') &&
+    (!kind || kind === 'fedora' || kind === 'baseball_cap' || kind === 'sun_hat' || kind === 'bucket') &&
     !hasUnicodeTerm(fullText, RE_HAT_HIJAB) &&
     (hasUnicodeTerm(fullText, RE_HAT_LEGIONNAIRE) || hasAsymmetricNeckCapeMask)
   ) {
@@ -175,10 +203,42 @@ export function buildRealisticHeadwearGeometry({
     kind = bandanaStyle === 'folded' ? 'headband' : 'bandana';
   }
 
-  const isBucket = /(?:bucket|floppy|sun\s*hat|sunhat|כובע שמש|כובע טמבל|渔夫帽|バケット|버킷)/i.test(fullText);
-  const isSunHat = /(?:sun\s*hat|sunhat|straw\s*hat|floppy|beach\s*hat|כובע שמש|כובע קש|草帽)/i.test(fullText);
+  const isBucket = kind === 'bucket' || /(?:bucket|כובע טמבל|כובע דלי|渔夫帽|バケット|버킷)/i.test(fullText);
+  const isSunHat = kind === 'sun_hat' || /(?:sun\s*hat|sunhat|straw\s*hat|floppy|beach\s*hat|כובע שמש|כובע קש|草帽)/i.test(fullText);
   const isKippah = /(?:kippah|yarmulke|כיפה)/i.test(fullText);
   const isBeanieCuffed = kind === 'beanie' && !isKippah;
+
+  // Continuous photo-driven crown height & brim width scaling anchored to skull rx/rz
+  // (keeps default unmasked aspect=1.0 calls at 1.0x for backward compatibility).
+  const safeImgAspect = Number.isFinite(aspect) && aspect > 0.25 ? aspect : 1.0;
+  const hasAspectHint = Math.abs(safeImgAspect - 1.0) > 0.04;
+  const baseCrownHWByKind = {
+    baseball_cap: 0.62,
+    flat_cap: 0.52,
+    newsboy: 0.58,
+    beanie: 0.88,
+    fedora: 0.78,
+    cowboy: 0.86,
+    beret: 0.50,
+    trapper: 0.78,
+    legionnaire: 0.68,
+    headscarf: 0.85,
+  };
+  const baseBrimByKind = {
+    fedora: isSunHat ? 1.85 : (isBucket ? 1.38 : 1.48),
+    cowboy: 1.58,
+    legionnaire: 1.28,
+  };
+  const crownHeightScale = (hasMeasuredMask && maskCrownHWRatio !== null)
+    ? clamp(Math.pow(maskCrownHWRatio / (baseCrownHWByKind[kind] || 0.72), 0.55), 0.78, 1.38)
+    : (hasAspectHint && kind !== 'hijab' && kind !== 'bandana' && kind !== 'headband' && !isKippah)
+      ? clamp(Math.pow((1 / safeImgAspect) / (baseCrownHWByKind[kind] || 0.78), 0.38), 0.84, 1.28)
+      : 1.0;
+  const brimRadiusScale = (hasMeasuredMask && (kind === 'fedora' || kind === 'cowboy' || kind === 'legionnaire'))
+    ? clamp(Math.pow(maskBrimRatio / (baseBrimByKind[kind] || 1.45), 0.70), 0.72, 1.48)
+    : (hasAspectHint && (kind === 'fedora' || kind === 'cowboy' || kind === 'legionnaire'))
+      ? clamp(Math.pow(safeImgAspect / 1.15, 0.55), 0.78, 1.38)
+      : 1.0;
 
   // Measured skull & brow anchors (kept strictly above avatar eyes: F >= 1.59, M >= 1.685)
   const cz = isMale ? (kind === 'baseball_cap' ? 0.020 : 0.019) : (kind === 'baseball_cap' ? 0.045 : 0.045);
@@ -544,7 +604,7 @@ export function buildRealisticHeadwearGeometry({
     const fcRx = isMale ? 0.0840 : 0.0825;
     const fcRz = isMale ? 0.105 : 0.101;
     const yBand = isMale ? 1.696 : 1.606;
-    const crownRise = isMale ? 0.089 : 0.082;
+    const crownRise = (isMale ? 0.089 : 0.082) * crownHeightScale;
 
     const clothSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
     const vClothMin = clamp(maskInfo.vCrownBot + 0.10 * clothSpan, 0.14, 0.45);
@@ -694,7 +754,7 @@ export function buildRealisticHeadwearGeometry({
     const nbRx = isMale ? 0.091 : 0.088;
     const nbRz = isMale ? 0.111 : 0.106;
     const yBand = isMale ? 1.696 : 1.606;
-    const crownRise = isMale ? 0.098 : 0.090;
+    const crownRise = (isMale ? 0.098 : 0.090) * crownHeightScale;
 
     const clothSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
     const vClothMin = clamp(maskInfo.vCrownBot + 0.10 * clothSpan, 0.14, 0.45);
@@ -886,7 +946,7 @@ export function buildRealisticHeadwearGeometry({
     const trRx = (isMale ? 0.0845 : 0.0820) + capOff * 0.4;
     const trRz = (isMale ? 0.109 : 0.102) + capOff * 0.4;
     const yBand = isMale ? 1.696 : 1.608;
-    const crownH = isMale ? 0.092 : 0.085;
+    const crownH = (isMale ? 0.092 : 0.085) * crownHeightScale;
 
     const [uMinCrown, uMaxCrown] = sampleOpaqueUSpan(shellMask, 0.72, 'full');
     const [uMinMid, uMaxMid] = sampleOpaqueUSpan(shellMask, 0.56, 'full');
@@ -1125,7 +1185,7 @@ export function buildRealisticHeadwearGeometry({
     const lgRx = (isMale ? 0.0835 : 0.0805) + capOff * 0.35;
     const lgRz = (isMale ? 0.107 : 0.100) + capOff * 0.35;
     const yBand = isMale ? 1.696 : 1.608;
-    const crownH = isMale ? (isWideBrimLegionnaire ? 0.095 : 0.091) : (isWideBrimLegionnaire ? 0.089 : 0.085);
+    const crownH = (isMale ? (isWideBrimLegionnaire ? 0.095 : 0.091) : (isWideBrimLegionnaire ? 0.089 : 0.085)) * crownHeightScale;
 
     const vCrownLo = clamp(headwearLayout?.vCrownLo ?? 0.60, 0.50, 0.72);
     const vCrownHi = clamp(headwearLayout?.vCrownHi ?? 0.92, vCrownLo + 0.14, 0.96);
@@ -1226,7 +1286,8 @@ export function buildRealisticHeadwearGeometry({
     const effectiveWideBrim = isWideBrimLegionnaire && !hasHoodOn;
     const visorStart = verts.length / 3;
     const nxV = effectiveWideBrim ? 36 : 26;
-    const visorLen = effectiveWideBrim ? (isMale ? 0.078 : 0.072) : (isMale ? 0.068 : 0.062);
+    const visorLen = (effectiveWideBrim ? (isMale ? 0.078 : 0.072) : (isMale ? 0.068 : 0.062))
+      * (effectiveWideBrim ? clamp(brimRadiusScale, 0.80, 1.38) : 1.0);
     const vThetaMax = effectiveWideBrim ? (0.72 * Math.PI) : (0.35 * Math.PI);
     const lgVisorStations = [
       [-0.08,  1.0, 0.02],
@@ -1390,7 +1451,7 @@ export function buildRealisticHeadwearGeometry({
     const nyC = 12;
     const nxC = 28;
     const yBandBot = yBrim - 0.006;
-    const yCrownTop = yBrim + 0.088;
+    const yCrownTop = yBrim + 0.088 * crownHeightScale;
     for (let i = 0; i <= nyC; i++) {
       const v = i / nyC;
       // Soft mushroom disk bulging out at v=0.45 and closing cleanly to 0 at apex (compressed snugly under raised hood)
@@ -1750,12 +1811,12 @@ export function buildRealisticHeadwearGeometry({
     const nyCrown = (kind === 'baseball_cap' || kind === 'beanie') ? 16 : 11;
     const nxCrown = (kind === 'baseball_cap' || kind === 'beanie') ? 32 : 28;
     const crownH =
-      kind === 'headscarf' ? (isMale ? 0.104 : 0.096) :
+      kind === 'headscarf' ? (isMale ? 0.104 : 0.096) * crownHeightScale :
       isKippah ? 0.036 :
-      kind === 'beanie' ? (isMale ? 0.102 : 0.095) :
-      kind === 'cowboy' ? 0.112 :
-      kind === 'fedora' ? 0.098 :
-      kind === 'baseball_cap' ? (isMale ? 0.092 : 0.086) : 0.095;
+      kind === 'beanie' ? (isMale ? 0.102 : 0.095) * crownHeightScale :
+      kind === 'cowboy' ? 0.112 * crownHeightScale :
+      kind === 'fedora' ? 0.098 * crownHeightScale :
+      kind === 'baseball_cap' ? (isMale ? 0.092 : 0.086) * crownHeightScale : 0.095 * crownHeightScale;
     const yBaseStart = kind === 'headscarf' ? (yBrim - 0.012) : yBrim;
 
     const beanieCrownSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
@@ -2063,12 +2124,193 @@ export function buildRealisticHeadwearGeometry({
       }
     }
 
-    // 3. 360-Degree Brim (`fedora`, `sun_hat`, `bucket`, `cowboy`)
+    // 3. Dedicated Women's Hat Geometries (sun_hat, cloche, pillbox, fascinator, boater, visor, bucket)
+    if (kind === 'sun_hat' || kind === 'boater' || kind === 'cloche' || kind === 'bucket' || kind === 'pillbox' || kind === 'fascinator' || kind === 'visor') {
+      if (kind === 'visor') {
+        // Open-top crownless sun visor: brow headband (top hair 100% visible) + curved front bill
+        verts.length = 0; uvs.length = 0; deformWeights.length = 0; frontIndices.length = 0; backIndices.length = 0;
+        const bandH = 0.032;
+        const nxB = 32;
+        const bandStart = verts.length / 3;
+        for (let i = 0; i <= 1; i++) {
+          const y = yBrim + (i === 0 ? -0.004 : bandH);
+          for (let j = 0; j <= nxB; j++) {
+            const theta = -Math.PI + (j / nxB) * 2 * Math.PI;
+            verts.push(rxBase * 0.99 * Math.sin(theta), y, cz + rzBase * 0.99 * Math.cos(theta));
+            deformWeights.push(0.0);
+            uvs.push(j / nxB, 0.25 + i * 0.40);
+          }
+        }
+        for (let j = 0; j < nxB; j++) {
+          const a = bandStart + j, b = a + 1, c = a + nxB + 1, d = c + 1;
+          if (Math.cos(-Math.PI + ((j + 0.5) / nxB) * 2 * Math.PI) >= 0) frontIndices.push(a, c, b, b, c, d);
+          else backIndices.push(a, c, b, b, c, d);
+        }
+        // Wide curved forward sun visor bill
+        const vStart = verts.length / 3;
+        const nxV = 24;
+        const nyV = 5;
+        const thMax = 0.42 * Math.PI;
+        const billLen = isMale ? 0.088 : 0.094;
+        for (let i = 0; i <= nyV; i++) {
+          const v = i / nyV;
+          for (let j = 0; j <= nxV; j++) {
+            const u = j / nxV;
+            const th = -thMax + u * 2 * thMax;
+            const fade = Math.pow(Math.sin(u * Math.PI), 0.75);
+            const ext = v * billLen * fade;
+            verts.push((rxBase + ext * 0.35) * Math.sin(th), yBrim - 0.002 - ext * 0.24, cz + (rzBase + ext) * Math.cos(th));
+            deformWeights.push(0.0);
+            uvs.push(clamp(0.18 + u * 0.64, 0.04, 0.96), clamp(0.10 + v * 0.65, 0.04, 0.96));
+          }
+        }
+        for (let i = 0; i < nyV; i++) {
+          for (let j = 0; j < nxV; j++) {
+            const a = vStart + i * (nxV + 1) + j, b = a + 1, c = a + nxV + 1, d = c + 1;
+            frontIndices.push(a, c, b, b, c, d);
+          }
+        }
+      } else if (kind === 'fascinator') {
+        // Petite sculpted disc perched asymmetrically on upper-right crown + arched ribbon/feather loops
+        verts.length = 0; uvs.length = 0; deformWeights.length = 0; frontIndices.length = 0; backIndices.length = 0;
+        const fx = 0.052;
+        const fy = yBrim + 0.072;
+        const fz = cz + 0.014;
+        const discR = 0.068;
+        const nr = 5, nt = 24;
+        const discStart = verts.length / 3;
+        const tilt = 0.48; // ~28 deg toward right temple
+        const cosTilt = Math.cos(tilt), sinTilt = Math.sin(tilt);
+        for (let i = 0; i <= nr; i++) {
+          const r = (i / nr) * discR;
+          for (let j = 0; j <= nt; j++) {
+            const th = (j / nt) * Math.PI * 2;
+            const lx = r * Math.cos(th) * 1.15;
+            const ly = (i === 0 ? 0.010 : 0.010 * (1 - i / nr));
+            const lz = r * Math.sin(th) * 0.85;
+            verts.push(fx + lx * cosTilt - ly * sinTilt, fy + lx * sinTilt + ly * cosTilt, fz + lz);
+            deformWeights.push(0.0);
+            uvs.push(clamp(0.5 + 0.42 * Math.cos(th) * (i / nr), 0.04, 0.96), clamp(0.5 + 0.42 * Math.sin(th) * (i / nr), 0.04, 0.96));
+          }
+        }
+        for (let i = 0; i < nr; i++) {
+          for (let j = 0; j < nt; j++) {
+            const a = discStart + i * (nt + 1) + j, b = a + 1, c = a + nt + 1, d = c + 1;
+            frontIndices.push(a, c, b, b, c, d);
+          }
+        }
+        // Two sculpted couture ribbon/feather loops arching upward from disc center
+        for (const loopSign of [-1, 1]) {
+          const lStart = verts.length / 3;
+          const nS = 10;
+          for (let i = 0; i <= nS; i++) {
+            const t = i / nS;
+            const ang = t * Math.PI;
+            const px = fx + loopSign * Math.sin(ang) * 0.036 + (t - 0.5) * 0.018;
+            const py = fy + 0.012 + Math.sin(ang) * 0.056;
+            const pz = fz + Math.cos(ang) * 0.022 * loopSign;
+            const w = 0.009 * Math.sin(ang) + 0.003;
+            verts.push(px - w, py, pz); uvs.push(0.35, t); deformWeights.push(0.0);
+            verts.push(px + w, py, pz); uvs.push(0.65, t); deformWeights.push(0.0);
+          }
+          for (let i = 0; i < nS; i++) {
+            const a = lStart + i * 2, b = a + 1, c = a + 2, d = a + 3;
+            frontIndices.push(a, c, b, b, c, d);
+          }
+        }
+      } else if (kind === 'pillbox') {
+        // Brimless crisp flat-topped cylindrical pillbox hat perched lightly on crown
+        verts.length = 0; uvs.length = 0; deformWeights.length = 0; frontIndices.length = 0; backIndices.length = 0;
+        const pH = 0.068;
+        const pRx = rxBase * 0.88;
+        const pRz = rzBase * 0.82;
+        const pY0 = yBrim + 0.032;
+        const nxP = 32;
+        const sideStart = verts.length / 3;
+        for (let i = 0; i <= 4; i++) {
+          const v = i / 4;
+          const taper = 1.0 - 0.04 * v;
+          for (let j = 0; j <= nxP; j++) {
+            const th = -Math.PI + (j / nxP) * 2 * Math.PI;
+            verts.push(pRx * taper * Math.sin(th), pY0 + v * pH - 0.012 * Math.cos(th), cz - 0.012 + pRz * taper * Math.cos(th));
+            deformWeights.push(0.0);
+            uvs.push(clamp(0.5 + 0.42 * Math.sin(th), 0.04, 0.96), clamp(0.18 + v * 0.56, 0.04, 0.96));
+          }
+        }
+        for (let i = 0; i < 4; i++) {
+          for (let j = 0; j < nxP; j++) {
+            const a = sideStart + i * (nxP + 1) + j, b = a + 1, c = a + nxP + 1, d = c + 1;
+            if (Math.cos(-Math.PI + ((j + 0.5) / nxP) * 2 * Math.PI) >= 0) frontIndices.push(a, c, b, b, c, d);
+            else backIndices.push(a, c, b, b, c, d);
+          }
+        }
+        // Flat top cap disc
+        const capCenter = verts.length / 3;
+        verts.push(0, pY0 + pH, cz - 0.012);
+        deformWeights.push(0.0);
+        uvs.push(0.5, 0.86);
+        const topRowStart = sideStart + 4 * (nxP + 1);
+        for (let j = 0; j < nxP; j++) {
+          frontIndices.push(capCenter, topRowStart + j + 1, topRowStart + j);
+        }
+      } else {
+        // Brimmed women's hats: sun_hat (wide floppy wavy brim), boater (flat rigid brim),
+        // cloche (deep downward bell brim), bucket (medium downward brim)
+        const brimStartIdx = verts.length / 3;
+        const nyB = 6;
+        const nxB = 36;
+        const brimRxExtra =
+          kind === 'sun_hat' ? rxBase * 1.32 :
+          kind === 'boater' ? rxBase * 0.72 :
+          kind === 'bucket' ? rxBase * 0.46 :
+          rxBase * 0.24; // cloche
+        const brimRzExtra =
+          kind === 'sun_hat' ? rzBase * 1.15 :
+          kind === 'boater' ? rzBase * 0.68 :
+          kind === 'bucket' ? rzBase * 0.44 :
+          rzBase * 0.24;
+        for (let i = 0; i <= nyB; i++) {
+          const v = i / nyB;
+          for (let j = 0; j <= nxB; j++) {
+            const theta = -Math.PI + (j / nxB) * 2 * Math.PI;
+            const sinT = Math.sin(theta);
+            const cosT = Math.cos(theta);
+            const curRx = rxBase + v * brimRxExtra;
+            const curRz = rzBase + v * brimRzExtra;
+            let brimSlope = 0;
+            if (kind === 'sun_hat') {
+              brimSlope = -0.018 * v * v + 0.014 * v * Math.sin(theta * 5);
+            } else if (kind === 'cloche') {
+              brimSlope = -0.032 * v - 0.008 * cosT * v;
+            } else if (kind === 'bucket') {
+              brimSlope = -0.026 * v;
+            } else {
+              // boater: crisp completely flat rigid horizontal brim
+              brimSlope = 0;
+            }
+            const yTilt = kind === 'boater' ? 0 : (kind === 'cloche' ? -0.018 * cosT - 0.014 : -0.010 * cosT);
+            verts.push(curRx * sinT, yBrim + yTilt + brimSlope, cz + curRz * cosT);
+            deformWeights.push(0.0);
+            uvs.push(clamp(0.5 + 0.44 * sinT, 0.04, 0.96), clamp(0.28 - v * 0.22, 0.04, 0.96));
+          }
+        }
+        for (let i = 0; i < nyB; i++) {
+          for (let j = 0; j < nxB; j++) {
+            const a = brimStartIdx + i * (nxB + 1) + j, b = a + 1, c = a + nxB + 1, d = c + 1;
+            const thetaMid = -Math.PI + ((j + 0.5) / nxB) * 2 * Math.PI;
+            if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+            else backIndices.push(a, c, b, b, c, d);
+          }
+        }
+      }
+    }
+
+    // 3b. 360-Degree Brim (`fedora`, `cowboy`)
     if (kind === 'fedora' || kind === 'cowboy') {
       const brimStartIdx = verts.length / 3;
       const nyB = 5;
       const nxB = 28;
-      const brimW = kind === 'cowboy' ? 0.084 : (isSunHat ? 0.110 : (isBucket ? 0.056 : 0.064));
+      const brimW = (kind === 'cowboy' ? 0.084 : (isSunHat ? 0.110 : (isBucket ? 0.056 : 0.064))) * brimRadiusScale;
       for (let i = 0; i <= nyB; i++) {
         const v = i / nyB; // 0 = crown seam, 1 = outer brim rim
         for (let j = 0; j <= nxB; j++) {
@@ -2155,6 +2397,8 @@ export function buildRealisticHeadwearGeometry({
     hatKind: kind,
     yBrim,
     yTop: geo.boundingBox?.max?.y || yBrim + 0.1,
+    crownHeightScale: Number(crownHeightScale.toFixed(3)),
+    brimRadiusScale: Number(brimRadiusScale.toFixed(3)),
     ...(hijabHemVertStart != null ? { hijabHemVertStart } : {}),
   };
   return geo;

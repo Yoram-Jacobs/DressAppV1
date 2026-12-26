@@ -1111,6 +1111,23 @@ export const canonicalSubCategoryKey = (raw) => {
   ) return 'bags';
   if (normalized.includes('small_good') || normalized.includes('ארנקים') || normalized.includes('бумажник') || normalized.includes('кошелек')) return 'small_goods';
   if (normalized.includes('cape') || normalized.includes('poncho') || normalized.includes('שכמי') || normalized.includes('פונצו') || normalized.includes('пончо')) return 'capes_and_ponchos';
+  // Women's Hats & Headwear, Garters & Legwear (MUST precede generic headwear/belt fallbacks)
+  if (normalized.includes('fascinator') || normalized.includes('פסינייטור') || normalized.includes('כובעון_ערב') || normalized.includes('фасинатор')) return 'fascinators';
+  if (normalized.includes('pillbox') || normalized.includes('פילבוקס') || normalized.includes('шляпка_таблетка')) return 'pillbox_hats';
+  if (normalized.includes('cloche') || normalized.includes('קלוש') || normalized.includes('клош')) return 'cloche_hats';
+  if (normalized.includes('boater') || normalized.includes('בואטר') || normalized.includes('канотье')) return 'boater_hats';
+  if (normalized.includes('sun_hat') || normalized.includes('sunhat') || normalized.includes('floppy_hat') || normalized.includes('floppy') || normalized.includes('straw_hat') || normalized.includes('beach_hat') || normalized.includes('wide_brim') || normalized.includes('כובע_שמש') || normalized.includes('כובע_קש') || normalized.includes('שוליים_רחבים') || normalized.includes('соломенная_шляпа')) return 'sun_hats';
+  if (normalized.includes('sun_visor') || normalized === 'visor' || normalized.includes('visors') || normalized.includes('מצחיית_שמש') || normalized.includes('козырек')) return 'visors';
+  if (normalized.includes('bucket_hat') || normalized.includes('כובע_דלי') || normalized.includes('כובע_טמבל') || normalized.includes('панама')) return 'bucket_hats';
+  if (normalized.includes('beret') || normalized.includes('ברט') || normalized.includes('берет')) return 'berets';
+  if (normalized.includes('headband') || normalized.includes('hairband') || normalized.includes('turban_headband') || normalized.includes('קשת') || normalized.includes('סרט_ראש') || normalized.includes('ободок')) return 'headbands';
+  if (normalized.includes('hair_scarf') || normalized.includes('head_scarf') || normalized.includes('headscarf') || normalized.includes('headwrap') || normalized.includes('מטפחת_ראש')) return 'hair_scarves';
+  if (normalized.includes('garter_belt') || normalized.includes('suspender_belt') || normalized.includes('thigh_garter') || normalized.includes('bridal_garter') || normalized.includes('garter') || normalized.includes('חגורת_ביריות') || normalized.includes('ביריות') || normalized.includes('בירית') || normalized.includes('пояс_для_чулок') || normalized.includes('подвязк')) return 'garter_belts';
+  if (normalized.includes('fishnet') || normalized.includes('גרביוני_רשת') || normalized.includes('колготки_в_сетку')) return 'fishnet_tights';
+  if (normalized.includes('leg_warmer') || normalized.includes('חותלות') || normalized.includes('гетры')) return 'leg_warmers';
+  if (normalized.includes('thigh_high_stocking') || normalized.includes('stocking') || normalized.includes('stay_up') || normalized.includes('hold_up') || normalized.includes('גרבי_ירך') || normalized.includes('גרביוני_ירך') || normalized.includes('чулки')) return 'stockings';
+  if (normalized.includes('pantyhose') || normalized.includes('tights') || normalized.includes('גרביונים') || normalized.includes('колготки')) return 'tights';
+
   if (normalized.includes('headwear') || normalized.includes('hat') || (normalized.includes('cap') && !normalized.includes('cape')) || normalized.includes('beanie') || normalized.includes('כובע') || normalized.includes('כובעים') || normalized.includes('головн_убор') || normalized.includes('шапк') || normalized.includes('шляп') || normalized.includes('قبعة') || normalized.includes('hut') || normalized.includes('mütze') || normalized.includes('sombrero') || normalized.includes('gorra') || normalized.includes('chapeau') || normalized.includes('cappello') || normalized.includes('chapéu') || normalized.includes('टोपी') || normalized.includes('帽子')) return 'headwear';
   const hasCoreClothingInRaw =
     normalized.includes('coat') ||
@@ -1208,7 +1225,19 @@ export const canonicalSubCategoryKey = (raw) => {
     normalized.includes('サンダル') ||
     normalized.includes('凉鞋')
   ) return 'sandals';
-  if (normalized.includes('clog') || normalized.includes('slide') || normalized.includes('flopper') || normalized.includes('mule') || normalized.includes('flip_flop') || normalized.includes('כפכפ') || normalized.includes('קבקב')) return 'clogs';
+  // Women's Footwear (before generic flat/heel/boot/clog fallbacks)
+  if (normalized.includes('ballet_flat') || normalized.includes('ballerina') || normalized.includes('נעלי_בובה') || normalized.includes('נעלי_בלט') || normalized.includes('балетки')) return 'ballet_flats';
+  if (normalized.includes('mary_jane') || normalized.includes('מרי_גיין')) return 'mary_janes';
+  if (normalized.includes('slingback') || normalized.includes('סלינגבק')) return 'slingbacks';
+  if (normalized.includes('kitten_heel')) return 'kitten_heels';
+  if (normalized.includes('platform_heel') || normalized.includes('platform_pump')) return 'platform_heels';
+  if (normalized.includes('wedge') || normalized.includes('וודג')) return 'wedges';
+  if (normalized.includes('espadrille') || normalized.includes('אספדריל') || normalized.includes('эспадрильи')) return 'espadrilles';
+  if (normalized.includes('thigh_high_boot') || normalized.includes('over_the_knee_boot') || normalized.includes('מגפיים_מעל_הברך')) return 'thigh_high_boots';
+  if (normalized.includes('knee_high_boot') || normalized.includes('מגפיים_עד_הברך')) return 'knee_high_boots';
+  if (normalized.includes('mule') || normalized.includes('מיולס') || normalized.includes('мюли')) return 'mules';
+
+  if (normalized.includes('clog') || normalized.includes('slide') || normalized.includes('flopper') || normalized.includes('flip_flop') || normalized.includes('כפכפ') || normalized.includes('קבקב')) return 'clogs';
   if (
     normalized.includes('sneaker') ||
     normalized.includes('runner') ||
@@ -1277,6 +1306,22 @@ export const canonicalSubCategoryKey = (raw) => {
   if (normalized.includes('cape') || normalized.includes('poncho') || normalized.includes('שכמי') || normalized.includes('פונצו') || normalized.includes('пончо')) return 'capes_and_ponchos';
   if (normalized.includes('shrug') || normalized.includes('bolero') || normalized.includes('עליונית_קצרה') || normalized.includes('болеро')) return 'shrugs';
 
+  // Women's Tops & Intimates (before generic shirt/top fallbacks)
+  if (normalized.includes('bralette') || normalized.includes('bra_top') || normalized.includes('lace_bra') || normalized.includes('sports_bra') || normalized.includes('ברלט') || normalized.includes('חזיית_ברלט') || normalized.includes('бралетт')) return 'bralettes';
+  if (normalized.includes('crop_top') || normalized.includes('cropped_top') || normalized.includes('belly_top') || normalized.includes('חולצת_בטן') || normalized.includes('קרופ_טופ') || normalized.includes('кроп_топ')) return 'crop_tops';
+  if (normalized.includes('corset') || normalized.includes('bustier') || normalized.includes('מחוך') || normalized.includes('בוסטייה') || normalized.includes('корсет') || normalized.includes('бюстье')) return 'corsets_and_bustiers';
+  if (normalized.includes('tube_top') || normalized.includes('bandeau') || normalized.includes('טופ_צינור') || normalized.includes('בנדו') || normalized.includes('топ_бандо')) return 'tube_tops';
+  if (normalized.includes('bodysuit') || normalized.includes('בגד_גוף') || normalized.includes('боди')) return 'bodysuits';
+  if (normalized.includes('peplum_top') || normalized.includes('חולצת_פפלום')) return 'peplum_tops';
+  if (normalized.includes('halter_top') || normalized.includes('גופיית_קולר') || normalized.includes('חולצת_קולר')) return 'halter_tops';
+  if (normalized.includes('wrap_top') || normalized.includes('חולצת_מעטפת')) return 'wrap_tops';
+  if (normalized.includes('off_shoulder_top') || normalized.includes('off_the_shoulder_top') || normalized.includes('חולצת_כתפיים_חשופות')) return 'off_shoulder_tops';
+  if (normalized.includes('kimono_cardigan') || normalized.includes('kimono_jacket') || normalized.includes('קימונו_קרדיגן')) return 'kimono_cardigans';
+  if (normalized.includes('camisole') || normalized.includes('cami_top') || normalized.includes('קמיסול') || normalized.includes('גופיית_סאטן')) return 'camisoles';
+  if (normalized.includes('lingerie') || normalized.includes('babydoll') || normalized.includes('chemise') || normalized.includes('teddy') || normalized.includes('הלבשה_תחתונה')) return 'lingerie';
+  if (normalized.includes('shapewear') || normalized.includes('מחטב')) return 'shapewear';
+  if (normalized.includes('underslip') || normalized.includes('half_slip') || normalized.includes('full_slip')) return 'slips';
+
   if (normalized.includes('sweatshirt') || normalized.includes('hoodie') || normalized.includes('fleece') || normalized.includes('סווטשירט') || normalized.includes('קפוצ') || normalized.includes('худи') || normalized.includes('толстовк')) return 'sweatshirts';
   if (normalized.includes('tailored_shirt') || normalized.includes('button_down') || normalized.includes('oxford_shirt') || normalized.includes('dress_shirt') || normalized.includes('מכופתרת') || normalized.includes('חולצה') || normalized.includes('рубашк') || normalized.includes('قميص') || normalized.includes('hemd') || normalized.includes('camisa') || normalized.includes('chemise') || normalized.includes('camicia') || normalized.includes('overhemd') || normalized.includes('शर्ट') || normalized.includes('シャツ') || normalized.includes('衬衫') || normalized === 'shirt' || normalized === 'shirts' || normalized === 'top' || normalized === 'tops') return 'tailored_shirts';
   if (normalized.includes('knitwear') || normalized.includes('sweater') || normalized.includes('cardigan') || normalized.includes('pullover') || normalized.includes('סריג') || normalized.includes('סוודר') || normalized.includes('трикотаж') || normalized.includes('свитер') || normalized.includes('كنزة') || normalized.includes('suéter') || normalized.includes('sueter') || normalized.includes('pull') || normalized.includes('maglione') || normalized.includes('trui') || normalized.includes('स्वेटर') || normalized.includes('セーター') || normalized.includes('毛衣')) return 'knitwear';
@@ -1284,6 +1329,16 @@ export const canonicalSubCategoryKey = (raw) => {
   if (normalized.includes('blouse') || normalized.includes('בלוזה') || normalized.includes('блузк') || normalized.includes('بلوزة') || normalized.includes('bluse') || normalized.includes('blusa') || normalized.includes('chemisier') || normalized.includes('camicetta') || normalized.includes('ब्लाउज') || normalized.includes('ブラウス')) return 'blouses';
   if (normalized.includes('tank_top') || normalized.includes('tank') || normalized.includes('camisole') || normalized.includes('גופיי') || normalized.includes('גופיה') || normalized.includes('майк')) return 'tank_tops';
   if (normalized.includes('tunic') || normalized.includes('טוניק') || normalized.includes('туник')) return 'tunics';
+
+  // Women's Bottoms & One-Pieces (before generic shorts/pants/dress fallbacks)
+  if (normalized.includes('skort') || normalized.includes('חצאית_מכנס') || normalized.includes('юбка_шорты')) return 'skorts';
+  if (normalized.includes('culotte') || normalized.includes('קולוט') || normalized.includes('кюлоты')) return 'culottes';
+  if (normalized.includes('palazzo') || normalized.includes('פלאצו') || normalized.includes('палаццо')) return 'palazzo_pants';
+  if (normalized.includes('biker_short') || normalized.includes('bike_short') || normalized.includes('cycling_short') || normalized.includes('טייץ_קצר') || normalized.includes('велосипедки')) return 'biker_shorts';
+  if (normalized.includes('high_waisted_short') || normalized.includes('high_rise_short')) return 'high_waisted_shorts';
+  if (normalized.includes('sarong') || normalized.includes('pareo') || normalized.includes('סרונג') || normalized.includes('פראו')) return 'sarongs';
+  if (normalized.includes('playsuit') || normalized.includes('אוברול_קצר')) return 'playsuits';
+  if (normalized.includes('pinafore') || normalized.includes('שמלת_סרפן')) return 'pinafore_dresses';
 
   if (
     normalized.includes('cargo') ||
@@ -1325,7 +1380,7 @@ export const canonicalSubCategoryKey = (raw) => {
   if (normalized.includes('overall') || normalized.includes('dungaree') || normalized.includes('סרבל') || normalized.includes('полукомбинезон')) return 'overalls';
 
   if (normalized.includes('pleated_skirt') || normalized.includes('pleated skirt') || normalized.includes('pleated') || normalized.includes('פליסה') || normalized.includes('плиссирован') || normalized.includes('كسرات') || normalized.includes('plisada') || normalized.includes('plissée') || normalized.includes('plissee')) return 'pleated_skirt';
-  if (normalized.includes('a_line_skirt') || normalized.includes('a-line') || normalized.includes('a_line') || normalized.includes('קו_a') || normalized.includes('трапец')) return 'a_line_skirt';
+  if (normalized.includes('a_line_skirt') || ((normalized.includes('a-line') || normalized.includes('a_line') || normalized.includes('קו_a') || normalized.includes('трапец')) && !normalized.includes('dress') && !normalized.includes('gown') && !normalized.includes('שמל') && !normalized.includes('плать'))) return 'a_line_skirt';
   if (normalized.includes('pencil_skirt') || normalized.includes('עיפרון')) return 'pencil_skirt';
   if (normalized.includes('mini_skirt') || normalized.includes('חצאית_מיני')) return 'mini_skirt';
   if (normalized.includes('midi_skirt') || normalized.includes('חצאית_מידי')) return 'midi_skirt';
@@ -1346,10 +1401,20 @@ export const canonicalSubCategoryKey = (raw) => {
     normalized.includes('半身裙') ||
     normalized.includes('短裙')
   ) return 'skirts';
+  if (normalized.includes('ball_gown') || normalized.includes('ballgown') || normalized.includes('prom_dress') || normalized.includes('quinceanera') || normalized.includes('quinceañera') || normalized.includes('שמלת_נשף') || normalized.includes('שמלות_נשף') || normalized.includes('бальн_плать')) return 'ball_gowns';
+  if (normalized.includes('mermaid') || normalized.includes('fishtail') || normalized.includes('trumpet_dress') || normalized.includes('שמלת_בת_ים')) return 'mermaid_dresses';
+  if (normalized.includes('evening_dress') || normalized.includes('evening_gown') || normalized.includes('formal_gown') || normalized.includes('gown') || normalized.includes('שמלת_ערב') || normalized.includes('שמלות_ערב') || normalized.includes('вечерн_плать')) return 'evening_dresses';
+  if (normalized.includes('fit_and_flare') || normalized.includes('fit_&_flare') || normalized.includes('fit__flare') || normalized.includes('fit_flare') || normalized.includes('skater_dress') || normalized.includes('שמלה_מתרחבת')) return 'fit_and_flare_dresses';
+  if (normalized.includes('a_line_dress') || normalized.includes('a-line_dress') || normalized.includes('aline_dress') || normalized.includes('שמלת_גזרת_a')) return 'a_line_dresses';
+  if (normalized.includes('empire_dress') || normalized.includes('empire_waist') || normalized.includes('שמלת_אמפייר')) return 'empire_dresses';
+  if (normalized.includes('bodycon') || normalized.includes('שמלת_בודיקון')) return 'bodycon_dresses';
+  if (normalized.includes('sheath_dress') || normalized.includes('column_dress') || normalized.includes('pencil_dress') || normalized.includes('שמלה_ישרה')) return 'sheath_dresses';
+  if (normalized.includes('shirt_dress') || normalized.includes('שמלת_חולצה')) return 'shirt_dresses';
+  if (normalized.includes('slip_dress') || normalized.includes('שמלת_סליפ')) return 'slip_dresses';
+  if (normalized.includes('cocktail_dress') || normalized.includes('שמלת_קוקטייל')) return 'cocktail_dresses';
   if (normalized.includes('mini_dress') || normalized.includes('מיני') || normalized.includes('мини_плать')) return 'mini_dresses';
   if (normalized.includes('maxi_dress') || normalized.includes('מקסי') || normalized.includes('макси_плать')) return 'maxi_dresses';
-  if (normalized.includes('evening_dress') || normalized.includes('gown') || normalized.includes('שמלת_ערב') || normalized.includes('שמלות_ערב') || normalized.includes('вечерн_плать')) return 'evening_dresses';
-  if (normalized.includes('midi_dress') || normalized.includes('cocktail_dress') || normalized.includes('מידי') || normalized.includes('миди_плать')) return 'midi_dresses';
+  if (normalized.includes('midi_dress') || normalized.includes('מידי') || normalized.includes('миди_плать')) return 'midi_dresses';
   if (normalized.includes('sundress') || normalized.includes('שמלת_קיץ') || normalized.includes('сарафан')) return 'sundresses';
   if (normalized.includes('wrap_dress') || normalized.includes('מעטפת') || normalized.includes('платье_с_запах')) return 'wrap_dresses';
   if (normalized.includes('dress') || normalized.includes('שמלה') || normalized.includes('плать')) return 'midi_dresses';
@@ -1364,26 +1429,44 @@ export const canonicalSubCategoryKey = (raw) => {
 export const canonicalCategoryForSubCategory = (raw) => {
   const canonical = canonicalSubCategoryKey(raw);
   if (!canonical) return null;
-  const baseKeys = new Set(['t_shirts', 'tailored_shirts', 'polo_shirt', 'blouses', 'tank_tops', 'tunics', 'kurta', 'guayabera']);
-  const midKeys = new Set(['sweatshirts', 'knitwear', 'vests']);
-  const bottomKeys = new Set(['jeans', 'trousers', 'cargo_pants', 'shorts', 'sweatpants', 'leggings', 'skirts', 'pleated_skirt', 'a_line_skirt', 'pencil_skirt', 'mini_skirt', 'midi_skirt', 'maxi_skirt', 'dhoti', 'salwar']);
+  const baseKeys = new Set([
+    't_shirts', 'tailored_shirts', 'polo_shirt', 'blouses', 'tank_tops', 'tunics', 'kurta', 'guayabera',
+    'bralettes', 'crop_tops', 'corsets_and_bustiers', 'camisoles', 'tube_tops', 'bodysuits',
+    'peplum_tops', 'halter_tops', 'wrap_tops', 'off_shoulder_tops',
+  ]);
+  const midKeys = new Set(['sweatshirts', 'knitwear', 'vests', 'kimono_cardigans']);
+  const bottomKeys = new Set([
+    'jeans', 'trousers', 'cargo_pants', 'shorts', 'sweatpants', 'leggings',
+    'skorts', 'culottes', 'palazzo_pants', 'biker_shorts', 'high_waisted_shorts', 'sarongs',
+    'skirts', 'pleated_skirt', 'a_line_skirt', 'pencil_skirt', 'mini_skirt', 'midi_skirt', 'maxi_skirt',
+    'dhoti', 'salwar',
+  ]);
   const outerShellKeys = new Set(['coats', 'jackets', 'blazers', 'capes_and_ponchos', 'shrugs', 'performance_gear']);
   const fullBodyKeys = new Set([
-    'dress', 'dresses', 'midi_dresses', 'mini_dresses', 'maxi_dresses',
+    'dress', 'dresses', 'ball_gowns', 'mermaid_dresses', 'a_line_dresses',
+    'fit_and_flare_dresses', 'empire_dresses', 'bodycon_dresses', 'sheath_dresses',
+    'shirt_dresses', 'slip_dresses', 'cocktail_dresses', 'pinafore_dresses', 'playsuits',
+    'midi_dresses', 'mini_dresses', 'maxi_dresses',
     'evening_dresses', 'sundresses', 'wrap_dresses', 'suit', 'jumpsuits_and_rompers',
     'overalls', 'cultural_traditional', 'galabiya', 'kaftan', 'thobe', 'abaya',
     'sherwani', 'sari', 'lehenga', 'hanbok', 'kimono', 'dirndl',
   ]);
   const footwearKeys = new Set([
     'shoes', 'sneakers', 'boots', 'sandals', 'heels', 'flats',
+    'ballet_flats', 'mary_janes', 'mules', 'slingbacks', 'wedges', 'espadrilles',
+    'kitten_heels', 'platform_heels', 'thigh_high_boots', 'knee_high_boots',
     'slippers', 'loafers', 'oxfords', 'oxford_shoes', 'dress_shoes', 'casual_shoes', 'clogs',
   ]);
+  const underwearKeys = new Set(['lingerie', 'shapewear', 'slips']);
   const accessoryKeys = new Set([
     'bags', 'belts', 'headwear', 'scarves_and_wraps', 'gloves', 'jewelry',
-    'sunglasses', 'wallets', 'ties', 'socks', 'handbag', 'clutch',
+    'sunglasses', 'wallets', 'ties', 'socks', 'stockings', 'tights', 'fishnet_tights',
+    'leg_warmers', 'garter_belts', 'handbag', 'clutch',
     'basket_bag', 'basket_bags', 'small_goods', 'hosiery_and_socks',
     'necklaces', 'earrings', 'bracelets_and_bangles', 'rings', 'watches',
     'brooches_and_pins', 'body_jewelry',
+    'fascinators', 'pillbox_hats', 'cloche_hats', 'boater_hats', 'sun_hats',
+    'visors', 'bucket_hats', 'berets', 'headbands', 'hair_scarves',
     'kippah', 'keffiyeh', 'turban', 'hijab', 'mitpachat', 'shtreimel', 'tarboush', 'rumal',
   ]);
 
@@ -1393,8 +1476,70 @@ export const canonicalCategoryForSubCategory = (raw) => {
   if (outerShellKeys.has(canonical)) return 'Outer Layer / Shell';
   if (fullBodyKeys.has(canonical)) return 'Full Body';
   if (footwearKeys.has(canonical)) return 'Footwear';
+  if (underwearKeys.has(canonical)) return 'Underwear';
   if (accessoryKeys.has(canonical)) return 'Accessories';
   return null;
+};
+
+const SUBCATEGORY_DISPLAY_FALLBACKS = {
+  ball_gowns: 'Ball Gowns',
+  mermaid_dresses: 'Mermaid Dresses',
+  a_line_dresses: 'A-Line Dresses',
+  fit_and_flare_dresses: 'Fit & Flare Dresses',
+  empire_dresses: 'Empire Dresses',
+  bodycon_dresses: 'Bodycon Dresses',
+  sheath_dresses: 'Sheath Dresses',
+  shirt_dresses: 'Shirt Dresses',
+  slip_dresses: 'Slip Dresses',
+  cocktail_dresses: 'Cocktail Dresses',
+  evening_dresses: 'Evening Gowns',
+  bralettes: 'Bralettes',
+  crop_tops: 'Crop Tops',
+  corsets_and_bustiers: 'Corsets & Bustiers',
+  camisoles: 'Camisoles',
+  tube_tops: 'Tube Tops',
+  bodysuits: 'Bodysuits',
+  peplum_tops: 'Peplum Tops',
+  halter_tops: 'Halter Tops',
+  wrap_tops: 'Wrap Tops',
+  off_shoulder_tops: 'Off-Shoulder Tops',
+  kimono_cardigans: 'Kimono Cardigans',
+  lingerie: 'Lingerie',
+  shapewear: 'Shapewear',
+  slips: 'Slips',
+  garter_belts: 'Garter Belts',
+  stockings: 'Stockings',
+  fishnet_tights: 'Fishnet Tights',
+  tights: 'Tights',
+  leg_warmers: 'Leg Warmers',
+  skorts: 'Skorts',
+  culottes: 'Culottes',
+  palazzo_pants: 'Palazzo Pants',
+  biker_shorts: 'Biker Shorts',
+  high_waisted_shorts: 'High-Waisted Shorts',
+  sarongs: 'Sarongs',
+  playsuits: 'Playsuits',
+  pinafore_dresses: 'Pinafore Dresses',
+  fascinators: 'Fascinators',
+  pillbox_hats: 'Pillbox Hats',
+  cloche_hats: 'Cloche Hats',
+  boater_hats: 'Boater Hats',
+  sun_hats: 'Sun Hats',
+  visors: 'Sun Visors',
+  bucket_hats: 'Bucket Hats',
+  berets: 'Berets',
+  headbands: 'Headbands',
+  hair_scarves: 'Hair Scarves',
+  ballet_flats: 'Ballet Flats',
+  mary_janes: 'Mary Janes',
+  mules: 'Mules',
+  slingbacks: 'Slingbacks',
+  wedges: 'Wedges',
+  espadrilles: 'Espadrilles',
+  kitten_heels: 'Kitten Heels',
+  platform_heels: 'Platform Heels',
+  thigh_high_boots: 'Thigh-High Boots',
+  knee_high_boots: 'Knee-High Boots',
 };
 
 export const labelForSubCategory = (raw, t) => {
@@ -1413,7 +1558,7 @@ export const labelForSubCategory = (raw, t) => {
     const alt = fallback(t, 'taxonomy.item_type.oxford_shoes', '');
     if (alt && alt !== 'taxonomy.item_type.oxford_shoes') return alt;
   }
-  return fallback(t, key, raw);
+  return fallback(t, key, SUBCATEGORY_DISPLAY_FALLBACKS[canonical] || raw);
 };
 
 export const labelForItemType = (raw, t) => {
@@ -1717,15 +1862,16 @@ export const labelForTag = (raw, t) => {
 // ============================================================
 
 export const SUBCATEGORY_OPTIONS = {
-  'Base Layer': ['T-Shirt', 'Shirt', 'Blouse', 'Polo', 'Tank Top', 'Crop Top', 'Kurta', 'Guayabera'],
-  'Mid Layer': ['Sweater', 'Hoodie', 'Cardigan', 'Vest', 'Knitwear'],
-  'Outer Layer / Shell': ['Jacket', 'Coat', 'Blazer', 'Trench', 'Parka', 'Windbreaker', 'Puffer', 'Bomber'],
-  Top: ['T-Shirt', 'Shirt', 'Blouse', 'Sweater', 'Hoodie', 'Polo', 'Tank Top', 'Crop Top', 'Vest', 'Knitwear', 'Kurta', 'Guayabera'],
-  Bottom: ['Jeans', 'Trousers', 'Pants', 'Shorts', 'Skirt', 'Leggings', 'Sweatpants', 'Cargo Pants', 'Dhoti', 'Salwar'],
-  'Full Body': ['Dress', 'Jumpsuit', 'Romper', 'Suit', 'Overall', 'Abaya', 'Kaftan', 'Galabiya', 'Thobe', 'Sherwani', 'Sari', 'Lehenga', 'Hanbok', 'Kimono', 'Dirndl'],
-  Outerwear: ['Jacket', 'Coat', 'Blazer', 'Trench', 'Cardigan', 'Parka', 'Windbreaker', 'Puffer', 'Bomber'],
-  Footwear: ['Sneakers', 'Boots', 'Loafers', 'Sandals', 'Heels', 'Flats', 'Oxfords', 'Slippers', 'Espadrilles'],
-  Accessories: ['Bag', 'Belt', 'Hat', 'Scarf', 'Sunglasses', 'Jewelry', 'Watch', 'Tie', 'Gloves', 'Wallet', 'Kippah', 'Keffiyeh', 'Turban', 'Hijab', 'Mitpachat', 'Shtreimel', 'Tarboush'],
+  'Base Layer': ['T-Shirt', 'Shirt', 'Blouse', 'Polo', 'Tank Top', 'Camisole', 'Bralette', 'Crop Top', 'Corset', 'Bustier', 'Tube Top', 'Bodysuit', 'Peplum Top', 'Halter Top', 'Wrap Top', 'Off-Shoulder Top', 'Kurta', 'Guayabera'],
+  'Mid Layer': ['Sweater', 'Hoodie', 'Cardigan', 'Kimono Cardigan', 'Vest', 'Knitwear'],
+  'Outer Layer / Shell': ['Jacket', 'Coat', 'Blazer', 'Trench', 'Parka', 'Windbreaker', 'Puffer', 'Bomber', 'Bolero', 'Shrug'],
+  Top: ['T-Shirt', 'Shirt', 'Blouse', 'Sweater', 'Hoodie', 'Polo', 'Tank Top', 'Camisole', 'Bralette', 'Crop Top', 'Corset', 'Bustier', 'Tube Top', 'Bodysuit', 'Peplum Top', 'Halter Top', 'Wrap Top', 'Off-Shoulder Top', 'Vest', 'Knitwear', 'Kurta', 'Guayabera'],
+  Bottom: ['Jeans', 'Trousers', 'Pants', 'Shorts', 'Biker Shorts', 'Skirt', 'Skort', 'Culottes', 'Palazzo Pants', 'Sarong', 'Leggings', 'Sweatpants', 'Cargo Pants', 'Dhoti', 'Salwar'],
+  'Full Body': ['Dress', 'Ball Gowns', 'Evening Gowns', 'Maxi Dresses', 'Midi Dresses', 'Mini Dresses', 'A-Line Dresses', 'Mermaid Dresses', 'Fit & Flare Dresses', 'Empire Dresses', 'Bodycon Dresses', 'Sheath Dresses', 'Wrap Dresses', 'Shirt Dresses', 'Slip Dresses', 'Cocktail Dresses', 'Pinafore Dress', 'Playsuit', 'Jumpsuit', 'Romper', 'Suit', 'Overall', 'Abaya', 'Kaftan', 'Galabiya', 'Thobe', 'Sherwani', 'Sari', 'Lehenga', 'Hanbok', 'Kimono', 'Dirndl'],
+  Outerwear: ['Jacket', 'Coat', 'Blazer', 'Trench', 'Cardigan', 'Kimono Cardigan', 'Bolero', 'Shrug', 'Parka', 'Windbreaker', 'Puffer', 'Bomber'],
+  Footwear: ['Sneakers', 'Boots', 'Knee-High Boots', 'Thigh-High Boots', 'Loafers', 'Sandals', 'Heels', 'Kitten Heels', 'Platform Heels', 'Wedges', 'Slingbacks', 'Mules', 'Flats', 'Ballet Flats', 'Mary Janes', 'Oxfords', 'Slippers', 'Espadrilles'],
+  Underwear: ['Bralette', 'Corset', 'Bustier', 'Bodysuit', 'Garter Belt', 'Thigh Garter', 'Stockings', 'Tights', 'Lingerie', 'Shapewear', 'Slip'],
+  Accessories: ['Bag', 'Belt', 'Garter Belt', 'Thigh Garter', 'Stockings', 'Tights', 'Fishnet Tights', 'Leg Warmers', 'Hat', 'Sun Hat', 'Cloche Hat', 'Pillbox Hat', 'Fascinator', 'Boater Hat', 'Sun Visor', 'Bucket Hat', 'Beret', 'Headband', 'Hair Scarf', 'Scarf', 'Sunglasses', 'Jewelry', 'Watch', 'Tie', 'Gloves', 'Wallet', 'Kippah', 'Keffiyeh', 'Turban', 'Hijab', 'Mitpachat', 'Shtreimel', 'Tarboush'],
 };
 
 export const COLOR_OPTIONS = [

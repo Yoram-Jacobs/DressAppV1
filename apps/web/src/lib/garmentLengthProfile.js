@@ -16,6 +16,10 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
 export function median(arr) {
   if (!arr || !arr.length) return 0;
   const s = arr.toSorted((a, b) => a - b);
@@ -204,20 +208,49 @@ export const RE_SWEETHEART_CUT = buildUnicodeTermRegex([
   '抹胸', 'ハート', '코르셋',
 ]);
 
+export const RE_BALLGOWN_CUT = buildUnicodeTermRegex([
+  'ball gown', 'ballgown', 'ball-gown', 'princess dress', 'princess gown', 'quinceanera', 'quinceañera',
+  'prom gown', 'prom dress', 'שמלת נשף', 'שמלות נשף', 'бальное платье', '蓬蓬裙', 'プリンセスライン',
+]);
+
+export const RE_FIT_AND_FLARE_CUT = buildUnicodeTermRegex([
+  'fit and flare', 'fit & flare', 'fit-and-flare', 'skater dress', 'skater', 'swing dress',
+  'שמלת סקייטר', 'שמלה מתרחבת',
+]);
+
+export const RE_EMPIRE_CUT = buildUnicodeTermRegex([
+  'empire', 'empire waist', 'empire-waist', 'empire dress', 'empire gown',
+  'שמלת אמפייר', 'ампир',
+]);
+
+export const RE_BODYCON_CUT = buildUnicodeTermRegex([
+  'bodycon', 'bandage dress', 'שמלת בודיקון', 'облегающее платье',
+]);
+
+export const RE_SHIFT_CUT = buildUnicodeTermRegex([
+  'shift dress', 'tent dress', 'trapeze dress', 'sack dress', 'babydoll',
+]);
+
+export const RE_OFF_SHOULDER_CUT = buildUnicodeTermRegex([
+  'off-shoulder', 'off shoulder', 'off-the-shoulder', 'off the shoulder', 'bardot', 'cold-shoulder', 'cold shoulder',
+  'כתפיים חשופות', 'أكتاف مكشوفة', 'schulterfrei', 'hombros descubiertos', 'épaules dénudées',
+  'spalle scoperte', 'オフショルダー', '오프숄더', 'открытые плечи', '露肩',
+]);
+
 export const RE_STRAPLESS_CUT = buildUnicodeTermRegex([
-  'strapless', 'tube', 'tube top', 'bandeau', 'bustier', 'corset', 'sweetheart',
+  'strapless', 'tube', 'tube top', 'bandeau', 'bustier', 'corset',
   'סטרפלס', 'בנדו', 'קורסט', 'מחוך', 'בוסטייה', 'טיוב',
   'بدون حمالات', 'كورسيه', 'مشد',
   'sans bretelles', 'trägerlos', 'korsett', 'palabra de honor', 'senza spalline',
   'sem alças', 'tomara que caia', 'strapless', 'без бретелей', 'бандо',
-  '无肩带', '抹胸', 'ベアトップ', '오프숄더', '스트랩리스',
+  '无肩带', '抹胸', 'ベアトップ', '스트랩리스',
 ]);
 
 export const RE_CROP_TOP_CUT = buildUnicodeTermRegex([
-  'crop', 'cropped', 'crop top', 'bralette', 'sports bra', 'bandeau', 'belly top',
-  'קרופ', 'טופ קצר', 'חולצת בטן', 'חזייה', 'חזיה', 'גוזייה', 'גוזיה',
+  'crop', 'cropped', 'crop top', 'bralette', 'bra top', 'sports bra', 'bandeau', 'belly top', 'bolero', 'shrug',
+  'קרופ', 'טופ קצר', 'חולצת בטן', 'ברלט', 'בולרו', 'עליונית קצרה', 'חזייה', 'חזיה', 'גוזייה', 'גוזיה',
   'قصير', 'توب قصير',
-  'court', 'corto', 'corto top', 'bauchfrei', 'укороченная', 'кроп',
+  'court', 'corto', 'corto top', 'bauchfrei', 'укороченная', 'кроп', 'бралетт', 'болеро',
   '露脐', '短款', 'クロップ', 'ショート', '크롭',
 ]);
 
@@ -294,6 +327,36 @@ export const RE_HAT_FLAT_CAP = buildUnicodeTermRegex([
   'ハンチング', '鸭舌帽', '헌팅캡',
 ]);
 
+export const RE_HAT_FASCINATOR = buildUnicodeTermRegex([
+  'fascinator', 'פסינייטור', 'כובעון ערב', 'фасинатор', 'ファシネーター', '패시네이터',
+]);
+
+export const RE_HAT_PILLBOX = buildUnicodeTermRegex([
+  'pillbox', 'pillbox hat', 'פילבוקס', 'шляпка-таблетка', 'шляпка таблетка', 'ピルボックス',
+]);
+
+export const RE_HAT_CLOCHE = buildUnicodeTermRegex([
+  'cloche', 'cloche hat', 'קלוש', 'клош', 'クローシュ',
+]);
+
+export const RE_HAT_BOATER = buildUnicodeTermRegex([
+  'boater', 'boater hat', 'בואטר', 'канотье', 'カンカン帽',
+]);
+
+export const RE_HAT_SUN_FLOPPY = buildUnicodeTermRegex([
+  'sun hat', 'sunhat', 'floppy hat', 'floppy', 'straw hat', 'beach hat', 'wide brim', 'wide-brim',
+  'כובע שמש', 'כובע קש', 'שוליים רחבים', 'соломенная шляпа', '麦わら帽子', '草帽', '밀짚모자',
+]);
+
+export const RE_HAT_VISOR = buildUnicodeTermRegex([
+  'sun visor', 'tennis visor', 'golf visor', 'open-top visor', 'open top visor',
+  'מצחיית שמש', 'מצחיית טניס', 'מצחיית גולף', 'козырек от солнца', 'サンバイザー', '선바이저',
+]);
+
+export const RE_HAT_BUCKET = buildUnicodeTermRegex([
+  'bucket hat', 'bucket', 'כובע דלי', 'כובע טמבל', 'панама', 'バケットハット', '버킷햇', '渔夫帽',
+]);
+
 export const RE_HAT_CAP_EXPLICIT = buildUnicodeTermRegex([
   'baseball cap', 'baseball', 'trucker', 'snapback', 'dad hat', 'strapback',
   'בייסבול', 'כובע מצחייה בייסבול', 'قبعة بيسبول',
@@ -350,9 +413,9 @@ export const RE_HAT_HIJAB = buildUnicodeTermRegex([
 
 export const RE_HAT_HEADSCARF = buildUnicodeTermRegex([
   'headscarf', 'head scarf', 'head wrap', 'headwrap',
-  'tichel', 'mitpachat', 'turban', 'hijab',
-  'מטפחת', 'כיסוי ראש', 'טורבן', 'טיכל', 'חיג׳אב', "חיג'אב",
-  'حجاب', 'توربان', 'منديل',
+  'tichel', 'mitpachat', 'turban', 'hijab', 'keffiyeh', 'kaffiyeh', 'shemagh', 'ghutra',
+  'מטפחת', 'כיסוי ראש', 'טורבן', 'טיכל', 'כאפייה', 'כאפיה', 'חיג׳אב', "חיג'אב",
+  'حجاب', 'توربان', 'منديل', 'كوفية', 'شماغ', 'غترة',
   'foulard', 'kopftuch', 'pañuelo', 'turbante', 'платок', 'тюрбан',
   'スカーフ', 'ターバン', '두건', '히잡',
 ]);
@@ -366,10 +429,10 @@ export const RE_HAT_BRIMMED = buildUnicodeTermRegex([
 ]);
 
 export const RE_DRESS_STRAPLESS = buildUnicodeTermRegex([
-  'strapless', 'tube', 'bandeau', 'bustier', 'corset', 'sweetheart',
-  'סטרפלס', 'בנדו', 'קורסט', 'מחוך', 'בוסטייה', 'טיוב', 'לב',
+  'strapless', 'tube', 'bandeau', 'bustier', 'corset',
+  'סטרפלס', 'בנדו', 'קורסט', 'מחוך', 'בוסטייה', 'טיוב',
   'sans bretelles', 'trägerlos', 'palabra de honor', 'sin tirantes',
-  'بدون حمالات', 'без бретелей', '抹胸', 'チューブトップ', '오프숄더',
+  'بدون حمالات', 'без бретелей', '抹胸', 'チューブトップ',
 ]);
 
 export const RE_DRESS_HALTER = buildUnicodeTermRegex([
@@ -422,12 +485,82 @@ export function resolveHemLandmarkY(landmark, isMale = false) {
 }
 
 /**
+ * Maps deskewed cutout `bottomHeightToWaistRatio` (anchored to waistCircumference / 2,
+ * `flatWaistM = isMale ? 0.41 : 0.355` from `yWaist = isMale ? 1.08 : 1.05`) continuously
+ * to avatar hem height `yBottom` (meters from floor).
+ *
+ * Calibrated landmarks:
+ * - ratio >= 2.25       -> full-length (0.10-0.12 m trousers; 0.12 F / 0.16 M maxi skirt)
+ * - ratio in 1.70..2.15 -> 7/8 & capri / midi (0.18-0.34 m continuously)
+ * - ratio in 1.25..1.65 -> bermuda / knee (0.46-0.56 m continuously)
+ * - ratio < 1.15        -> short shorts / mini skirt (0.62-0.76 m continuously)
+ */
+export function resolveBottomPhotoLength(ratio, isMale = false, isSkirt = false) {
+  const yWaist = isMale ? 1.08 : 1.05;
+  const flatWaistM = isMale ? 0.41 : 0.355;
+  const estBottomDropM = ratio * flatWaistM;
+  const rawPhotoY = clamp(yWaist - estBottomDropM, isMale ? 0.09 : 0.08, isMale ? 0.82 : 0.78);
+  const fullY = isSkirt ? (isMale ? 0.16 : 0.12) : (isMale ? 0.11 : 0.10);
+
+  let yBottom;
+  if (ratio >= 2.25) {
+    yBottom = fullY;
+  } else if (ratio >= 2.15) {
+    yBottom = lerp(0.18, fullY, (ratio - 2.15) / 0.10);
+  } else if (ratio >= 1.70) {
+    yBottom = lerp(0.34, 0.18, (ratio - 1.70) / 0.45);
+  } else if (ratio >= 1.65) {
+    yBottom = lerp(0.46, 0.34, (ratio - 1.65) / 0.05);
+  } else if (ratio >= 1.25) {
+    yBottom = lerp(0.56, 0.46, (ratio - 1.25) / 0.40);
+  } else if (ratio >= 1.15) {
+    yBottom = lerp(0.62, 0.56, (ratio - 1.15) / 0.10);
+  } else {
+    yBottom = lerp(0.76, 0.62, clamp((ratio - 0.70) / 0.45, 0, 1));
+  }
+  yBottom = clamp(yBottom, isMale ? 0.09 : 0.08, isMale ? 0.82 : 0.78);
+
+  if (isSkirt) {
+    const lengthType = ratio >= 2.25
+      ? 'maxi_skirt'
+      : ratio >= 1.70
+        ? 'midi_skirt'
+        : ratio >= 1.38
+          ? 'knee_skirt'
+          : ratio >= 1.20
+            ? 'above_knee_skirt'
+            : 'mini_skirt';
+    return { lengthType, yBottom, estBottomDropM, rawPhotoY, source: 'photo' };
+  }
+
+  const lengthType = ratio >= 2.25
+    ? 'full'
+    : ratio >= 1.70
+      ? 'capri'
+      : ratio >= 1.25
+        ? 'bermuda'
+        : ratio < 0.90
+          ? 'mini_shorts'
+          : 'shorts';
+  return { lengthType, yBottom, estBottomDropM, rawPhotoY, source: 'photo' };
+}
+
+function clampPhotoWithLandmark(yPhoto, landmarkY, minSlotY, maxSlotY, maxDrift = 0.16) {
+  if (!Number.isFinite(landmarkY)) return clamp(yPhoto, minSlotY, maxSlotY);
+  const loBound = Math.max(Math.min(minSlotY, landmarkY), landmarkY - maxDrift);
+  const hiBound = Math.min(maxSlotY, landmarkY + maxDrift);
+  return clamp(yPhoto, loBound, hiBound);
+}
+
+/**
  * Resolves garment hem height `yBottom` (meters from floor) across all vertical apparel slots
- * (`top`, `outerwear`, `dress`, `bottom`/skirt) using:
- * 1) Explicit multilingual length keywords (`mini`, `above-knee`, `knee`, `below-knee`, `midi`, `maxi`, `cropped`),
- * 2) Structured Vision `garment_anatomy.hem_landmark`,
- * 3) Cultural & cut archetype defaults (`kurta` -> knee, `robe`/`trench` -> below-knee, `blazer` -> hip), and
- * 4) Trunk-isolated photo proportion (`heightToTorsoRatio` / `heightToWaistRatio`) + `aspect` fallback.
+ * (`top`, `outerwear`, `dress`, `bottom`/skirt) image-first:
+ * 1) When a valid segmented cutout (`shellMask` / `silhouetteProfile`) is present, compute drop
+ *    from the avatar's known shoulder span (`tops`/`outerwear`/`dresses`) or waist / 2 (`bottoms`).
+ * 2) Explicit anatomical length landmarks (`garment_anatomy.hem_landmark` or unambiguous length
+ *    keywords like `maxi`/`floor-length`/`cropped`) only gently clamp extreme perspective distortion
+ *    on upper-body garments and act as primary fallback when no valid cutout is present.
+ * 3) Cultural & cut archetype defaults and `aspect` fallback when no cutout is available.
  */
 export function resolveGarmentLength({
   garment = null,
@@ -497,8 +630,18 @@ export function resolveGarmentLength({
     ? hasUnicodeTerm(checkScope, RE_EXPLICIT_MAXI_LENGTH)
     : hasUnicodeTerm(checkScope, RE_MAXI_LENGTH);
 
+  const yShoulder = isMale ? 1.48 : 1.42;
+  const refShoulderM = isMale ? 0.41 : 0.365;
+
   if (isSkirt) {
-    const yWaist = isMale ? 1.08 : 1.05;
+    // 1. Image-first waist-anchored cutout measurement BEFORE text presets
+    const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'bottom', isSkirt: true, garment, garmentText }) : null);
+    const skirtRatio = Number.isFinite(prof?.bottomHeightToWaistRatio) ? prof.bottomHeightToWaistRatio : prof?.heightToWaistRatio;
+    if (prof && Number.isFinite(skirtRatio) && skirtRatio > 0.35) {
+      return resolveBottomPhotoLength(skirtRatio, isMale, true);
+    }
+
+    // 2. Text / anatomy / aspect fallback when no valid segmented cutout is present
     if (isMini) return { lengthType: 'mini_skirt', yBottom: isMale ? 0.76 : 0.72, source: 'keyword' };
     if (isMaxi) return { lengthType: 'maxi_skirt', yBottom: isMale ? 0.16 : 0.12, source: 'keyword' };
     if (isBelowKnee) return { lengthType: 'below_knee_skirt', yBottom: isMale ? 0.42 : 0.36, source: 'keyword' };
@@ -508,22 +651,68 @@ export function resolveGarmentLength({
     if (anatomyY != null && anatomyY <= (isMale ? 0.86 : 0.82)) {
       return { lengthType: `${ga.hem_landmark}_skirt`, yBottom: anatomyY, source: 'garment_anatomy' };
     }
-
-    // Unlabeled photo fallback: infer physical skirt drop from deskewed height / waist width
-    const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'bottom', isSkirt: true, garment, garmentText }) : null);
-    if (prof && Number.isFinite(prof.heightToWaistRatio) && prof.heightToWaistRatio > 0) {
-      const estDropM = clamp(prof.heightToWaistRatio * (isMale ? 0.30 : 0.285), 0.24, 0.96);
-      const yBottom = clamp(yWaist - estDropM, isMale ? 0.14 : 0.12, isMale ? 0.78 : 0.74);
-      const lengthType = yBottom >= 0.62 ? 'mini_skirt' : (yBottom <= 0.24 ? 'maxi_skirt' : 'midi_skirt');
-      return { lengthType, yBottom, source: 'photo' };
-    }
     if (aspect < 0.48) return { lengthType: 'maxi_skirt', yBottom: isMale ? 0.16 : 0.12, source: 'aspect' };
     if (aspect > 0.95) return { lengthType: 'mini_skirt', yBottom: isMale ? 0.76 : 0.72, source: 'aspect' };
     return { lengthType: 'midi_skirt', yBottom: isMale ? 0.48 : 0.44, source: 'default' };
   }
 
   if (isDressSlot) {
-    const yShoulder = isMale ? 1.48 : 1.42;
+    const isFloorLength =
+      hasUnicodeTerm(cutText, RE_BALLGOWN_CUT) ||
+      /\b(?:floor[-\s]?length|evening\s+gown|wedding\s+dress|bridal\s+gown|mermaid\s+(?:dress|gown)|formal\s+gown|gala\s+gown)\b|שמלת\s*נשף|שמלת\s*ערב|שמלת\s*כלה|עד\s*הרצפה/iu.test(
+        cutText
+      );
+    if (
+      !isFloorLength &&
+      !isMini &&
+      !isMaxi &&
+      !isBelowKnee &&
+      !isAboveKnee &&
+      !isKnee &&
+      !isMidi &&
+      anatomyY == null &&
+      hasUnicodeTerm(cutText, RE_KURTA_ARCHETYPE)
+    ) {
+      return { lengthType: 'knee_kurta', yBottom: isMale ? 0.50 : 0.46, source: 'archetype' };
+    }
+    // 1. Image-first shoulder-anchored cutout measurement
+    const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'dress', isSkirt: false, garment, garmentText }) : null);
+    const dressRatio = Number.isFinite(prof?.heightToShoulderRatio) ? prof.heightToShoulderRatio : prof?.heightToTorsoRatio;
+    if (prof && Number.isFinite(dressRatio) && dressRatio > 0.45) {
+      const minSlotY = isFloorLength ? (isMale ? 0.08 : 0.065) : (isMale ? 0.14 : 0.12);
+      const maxSlotY = isMale ? 0.82 : 0.78;
+      const estDropM = dressRatio * refShoulderM;
+      let yPhoto = clamp(yShoulder - estDropM, minSlotY, maxSlotY);
+      const explicitLandmarkY = isFloorLength
+        ? (isMale ? 0.09 : 0.075)
+        : (anatomyY != null && anatomyY <= (isMale ? 0.86 : 0.82))
+          ? anatomyY
+          : isMini ? (isMale ? 0.78 : 0.74)
+            : isMaxi ? (isMale ? 0.16 : 0.12)
+              : isBelowKnee ? (isMale ? 0.42 : 0.38)
+                : isAboveKnee ? (isMale ? 0.62 : 0.58)
+                  : isKnee ? (isMale ? 0.56 : 0.52)
+                    : isMidi ? (isMale ? 0.44 : 0.38)
+                      : null;
+      if (explicitLandmarkY != null) {
+        yPhoto = clampPhotoWithLandmark(yPhoto, explicitLandmarkY, minSlotY, maxSlotY, isFloorLength ? 0.055 : 0.16);
+      }
+      const lengthType = isFloorLength
+        ? 'maxi_dress'
+        : yPhoto >= 0.64
+          ? 'mini_dress'
+          : yPhoto >= 0.50
+            ? 'above_knee_dress'
+            : yPhoto >= 0.42
+              ? 'knee_dress'
+              : yPhoto >= 0.24
+                ? 'midi_dress'
+                : 'maxi_dress';
+      return { lengthType, yBottom: yPhoto, estDropM, source: 'photo' };
+    }
+
+    // 2. Text / anatomy / archetype / aspect fallback when no valid cutout exists
+    if (isFloorLength) return { lengthType: 'maxi_dress', yBottom: isMale ? 0.09 : 0.075, source: 'keyword' };
     if (isMini) return { lengthType: 'mini_dress', yBottom: isMale ? 0.78 : 0.74, source: 'keyword' };
     if (isMaxi) return { lengthType: 'maxi_dress', yBottom: isMale ? 0.16 : 0.12, source: 'keyword' };
     if (isBelowKnee) return { lengthType: 'below_knee_dress', yBottom: isMale ? 0.42 : 0.38, source: 'keyword' };
@@ -538,15 +727,6 @@ export function resolveGarmentLength({
     }
     if (hasUnicodeTerm(cutText, RE_KURTA_ARCHETYPE)) {
       return { lengthType: 'knee_kurta', yBottom: isMale ? 0.50 : 0.46, source: 'archetype' };
-    }
-
-    const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'dress', isSkirt: false, garment, garmentText }) : null);
-    if (prof && Number.isFinite(prof.heightToTorsoRatio) && prof.heightToTorsoRatio > 0) {
-      const refTorsoWidth = isMale ? 0.37 : 0.34;
-      const estLenM = clamp(prof.heightToTorsoRatio * refTorsoWidth, 0.62, 1.34);
-      const yBottom = clamp(yShoulder - estLenM, isMale ? 0.14 : 0.12, isMale ? 0.80 : 0.76);
-      const lengthType = yBottom >= 0.64 ? 'mini_dress' : (yBottom <= 0.24 ? 'maxi_dress' : 'midi_dress');
-      return { lengthType, yBottom, source: 'photo' };
     }
     if (aspect < 0.42) return { lengthType: 'maxi_dress', yBottom: isMale ? 0.16 : 0.12, source: 'aspect' };
     if (aspect > 0.85) return { lengthType: 'mini_dress', yBottom: isMale ? 0.78 : 0.74, source: 'aspect' };
@@ -579,8 +759,11 @@ export function resolveGarmentLength({
       hasUnicodeTerm(hemCutText, RE_KURTA_ARCHETYPE) ||
       hasUnicodeTerm(hemCutText, RE_TUNIC_CUT);
     const isHoodieOrSweatshirt = !hasLongArchetype && hasUnicodeTerm(hemCutText, RE_HOODIE_SWEATSHIRT_CUT);
+    const isSweaterOrKnit =
+      !hasLongArchetype &&
+      hasUnicodeTerm(hemCutText, /\b(?:sweaters?|jumpers?|knitwear|knits?|pullovers?|crewnecks?)\b|סוודר(?:ים)?|סריג(?:ים)?/iu);
 
-    if (anatomyY != null && (!isHoodieOrSweatshirt || anatomyY >= (isMale ? 0.80 : 0.76))) {
+    if (anatomyY != null && ((!isHoodieOrSweatshirt && !isSweaterOrKnit) || anatomyY >= (isMale ? 0.80 : 0.76))) {
       return { lengthType: `${ga.hem_landmark}_outerwear`, yBottom: anatomyY, source: 'garment_anatomy' };
     }
     if (hasUnicodeTerm(cutText, RE_ROBE_ARCHETYPE)) {
@@ -593,8 +776,8 @@ export function resolveGarmentLength({
     if (isStandardBlazerOrJacket) {
       return { lengthType: 'hip_jacket', yBottom: isMale ? 0.89 : 0.85, source: 'archetype' };
     }
-    if (isHoodieOrSweatshirt) {
-      return { lengthType: 'hip_hoodie', yBottom: isMale ? 0.89 : 0.85, source: 'archetype' };
+    if (isHoodieOrSweatshirt || isSweaterOrKnit) {
+      return { lengthType: isSweaterOrKnit ? 'hip_sweater' : 'hip_hoodie', yBottom: isMale ? 0.89 : 0.85, source: 'archetype' };
     }
     if (hasCoatWord) {
       return { lengthType: 'knee_coat', yBottom: isMale ? 0.52 : 0.48, source: 'archetype' };
@@ -617,7 +800,10 @@ export function resolveGarmentLength({
       hasUnicodeTerm(hemCutText, RE_ANKLE_CULTURAL_ARCHETYPE) ||
       hasUnicodeTerm(hemCutText, RE_TUNIC_CUT);
     const isExplicitTeeOrTop = !hasTunicOrCultural && RE_STANDARD_SHIRT_OR_TEE.test(hemCutText);
-    if (isCropped) return { lengthType: 'cropped_top', yBottom: isMale ? 1.18 : 1.12, source: 'keyword' };
+    if (isCropped) {
+      const isBraletteLen = /(?:bralette|bra\s*top|sports\s*bra|ברלט|גוזיה|גוזייה|бралетт)/iu.test(checkScope);
+      return { lengthType: isBraletteLen ? 'bralette_top' : 'cropped_top', yBottom: isBraletteLen ? (isMale ? 1.20 : 1.16) : (isMale ? 1.18 : 1.12), source: 'keyword' };
+    }
     if (isMaxi || hasUnicodeTerm(hemCutText, RE_ANKLE_CULTURAL_ARCHETYPE)) {
       return { lengthType: 'ankle_top', yBottom: isMale ? 0.16 : 0.12, source: 'keyword' };
     }
@@ -739,13 +925,13 @@ export function extractApparelSilhouetteProfile({
     if (isUpperBody && rel <= 0.96 && runs.length >= 2) {
       // Close narrow interior alpha holes (e.g. white chest lettering like "BACKSTAGE" punched out by rembg)
       // so interior graphic cutouts never split the torso into fake "separated sleeve wings" or collapse trunkW.
-      // Preserve symmetric hanging-sleeve triplets (`[leftSleeve, trunk, rightSleeve]`) on long-body
-      // dress/robe/kurta canvases where real underarm slits separate sleeves from the bodice.
+      // Preserve symmetric hanging-sleeve triplets (`[leftSleeve, trunk, rightSleeve]`) across ALL
+      // upper-body garments (tops, jackets, hoodies, dresses, robes, kurtas) where real underarm slits
+      // separate sleeves from the central torso/bodice.
       const isSymmetricSleeveTriplet =
-        (isDress || isNonMermaidArchetype) &&
         runs.length === 3 &&
-        rel >= 0.22 &&
-        (runs[1][1] - runs[1][0]) >= Math.max(runs[0][1] - runs[0][0], runs[2][1] - runs[2][0]) * 1.4 &&
+        rel >= 0.16 &&
+        (runs[1][1] - runs[1][0]) >= Math.max(runs[0][1] - runs[0][0], runs[2][1] - runs[2][0]) * 1.35 &&
         Math.abs((runs[1][0] - runs[0][1]) - (runs[2][0] - runs[1][1])) <= nx * 0.08;
       if (rel >= 0.16 && !isSymmetricSleeveTriplet) {
         const mergedRuns = [runs[0]];
@@ -889,11 +1075,31 @@ export function extractApparelSilhouetteProfile({
   }
 
   // Reference widths: waist & hip & chest
-  const waistBandSlice = isSkirt
+  // For bottoms (both trousers and skirts), extract waistband cleanly from the top 3%..14% of the deskewed cutout
+  // (never 0.28..0.48, which on trousers hits wide hips/thighs or split legs).
+  let topWaistW = null;
+  if (!isUpperBody) {
+    const wK0 = clamp(Math.floor(hRows * 0.03), 0, hRows);
+    const wK1 = clamp(Math.ceil(hRows * 0.14), wK0, hRows);
+    const topBandWs = [];
+    for (let k = wK0; k <= wK1; k++) {
+      const w = rowOuterRight[k] - rowOuterLeft[k];
+      if (w > 1) topBandWs.push(w);
+    }
+    if (topBandWs.length) {
+      const bandMax = Math.max(...topBandWs);
+      const cleanTopWs = topBandWs.filter((w) => w >= bandMax * 0.45);
+      topWaistW = Math.max(1, median(cleanTopWs.length ? cleanTopWs : topBandWs));
+    } else {
+      topWaistW = Math.max(1, rowOuterRight[0] - rowOuterLeft[0]);
+    }
+  }
+
+  const waistBandSlice = !isUpperBody
     ? smoothW.slice(0, 4)
     : smoothW.slice(Math.floor(nSamples * 0.28), Math.floor(nSamples * 0.48));
-  const waistW = Math.max(1, isSkirt ? Math.max(...waistBandSlice) : Math.min(...waistBandSlice));
-  const waistIdx = isSkirt
+  const waistW = Math.max(1, !isUpperBody ? (topWaistW * cosTilt) : Math.min(...waistBandSlice));
+  const waistIdx = !isUpperBody
     ? 0
     : smoothW.indexOf(Math.min(...smoothW.slice(Math.floor(nSamples * 0.24), Math.floor(nSamples * 0.52))));
   const waistRelY = clamp(waistIdx / (nSamples - 1), 0, 0.55);
@@ -904,6 +1110,75 @@ export function extractApparelSilhouetteProfile({
   const chestBand = smoothW.slice(Math.floor(nSamples * 0.18), Math.floor(nSamples * 0.36));
   const chestW = Math.max(1, percentile(chestBand, 0.30));
   const refLowerW = Math.max(1, isSkirt ? Math.max(waistW, percentile(hipBand, 0.70)) : Math.max(waistW, percentile(hipBand, 0.75)));
+
+  // Image-first upper-body shoulder reference width (`rel in [0.10..0.34]`, separating outward sleeve wings
+  // and skipping narrow collar/hood tips above shoulder flare) + shoulder crest `jShoulder` (excluding hood dome).
+  const hasHoodHint = hasUnicodeTerm(fullMeta, RE_HOODED_ITEM);
+  let shoulderTrunkW = null;
+  let jShoulder = jTop;
+  let bodyHeightRows = hRows;
+  let hasMergedUpperWings = false;
+  if (isUpperBody) {
+    const hemWPreview = median(smoothW.slice(Math.floor(nSamples * 0.84), nSamples - 1));
+    const isFlaredDressProfile = isDress && !isNonMermaidArchetype && hemWPreview > chestW * 1.32;
+    const uK0 = clamp(Math.floor(hRows * (isFlaredDressProfile ? 0.06 : 0.10)), 0, hRows);
+    const uK1 = clamp(Math.ceil(hRows * (isFlaredDressProfile ? 0.28 : 0.34)), uK0, hRows);
+    const upperTrunkWs = [];
+    const upperOuterWs = [];
+    for (let k = uK0; k <= uK1; k++) {
+      const wT = rowTrunkRight[k] - rowTrunkLeft[k];
+      const wO = rowOuterRight[k] - rowOuterLeft[k];
+      if (wT > 1) upperTrunkWs.push(wT);
+      if (wO > 1) upperOuterWs.push(wO);
+    }
+    const uMaxT = upperTrunkWs.length ? Math.max(...upperTrunkWs) : Math.max(1, chestW);
+    const cleanUpperTrunkWs = upperTrunkWs.filter((w) => w >= uMaxT * 0.58);
+    const upperBandW = Math.max(1, median(cleanUpperTrunkWs.length ? cleanUpperTrunkWs : upperTrunkWs));
+
+    // Also inspect torso band below sleeves (`0.42..0.90`, or waist band `0.24..0.40` on flared dresses
+    // so wide ball-gown skirts never inflate `shoulderTrunkW`) to detect single-run merged wings.
+    const lK0 = clamp(Math.floor(hRows * (isFlaredDressProfile ? 0.24 : 0.42)), 0, hRows);
+    const lK1 = clamp(Math.ceil(hRows * (isFlaredDressProfile ? 0.40 : (isDress ? 0.62 : 0.90))), lK0, hRows);
+    const lowerTrunkWs = [];
+    for (let k = lK0; k <= lK1; k++) {
+      const wT = rowTrunkRight[k] - rowTrunkLeft[k];
+      if (wT > 1) lowerTrunkWs.push(wT);
+    }
+    const lowerTorsoRefW = lowerTrunkWs.length ? percentile(lowerTrunkWs, 0.25) : upperBandW;
+    const mergedRatioThresh = isDress ? 1.42 : 1.28;
+    if (lowerTorsoRefW > 1 && upperBandW > lowerTorsoRefW * mergedRatioThresh) {
+      shoulderTrunkW = Math.max(1, lowerTorsoRefW);
+      hasMergedUpperWings = true;
+    } else {
+      shoulderTrunkW = Math.max(1, upperBandW);
+    }
+
+    // Locate shoulder crest `jShoulder` by skipping narrow collar/hood dome rows above shoulder flare
+    const outerBandRefWs = [];
+    const oK0 = clamp(Math.floor(hRows * 0.12), 0, hRows);
+    const oK1 = clamp(Math.ceil(hRows * 0.40), oK0, hRows);
+    for (let k = oK0; k <= oK1; k++) {
+      const wO = rowOuterRight[k] - rowOuterLeft[k];
+      if (wO > 1) outerBandRefWs.push(wO);
+    }
+    const shoulderOuterRef = outerBandRefWs.length ? percentile(outerBandRefWs, 0.75) : shoulderTrunkW;
+    const topRowOuterW = rowOuterRight[0] - rowOuterLeft[0];
+    const shouldCheckDome = hasHoodHint || (shoulderOuterRef > 1 && topRowOuterW < shoulderOuterRef * 0.68);
+    if (shouldCheckDome) {
+      const maxScanK = Math.min(hRows - 4, Math.floor(hRows * 0.36));
+      for (let k = 0; k <= maxScanK; k++) {
+        const wO = rowOuterRight[k] - rowOuterLeft[k];
+        const wT = rowTrunkRight[k] - rowTrunkLeft[k];
+        const nextWO = rowOuterRight[Math.min(hRows, k + 1)] - rowOuterLeft[Math.min(hRows, k + 1)];
+        const meetsShoulder = (wO >= shoulderOuterRef * 0.72 && nextWO >= shoulderOuterRef * 0.72) || wT >= shoulderTrunkW * 0.88;
+        if (meetsShoulder) {
+          jShoulder = jTop + k;
+          break;
+        }
+      }
+    }
+    bodyHeightRows = Math.max(1, jBot - jShoulder);
+  }
 
   const kneeW = median(smoothW.slice(Math.floor(nSamples * 0.62), Math.floor(nSamples * 0.76)));
   const hemW = median(smoothW.slice(Math.floor(nSamples * 0.84), nSamples - 1));
@@ -917,28 +1192,48 @@ export function extractApparelSilhouetteProfile({
 
   // Classify dominant silhouette archetype (honoring explicit multilingual terms first)
   let skirtShape = 'straight';
-  if (hasUnicodeTerm(fullMeta, RE_MERMAID_CUT) || (!isNonMermaidArchetype && kneeToHip < 0.94 && hemToHip > kneeToHip * 1.18)) {
+  if (hasUnicodeTerm(fullMeta, RE_BALLGOWN_CUT)) {
+    skirtShape = 'ballgown';
+  } else if (hasUnicodeTerm(fullMeta, RE_MERMAID_CUT) || (!isNonMermaidArchetype && kneeToHip < 0.94 && hemToHip > kneeToHip * 1.18)) {
     skirtShape = 'mermaid';
+  } else if (hasUnicodeTerm(fullMeta, RE_EMPIRE_CUT)) {
+    skirtShape = 'empire';
+  } else if (hasUnicodeTerm(fullMeta, RE_FIT_AND_FLARE_CUT)) {
+    skirtShape = 'fit_and_flare';
+  } else if (hasUnicodeTerm(fullMeta, RE_BODYCON_CUT)) {
+    skirtShape = 'bodycon';
+  } else if (hasUnicodeTerm(fullMeta, RE_SHIFT_CUT)) {
+    skirtShape = 'shift';
   } else if (hasUnicodeTerm(fullMeta, RE_PENCIL_CUT)) {
     skirtShape = 'pencil';
   } else if (hasUnicodeTerm(fullMeta, RE_ALINE_FLARE_CUT)) {
-    skirtShape = hemToHip >= 1.65 ? 'ballgown' : 'aline';
-  } else if (hemToHip <= 1.06) {
+    skirtShape = hemToHip >= 1.55 ? 'ballgown' : 'aline';
+  } else if (hemToHip <= 1.04) {
     skirtShape = 'pencil';
   } else if (hemToHip >= 1.65) {
     skirtShape = 'ballgown';
-  } else if (hemToHip >= 1.13) {
+  } else if (hemToHip >= 1.15) {
     skirtShape = 'aline';
   } else {
     skirtShape = 'straight';
   }
 
-  // Proportions for unlabeled length estimation
+  // Proportions for image-first shoulder-anchored (tops/outerwear/dresses) & waist-anchored (bottoms) sizing
   const heightNorm = hRows / Math.max(1, ny);
   const waistNorm = (waistW / Math.max(1, nx)) * aspect;
   const torsoNorm = (chestW / Math.max(1, nx)) * aspect;
-  const heightToWaistRatio = heightNorm / Math.max(0.06, waistNorm);
-  const heightToTorsoRatio = heightNorm / Math.max(0.06, torsoNorm);
+  const bottomHeightToWaistRatio = (!isUpperBody && topWaistW > 1)
+    ? ((hRows / Math.max(1, ny)) / Math.max(0.06, (topWaistW / Math.max(1, nx)) * aspect)) * cosTilt
+    : null;
+  const heightToShoulderRatio = (isUpperBody && shoulderTrunkW > 1)
+    ? ((bodyHeightRows / Math.max(1, ny)) / Math.max(0.06, (shoulderTrunkW / Math.max(1, nx)) * aspect)) * cosTilt
+    : null;
+  const heightToWaistRatio = !isUpperBody
+    ? bottomHeightToWaistRatio
+    : (heightNorm / Math.max(0.06, waistNorm));
+  const heightToTorsoRatio = isUpperBody
+    ? heightToShoulderRatio
+    : (heightNorm / Math.max(0.06, torsoNorm));
 
   // One-shoulder / strap asymmetry check on upper 18% of cutout
   let jFirstLeft = jTop;
@@ -967,74 +1262,176 @@ export function extractApparelSilhouetteProfile({
     (RE_EXPLICIT_SLEEVELESS_PROFILE.test(fullMeta) &&
       !/\b(?:long[-\s]?sleeved?|short[-\s]?sleeved?|with\s+sleeves?)\b|שרוול\s*(?:ארוך|קצר)|שרוולים/i.test(fullMeta));
   let sleeveFromMask = null;
+  let sleeveSpanRatio = 0;
   if (isUpperBody && !isExplicitlySleeveless) {
     let wingMaxRel = 0;
     let maxWingScale = 1.0;
     let cuffRelW = 1.0;
+    let maxLatReachRatio = 0;
     const isLongBodyCanvas = isDress || isNonMermaidArchetype;
-    const maxSampleIdx = Math.floor(nSamples * (isLongBodyCanvas ? 0.78 : 0.94));
-    for (let s = 2; s < maxSampleIdx; s++) {
-      const rel = s / (nSamples - 1);
-      const ratio = outerW[s] / Math.max(1, smoothW[s]);
-      if (ratio > 1.24) {
-        wingMaxRel = rel;
+    const shoulderNorm = Math.max(0.06, (shoulderTrunkW / Math.max(1, nx)) * aspect);
+    const bodyStartK = Math.max(0, jShoulder - jTop);
+    const wingLimitK = Math.min(hRows, Math.floor(bodyStartK + bodyHeightRows * (isLongBodyCanvas ? 0.78 : 0.94)));
+
+    for (let k = bodyStartK; k <= wingLimitK; k++) {
+      const wO = rowOuterRight[k] - rowOuterLeft[k];
+      const wT = rowTrunkRight[k] - rowTrunkLeft[k];
+      const isSeparatedWing = wT > 1 && wO / wT > 1.18;
+      const isMergedWing = !isSeparatedWing && hasMergedUpperWings && wO > shoulderTrunkW * 1.24;
+      if (isSeparatedWing || isMergedWing) {
+        const wingRel = Math.max(0, (jTop + k - jShoulder) / Math.max(1, bodyHeightRows));
+        const ratio = isSeparatedWing ? (wO / Math.max(1, wT)) : (wO / Math.max(1, shoulderTrunkW));
+        wingMaxRel = Math.max(wingMaxRel, wingRel);
         maxWingScale = Math.max(maxWingScale, ratio);
         cuffRelW = ratio;
+
+        const latReach = isSeparatedWing
+          ? Math.max(Math.max(0, rowTrunkLeft[k] - rowOuterLeft[k]), Math.max(0, rowOuterRight[k] - rowTrunkRight[k]))
+          : Math.max(0, (wO - shoulderTrunkW * 1.04) * 0.5);
+        const dxNorm = (latReach / Math.max(1, nx)) * aspect;
+        const dyNorm = Math.max(0, (jTop + k - jShoulder) / Math.max(1, ny));
+        const latRatio = (dxNorm / shoulderNorm) * cosTilt;
+        const armArcRatio = (Math.hypot(dxNorm, Math.max(0, dyNorm - 0.08 * shoulderNorm)) / shoulderNorm) * cosTilt;
+        if (latRatio > maxLatReachRatio) maxLatReachRatio = latRatio;
+        if (armArcRatio > sleeveSpanRatio) sleeveSpanRatio = armArcRatio;
       }
     }
-    if (separatedWingRows >= 3 && separatedWingMaxRel > wingMaxRel) {
-      wingMaxRel = separatedWingMaxRel;
+    if (separatedWingRows >= 3) {
+      const sepRelFromShoulder = Math.max(0, ((jTop + separatedWingMaxRel * hRows) - jShoulder) / Math.max(1, bodyHeightRows));
+      if (sepRelFromShoulder > wingMaxRel) wingMaxRel = sepRelFromShoulder;
     }
+
     const isBellSleeve = /\b(?:bell|flared|trumpet|bishop|batwing|dolman)\s*sleeves?\b|שרוול\s*פעמון/i.test(fullMeta);
-    const hasExplicitLongSleeve = /\b(?:long[-\s]?sleeved?|sweatshirt|hoodie|jacket|blazer|coat|cardigan|sweater|pullover)\b|שרוול\s*ארוך|שרוולים\s*ארוכים/i.test(fullMeta);
-    const hasExplicitShortTee = !hasExplicitLongSleeve && /\b(?:t-?shirt|tshirt|tee|short[-\s]?sleeved?|polo)\b|טי\s*שירט|חולצת\s*טי|שרוול\s*קצר/i.test(fullMeta);
     const longThresh = isLongBodyCanvas ? 0.44 : 0.68;
     const threeQThresh = isLongBodyCanvas ? 0.30 : 0.54;
-    if (hasExplicitShortTee && wingMaxRel >= 0.12) {
-      sleeveFromMask = { type: 'short', factor: 0.44, cuffScale: 1.0 };
-    } else if (wingMaxRel >= longThresh) {
+    // Image-first sleeve classification: clearly measured wing reach (`wingMaxRel` + `sleeveSpanRatio`)
+    // overrides generic t-shirt/sweater/jacket text assumptions without falsely promoting splayed flat-lay short sleeves.
+    if ((wingMaxRel >= longThresh && sleeveSpanRatio >= 0.90) || (wingMaxRel >= 0.52 && sleeveSpanRatio >= 1.18) || maxLatReachRatio >= 1.12) {
       sleeveFromMask = { type: 'long', factor: 1.0, cuffScale: isBellSleeve ? clamp(cuffRelW * 0.78, 1.10, 1.35) : 1.0 };
-    } else if (wingMaxRel >= threeQThresh) {
+    } else if ((wingMaxRel >= threeQThresh && sleeveSpanRatio >= 0.72) || (wingMaxRel >= 0.46 && sleeveSpanRatio >= 0.88) || maxLatReachRatio >= 0.92) {
       sleeveFromMask = { type: 'three_quarter', factor: 0.66, cuffScale: 1.0 };
-    } else if (wingMaxRel >= 0.16) {
+    } else if (wingMaxRel >= 0.16 || sleeveSpanRatio >= 0.28) {
       sleeveFromMask = { type: 'short', factor: 0.44, cuffScale: 1.0 };
-    } else if (wingMaxRel > 0.05) {
+    } else if (wingMaxRel > 0.05 || sleeveSpanRatio >= 0.12) {
       sleeveFromMask = { type: 'cap', factor: 0.18, cuffScale: 1.0 };
     }
   }
 
-  // Neckline heuristic from upper 22% cutout + per-column top edge dip (sweetheart / scoop / plunge)
+  // Neckline heuristic: resolution-independent top-down central cutout scanner + per-column contour
+  // Handles wide boat/scoop/square/V/plunge openings on full-length dresses AND shorter tops accurately.
   let necklineFromMask = null;
   let topDropByU = null;
   let isSweetheartFromMask = false;
+  let neckCutout = null;
   if (isUpperBody) {
+    const refShoulderPx = Math.max(2, shoulderTrunkW || chestW);
+    const refShoulderWorldW = Math.max(0.06, (refShoulderPx / Math.max(1, nx)) * aspect);
+    const topDownMaxK = Math.min(hRows, Math.floor(hRows * (isDress ? 0.30 : 0.42)));
+    const gapWidths = [];
+    let solidAfterGap = 0;
+    let solidAtStart = 0;
+    for (let k = 0; k <= topDownMaxK; k++) {
+      const runs = runsByRow[jTop + k] || [];
+      let foundGap = 0;
+      if (runs.length >= 2) {
+        const oMinRow = runs[0][0];
+        const oMaxRow = runs[runs.length - 1][1];
+        const rowSpan = Math.max(1, oMaxRow - oMinRow);
+        for (let r = 0; r < runs.length - 1; r++) {
+          const rL = runs[r];
+          const rR = runs[r + 1];
+          if (rL[1] <= colMid + nx * 0.12 && rR[0] >= colMid - nx * 0.12) {
+            const g = rR[0] - rL[1];
+            if (g >= Math.max(1.5, nx * 0.03) && g < rowSpan * 0.90) {
+              foundGap = g;
+              break;
+            }
+          }
+        }
+      }
+      if (foundGap > 0) {
+        gapWidths.push(foundGap);
+        solidAfterGap = 0;
+      } else if (gapWidths.length > 0) {
+        solidAfterGap++;
+        if (solidAfterGap >= 2) break;
+      } else {
+        solidAtStart++;
+        if (solidAtStart >= 3) break;
+      }
+    }
+
+    const gapRows = gapWidths.length;
+    const depthWorldH = (gapRows / Math.max(1, ny)) * cosTilt;
+    const depthOverShoulder = depthWorldH / refShoulderWorldW;
+    const gapTopW = gapRows > 0 ? median(gapWidths.slice(0, Math.max(1, Math.ceil(gapRows * 0.28)))) : 0;
+    const gapBotW = gapRows > 0 ? median(gapWidths.slice(Math.floor(gapRows * 0.70))) : 0;
+    const widthOverShoulder = gapRows > 0 ? clamp(gapTopW / refShoulderPx, 0, 1.0) : 0;
+    const botToTopRatio = gapTopW > 0 ? gapBotW / Math.max(1, gapTopW) : 0;
+
+    // Merged cap-sleeve detection (sheath dresses & cap-sleeve blouses whose short wing merges into bodice)
+    if (!sleeveFromMask && !isExplicitlySleeveless) {
+      const capK0 = clamp(Math.floor(hRows * 0.04), 0, hRows);
+      const capK1 = clamp(Math.ceil(hRows * 0.16), capK0, hRows);
+      let capPeakOuterW = 0;
+      for (let k = capK0; k <= capK1; k++) {
+        const wO = rowOuterRight[k] - rowOuterLeft[k];
+        if (wO > capPeakOuterW) capPeakOuterW = wO;
+      }
+      const uaK0 = clamp(Math.floor(hRows * 0.19), 0, hRows);
+      const uaK1 = clamp(Math.ceil(hRows * 0.32), uaK0, hRows);
+      const uaWs = [];
+      for (let k = uaK0; k <= uaK1; k++) {
+        const wO = rowOuterRight[k] - rowOuterLeft[k];
+        if (wO > 1) uaWs.push(wO);
+      }
+      const underarmBodiceW = uaWs.length ? percentile(uaWs, 0.25) : 0;
+      const topTipW = Math.min(
+        rowOuterRight[0] - rowOuterLeft[0],
+        rowOuterRight[Math.min(hRows, 1)] - rowOuterLeft[Math.min(hRows, 1)]
+      );
+      const hasShoulderSlopeOrOpenNeck = (capPeakOuterW > 1 && topTipW < capPeakOuterW * 0.92) || gapRows >= 2;
+      if (hasShoulderSlopeOrOpenNeck && underarmBodiceW > 1 && capPeakOuterW >= underarmBodiceW * 1.18) {
+        const capLatNorm = (((capPeakOuterW - underarmBodiceW) * 0.5) / Math.max(1, nx)) * aspect;
+        const uaNorm = Math.max(0.06, (underarmBodiceW / Math.max(1, nx)) * aspect);
+        const capLatRatio = (capLatNorm / uaNorm) * cosTilt;
+        if (capLatRatio >= 0.09) {
+          sleeveFromMask = { type: 'cap', factor: 0.20, cuffScale: 1.0 };
+        }
+      }
+    }
+
     const topRatio = (rowTrunkRight[0] - rowTrunkLeft[0]) * cosTilt / Math.max(1, chestW);
     if (isOneShoulder) {
       necklineFromMask = 'one_shoulder';
-    } else if (!sleeveFromMask && !isNonMermaidArchetype && gapRowsUpper === 0 && topRatio >= 0.92 && topRatio <= 1.22) {
+    } else if (!sleeveFromMask && !isNonMermaidArchetype && gapRows === 0 && topRatio >= 0.92 && topRatio <= 1.22) {
       // Wide continuous flat top edge across full bust (no narrower shoulder/collar slopes or sleeve wings)
       const row3W = (rowTrunkRight[Math.min(hRows, 3)] - rowTrunkLeft[Math.min(hRows, 3)]) * cosTilt;
       const row6W = (rowTrunkRight[Math.min(hRows, 6)] - rowTrunkLeft[Math.min(hRows, 6)]) * cosTilt;
       if (row3W / Math.max(1, chestW) >= 0.90 && Math.abs(row6W - (rowTrunkRight[0] - rowTrunkLeft[0]) * cosTilt) <= chestW * 0.06) {
         necklineFromMask = 'strapless';
       }
-    } else if (!sleeveFromMask && !isNonMermaidArchetype && rawSlot !== 'outerwear' && gapRowsUpper === 0 && topRatio <= 0.44) {
+    } else if (!sleeveFromMask && !isNonMermaidArchetype && rawSlot !== 'outerwear' && gapRows === 0 && topRatio <= 0.44) {
       necklineFromMask = 'halter';
-    } else if (gapRowsUpper >= 2 && gapCountTop > 0 && gapCountBot > 0) {
-      const avgGapTop = gapTopWidthSum / gapCountTop;
-      const avgGapBot = gapBotWidthSum / gapCountBot;
-      const gapDepthRel = gapRowsUpper / Math.max(1, hRows);
-      if (gapDepthRel >= 0.13 && avgGapBot < avgGapTop * 0.45) necklineFromMask = 'v_neck';
-      else if (gapDepthRel >= 0.08 && avgGapBot > avgGapTop * 0.72) necklineFromMask = 'square';
-      else if (gapDepthRel >= 0.08) necklineFromMask = 'scoop';
-      else necklineFromMask = 'crew_neck';
+    } else if (gapRows >= 2) {
+      if (depthOverShoulder >= 0.24 && botToTopRatio < 0.46) {
+        necklineFromMask = 'v_neck';
+      } else if (depthOverShoulder >= 0.16 && botToTopRatio >= 0.72 && widthOverShoulder < 0.68) {
+        necklineFromMask = 'square';
+      } else if (widthOverShoulder >= 0.50 && depthOverShoulder >= 0.09 && depthOverShoulder <= 0.30 && botToTopRatio >= 0.40) {
+        necklineFromMask = 'boat_neck';
+      } else if (depthOverShoulder >= 0.16) {
+        necklineFromMask = 'scoop';
+      } else {
+        necklineFromMask = 'crew_neck';
+      }
     }
 
     // Per-column top contour across 9 horizontal buckets (captures sweetheart cups & plunge)
-    const upperK = Math.min(hRows, Math.max(2, Math.floor(hRows * 0.25)));
-    let topSpanL = rowOuterLeft[upperK];
-    let topSpanR = rowOuterRight[upperK];
-    for (let k = 0; k <= upperK; k++) {
+    const upperK = Math.min(hRows, Math.max(2, Math.floor(hRows * (isDress ? 0.32 : 0.44))));
+    let topSpanL = rowOuterLeft[Math.min(hRows, Math.floor(hRows * 0.25))];
+    let topSpanR = rowOuterRight[Math.min(hRows, Math.floor(hRows * 0.25))];
+    for (let k = 0; k <= Math.min(hRows, Math.floor(hRows * 0.25)); k++) {
       if (rowOuterLeft[k] < topSpanL) topSpanL = rowOuterLeft[k];
       if (rowOuterRight[k] > topSpanR) topSpanR = rowOuterRight[k];
     }
@@ -1054,12 +1451,51 @@ export function extractApparelSilhouetteProfile({
       }
       topDropByU[b] = clamp((firstJ - jTop) / Math.max(1, hRows), 0, 0.28);
     }
+
+    // 17-sample shoulder-normalized neckline curve across upper trunk span
+    const nCurveB = 17;
+    const curveByU = new Array(nCurveB).fill(0);
+    const neckSpanL = rowTrunkLeft[Math.min(hRows, Math.floor(hRows * 0.16))] ?? topSpanL;
+    const neckSpanR = rowTrunkRight[Math.min(hRows, Math.floor(hRows * 0.16))] ?? topSpanR;
+    const cSpanL = Math.min(topSpanL, neckSpanL);
+    const cSpanR = Math.max(topSpanR, neckSpanR);
+    const cSpanW = Math.max(2, cSpanR - cSpanL);
+    for (let b = 0; b < nCurveB; b++) {
+      const colStart = Math.floor(cSpanL + (b / nCurveB) * cSpanW);
+      const colEnd = Math.ceil(cSpanL + ((b + 1) / nCurveB) * cSpanW);
+      let firstJ = jTop + upperK;
+      for (let j = jTop; j <= jTop + upperK; j++) {
+        const runs = runsByRow[j] || [];
+        if (runs.some(([ra, rb]) => rb >= colStart && ra <= colEnd)) {
+          firstJ = j;
+          break;
+        }
+      }
+      curveByU[b] = clamp((((firstJ - jTop) / Math.max(1, ny)) * cosTilt) / refShoulderWorldW, 0, 0.72);
+    }
+
     const cupMaxDrop = Math.min(topDropByU[2], topDropByU[6]);
-    if (topDropByU[4] > cupMaxDrop + 0.04 && topDropByU[1] > topDropByU[2] * 0.8) {
+    if (topDropByU[4] > cupMaxDrop + 0.032 && (topDropByU[1] > topDropByU[2] * 0.7 || topDropByU[7] > topDropByU[6] * 0.7)) {
       isSweetheartFromMask = true;
-      if (!necklineFromMask || necklineFromMask === 'scoop' || necklineFromMask === 'v_neck') {
+      if (!necklineFromMask || necklineFromMask === 'scoop' || necklineFromMask === 'v_neck' || necklineFromMask === 'strapless' || necklineFromMask === 'boat_neck') {
         necklineFromMask = 'sweetheart';
       }
+    }
+    // Never leave `necklineFromMask === 'strapless'` when center top row has a sweetheart/V/scoop dip
+    if (necklineFromMask === 'strapless' && (isSweetheartFromMask || topDropByU[4] > 0.035 || gapRows > 0)) {
+      necklineFromMask = isSweetheartFromMask ? 'sweetheart' : 'scoop';
+    }
+
+    if (gapRows >= 2 || isSweetheartFromMask) {
+      neckCutout = {
+        hasOpenCutout: gapRows >= 2,
+        shape: necklineFromMask,
+        depthOverShoulder,
+        widthOverShoulder,
+        botToTopRatio,
+        isPlunge: depthOverShoulder >= 0.38,
+        curveByU,
+      };
     }
   }
 
@@ -1101,10 +1537,18 @@ export function extractApparelSilhouetteProfile({
     kneeToHip,
     widthByV,
     legToWaistRatio,
+    shoulderTrunkW,
+    bodyHeightRows,
+    jShoulder,
+    heightToShoulderRatio,
+    topWaistW,
+    bottomHeightToWaistRatio,
+    sleeveSpanRatio,
     heightToWaistRatio,
     heightToTorsoRatio,
     necklineFromMask,
     isSweetheartFromMask,
+    neckCutout,
     topDropByU,
     isOneShoulder,
     oneShoulderSign: jFirstLeft > jFirstRight ? 1 : -1,

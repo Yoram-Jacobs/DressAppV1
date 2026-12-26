@@ -10,40 +10,102 @@ import { buildUnicodeTermRegex, hasUnicodeTerm } from './unicodeMatch';
 
 const RE_STRAPLESS_NECKLINE = buildUnicodeTermRegex([
   // en
-  'strapless', 'tube top', 'tube', 'bandeau', 'corset', 'bustier', 'sweetheart',
+  'strapless', 'tube top', 'tube', 'bandeau', 'corset', 'bustier',
   // he
   'סטרפלס', 'בנדו', 'קורסט', 'מחוך', 'בוסטייה', 'טיוב',
   // ar
   'بدون حمالات', 'سترابلس', 'كورسيه', 'باندو',
   // de
-  'trägerlos', 'trägerloses', 'bandeau', 'korsett', 'bustier', 'herzausschnitt',
+  'trägerlos', 'trägerloses', 'bandeau', 'korsett', 'bustier',
   // es
-  'sin tirantes', 'palabra de honor', 'corsé', 'bustier', 'escote corazón',
+  'sin tirantes', 'palabra de honor', 'corsé', 'bustier',
   // fr
-  'sans bretelles', 'bustier', 'bandeau', 'corset', 'col cœur',
+  'sans bretelles', 'bustier', 'bandeau', 'corset',
   // hi
-  'स्ट्रैपलेस', 'ट्यूब टॉप', 'कॉर्सेट', 'बस्टियर', 'स्वीटहार्ट',
+  'स्ट्रैपलेस', 'ट्यूब टॉप', 'कॉर्सेट', 'बस्टियर',
   // it
-  'senza spalline', 'a fascia', 'corsetto', 'bustino', 'scollo a cuore',
+  'senza spalline', 'a fascia', 'corsetto', 'bustino',
   // ja
-  'ストラップレス', 'チューブトップ', 'ベアトップ', 'コルセット', 'ビスチェ', 'ハートネック',
+  'ストラップレス', 'チューブトップ', 'ベアトップ', 'コルセット', 'ビスチェ',
   // ko
-  '스트랩리스', '튜브탑', '오프 숄더 튜브', '코르셋', '뷔스티에', '하트넥',
+  '스트랩리스', '튜브탑', '코르셋', '뷔스티에',
   // nl
-  'strapless', 'bandeau', 'korset', 'bustier', 'hartvormige hals',
+  'strapless', 'bandeau', 'korset', 'bustier',
   // pt
-  'tomara que caia', 'sem alças', 'espartilho', 'corpete', 'decote coração',
+  'tomara que caia', 'sem alças', 'espartilho', 'corpete',
   // ru
-  'без бретелей', 'бандо', 'корсет', 'бюстье', 'вырез сердечком',
+  'без бретелей', 'бандо', 'корсет', 'бюстье',
   // zh
-  '无肩带', '抹胸', '裹胸', '紧身胸衣', '桃心领',
+  '无肩带', '抹胸', '裹胸', '紧身胸衣',
+]);
+
+const RE_SWEETHEART_NECKLINE = buildUnicodeTermRegex([
+  // en
+  'sweetheart', 'sweetheart neck', 'sweetheart neckline', 'sweetheart bodice',
+  // he
+  'מחשוף לב', 'צווארון לב',
+  // ar
+  'ياقة قلب', 'قبة قلب',
+  // de
+  'herzausschnitt',
+  // es
+  'escote corazón', 'cuello corazón',
+  // fr
+  'col cœur', 'col coeur', 'décolleté cœur',
+  // hi
+  'स्वीटहार्ट',
+  // it
+  'scollo a cuore',
+  // ja
+  'ハートネック',
+  // ko
+  '하트넥',
+  // nl
+  'hartvormige hals',
+  // pt
+  'decote coração',
+  // ru
+  'вырез сердечком', 'сердечком',
+  // zh
+  '桃心领', '心形领',
+]);
+
+const RE_OFF_SHOULDER_NECKLINE = buildUnicodeTermRegex([
+  // en
+  'off-shoulder', 'off shoulder', 'off-the-shoulder', 'off the shoulder', 'bardot', 'cold-shoulder', 'cold shoulder',
+  // he
+  'כתפיים חשופות',
+  // ar
+  'أكتاف مكشوفة',
+  // de
+  'schulterfrei', 'schulterfreies', 'carmen-ausschnitt',
+  // es
+  'hombros descubiertos', 'escote bardot',
+  // fr
+  'épaules dénudées', 'col bardot',
+  // hi
+  'ऑफ-शोल्डर', 'ऑफ शोल्डर',
+  // it
+  'spalle scoperte',
+  // ja
+  'オフショルダー',
+  // ko
+  '오프숄더', '오프 숄더',
+  // nl
+  'blote schouders',
+  // pt
+  'ombro a ombro',
+  // ru
+  'открытые плечи', 'спущенные плечи',
+  // zh
+  '露肩', '一字肩',
 ]);
 
 const RE_V_NECK = buildUnicodeTermRegex([
   // en
-  'v-neck', 'v neck', 'vneck', 'plunge',
+  'v-neck', 'v neck', 'vneck', 'plunge', 'plunging', 'plunge neck', 'deep v', 'deep v-neck', 'deep-v',
   // he
-  'צווארון וי', 'צווארון v', 'פתח וי', 'מחשוף וי',
+  'צווארון וי', 'צווארון v', 'פתח וי', 'מחשוף וי', 'מחשוף וי עמוק', 'מחשוף v עמוק',
   // ar
   'ياقة v', 'ياقة على شكل v', 'ياقة سبعة', 'قبة v', 'رقبة v',
   // de
@@ -72,9 +134,9 @@ const RE_V_NECK = buildUnicodeTermRegex([
 
 const RE_SCOOP_NECK = buildUnicodeTermRegex([
   // en
-  'scoop', 'scoop neck', 'scoop-neck', 'u-neck', 'u neck', 'low round', 'decollete', 'décolleté',
+  'scoop', 'scoop neck', 'scoop-neck', 'wide scoop', 'deep scoop', 'ballet scoop', 'u-neck', 'u neck', 'low round', 'low cut', 'low-cut', 'decollete', 'décolleté',
   // he
-  'מחשוף עגול עמוק', 'מחשוף עגול נמוך', 'צווארון עגול נמוך', 'מחשוף עמוק',
+  'מחשוף עגול עמוק', 'מחשוף עגול נמוך', 'צווארון עגול נמוך', 'מחשוף עמוק', 'מחשוף פתוח',
   // ar
   'ياقة دائرية عميقة', 'قبة دائرية عميقة',
   // de
@@ -134,33 +196,33 @@ const RE_SQUARE_NECK = buildUnicodeTermRegex([
 
 const RE_BOAT_NECK = buildUnicodeTermRegex([
   // en
-  'boat neck', 'boat-neck', 'boatneck', 'bateau', 'off-shoulder', 'off shoulder', 'bardot',
+  'boat neck', 'boat-neck', 'boatneck', 'bateau', 'ballet neck', 'ballet neckline', 'wide neck', 'wide neckline', 'portrait neck', 'sabrina',
   // he
-  'צווארון סירה', 'כתפיים חשופות',
+  'צווארון סירה', 'מחשוף סירה', 'צווארון פתוח',
   // ar
-  'ياقة قارب', 'قبة قارب', 'أكتاف مكشوفة',
+  'ياقة قارب', 'قبة قارب',
   // de
-  'u-boot-ausschnitt', 'carmen-ausschnitt', 'schulterfrei', 'schulterfreies',
+  'u-boot-ausschnitt',
   // es
-  'cuello barco', 'escote barco', 'hombros descubiertos',
+  'cuello barco', 'escote barco',
   // fr
-  'col bateau', 'épaules dénudées',
+  'col bateau',
   // hi
-  'बोट नेक', 'ऑफ-शोल्डर',
+  'बोट नेक',
   // it
-  'scollo a barca', 'scollo a barchetta', 'spalle scoperte',
+  'scollo a barca', 'scollo a barchetta',
   // ja
-  'ボートネック', 'オフショルダー',
+  'ボートネック',
   // ko
-  '보트넥', '오프숄더',
+  '보트넥',
   // nl
-  'boothals', 'blote schouders',
+  'boothals',
   // pt
-  'gola canoa', 'decote canoa', 'ombro a ombro',
+  'gola canoa', 'decote canoa',
   // ru
-  'вырез лодочка', 'лодочка', 'открытые плечи',
+  'вырез лодочка', 'лодочка',
   // zh
-  '一字领', '船领', '露肩',
+  '一字领', '船领',
 ]);
 
 const RE_HALTER_NECK = buildUnicodeTermRegex([
@@ -479,6 +541,8 @@ const RE_BLAZER_LAPEL_TOP = buildUnicodeTermRegex([
 export function hasExplicitNonCollaredNeckline(text) {
   if (!text) return false;
   return (
+    hasUnicodeTerm(text, RE_OFF_SHOULDER_NECKLINE) ||
+    hasUnicodeTerm(text, RE_SWEETHEART_NECKLINE) ||
     hasUnicodeTerm(text, RE_STRAPLESS_NECKLINE) ||
     hasUnicodeTerm(text, RE_V_NECK) ||
     hasUnicodeTerm(text, RE_SCOOP_NECK) ||
@@ -512,8 +576,10 @@ export function isCollaredShirtText(text) {
   return hasUnicodeTerm(text, RE_POLO_SHIRT) || hasUnicodeTerm(text, RE_COLLARED_SHIRT);
 }
 
-export function detectNecklineStyleFromText(text, primaryText = '') {
-  if (!text) return 'crew_neck';
+export function detectExplicitNecklineStyleFromText(text, primaryText = '') {
+  if (!text) return null;
+  if (hasUnicodeTerm(text, RE_OFF_SHOULDER_NECKLINE)) return 'off_shoulder';
+  if (hasUnicodeTerm(text, RE_SWEETHEART_NECKLINE)) return 'sweetheart';
   if (hasUnicodeTerm(text, RE_STRAPLESS_NECKLINE)) return 'strapless';
   if (hasUnicodeTerm(text, RE_V_NECK)) return 'v_neck';
   if (hasUnicodeTerm(text, RE_SCOOP_NECK)) return 'scoop';
@@ -538,8 +604,15 @@ export function detectNecklineStyleFromText(text, primaryText = '') {
     hasUnicodeTerm(text, RE_KNIT_OR_TANK_NON_COLLARED) ||
     hasUnicodeTerm(text, RE_SHAWL_COLLAR)
   ) {
-    return 'crew_neck';
+    return null;
   }
   if (hasUnicodeTerm(text, RE_COLLARED_SHIRT)) return 'collared';
+  return null;
+}
+
+export function detectNecklineStyleFromText(text, primaryText = '') {
+  if (!text) return 'crew_neck';
+  const explicit = detectExplicitNecklineStyleFromText(text, primaryText);
+  if (explicit) return explicit;
   return 'crew_neck';
 }

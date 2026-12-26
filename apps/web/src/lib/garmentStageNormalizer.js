@@ -123,13 +123,23 @@ export function resolveStageGarmentSlot(roleName, itemObj, dbItem = null) {
   if (s === 'bag' || s === 'bags') s = 'bag';
 
   const isHat =
-    /\b(hats?|caps?|beanies?|berets?|fedoras?|visors?|flat\s+caps?|bonnets?|bucket\s+hats?|helmets?|turbans?|kippahs?|yarmulkes?|yamulkas?|keffiyehs?|kaffias?|shemaghs?|ghutras?|agals?|hijabs?|niqabs?|tarbooshes?|fezes?|fez|shtreimels?|sombreros?|panamas?|headbands?|hairbands?|hair\s*bands?|sweatbands?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|head\s*wraps?|headwraps?|head\s*scar(?:f|ves)|headscar(?:f|ves)|mitpachat)\b/i.test(allText) ||
-    /(?:כובע|קובע|ברט|מצחייה|קסקט|טורבן|כיפה|כיפות|יארמולקה|כפייה|כאפייה|שמאג|עגאל|עקאל|חיג['’]אב|חג['’]אב|תרבוש|שטריימל|סומבררו|כומתה|פדורה|מטפחת|סודרא|קשת|סרט\s*ראש|סרט\s*זיעה|בנדנה|בנדנות|כיסוי\s*ראש|قبعة|طاقية|كوفية|شماغ|عقال|عمامة|طربوش|حجاب|نقاب|باندانا|با?ندانا|бандана|头巾|发带|バンダナ|ヘアバンド|반다나|헤어밴드)/i.test(allText);
+    /\b(hats?|caps?|beanies?|berets?|fedoras?|visors?|sun\s*visors?|flat\s+caps?|bonnets?|bucket\s+hats?|helmets?|turbans?|kippahs?|yarmulkes?|yamulkas?|keffiyehs?|kaffias?|shemaghs?|ghutras?|agals?|hijabs?|niqabs?|tarbooshes?|fezes?|fez|shtreimels?|sombreros?|panamas?|fascinators?|pillbox(?:es)?|cloches?|boaters?|floppy\s*hats?|sun\s*hats?|sunhats?|straw\s*hats?|beach\s*hats?|wide[-\s]?brim\s*hats?|headbands?|hairbands?|hair\s*bands?|sweatbands?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|head\s*wraps?|headwraps?|head\s*scar(?:f|ves)|headscar(?:f|ves)|hair\s*scar(?:f|ves)|mitpachat)\b/i.test(allText) ||
+    /(?:כובע|קובע|ברט|מצחייה|קסקט|טורבן|כיפה|כיפות|יארמולקה|כפייה|כאפייה|שמאג|עגאל|עקאל|חיג['’]אב|חג['’]אב|תרבוש|שטריימל|סומבררו|כומתה|פדורה|פסינייטור|פילבוקס|קלוש|בואטר|כובע\s*שמש|כובע\s*קש|מטפחת|סודרא|קשת|סרט\s*ראש|סרט\s*זיעה|בנדנה|בנדנות|כיסוי\s*ראש|قبعة|طاقية|كوفية|شماغ|عقال|عمامة|طربوش|حجاب|نقاب|باندانا|با?ندانا|бандана|头巾|发带|バンダナ|ヘアバンド|반다나|헤어밴드)/i.test(allText);
   const isExplicitNeckBandana = /\b(neckerchiefs?|neck\s*bandanas?|neck\s*scar(?:f|ves))\b/i.test(allText);
 
+  // Check garter belt / thigh garter BEFORE generic belt so it routes to its own anatomical slot
+  const isGarter =
+    /\b(garters?|garter\s*belts?|suspender\s*belts?|thigh\s*garters?|bridal\s*garters?)\b/i.test(allText) ||
+    /(?:ביריות|חגורת\s*ביריות|בירית|пояс\s*для\s*чулок|подвязк|porte-jarretelles|strumpfband|liguero|giarrettiera|ガーター|가터|吊袜带)/i.test(allText);
+
+  const isLegwear =
+    /\b(stockings?|thigh[-\s]?highs?|tights?|pantyhose|fishnets?|leg\s*warmers?|stay[-\s]?ups?|hold[-\s]?ups?|socks?)\b/i.test(allText) ||
+    /(?:גרביונ|גרבי\s*ירך|גרביים|גרב|חותלות|чулк|колготк|гетр|носки|ストッキング|タイツ|レッグウォーマー|스타킹|타이츠|레그워머)/i.test(allText);
+
   const isBelt =
-    /\b(belts?|waistbands?|sashes?|cummerbunds?)\b/i.test(allText) ||
-    /(?:חגורה|חגור|חגורות|אבזם|אבזמי|חזאם|حزام|أحزمة|ceintures?|gürtel|cinture?|cinturón|cintos?|ремень|ремни|пояс|腰带|皮带|ベルト)/i.test(allText);
+    !isGarter &&
+    (/\b(belts?|waistbands?|sashes?|cummerbunds?)\b/i.test(allText) ||
+      /(?:חגורה|חגור|חגורות|אבזם|אבזמי|חזאם|حزام|أحزمة|ceintures?|gürtel|cinture?|cinturón|cintos?|ремень|ремни|пояс|腰带|皮带|ベルト)/i.test(allText));
 
   const isGlasses =
     /\b(glasses|sunglasses|spectacles|eyewear|shades|goggles)\b/i.test(allText) ||
@@ -157,6 +167,8 @@ export function resolveStageGarmentSlot(roleName, itemObj, dbItem = null) {
     /(?:תיק|תיקים|ארנק|ארנקים|תרמיל|תרמילים|ילקוט|حقيبة|حقائب|شنطة|شنط|sacs?|taschen?|borse?|bolsos?|bolsas?|сумка|сумки|рюкзак|包|背包|手提包|バッグ|リュック)/i.test(allText);
 
   if (isHat && !isExplicitNeckBandana && (s === 'accessory' || s === 'accessories' || s === 'scarf' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'headwear';
+  if (isGarter && (s === 'accessory' || s === 'accessories' || s === 'belt' || s === 'underwear' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'garter';
+  if (isLegwear && !isGarter && (s === 'accessory' || s === 'accessories' || s === 'underwear' || s === 'socks' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'socks';
   if (isBelt && (s === 'accessory' || s === 'accessories' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'belt';
   if (isGlasses && (s === 'accessory' || s === 'accessories' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'glasses';
   if (isEarrings && (s === 'accessory' || s === 'accessories' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'earrings';
@@ -167,22 +179,22 @@ export function resolveStageGarmentSlot(roleName, itemObj, dbItem = null) {
 
   // Category / Intrinsic role detectors
   const isShoesByName =
-    /\b(shoes?|sneakers?|boots?|sandals?|heels?|loafers?|slippers?|slides?|mules?|oxford\s+shoes?|oxfords|oxford(?!\s+(shirts?|cloth|cotton|button))|clogs?)\b/i.test(allText) ||
-    /(?:נעליים|נעלי|סניקרס|מגפיים|מגפי|מגפונים|סנדלים|עקבים|כפכפים|מוקסינים|حذاء|أحذية|صندل|بوت)/i.test(allText);
+    /\b(shoes?|sneakers?|boots?|sandals?|heels?|kitten\s*heels?|platform\s*heels?|wedges?|slingbacks?|ballet\s*flats?|mary\s*janes?|espadrilles?|loafers?|slippers?|slides?|mules?|oxford\s+shoes?|oxfords|oxford(?!\s+(shirts?|cloth|cotton|button))|clogs?)\b/i.test(allText) ||
+    /(?:נעליים|נעלי|סניקרס|מגפיים|מגפי|מגפונים|סנדלים|עקבים|כפכפים|מוקסינים|נעלי\s*בובה|נעלי\s*בלט|מרי\s*ג['’]?יין|מיולס|אספדריל|حذاء|أحذية|صندل|بوت)/i.test(allText);
   const isBottomByName =
-    (/\b(pants?|cargo(?!\s+pocket)|trousers?|jeans?|shorts\b|short\s+pants\b|shorts?(?![\s-_]*(?:sleeves?|sleeved|arm|curt[ao]s?))|skirts?|sweatpants|joggers?|slacks?|chinos?|leggings?|bermuda|culottes?|trunks?|briefs?)\b/i.test(allText) ||
-      /(?:מכנסיים|מכנס|מכנסי|ג'ינס|שורטס|חצאית|חצאיות|טייץ|טייטס|טרנינג|בוקסר|תחתונים|בגד ים|מכנסי ים|ביקיני|בןטלון|بنطال|سروال|شورت|تنورة|جينز)/i.test(allText) ||
+    (/\b(pants?|cargo(?!\s+pocket)|trousers?|jeans?|shorts\b|short\s+pants\b|biker\s*shorts?|bike\s*shorts?|shorts?(?![\s-_]*(?:sleeves?|sleeved|arm|curt[ao]s?))|skirts?|skorts?|sweatpants|joggers?|slacks?|chinos?|leggings?|bermuda|culottes?|palazzo|sarongs?|pareos?|trunks?|briefs?)\b/i.test(allText) ||
+      /(?:מכנסיים|מכנס|מכנסי|ג'ינס|שורטס|חצאית|חצאיות|חצאית\s*מכנס|פלאצו|קולוט|סרונג|טייץ|טייטס|טרנינג|בוקסר|תחתונים|בגד ים|מכנסי ים|ביקיני|בןטלון|بنطال|سروال|شورت|تنورة|جينز)/i.test(allText) ||
       isSwimBottom) &&
     !/\b(?:short[-_\s]*sleeves?|shortsleeve|חולצה|חולצת|shirt|tee|t-shirt|kurta\s+set|jalabiya|business\s+suit)\b/i.test(allText);
   const isTopByName =
-    /\b(shirts?|t-shirts?|tees?|blouses?|sweaters?|hoodies?|sweatshirts?|crop\s+tops?|tank(?:\s+tops?)?|polos?|pullovers?|turtlenecks?|camisoles?|rash_guards?|kurtas?(?!\s+set)|kurtis?|tunics?|guayaberas?|tops?)\b/i.test(allText) ||
-    /(?:חולצה|חולצת|חולצות|גופייה|גופיה|גופיות|סוודר|סוודרים|קפוצ'ון|סווטשירט|פולו|מכופתרת|סריג|סריגים|טוניקה|קורטה|חולצת גלישה|قميص|بلوزة|كنزة|هودي|تونيك)/i.test(allText) ||
+    /\b(shirts?|t-shirts?|tees?|blouses?|sweaters?|hoodies?|sweatshirts?|crop\s*tops?|bralettes?|corsets?|bustiers?|tube\s*tops?|bandeaus?|peplum\s*tops?|halter\s*tops?|wrap\s*tops?|off[-\s]?shoulder\s*tops?|tank(?:\s+tops?)?|polos?|pullovers?|turtlenecks?|camisoles?|rash_guards?|kurtas?(?!\s+set)|kurtis?|tunics?|guayaberas?|tops?)\b/i.test(allText) ||
+    /(?:חולצה|חולצת|חולצות|גופייה|גופיה|גופיות|ברלט|מחוך|בוסטייה|קמיסול|בנדו|סוודר|סוודרים|קפוצ'ון|סווטשירט|פולו|מכופתרת|סריג|סריגים|טוניקה|קורטה|חולצת גלישה|قميص|بلوزة|كنزة|هودي|تونيك)/i.test(allText) ||
     isSwimTop;
   const isOuterwearByName =
-    /\b(jackets?|coats?|blazers?|parkas?|trench(?:coats?)?|overcoats?|windbreakers?|puffers?|anoraks?|vests?|waistcoats?|achkans?|sherwanis?|bandhgalas?)\b/i.test(allText) ||
-    /(?:ז'קט|ג'קט|מעיל|מעילים|בלייזר|וסט|מקטורן|עליונית|סטרה|עליוניות|جاكيت|معطف|بليزر)/i.test(allText);
+    /\b(jackets?|coats?|blazers?|parkas?|trench(?:coats?)?|overcoats?|windbreakers?|puffers?|anoraks?|vests?|waistcoats?|boleros?|shrugs?|kimono\s*cardigans?|achkans?|sherwanis?|bandhgalas?)\b/i.test(allText) ||
+    /(?:ז'קט|ג'קט|מעיל|מעילים|בלייזר|וסט|מקטורן|עליונית|סטרה|עליוניות|בולרו|עליונית\s*קצרה|جاكيت|معطف|بليزر)/i.test(allText);
   const isDressByName =
-    /\b(dresses|dress(?!\s+(pants|trousers|shirts?|shoes?|boots?|code|socks|belt|suit))|gowns?|jumpsuits?|rompers?|dungarees?|overalls?|one_piece|swimsuit|abayas?|kaftans?|caftans?|galabiyas?|jalabiyas?|sarees?|saris?|thobes?|kanduras?|dishdashas?|kurta\s+sets?|business\s+suits?|three[-_\s]*piece\s+suits?)\b/i.test(allText) ||
+    /\b(dresses|dress(?!\s+(pants|trousers|shirts?|shoes?|boots?|code|socks|belt|suit))|gowns?|jumpsuits?|playsuits?|pinafores?|bodysuits?|rompers?|dungarees?|overalls?|one_piece|swimsuit|abayas?|kaftans?|caftans?|galabiyas?|jalabiyas?|sarees?|saris?|thobes?|kanduras?|dishdashas?|kurta\s+sets?|business\s+suits?|three[-_\s]*piece\s+suits?)\b/i.test(allText) ||
     /(?:שמלה|שמלת|שמלות|אוברול|סרבל|בגד ים שלם|בגד_ים_שלם|גלבייה|עבאיה|כפתן|סארי|ת'וב|فستان|فساتين|جمبسوت|عباية|قفطان|جلابية|ثوب)/i.test(allText) ||
     isOnePieceSwim;
   const isAccessoryByName = isHat || isBelt || isGlasses || isBag || isWatch || isEarrings || isScarf || isGloves;

@@ -477,7 +477,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(createRealisticHeadwearGeometry({
       isMale: false,
       garment: { title: 'Camel Bucket Hat', caption: 'woven cotton cap with rounded visor-like brim' },
-    }).userData.hatKind).toBe('fedora');
+    }).userData.hatKind).toBe('bucket');
     expect(createRealisticHeadwearGeometry({
       isMale: true,
       garment: { title: 'Olive Panama Hat', caption: 'structured crown cap with curled visor' },

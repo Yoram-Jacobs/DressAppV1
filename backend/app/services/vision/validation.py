@@ -791,6 +791,124 @@ def _sanitize_foreign_token_bleed(res: dict[str, Any], language: str | None = No
             res["_spanish_bleed_detected"] = True
 
 
+_GENERIC_DRESS_SUBS: set[str] = {
+    "", "dress", "dresses", "midi dress", "midi dresses",
+    "full body", "שמלה", "שמלות", "שמלת מידי", "שמלות מידי",
+}
+_GENERIC_DRESS_TYPES: set[str] = {
+    "", "dress", "dresses", "midi dress", "midi dresses", "classic dress",
+    "שמלה", "שמלת מידי", "שמלה קלאסית",
+}
+_NON_DRESS_FULL_BODY_MARKERS: tuple[str, ...] = (
+    "abaya", "עבאיה", "kaftan", "caftan", "כפתן", "galabiya", "galabia", "jalabiya",
+    "גלבייה", "גלביה", "thobe", "kandura", "dishdasha", "תוב", "jumpsuit", "romper",
+    "אוברול", "overall", "סרבל", "saree", "sari", "סארי", "lehenga", "להנגה",
+    "kimono", "קימונו", "hanbok", "dirndl", "skirt suit", "חליפת חצאית",
+    "bathrobe", "dressing gown", "robe de chambre", "חלוק",
+)
+_DRESS_TAXONOMY_RULES: tuple[tuple[tuple[str, ...], str, str, str, str], ...] = (
+    # (keywords, sub_en, type_en, sub_he, type_he)
+    (("ball gown", "ballgown", "prom dress", "prom gown", "quinceanera", "quinceañera", "שמלת נשף", "שמלות נשף", "бальн плать", "бальное платье"), "Ball Gowns", "Ball Gown", "שמלות נשף", "שמלת נשף"),
+    (("mermaid", "fishtail", "trumpet dress", "trumpet gown", "שמלת בת ים", "זנב דג"), "Mermaid Dresses", "Mermaid Dress", "שמלות בת ים", "שמלת בת ים"),
+    (("evening gown", "evening dress", "formal gown", "wedding dress", "bridal gown", "gala gown", "שמלת ערב", "שמלות ערב", "שמלת כלה", "вечернее платье"), "Evening Gowns", "Evening Gown", "שמלות ערב", "שמלת ערב"),
+    (("fit and flare", "fit & flare", "fit-and-flare", "skater dress", "שמלת סקייטר", "שמלה מתרחבת"), "Fit & Flare Dresses", "Fit & Flare Dress", "שמלות מתרחבות", "שמלה מתרחבת"),
+    (("a-line dress", "a line dress", "aline dress", "a-line gown", "שמלת גזרת a", "גזרת a"), "A-Line Dresses", "A-Line Dress", "שמלות גזרת A", "שמלת גזרת A"),
+    (("empire dress", "empire waist dress", "empire gown", "שמלת אמפייר"), "Empire Dresses", "Empire Dress", "שמלות אמפייר", "שמלת אמפייר"),
+    (("bodycon", "bandage dress", "שמלת בודיקון"), "Bodycon Dresses", "Bodycon Dress", "שמלות בודיקון", "שמלת בודיקון"),
+    (("sheath dress", "column dress", "pencil dress", "שמלה ישרה", "שמלת עיפרון", "שמלת עפרון"), "Sheath Dresses", "Sheath Dress", "שמלות ישרות", "שמלה ישרה"),
+    (("wrap dress", "שמלת מעטפת"), "Wrap Dresses", "Wrap Dress", "שמלות מעטפת", "שמלת מעטפת"),
+    (("shirt dress", "shirtdress", "שמלת חולצה"), "Shirt Dresses", "Shirt Dress", "שמלות חולצה", "שמלת חולצה"),
+    (("slip dress", "שמלת סליפ"), "Slip Dresses", "Slip Dress", "שמלות סליפ", "שמלת סליפ"),
+    (("cocktail dress", "שמלת קוקטייל"), "Cocktail Dresses", "Cocktail Dress", "שמלות קוקטייל", "שמלת קוקטייל"),
+    (("maxi dress", "floor-length", "floor length", "full-length dress", "full length dress", "long dress", "שמלת מקסי", "שמלה ארוכה", "עד הרצפה"), "Maxi Dresses", "Maxi Dress", "שמלות מקסי", "שמלת מקסי"),
+    (("mini dress", "minidress", "short dress", "שמלת מיני", "שמלה קצרה"), "Mini Dresses", "Mini Dress", "שמלות מיני", "שמלת מיני"),
+    (("sundress", "sun dress", "שמלת קיץ"), "Sundresses", "Sundress", "שמלות קיץ", "שמלת קיץ"),
+    (("peplum dress", "שמלת פפלום"), "Dresses", "Peplum Dress", "שמלות", "שמלת פפלום"),
+)
+
+
+def _match_dress_taxonomy(text: str) -> tuple[str, str, str, str] | None:
+    low = text.lower()
+    for keywords, sub_en, type_en, sub_he, type_he in _DRESS_TAXONOMY_RULES:
+        if any(k in low for k in keywords):
+            return (sub_en, type_en, sub_he, type_he)
+    # Standalone "gown" (when not bathrobe/dressing gown, already excluded by caller)
+    if re.search(r"\bgowns?\b", low):
+        if "ball" in low or "princess" in low or "tulle" in low or "full skirt" in low or "flowing satin skirt" in low:
+            return ("Ball Gowns", "Ball Gown", "שמלות נשף", "שמלת נשף")
+        return ("Evening Gowns", "Evening Gown", "שמלות ערב", "שמלת ערב")
+    return None
+
+
+def normalize_dress_taxonomy(doc: dict[str, Any], *, is_he: bool | None = None) -> dict[str, Any]:
+    """Promote generic/misclassified dresses (e.g. 'Midi Dresses') when title/caption specifies a cut."""
+    if not isinstance(doc, dict):
+        return doc
+    cat_l = str(doc.get("category") or "").strip().lower()
+    sub_raw = str(doc.get("sub_category") or "").strip()
+    itype_raw = str(doc.get("item_type") or "").strip()
+    sub_l = sub_raw.lower()
+    itype_l = itype_raw.lower()
+    title_str = str(doc.get("title") or "")
+    name_str = str(doc.get("name") or "")
+    caption_str = str(doc.get("caption") or "")
+    tags_val = doc.get("tags")
+    tags_str = " ".join(str(t) for t in tags_val) if isinstance(tags_val, list) else ""
+    descriptor_text = f"{title_str} {name_str} {caption_str} {tags_str}".lower()
+    all_text = f"{descriptor_text} {sub_l} {itype_l}"
+
+    is_dress_item = (
+        cat_l in ("full body", "dress", "dresses")
+        or any(w in sub_l or w in itype_l for w in ("dress", "gown", "שמלה", "שמלות", "שמלת"))
+    )
+    if not is_dress_item:
+        return doc
+    if any(m in all_text for m in _NON_DRESS_FULL_BODY_MARKERS):
+        return doc
+    if sub_l in ("skirts", "skirt", "חצאית", "חצאיות", "suits", "suit", "חליפה", "חליפות"):
+        return doc
+    if "suit" in sub_l or ("three-piece suit" in all_text) or ("business suit" in all_text):
+        return doc
+
+    if is_he is None:
+        is_he = any("\u0590" <= ch <= "\u05ea" for ch in f"{sub_raw} {itype_raw} {title_str} {name_str}")
+
+    ga = doc.get("garment_anatomy")
+    ga_sil = str(ga.get("silhouette_shape") or "").lower().strip() if isinstance(ga, dict) else ""
+
+    matched = _match_dress_taxonomy(descriptor_text)
+    if matched is None and ga_sil == "ballgown":
+        matched = ("Ball Gowns", "Ball Gown", "שמלות נשף", "שמלת נשף")
+    elif matched is None and ga_sil == "mermaid":
+        matched = ("Mermaid Dresses", "Mermaid Dress", "שמלות בת ים", "שמלת בת ים")
+    elif matched is None and ga_sil == "fit_and_flare":
+        matched = ("Fit & Flare Dresses", "Fit & Flare Dress", "שמלות מתרחבות", "שמלה מתרחבת")
+    elif matched is None and ga_sil == "empire":
+        matched = ("Empire Dresses", "Empire Dress", "שמלות אמפייר", "שמלת אמפייר")
+    elif matched is None and ga_sil == "bodycon":
+        matched = ("Bodycon Dresses", "Bodycon Dress", "שמלות בודיקון", "שמלת בודיקון")
+
+    if matched is None:
+        return doc
+
+    sub_en, type_en, sub_he, type_he = matched
+    sub_is_generic = sub_l in _GENERIC_DRESS_SUBS
+    itype_is_generic = itype_l in _GENERIC_DRESS_TYPES
+
+    if sub_is_generic:
+        doc["sub_category"] = sub_he if is_he else sub_en
+    if itype_is_generic:
+        doc["item_type"] = type_he if is_he else type_en
+    return doc
+
+
+def _infer_dress_item_type(full_text: str, *, is_he: bool = False) -> str:
+    matched = _match_dress_taxonomy(full_text)
+    if matched:
+        return matched[3] if is_he else matched[1]
+    return "שמלת מידי" if is_he else "Midi Dress"
+
+
 def _sanitize_sandals_and_footwear(res: dict[str, Any]) -> None:
     """Ensure strappy/open-toe sandals are classified under Sandals, not Sneakers."""
     cat_l = str(res.get("category") or "").strip().lower()
@@ -1425,12 +1543,13 @@ def _sanitize_cross_category_contamination(res: dict[str, Any], language: str | 
 
     # 4. Bags / Accessories cleanup (e.g. 'כיסוי קיר', 'נימוציד', '# שקר')
     elif cat_l in ("accessories", "accessory") or "bag" in sub_l or "תיק" in sub_l:
+        _is_bag_like = ("bag" in sub_l or "תיק" in sub_l or any(w in name_l or w in cap_l for w in ("bag", "handbag", "purse", "clutch", "tote", "backpack", "תיק")))
         if any(w in name_l for w in ("כיסוי קיר", "וילון", "wall cover", "curtain", "rideau", "vorhang", "cortina")):
             bag_meta = _HANDBAG_NAMES_BY_LANG.get(lang_code, _HANDBAG_NAMES_BY_LANG["en"])
             res["name"] = bag_meta["name"]
             res["title"] = bag_meta["name"]
             res["sub_category"] = "Handbag"
-        if itype_str in ("נימוציד", "nimodicide") or not itype_str or itype_l == "accessories":
+        if itype_str in ("נימוציד", "nimodicide") or (_is_bag_like and (not itype_str or itype_l == "accessories")):
             bag_meta = _HANDBAG_NAMES_BY_LANG.get(lang_code, _HANDBAG_NAMES_BY_LANG["en"])
             res["item_type"] = bag_meta["item_type"]
         if any(w in cap_l for w in ("כיסוי קיר", "וילון", "wall cover", "curtain", "rideau", "vorhang", "cortina")):
@@ -2118,16 +2237,23 @@ def _coerce_single_garment(
         not is_glove_item
         and (
             is_hijab_or_headscarf
-            or bool(re.search(r"\b(hats?|caps?|beanies?|visors?|headwear|berets?|fedora|chullo)\b", f"{full_text} {sub_lower}"))
-            or "כובע" in full_text
-            or "כובע" in sub_lower
+            or bool(re.search(r"\b(hats?|caps?|beanies?|visors?|headwear|berets?|fedora|chullo|fascinators?|pillbox|cloche|boater|sunhats?)\b", f"{full_text} {sub_lower}"))
+            or any(w in full_text or w in sub_lower for w in ("כובע", "פסינייטור", "פילבוקס", "קלוש", "בואטר", "מצחיי"))
         )
         and not (
             not is_hijab_or_headscarf
             and any(w in sub_lower or w in full_text for w in ("cape", "poncho", "capes & ponchos", "שכמי", "פונצ'ו"))
         )
     )
-    is_belt_item = (not is_glove_item) and any(w in full_text or w in sub_lower for w in ("belt", "חגור"))
+    is_garter_item = (not is_glove_item) and any(
+        w in full_text or w in sub_lower
+        for w in ("garter belt", "suspender belt", "thigh garter", "bridal garter", "garter", "ביריות", "חגורת ביריות", "בירית")
+    )
+    is_legwear_item = (not is_glove_item and not is_garter_item) and any(
+        w in full_text or w in sub_lower
+        for w in ("leg warmer", "stocking", "thigh-high", "stay-up", "hold-up", "fishnet", "pantyhose", "tights", "חותלות", "גרבי ירך", "גרביונ")
+    )
+    is_belt_item = (not is_glove_item and not is_garter_item) and any(w in full_text or w in sub_lower for w in ("belt", "חגור"))
     if is_glove_item:
         _normalize_glove_fields(res, language=language)
         cat_lower = "accessories"
@@ -2140,6 +2266,23 @@ def _coerce_single_garment(
         elif not sub_lower or sub_lower in {"top", "tops", "bottom", "bottoms", "shirt", "pants", "trousers", "t-shirt", "scarves & wraps"}:
             res["sub_category"] = "Headwear"
             sub_lower = "headwear"
+    elif is_garter_item:
+        res["category"] = "Accessories"
+        cat_lower = "accessories"
+        if not sub_lower or sub_lower in {"belts", "belt", "accessories", "accessory", "top", "tops", "bottom", "bottoms"}:
+            res["sub_category"] = "Garter Belts"
+            sub_lower = "garter belts"
+    elif is_legwear_item:
+        res["category"] = "Accessories"
+        cat_lower = "accessories"
+        if not sub_lower or sub_lower in {"accessories", "accessory", "top", "tops", "bottom", "bottoms"}:
+            if any(w in full_text for w in ("leg warmer", "חותלות")):
+                res["sub_category"] = "Leg Warmers"
+            elif any(w in full_text for w in ("stocking", "thigh-high", "stay-up", "hold-up", "גרבי ירך")):
+                res["sub_category"] = "Stockings"
+            else:
+                res["sub_category"] = "Tights"
+            sub_lower = (res.get("sub_category") or "").strip().lower()
     elif is_belt_item:
         res["category"] = "Accessories"
         cat_lower = "accessories"
@@ -2240,6 +2383,14 @@ def _coerce_single_garment(
                 res["sub_category"] = "Headwear"
             elif any(w in full_text for w in ("bag", "backpack", "tote", "purse", "clutch", "handbag", "תיק")):
                 res["sub_category"] = "Bags"
+            elif any(w in full_text for w in ("garter belt", "suspender belt", "thigh garter", "bridal garter", "garter", "ביריות", "חגורת ביריות", "בירית")):
+                res["sub_category"] = "Garter Belts"
+            elif any(w in full_text for w in ("leg warmer", "חותלות")):
+                res["sub_category"] = "Leg Warmers"
+            elif any(w in full_text for w in ("stocking", "thigh-high", "stay-up", "hold-up", "גרבי ירך")):
+                res["sub_category"] = "Stockings"
+            elif any(w in full_text for w in ("fishnet", "pantyhose", "tights", "גרביונ")):
+                res["sub_category"] = "Tights"
             elif any(w in full_text for w in ("belt", "חגורה")):
                 res["sub_category"] = "Belts"
             elif any(w in full_text for w in ("scarf", "shawl", "wrap", "צעיף")):
@@ -2365,17 +2516,48 @@ def _coerce_single_garment(
             res["item_type"] = "סוודר צווארון עגול" if is_he else "Crew-Neck Sweater"
         elif any(w in sub_lower for w in ("skirt", "חצאית")):
             res["item_type"] = "חצאית A-Line" if is_he else "A-Line Skirt"
-        elif any(w in sub_lower for w in ("dress", "שמלה")):
-            res["item_type"] = "שמלת מידי" if is_he else "Midi Dress"
-        elif any(w in sub_lower for w in ("headwear", "hat", "cap", "beanie", "כובע")):
-            if "beanie" in full_text_itype:
+        elif any(w in sub_lower for w in ("dress", "gown", "שמלה", "שמלת")):
+            matched_dress = _match_dress_taxonomy(full_text_itype)
+            if matched_dress:
+                res["item_type"] = matched_dress[3] if is_he else matched_dress[1]
+                if sub_lower in _GENERIC_DRESS_SUBS:
+                    res["sub_category"] = matched_dress[2] if is_he else matched_dress[0]
+            else:
+                res["item_type"] = "שמלת מידי" if is_he else "Midi Dress"
+        elif any(w in sub_lower for w in ("headwear", "hat", "cap", "beanie", "fascinator", "pillbox", "cloche", "boater", "visor", "beret", "כובע")):
+            if "fascinator" in full_text_itype or "פסינייטור" in full_text_itype:
+                res["item_type"] = "פסינייטור" if is_he else "Fascinator"
+            elif "pillbox" in full_text_itype or "פילבוקס" in full_text_itype:
+                res["item_type"] = "כובע פילבוקס" if is_he else "Pillbox Hat"
+            elif "cloche" in full_text_itype or "קלוש" in full_text_itype:
+                res["item_type"] = "כובע קלוש" if is_he else "Cloche Hat"
+            elif "boater" in full_text_itype or "בואטר" in full_text_itype:
+                res["item_type"] = "כובע בואטר" if is_he else "Boater Hat"
+            elif any(w in full_text_itype for w in ("sun hat", "sunhat", "floppy", "straw hat", "beach hat", "כובע שמש", "כובע קש")):
+                res["item_type"] = "כובע שמש" if is_he else "Sun Hat"
+            elif any(w in full_text_itype for w in ("sun visor", "visor", "מצחייה")):
+                res["item_type"] = "מצחיית שמש" if is_he else "Sun Visor"
+            elif any(w in full_text_itype for w in ("bucket", "כובע דלי", "כובע טמבל")):
+                res["item_type"] = "כובע דלי" if is_he else "Bucket Hat"
+            elif "beret" in full_text_itype or "ברט" in full_text_itype:
+                res["item_type"] = "ברט" if is_he else "Beret"
+            elif "beanie" in full_text_itype:
                 res["item_type"] = "כובע גרב" if is_he else "Beanie"
-            elif any(w in full_text_itype for w in ("cap", "baseball", "visor", "מצחייה")):
+            elif any(w in full_text_itype for w in ("cap", "baseball", "מצחייה")):
                 res["item_type"] = "כובע מצחייה" if is_he else "Baseball Cap"
             elif "trapper" in full_text_itype:
                 res["item_type"] = "כובע טרפר" if is_he else "Trapper Hat"
             else:
                 res["item_type"] = "כובע קלאסי" if is_he else "Classic Hat"
+        elif any(w in sub_lower for w in ("garter", "ביריות", "בירית")):
+            is_thigh = ("thigh garter" in full_text_itype or "bridal garter" in full_text_itype) and "belt" not in full_text_itype
+            res["item_type"] = ("בירית ירך" if is_thigh else "חגורת ביריות") if is_he else ("Thigh Garter" if is_thigh else "Garter Belt")
+        elif any(w in sub_lower for w in ("leg warmer", "חותלות")):
+            res["item_type"] = "חותלות" if is_he else "Leg Warmers"
+        elif any(w in sub_lower for w in ("stocking", "גרבי ירך")):
+            res["item_type"] = "גרבי ירך" if is_he else "Stockings"
+        elif any(w in sub_lower for w in ("tights", "fishnet", "pantyhose", "גרביונ")):
+            res["item_type"] = ("גרביוני רשת" if "fishnet" in full_text_itype else "גרביונים") if is_he else ("Fishnet Tights" if "fishnet" in full_text_itype else "Tights")
         elif any(w in sub_lower for w in ("bag", "תיק")):
             res["item_type"] = "תיק יד" if is_he else "Handbag"
         elif any(w in sub_lower for w in ("belt", "חגורה")):
@@ -2399,6 +2581,7 @@ def _coerce_single_garment(
     _sanitize_sweatpants_and_trainer(res)
     _sanitize_hoodie_and_sweatshirts(res, language=language)
     _sanitize_tshirt_and_tops(res)
+    normalize_dress_taxonomy(res, is_he=is_he)
     cat_lower = (res.get("category") or "").strip().lower()
     sub_lower = (res.get("sub_category") or "").strip().lower()
     itype_lower = (res.get("item_type") or "").strip().lower()
@@ -2785,6 +2968,49 @@ def _coerce_single_garment(
                 "high heel ankle boots": "מגפוני עקב",
                 "platform boots": "מגפי פלטפורמה",
                 "platform ankle boots": "מגפוני פלטפורמה",
+                "bralette": "ברלט",
+                "crop top": "חולצת בטן",
+                "corset": "מחוך",
+                "bustier": "בוסטייה",
+                "camisole": "גופיית סאטן",
+                "tube top": "טופ צינור",
+                "bodysuit": "בגד גוף",
+                "bolero": "בולרו",
+                "shrug": "עליונית קצרה",
+                "garter belt": "חגורת ביריות",
+                "thigh garter": "בירית ירך",
+                "stockings": "גרבי ירך",
+                "tights": "גרביונים",
+                "fishnet tights": "גרביוני רשת",
+                "leg warmers": "חותלות",
+                "skort": "חצאית מכנס",
+                "culottes": "מכנסי קולוט",
+                "palazzo pants": "מכנסי פלאצו",
+                "biker shorts": "טייץ קצר",
+                "fascinator": "פסינייטור",
+                "pillbox hat": "כובע פילבוקס",
+                "cloche hat": "כובע קלוש",
+                "boater hat": "כובע בואטר",
+                "sun hat": "כובע שמש",
+                "sun visor": "מצחיית שמש",
+                "bucket hat": "כובע דלי",
+                "beret": "ברט",
+                "ballet flats": "נעלי בובה",
+                "mary janes": "נעלי מרי ג'יין",
+                "mules": "נעלי מיולס",
+                "slingbacks": "נעלי סלינגבק",
+                "wedges": "נעלי פלטפורמה וודג'",
+                "espadrilles": "נעלי אספדריל",
+                "ball gown": "שמלת נשף",
+                "evening gown": "שמלת ערב",
+                "mermaid dress": "שמלת בת ים",
+                "a-line dress": "שמלת גזרת A",
+                "fit and flare dress": "שמלה מתרחבת",
+                "fit & flare dress": "שמלה מתרחבת",
+                "empire dress": "שמלת אמפייר",
+                "bodycon dress": "שמלת בודיקון",
+                "sheath dress": "שמלה ישרה",
+                "cocktail dress": "שמלת קוקטייל",
                 "midi dress": "שמלת מידי",
                 "maxi dress": "שמלת מקסי",
                 "mini dress": "שמלת מיני",
@@ -2851,6 +3077,24 @@ def _coerce_single_garment(
                 noun_he = "סנדלים"
             elif "סניקר" in caption_str or "sneaker" in combined_txt:
                 noun_he = "סניקרס"
+            elif any(w in combined_txt for w in ("ball gown", "ballgown", "שמלת נשף")):
+                noun_he = "שמלת נשף"
+            elif any(w in combined_txt for w in ("mermaid", "שמלת בת ים")):
+                noun_he = "שמלת בת ים"
+            elif any(w in combined_txt for w in ("evening gown", "evening dress", "שמלת ערב")):
+                noun_he = "שמלת ערב"
+            elif any(w in combined_txt for w in ("a-line dress", "a line dress", "שמלת גזרת a")):
+                noun_he = "שמלת גזרת A"
+            elif any(w in combined_txt for w in ("fit and flare", "fit & flare", "skater dress", "שמלה מתרחבת")):
+                noun_he = "שמלה מתרחבת"
+            elif any(w in combined_txt for w in ("empire dress", "שמלת אמפייר")):
+                noun_he = "שמלת אמפייר"
+            elif any(w in combined_txt for w in ("bodycon", "שמלת בודיקון")):
+                noun_he = "שמלת בודיקון"
+            elif any(w in combined_txt for w in ("sheath dress", "column dress", "שמלה ישרה")):
+                noun_he = "שמלה ישרה"
+            elif any(w in combined_txt for w in ("cocktail dress", "שמלת קוקטייל")):
+                noun_he = "שמלת קוקטייל"
             elif any(w in combined_txt for w in ("peplum dress", "שמלת פפלום")):
                 noun_he = "שמלת פפלום"
             elif any(w in combined_txt for w in ("midi dress", "שמלת מידי")):

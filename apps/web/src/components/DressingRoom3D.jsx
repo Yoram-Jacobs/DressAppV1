@@ -1100,7 +1100,7 @@ export default function DressingRoom3D({
     const hasJumpsuit = ['jumpsuit', 'romper', 'overalls'].some((st) => visibleSubtypes.has(st));
     const hasSwimwear = ['swimsuit', 'bikini', 'bodysuit'].some((st) => visibleSubtypes.has(st));
     const hasCape = ['cape', 'poncho', 'shawl'].some((st) => visibleSubtypes.has(st));
-    const hasSocks = ['socks', 'tights'].some((st) => visibleSubtypes.has(st));
+    const hasSocks = ['socks', 'tights', 'stockings', 'leg_warmers'].some((st) => visibleSubtypes.has(st));
     const hasJewelry = ['necklace', 'choker', 'earrings', 'bracelet', 'ring'].some((st) => visibleSubtypes.has(st));
     const upperGarmentTexts = visibleGarments
       .filter((g) => ['top', 'outerwear', 'dress'].includes(g.slot))
@@ -1152,13 +1152,18 @@ export default function DressingRoom3D({
 
     const bandanaOverride = controlledBandanaStyle !== null ? controlledBandanaStyle : internalBandanaStyle;
 
-    // Open-crown headbands leave the avatar's top hair intact; full-crown hats, bandanas, & hijabs retract/hide hair.
+    // Open-crown headbands, visors, fascinators, and pillbox hats leave the avatar's top hair intact;
+    // full-crown hats, bandanas, & hijabs retract/hide hair.
     const visibleHeadwear = visibleGarments.filter((g) => g.slot === 'headwear');
     const hasHijab = visibleHeadwear.some((g) => isHijabGarment(resolveGarmentMetadataText(g), g));
     const hasClosedCrownHeadwear = hasHijab || visibleHeadwear.some((g) => {
       const bandanaKind = classifyBandanaHeadwearStyle(g);
       if (bandanaKind) {
         return (bandanaOverride || bandanaKind) === 'full';
+      }
+      const hwTxt = resolveGarmentMetadataText(g).toLowerCase();
+      if (/\b(?:sun\s*visor|visor|fascinator|pillbox|headband|hairband)\b|מצחיית\s*שמש|פסינייטור|פילבוקס|קשת|סרט\s*ראש/iu.test(hwTxt)) {
+        return false;
       }
       return true;
     });
@@ -1328,8 +1333,7 @@ export default function DressingRoom3D({
 
   // Synchronized metric transform group: locks avatar and garments in 1:1 scale & floor alignment
   // In standalone Garment Studio mode (!showAvatar), keep canonical 1:1 framing so hidden
-  // avatar height/tall morphs never shift standalone garments out of the camera center,
-  // while lifting standalone footwear by +0.0081 so yOutsoleBottom + groupLift rests flush on the dais.
+  // avatar height/tall morphs never shift standalone garments out of the camera center.
   const avatarMetricTransform = useMemo(() => {
     if (!showAvatar) {
       return {

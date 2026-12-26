@@ -459,7 +459,12 @@ def _apply_defaults(parsed: Dict[str, Any], language: Optional[str] = None) -> D
 def safe_analysis(parsed: Dict[str, Any], language: Optional[str] = None) -> Dict[str, Any]:
     """Validate through Pydantic; fall back to a minimal shape on error."""
     try:
-        return GarmentAnalysis(**_apply_defaults(parsed, language=language)).model_dump()
+        from app.services.vision.validation import normalize_dress_taxonomy
+
+        data = _apply_defaults(parsed, language=language)
+        is_he = (language or "").lower().split("-")[0] in ("he", "iw")
+        normalize_dress_taxonomy(data, is_he=is_he or None)
+        return GarmentAnalysis(**data).model_dump()
     except Exception:
         return GarmentAnalysis(
             title=parsed.get("title") or "Unnamed garment"

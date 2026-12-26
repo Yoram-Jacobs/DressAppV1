@@ -21,6 +21,7 @@ import {
 } from '@/lib/onboardingDataset';
 import {
   fitClosetGarmentToDefaultAvatar,
+  evictFittedClosetGarmentCache,
   fitHeadwearForAvatar2D,
   classifyHeadwear2D,
   extractBodyPhotoAnatomy,
@@ -391,8 +392,10 @@ export function FittedGarmentLayer({
   onClick,
   zIndexClass = 'z-[20]',
   altText = 'Garment',
+  redrawTick = 0,
 }) {
   const canvasRef = useRef(null);
+  const recoveryAttemptedRef = useRef(new Set());
   const effectiveUrl = useMemo(() => resolveEffectiveGarmentUrl(garment), [garment]);
   const [loadedEntry, setLoadedEntry] = useState(() => ({
     url: effectiveUrl || '',
@@ -410,6 +413,7 @@ export function FittedGarmentLayer({
       ? loadedEntry.done
       : Boolean(loadedOnboardingImageCache.has(effectiveUrl));
   const [redrawCounter, setRedrawCounter] = useState(0);
+  const [bakedLayerEntry, setBakedLayerEntry] = useState({ sig: '', url: null });
 
   // Redraw canvas whenever returning from 3D dressing room, window refocus, or visibility change
   useEffect(() => {
@@ -427,6 +431,12 @@ export function FittedGarmentLayer({
       document.removeEventListener('visibilitychange', handleRedraw);
     };
   }, []);
+
+  useEffect(() => {
+    if (redrawTick > 0) {
+      setRedrawCounter((c) => c + 1);
+    }
+  }, [redrawTick]);
 
   const defaultSex = useMemo(
     () => avatarFit?.default_sex || (liveAnatomy?.isMale ? 'male' : 'female'),
@@ -473,7 +483,8 @@ export function FittedGarmentLayer({
     if (avatarFit?.default_viewbox) return null;
     if (!loadedImg && !imgDone) return null;
     return fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey, defaultSex);
-  }, [avatarFit, garment, loadedImg, imgDone, roleKey, defaultSex]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [avatarFit, garment, loadedImg, imgDone, roleKey, defaultSex, redrawCounter]);
 
   const activeAvatarFit = avatarFit?.default_viewbox
     ? avatarFit
@@ -482,6 +493,34 @@ export function FittedGarmentLayer({
   const activeImageSource = avatarFit?.default_viewbox
     ? loadedImg
     : dynamicClosetFit?.imageSource || loadedImg;
+
+  const layerRenderSig = useMemo(
+    () => `${roleKey}:${garment?.id || ''}:${effectiveUrl || ''}:${activeAvatarFit?.fit_mode || ''}:${Math.round(liveAnatomy?.wShoulders || 0)}:${Math.round(liveAnatomy?.wWaist || 0)}:${Math.round(liveAnatomy?.wHip || 0)}:${hasOuterwear ? 1 : 0}:${hasSleevedOuterwear ? 1 : 0}`,
+    [roleKey, garment?.id, effectiveUrl, activeAvatarFit?.fit_mode, liveAnatomy?.wShoulders, liveAnatomy?.wWaist, liveAnatomy?.wHip, hasOuterwear, hasSleevedOuterwear]
+  );
+
+  const durableSourceDataUrl = avatarFit?.default_viewbox ? null : (dynamicClosetFit?.dataUrl || null);
+  const [durableImgEntry, setDurableImgEntry] = useState({ url: '', img: null });
+  useEffect(() => {
+    if (!durableSourceDataUrl || typeof Image === 'undefined') {
+      setDurableImgEntry({ url: '', img: null });
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!cancelled) setDurableImgEntry({ url: durableSourceDataUrl, img });
+    };
+    img.src = durableSourceDataUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [durableSourceDataUrl]);
+
+  const drawableSource =
+    (durableSourceDataUrl && durableImgEntry.url === durableSourceDataUrl && durableImgEntry.img)
+      ? durableImgEntry.img
+      : activeImageSource;
 
   const layerEaseMultiplier = useMemo(() => {
     const isWarmOuterVest = roleKey === 'outerwear' && isSleevelessVestGarment(garment);
@@ -498,7 +537,7 @@ export function FittedGarmentLayer({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !activeImageSource || !activeAvatarFit?.default_viewbox) return;
+    if (!canvas || !drawableSource || !activeAvatarFit?.default_viewbox) return;
     let ctx = null;
     try {
       ctx = canvas.getContext('2d');
@@ -511,8 +550,8 @@ export function FittedGarmentLayer({
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     const vb = activeAvatarFit.default_viewbox;
-    const natW = activeImageSource.naturalWidth || activeImageSource.width || 1;
-    const natH = activeImageSource.naturalHeight || activeImageSource.height || 1;
+    const natW = drawableSource.naturalWidth || drawableSource.width || 1;
+    const natH = drawableSource.naturalHeight || drawableSource.height || 1;
     const SLICES = 56;
 
     for (let i = 0; i < SLICES; i++) {
@@ -596,14 +635,49 @@ export function FittedGarmentLayer({
           ctx.beginPath();
           ctx.rect(clipLeft * SCALE, dy, (clipRight - clipLeft) * SCALE, dh);
           ctx.clip();
-          ctx.drawImage(activeImageSource, 0, sy, natW, sh, dx, dy, dw, dh);
+          ctx.drawImage(drawableSource, 0, sy, natW, sh, dx, dy, dw, dh);
           ctx.restore();
         }
       } else {
-        ctx.drawImage(activeImageSource, 0, sy, natW, sh, dx, dy, dw, dh);
+        ctx.drawImage(drawableSource, 0, sy, natW, sh, dx, dy, dw, dh);
       }
     }
-  }, [activeImageSource, activeAvatarFit, defaultAnatomy, liveAnatomy, layerEaseMultiplier, roleKey, hasOuterwear, hasSleevedOuterwear, tightOverLooseConflict, redrawCounter]);
+
+    // Verify the canvas actually painted opaque pixels (detects GPU-evicted offscreen canvas
+    // after a second WebGL WebView opens/closes on Android) and bake a durable PNG data URL.
+    let paintedOpaque = false;
+    try {
+      const sampleX = Math.max(0, Math.min(canvas.width - 1, Math.round((vb.x + vb.width * 0.5) * SCALE)));
+      const sampleY0 = Math.max(0, Math.min(canvas.height - 1, Math.round(vb.y * SCALE)));
+      const sampleH = Math.max(1, Math.min(canvas.height - sampleY0, Math.round(vb.height * SCALE)));
+      const strip = ctx.getImageData(sampleX, sampleY0, 1, sampleH).data;
+      for (let pi = 3; pi < strip.length; pi += 16) {
+        if (strip[pi] > 15) {
+          paintedOpaque = true;
+          break;
+        }
+      }
+    } catch {
+      paintedOpaque = true;
+    }
+
+    if (!paintedOpaque && effectiveUrl && !recoveryAttemptedRef.current.has(effectiveUrl)) {
+      recoveryAttemptedRef.current.add(effectiveUrl);
+      evictFittedClosetGarmentCache(effectiveUrl);
+      evictFittedClosetGarmentCache(garment?.id);
+      setRedrawCounter((c) => c + 1);
+      return;
+    }
+
+    try {
+      const bakedUrl = canvas.toDataURL('image/png');
+      if (typeof bakedUrl === 'string' && bakedUrl.startsWith('data:image/') && bakedUrl.length > 100) {
+        setBakedLayerEntry((prev) => (prev.sig === layerRenderSig && prev.url === bakedUrl ? prev : { sig: layerRenderSig, url: bakedUrl }));
+      }
+    } catch {
+      // Keep direct sibling <canvas> visible in tainted or JSDOM environments
+    }
+  }, [drawableSource, activeAvatarFit, defaultAnatomy, liveAnatomy, layerEaseMultiplier, roleKey, hasOuterwear, hasSleevedOuterwear, tightOverLooseConflict, redrawCounter, effectiveUrl, garment?.id, layerRenderSig]);
 
   const fallbackBox = useMemo(() => {
     const vb = activeAvatarFit?.default_viewbox || { x: 55, y: 75, width: 90, height: 150 };
@@ -621,6 +695,8 @@ export function FittedGarmentLayer({
       height: Math.max(10, br.y - tl.y),
     };
   }, [activeAvatarFit, defaultAnatomy, liveAnatomy]);
+
+  const activeBakedUrl = bakedLayerEntry.sig === layerRenderSig ? bakedLayerEntry.url : null;
 
   return (
     <motion.div
@@ -643,12 +719,34 @@ export function FittedGarmentLayer({
           className="sr-only pointer-events-none"
         />
       )}
+      {/* Direct sibling canvas (NEVER inside <svg><foreignObject>) prevents Android WebView
+          from evicting/blanking the 2D surface when a second WebGL 3D modal opens & closes. */}
+      <canvas
+        ref={canvasRef}
+        width={600}
+        height={1350}
+        aria-label={altText}
+        className={`absolute inset-0 w-full h-full pointer-events-none block ${activeBakedUrl ? 'opacity-0' : 'opacity-100'}`}
+      />
+      {activeBakedUrl && (
+        <img
+          src={activeBakedUrl}
+          alt={altText || ''}
+          data-testid={`fitted-garment-baked-${roleKey}`}
+          className="absolute inset-0 w-full h-full pointer-events-none block"
+          onError={() => {
+            setBakedLayerEntry({ sig: '', url: null });
+            if (effectiveUrl) evictFittedClosetGarmentCache(effectiveUrl);
+            setRedrawCounter((c) => c + 1);
+          }}
+        />
+      )}
       <svg
         viewBox="0 0 200 450"
-        className="w-full h-full overflow-visible"
+        className="w-full h-full overflow-visible pointer-events-none"
         style={{ maxHeight: '100%' }}
       >
-        {!activeImageSource && effectiveUrl && (
+        {!drawableSource && effectiveUrl && (
           <image
             href={effectiveUrl}
             x={fallbackBox.x}
@@ -687,15 +785,6 @@ export function FittedGarmentLayer({
             />
           </g>
         )}
-        <foreignObject x="0" y="0" width="200" height="450">
-          <canvas
-            ref={canvasRef}
-            width={600}
-            height={1350}
-            aria-label={altText}
-            style={{ width: '200px', height: '450px', display: 'block' }}
-          />
-        </foreignObject>
       </svg>
     </motion.div>
   );
@@ -973,11 +1062,13 @@ export default function AvatarViewer2D({
   occasion = 'daily',
   location = null,
   eventName = null,
+  targetDate = null,
   closetItems = null,
   onReplaceItem = null,
   showAestheticNotice = true,
   onEvaluationChange = null,
   initialEvaluation = null,
+  redrawTick = 0,
 }) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -1076,6 +1167,7 @@ export default function AvatarViewer2D({
     occasion,
     location,
     eventName,
+    targetDate,
     closetItems: evalClosetItems,
     initialEvaluation,
   });
@@ -1094,9 +1186,50 @@ export default function AvatarViewer2D({
     ? (bandanaStyleOverride || (headwear2DKind === 'headband' ? 'folded' : 'full'))
     : null;
   const headwearKey2D = `${garments.headwear?.id || ''}:${garments.headwear?.url || ''}`;
+  const effectiveHeadwearUrl = useMemo(
+    () => (garments.headwear ? (resolveEffectiveGarmentUrl(garments.headwear) || String(garments.headwear?.imageUrl || garments.headwear?.clean_image_url || '')) : ''),
+    [garments.headwear]
+  );
+  const [loadedHeadwearEntry, setLoadedHeadwearEntry] = useState(() => ({
+    url: effectiveHeadwearUrl || '',
+    img: (effectiveHeadwearUrl && loadedOnboardingImageCache.get(effectiveHeadwearUrl)) || null,
+  }));
+  const loadedHeadwearImg = !effectiveHeadwearUrl
+    ? null
+    : loadedHeadwearEntry.url === effectiveHeadwearUrl
+      ? loadedHeadwearEntry.img
+      : (loadedOnboardingImageCache.get(effectiveHeadwearUrl) || null);
+
   useEffect(() => {
     setBandanaStyleOverride(null);
   }, [headwearKey2D]);
+
+  useEffect(() => {
+    if (!effectiveHeadwearUrl || typeof Image === 'undefined') {
+      if (!effectiveHeadwearUrl) setLoadedHeadwearEntry({ url: '', img: null });
+      return;
+    }
+    if (loadedOnboardingImageCache.has(effectiveHeadwearUrl)) {
+      setLoadedHeadwearEntry({ url: effectiveHeadwearUrl, img: loadedOnboardingImageCache.get(effectiveHeadwearUrl) });
+      return;
+    }
+    setLoadedHeadwearEntry({ url: effectiveHeadwearUrl, img: null });
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      loadedOnboardingImageCache.set(effectiveHeadwearUrl, img);
+      if (!cancelled) setLoadedHeadwearEntry({ url: effectiveHeadwearUrl, img });
+    };
+    img.onerror = () => {
+      loadedOnboardingImageCache.set(effectiveHeadwearUrl, null);
+      if (!cancelled) setLoadedHeadwearEntry({ url: effectiveHeadwearUrl, img: null });
+    };
+    img.src = effectiveHeadwearUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveHeadwearUrl]);
 
   const bottomTopo = useMemo(() => getBottomTopography(garments.bottom), [garments.bottom]);
   const dressTopo = useMemo(() => getDressTopography(garments.dress), [garments.dress]);
@@ -1238,6 +1371,7 @@ export default function AvatarViewer2D({
           onClick={clickable ? (e) => { e.stopPropagation(); onItemClick(garment.id); } : undefined}
           zIndexClass={zIndexClass}
           altText={altText}
+          redrawTick={redrawTick}
         />
       );
     }
@@ -1315,11 +1449,17 @@ export default function AvatarViewer2D({
       const H = liveAnatomy.viewBoxHeight || 450;
       const W = 200;
       const headH = Math.max(24, (liveAnatomy.yChin || 100) - (liveAnatomy.yHeadTop || 52));
+      const headW = Number.isFinite(liveAnatomy.headW) && liveAnatomy.headW > 10
+        ? liveAnatomy.headW
+        : headH * (liveAnatomy.isMale ? 0.695 : 0.675);
       const cx = typeof liveAnatomy.centerXAtY === 'function' ? liveAnatomy.centerXAtY(liveAnatomy.yWaist) : (liveAnatomy.X0 || 100);
       const leftPct = `${((cx / W) * 100).toFixed(2)}%`;
+      const mRole = garmentMetrics[roleKey] || (garment?.url && trimmedImageMetricsCache.get(garment.url)) || null;
+      const imgAspect = Number.isFinite(mRole?.aspectRatio) && mRole.aspectRatio > 0.15 ? mRole.aspectRatio : null;
+      const aspectRatioToHPct = (wPct, ar) => (wPct / ar) * (W / H);
 
       if (roleKey === 'headwear') {
-        const hw = fitHeadwearForAvatar2D(garment, null, liveAnatomy, { bandanaStyle: effectiveBandanaStyle });
+        const hw = fitHeadwearForAvatar2D(garment, loadedHeadwearImg, liveAnatomy, { bandanaStyle: effectiveBandanaStyle });
         dynamicStyle = {
           top: hw.box.topPct,
           left: hw.box.leftPct,
@@ -1328,46 +1468,68 @@ export default function AvatarViewer2D({
         };
       } else if (roleKey === 'glasses') {
         const yEyes = (liveAnatomy.yHeadTop || 52) + headH * 0.48;
-        const boxH = 4.6;
+        const wGlassesPct = Math.max(12, Math.min(28, ((headW * 1.04) / W) * 100));
+        const effAr = imgAspect || 2.5;
+        const boxH = Math.max(3.0, Math.min(6.4, aspectRatioToHPct(wGlassesPct, effAr)));
         dynamicStyle = {
           top: `${(((yEyes / H) * 100) - boxH * 0.5).toFixed(2)}%`,
           left: leftPct,
-          width: '19%',
-          height: `${boxH}%`,
+          width: `${wGlassesPct.toFixed(2)}%`,
+          height: `${boxH.toFixed(2)}%`,
         };
       } else if (roleKey === 'earrings') {
         const yEars = (liveAnatomy.yHeadTop || 52) + headH * 0.58;
-        const boxH = 6.5;
+        const wEarsPct = Math.max(14, Math.min(32, ((headW * 1.18) / W) * 100));
+        const effAr = imgAspect || 1.25;
+        const boxH = Math.max(3.5, Math.min(9.5, aspectRatioToHPct(wEarsPct, effAr)));
         dynamicStyle = {
-          top: `${(((yEars / H) * 100) - boxH * 0.35).toFixed(2)}%`,
+          top: `${(((yEars / H) * 100) - boxH * 0.25).toFixed(2)}%`,
           left: leftPct,
-          width: '24%',
-          height: `${boxH}%`,
+          width: `${wEarsPct.toFixed(2)}%`,
+          height: `${boxH.toFixed(2)}%`,
         };
       } else if (roleKey === 'scarf' || roleKey === 'accessory') {
         const yNeckTop = (liveAnatomy.yChin || 100) - 2.0;
+        const shoulderSpanPct = (((liveAnatomy.wShoulders || 38) * 2) / W) * 100;
+        const baseMult = roleKey === 'scarf' ? 0.88 : 0.78;
+        const wMult = imgAspect
+          ? Math.max(0.72, Math.min(1.05, baseMult * (imgAspect > 1.0 ? 1.08 : 0.94)))
+          : baseMult;
+        const wScarfPct = Math.max(0.72 * shoulderSpanPct, Math.min(1.05 * shoulderSpanPct, shoulderSpanPct * wMult));
+        const hScarfPct = imgAspect
+          ? Math.max(10, Math.min(28, aspectRatioToHPct(wScarfPct, imgAspect)))
+          : (roleKey === 'scarf' ? 19 : 15);
         dynamicStyle = {
           top: `${((yNeckTop / H) * 100).toFixed(2)}%`,
           left: leftPct,
-          width: roleKey === 'scarf' ? '32%' : '28%',
-          height: roleKey === 'scarf' ? '19%' : '15%',
+          width: `${wScarfPct.toFixed(2)}%`,
+          height: `${hScarfPct.toFixed(2)}%`,
         };
       } else if (roleKey === 'belt') {
         const yBelt = (liveAnatomy.yWaist || 182) + ((liveAnatomy.yHip || 226) - (liveAnatomy.yWaist || 182)) * 0.18;
-        const wBeltPct = Math.max(30, Math.min(56, (((liveAnatomy.wWaist || 28) * 2 + 7) / W) * 100));
+        const wBeltPct = Math.max(24, Math.min(56, (((liveAnatomy.wWaist || 28) * 2 + 6) / W) * 100));
+        const effAr = imgAspect || 3.4;
+        const hBeltPct = Math.max(2.6, Math.min(6.5, aspectRatioToHPct(wBeltPct, effAr)));
         dynamicStyle = {
-          top: `${(((yBelt / H) * 100) - 2.2).toFixed(2)}%`,
+          top: `${(((yBelt / H) * 100) - hBeltPct * 0.5).toFixed(2)}%`,
           left: leftPct,
           width: `${wBeltPct.toFixed(2)}%`,
-          height: '4.6%',
+          height: `${hBeltPct.toFixed(2)}%`,
         };
       } else if (roleKey === 'watch') {
         const yWr = liveAnatomy.yWrist || 231;
-        const xWr = cx + 0.5 * ((liveAnatomy.wWristIn || 48) + (liveAnatomy.wWristOut || 58));
+        const wWrIn = liveAnatomy.wWristIn || 48;
+        const wWrOut = liveAnatomy.wWristOut || 58;
+        const xWr = cx + 0.5 * (wWrIn + wWrOut);
+        const wristThickness = Math.max(4, Math.abs(wWrOut - wWrIn));
+        const wWatchPct = Math.max(6.5, Math.min(9.5, ((wristThickness * 1.35) / W) * 100));
+        const effAr = imgAspect || 0.75;
+        const hWatchPct = Math.max(2.6, Math.min(6.0, aspectRatioToHPct(wWatchPct, effAr)));
         dynamicStyle = {
-          top: `${((yWr / H) * 100).toFixed(2)}%`,
+          top: `${(((yWr / H) * 100) - hWatchPct * 0.5).toFixed(2)}%`,
           left: `${((xWr / W) * 100).toFixed(2)}%`,
-          width: '11.5%',
+          width: `${wWatchPct.toFixed(2)}%`,
+          height: `${hWatchPct.toFixed(2)}%`,
         };
       } else if (roleKey === 'gloves') {
         const yWr = (liveAnatomy.yWrist || 231) - 2.0;
@@ -1387,6 +1549,7 @@ export default function AvatarViewer2D({
           .replace(/\bleft-\S+/g, '')
           .replace(/\bw-\[[^\]]+\]/g, '')
           .replace(/\bh-\[[^\]]+\]/g, '')
+          .replace(/\baspect-square\b/g, '')
           .trim();
       }
     }
@@ -1412,6 +1575,64 @@ export default function AvatarViewer2D({
     );
   };
 
+  const renderBagOverlay = () => {
+    const bag = garments.bag;
+    if (!bag || !bag.url) return null;
+    const bagText = `${bag.name || ''} ${bag.title || ''} ${bag.sub_category || ''} ${bag.item_type || ''} ${bag.category || ''} ${bag.caption || ''}`.toLowerCase();
+    const isClutch = /(?:clutch|pouch|wallet|evening|wristlet|minaudi[eè]re|קלאץ|ארנק|תיק ערב)/i.test(bagText);
+    const isLargeBag = /(?:tote|shopper|beach|backpack|rucksack|weekender|duffel|duffle|basket|carryall|טוט|שופר|תיק גב|תרמיל|תיק ים|תיק סל)/i.test(bagText);
+    const bagMetrics = garmentMetrics.bag || trimmedImageMetricsCache.get(bag.url) || null;
+    const bagAspect = Number.isFinite(bagMetrics?.aspectRatio) && bagMetrics.aspectRatio > 0.25 ? bagMetrics.aspectRatio : (isClutch ? 1.55 : isLargeBag ? 0.92 : 1.05);
+
+    const W = 200;
+    const H = liveAnatomy?.viewBoxHeight || 450;
+    const baseShoulderW = liveAnatomy?.isMale ? 44 : 37.6;
+    const shoulderRatio = liveAnatomy?.wShoulders
+      ? Math.max(0.92, Math.min(1.08, liveAnatomy.wShoulders / baseShoulderW))
+      : 1.0;
+
+    const minW = isClutch ? 16 : isLargeBag ? 30 : 24;
+    const maxW = isClutch ? 22 : isLargeBag ? 36 : 30;
+    const baseW = isClutch ? 19 : isLargeBag ? 33 : 27;
+    const widthPct = Math.max(minW, Math.min(maxW, baseW * shoulderRatio));
+    const heightPct = Math.max(9.5, Math.min(28, (widthPct / bagAspect) * (W / H)));
+
+    const cx = typeof liveAnatomy?.centerXAtY === 'function'
+      ? liveAnatomy.centerXAtY(liveAnatomy?.yHip || 226)
+      : (liveAnatomy?.X0 || 100);
+    const xHandOut = cx + (liveAnatomy?.wWristOut || 58);
+    const yWr = liveAnatomy?.yWrist || 231;
+    const yHand = liveAnatomy?.yHandTip || 258;
+    const leftAnchorPct = Math.max(62, Math.min(96 - widthPct, ((xHandOut / W) * 100) - widthPct * 0.32));
+    const topAnchorPct = isClutch
+      ? ((yHand / H) * 100) - heightPct * 0.55
+      : ((yWr / H) * 100) - heightPct * 0.10;
+
+    return (
+      <motion.div
+        initial={{ opacity: 0, x: 10 }}
+        animate={{ opacity: 1, x: 0 }}
+        style={{
+          top: `${topAnchorPct.toFixed(2)}%`,
+          left: `${leftAnchorPct.toFixed(2)}%`,
+          width: `${widthPct.toFixed(2)}%`,
+          height: `${heightPct.toFixed(2)}%`,
+        }}
+        className={`absolute z-[35] drop-shadow-md ${onItemClick && bag.id ? 'cursor-pointer hover:scale-[1.02] transition-transform' : 'pointer-events-none'}`}
+        onClick={onItemClick && bag.id ? (e) => { e.stopPropagation(); onItemClick(bag.id); } : undefined}
+        title={bag.name || t('taxonomy.sub_category.bag', { defaultValue: 'Bag' })}
+      >
+        <AutoTrimmedGarmentImage
+          src={bag.url}
+          placeholder={bag.placeholder}
+          alt={t('taxonomy.sub_category.bag', { defaultValue: 'Bag' })}
+          objectFitMode="contain"
+          onMetricsReady={(metrics) => handleMetricsReady('bag', metrics)}
+        />
+      </motion.div>
+    );
+  };
+
   return (
     <div className="relative w-full h-full max-h-full overflow-hidden flex items-center justify-center p-0 shadow-inner group">
       {/* 2D Dynamic Bezier SVG Avatar or Real Body Photo Container */}
@@ -1431,6 +1652,9 @@ export default function AvatarViewer2D({
             {renderGarment('scarf', t('taxonomy.sub_category.scarves_and_wraps', { defaultValue: 'Scarf' }), 'top-[17.0%] left-1/2 w-[32%] h-[20%] z-[36]', { opacity: 0, y: -5, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-top', 'contain')}
             {renderGarment('accessory', t('taxonomy.categories.accessory', { defaultValue: 'Accessory' }), 'top-[17.5%] left-1/2 w-[30%] aspect-square z-[35]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-top', 'contain')}
 
+            {renderGarment('socks', t('taxonomy.sub_category.socks', { defaultValue: 'Legwear' }), 'top-[42%] left-1/2 w-[56%] h-[54%] z-[8]', { opacity: 0, scale: 0.98, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-bottom', 'contain')}
+            {renderGarment('garter', t('taxonomy.sub_category.garter_belts', { defaultValue: 'Garter' }), 'top-[40%] left-1/2 w-[58%] h-[28%] z-[12]', { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-top', 'contain')}
+
             {garments.dress && garments.dress.url ? (
               renderGarment('dress', t('taxonomy.categories.dress', { defaultValue: 'Dress' }), dressTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, dressTopo.align, 'contain')
             ) : (
@@ -1447,21 +1671,7 @@ export default function AvatarViewer2D({
             {renderGarment('watch', t('taxonomy.sub_category.watches', { defaultValue: 'Watch' }), 'top-[51.5%] left-[72%] w-[13%] aspect-square z-[38] drop-shadow-md', { opacity: 0, scale: 0.9, x: "-50%", y: "-50%" }, { opacity: 1, scale: 1, x: "-50%", y: "-50%" }, 'object-center', 'contain')}
             {renderGarment('shoes', t('taxonomy.categories.shoes', { defaultValue: 'Shoes' }), 'bottom-[2.5%] left-1/2 w-[60%] h-[13%] z-[15]', { opacity: 0, y: 10, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-bottom', 'contain')}
 
-            {garments.bag && garments.bag.url && (
-              <motion.div
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                className={`absolute top-[44%] right-[-6%] w-[38%] h-[30%] z-[35] drop-shadow-md ${onItemClick && garments.bag.id ? 'cursor-pointer hover:scale-[1.02] transition-transform' : 'pointer-events-none'}`}
-                onClick={onItemClick && garments.bag.id ? (e) => { e.stopPropagation(); onItemClick(garments.bag.id); } : undefined}
-              >
-                <AutoTrimmedGarmentImage
-                  src={garments.bag.url}
-                  placeholder={garments.bag.placeholder}
-                  alt={t('taxonomy.sub_category.bag', { defaultValue: 'Bag' })}
-                  objectFitMode="contain"
-                />
-              </motion.div>
-            )}
+            {renderBagOverlay()}
 
             {showPointCloudMesh && (
               <PointCloudMeshOverlay
@@ -1495,6 +1705,9 @@ export default function AvatarViewer2D({
             {renderGarment('scarf', t('taxonomy.sub_category.scarves_and_wraps', { defaultValue: 'Scarf' }), 'top-[17.0%] left-1/2 w-[32%] h-[20%] z-[36]', { opacity: 0, y: -5, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-top', 'contain')}
             {renderGarment('accessory', t('taxonomy.categories.accessory', { defaultValue: 'Accessory' }), 'top-[17.5%] left-1/2 w-[30%] aspect-square z-[35]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-top', 'contain')}
 
+            {renderGarment('socks', t('taxonomy.sub_category.socks', { defaultValue: 'Legwear' }), 'top-[42%] left-1/2 w-[56%] h-[54%] z-[8]', { opacity: 0, scale: 0.98, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-bottom', 'contain')}
+            {renderGarment('garter', t('taxonomy.sub_category.garter_belts', { defaultValue: 'Garter' }), 'top-[40%] left-1/2 w-[58%] h-[28%] z-[12]', { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-top', 'contain')}
+
             {garments.dress && garments.dress.url ? (
               renderGarment('dress', t('taxonomy.categories.dress', { defaultValue: 'Dress' }), dressTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, dressTopo.align, 'contain')
             ) : (
@@ -1511,21 +1724,7 @@ export default function AvatarViewer2D({
             {renderGarment('watch', t('taxonomy.sub_category.watches', { defaultValue: 'Watch' }), 'top-[51.5%] left-[72%] w-[13%] aspect-square z-[38] drop-shadow-md', { opacity: 0, scale: 0.9, x: "-50%", y: "-50%" }, { opacity: 1, scale: 1, x: "-50%", y: "-50%" }, 'object-center', 'contain')}
             {renderGarment('shoes', t('taxonomy.categories.shoes', { defaultValue: 'Shoes' }), 'bottom-[2.5%] left-1/2 w-[60%] h-[13%] z-[15]', { opacity: 0, y: 10, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-bottom', 'contain')}
 
-            {garments.bag && garments.bag.url && (
-              <motion.div
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                className={`absolute top-[44%] right-[-6%] w-[38%] h-[30%] z-[35] drop-shadow-md ${onItemClick && garments.bag.id ? 'cursor-pointer hover:scale-[1.02] transition-transform' : 'pointer-events-none'}`}
-                onClick={onItemClick && garments.bag.id ? (e) => { e.stopPropagation(); onItemClick(garments.bag.id); } : undefined}
-              >
-                <AutoTrimmedGarmentImage
-                  src={garments.bag.url}
-                  placeholder={garments.bag.placeholder}
-                  alt={t('taxonomy.sub_category.bag', { defaultValue: 'Bag' })}
-                  objectFitMode="contain"
-                />
-              </motion.div>
-            )}
+            {renderBagOverlay()}
 
             {showPointCloudMesh && (
               <PointCloudMeshOverlay
@@ -1557,7 +1756,7 @@ export default function AvatarViewer2D({
       {/* Floating Layer Quick-Select Bar on the Mannequin (allows inspecting covered underlayers) */}
       {onItemClick && Object.keys(garments).length > 0 && (
         <div className="absolute top-2.5 end-2.5 flex flex-col gap-1 z-[55] bg-background/85 backdrop-blur-md p-1 rounded-xl border border-border shadow-md opacity-85 hover:opacity-100 transition-opacity">
-          {['headwear', 'glasses', 'earrings', 'scarf', 'outerwear', 'mid_layer', 'top', 'dress', 'belt', 'watch', 'gloves', 'bottom', 'shoes', 'bag', 'accessory'].map((slotKey) => {
+          {['headwear', 'glasses', 'earrings', 'scarf', 'outerwear', 'mid_layer', 'top', 'dress', 'belt', 'garter', 'watch', 'gloves', 'bottom', 'socks', 'shoes', 'bag', 'accessory'].map((slotKey) => {
             const g = garments[slotKey];
             if (!g || !g.id) return null;
             const slotIcons = {
@@ -1570,9 +1769,11 @@ export default function AvatarViewer2D({
               top: '👕',
               dress: '👗',
               belt: '🥋',
+              garter: '🎀',
               watch: '⌚',
               gloves: '🧤',
               bottom: '👖',
+              socks: '🧦',
               shoes: '👞',
               bag: '👜',
               accessory: '✨'

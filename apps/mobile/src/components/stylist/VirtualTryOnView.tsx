@@ -173,6 +173,7 @@ export function VirtualTryOnView({
 
   const [subTab, setSubTab] = useState<'pieces' | 'metrics'>('pieces');
   const [show3DModal, setShow3DModal] = useState(false);
+  const [stageRedrawTick, setStageRedrawTick] = useState(0);
 
   useEffect(() => {
     setCurrentName(
@@ -831,6 +832,7 @@ export function VirtualTryOnView({
             skinColor={avatarParams?.skinTone || avatarParams?.skinColor || user?.skin_tone || '#E0AC69'}
             hair={user?.hair || avatarParams?.hair}
             shapeParams={user?.avatar_shape_params || avatarParams?.shape_params || avatarParams || {}}
+            redrawTick={stageRedrawTick}
           />
         </View>
 
@@ -1303,7 +1305,10 @@ export function VirtualTryOnView({
 
       <DressingRoom3DModal
         visible={show3DModal}
-        onClose={() => setShow3DModal(false)}
+        onClose={() => {
+          setShow3DModal(false);
+          setStageRedrawTick((n) => n + 1);
+        }}
         outfit={{
           ...(outfitData || {}),
           name: currentName,

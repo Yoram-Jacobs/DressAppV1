@@ -257,7 +257,10 @@ async def list_items(
         "retail_metadata",
         "dpp_data",
     )
+    from app.services.vision.validation import normalize_dress_taxonomy
+
     for it in items:
+        normalize_dress_taxonomy(it)
         # Normalize fallback image URLs so frontends always find a valid photo
         fallback_photo = it.get("image_url") or it.get("photo_url") or it.get("cutout_url") or it.get("clean_image_url")
         if fallback_photo and not it.get("original_image_url"):
@@ -438,6 +441,9 @@ async def get_item(
             item["is_group_set"] = True
             if not item.get("group_name"):
                 item["group_name"] = derive_group_set_name(all_group_docs)
+    from app.services.vision.validation import normalize_dress_taxonomy
+
+    normalize_dress_taxonomy(item)
     return item
 
 

@@ -7,7 +7,7 @@
  */
 import { isSleevelessVestText } from './garmentClassifier';
 
-export const FITTED_AVATAR_SLOTS = new Set(['dress', 'top', 'mid_layer', 'bottom', 'outerwear', 'shoes']);
+export const FITTED_AVATAR_SLOTS = new Set(['dress', 'top', 'mid_layer', 'bottom', 'outerwear', 'shoes', 'garter', 'socks']);
 
 export function isSleevelessVestGarment(garment) {
   if (!garment) return false;
@@ -37,15 +37,33 @@ export function getBottomTopography(garment) {
     };
   }
 
-  // 2. Mini Skirt
+  // 2. Mini Skirt / Skort
   if (
     text.includes('mini_skirt') ||
+    text.includes('skort') ||
+    text.includes('חצאית מכנס') ||
     (text.includes('skirt') && text.includes('mini')) ||
     text.includes('חצאית מיני') ||
     text.includes('חצאית_מיני')
   ) {
     return {
       classes: 'top-[40.0%] left-1/2 w-[66%] h-[20%] z-[10]',
+      align: 'object-top'
+    };
+  }
+
+  // 2b. Biker shorts
+  if (text.includes('biker short') || text.includes('bike short') || text.includes('cycling short') || text.includes('טייץ קצר')) {
+    return {
+      classes: 'top-[40.0%] left-1/2 w-[60%] h-[24%] z-[10]',
+      align: 'object-top'
+    };
+  }
+
+  // 2c. Palazzo pants (wide floor-sweeping)
+  if (text.includes('palazzo') || text.includes('פלאצו')) {
+    return {
+      classes: 'top-[40.0%] left-1/2 w-[78%] h-[55%] z-[10]',
       align: 'object-top'
     };
   }
@@ -197,12 +215,17 @@ export function getDressTopography(garment) {
     };
   }
 
-  // 3. Maxi Dress / Evening Gown / Full-body Jumpsuit / Galabia / Thobe / Kaftan
+  // 3. Maxi Dress / Ball Gown / Evening Gown / Mermaid / Full-body Jumpsuit / Galabia / Thobe / Kaftan
   if (
     text.includes('maxi_dress') ||
     (text.includes('dress') && (text.includes('maxi') || text.includes('long'))) ||
+    text.includes('ball gown') ||
+    text.includes('ballgown') ||
+    text.includes('mermaid') ||
+    text.includes('fishtail') ||
     text.includes('gown') ||
     text.includes('evening_dress') ||
+    text.includes('evening dress') ||
     text.includes('jumpsuit') ||
     text.includes('אוברול') ||
     text.includes('גלבייה') ||
@@ -221,6 +244,8 @@ export function getDressTopography(garment) {
     text.includes('three-piece suit') ||
     text.includes('kaftan') ||
     text.includes('caftan') ||
+    text.includes('שמלת נשף') ||
+    text.includes('שמלת בת ים') ||
     text.includes('שמלת מקסי') ||
     text.includes('שמלת_מקסי') ||
     text.includes('שמלת ערב') ||
@@ -228,7 +253,7 @@ export function getDressTopography(garment) {
     text.includes('שמלה ארוכה')
   ) {
     return {
-      classes: 'top-[22.5%] left-1/2 w-[80%] h-[71%] z-[20] drop-shadow-lg',
+      classes: 'top-[22.5%] left-1/2 w-[88%] h-[74%] z-[20] drop-shadow-lg',
       align: 'object-top'
     };
   }
@@ -261,11 +286,12 @@ export function getTopTopography(garment, hasOuterwear = false) {
     };
   }
 
-  // 1. Crop tops, sports bras, bralettes, bikini tops
+  // 1. Crop tops, sports bras, bralettes, corsets, bustiers, bikini tops
   if (
     text.includes('crop') ||
     text.includes('sports_bra') ||
     text.includes('bralette') ||
+    text.includes('ברלט') ||
     text.includes('bikini_top') ||
     text.includes('חזיית ספורט') ||
     text.includes('חזיית_ספורט') ||
@@ -275,8 +301,17 @@ export function getTopTopography(garment, hasOuterwear = false) {
   ) {
     return {
       classes: hasOuterwear
-        ? 'top-[23.0%] left-1/2 w-[68%] h-[20%] z-[20]'
-        : 'top-[23.0%] left-1/2 w-[74%] h-[20%] z-[20]',
+        ? 'top-[23.0%] left-1/2 w-[68%] h-[18%] z-[20]'
+        : 'top-[23.0%] left-1/2 w-[72%] h-[18%] z-[20]',
+      align: 'object-top'
+    };
+  }
+
+  if (text.includes('corset') || text.includes('bustier') || text.includes('מחוך') || text.includes('בוסטייה')) {
+    return {
+      classes: hasOuterwear
+        ? 'top-[25.5%] left-1/2 w-[64%] h-[22%] z-[20]'
+        : 'top-[25.5%] left-1/2 w-[68%] h-[22%] z-[20]',
       align: 'object-top'
     };
   }

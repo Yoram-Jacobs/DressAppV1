@@ -33,6 +33,7 @@ export interface FittedAvatarStageProps {
   hair?: any;
   shapeParams?: Record<string, any>;
   interactive?: boolean;
+  redrawTick?: number;
 }
 
 export function FittedAvatarStage({
@@ -48,6 +49,7 @@ export function FittedAvatarStage({
   hair,
   shapeParams,
   interactive = false,
+  redrawTick = 0,
 }: FittedAvatarStageProps): React.JSX.Element {
   const { colors } = useTheme();
 
@@ -80,6 +82,7 @@ export function FittedAvatarStage({
       useBodyPhoto: avatarMode === 'photo' && Boolean(bodyPhotoUrl),
       bgColor: bgColor || 'transparent',
       interactive: Boolean(interactive),
+      redrawTick,
     }),
     [
       compactOutfitItems,
@@ -93,6 +96,7 @@ export function FittedAvatarStage({
       bodyPhotoUrl,
       bgColor,
       interactive,
+      redrawTick,
     ]
   );
 

@@ -4,7 +4,7 @@
  * (Three.js-free, React-free).
  */
 import { buildUnicodeTermRegex, hasUnicodeTerm } from './unicodeMatch';
-import { detectNecklineStyleFromText } from './necklineClassifier';
+import { detectNecklineStyleFromText, detectExplicitNecklineStyleFromText } from './necklineClassifier';
 
 export const GLOVE_ROLE_REGEX =
   /(?:(?:^|[^\p{L}\p{N}])(?:gloves?|glove|mittens?|mitts?|gauntlets?|guantes?|gants?|moufles?|manoplas?|guanti|manopole|luvas?|[הו]?(?:כפפ(?:ות|ת|ה)?|מיטנס)|قفازات?|قفاز|перчатк[иа]?|варежк[иа]?|рукавиц[ыа]?|दस्ताने|मिटन्स)(?=$|[^\p{L}\p{N}])|handschuhe?|fausthandschuhe?|handschoenen?|手套|连指手套|露指手套|手袋|ミトン|グローブ|장갑|벙어리장갑|반장갑)/iu;
@@ -180,7 +180,12 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   if (r === 'glasses') return 'glasses';
   if (r === 'belt') return 'belt';
   if (r === 'bag') return 'bag';
-  if (r === 'socks' || r === 'sock' || r === 'earrings' || r === 'earring' || r === 'ring' || r === 'jewelry') return 'accessory';
+  if (r === 'socks' || r === 'sock' || r === 'stockings' || r === 'leg_warmers' || r === 'garter' || r === 'garter_belt' || r === 'earrings' || r === 'earring' || r === 'ring' || r === 'jewelry') return 'accessory';
+
+  // 1a. Garters & legwear checked BEFORE belt so "garter belt" never becomes a waist belt
+  if (/(?:^|[^\p{L}\p{N}])(?:garter\s*belts?|suspender\s*belts?|thigh\s*garters?|bridal\s*garters?|garters?|stockings?|stay[-\s]?ups?|hold[-\s]?ups?|leg\s*warmers?|ביריות|חגורת\s*ביריות|בירית|גרבי\s*ירך|חותלות|пояс\s*для\s*чулок|подвязк\p{L}*|чулки|гетры)(?=$|[^\p{L}\p{N}])/iu.test(text)) {
+    return 'accessory';
+  }
 
   // 1b. Specific Accessories (Gloves, Headscarf/Headwrap, Wristwatch, Necktie, Belt) checked before general tops/outerwear
   if (isGloveText(text)) {
@@ -285,7 +290,7 @@ export function resolveBackSynthesisProfile({ garmentText = '', rawSlot = 'top',
 const RE_SLEEVE_SLEEVELESS = buildUnicodeTermRegex([
   // en
   'sleeveless', 'no sleeves', 'without sleeves', 'tank', 'tank top', 'tanktop', 'singlet', 'vest', 'waistcoat', 'gilet',
-  'tube', 'tube top', 'camisole', 'cami', 'halter', 'strapless', 'corset', 'bustier', 'bandeau', 'sweetheart', 'spaghetti strap', 'spaghetti straps',
+  'tube', 'tube top', 'camisole', 'cami', 'halter', 'strapless', 'corset', 'bustier', 'bandeau', 'spaghetti strap', 'spaghetti straps',
   // he
   'גופיה', 'גופייה', 'גופית', 'גופיית', 'גופיות', 'הגופיה', 'הגופייה', 'הגופית', 'הגופיית',
   'וסט', 'ווסט', 'אפודה', 'סטרפלס', 'קורסט', 'מחוך', 'בוסטייה', 'בנדו', 'טיוב',
@@ -552,16 +557,16 @@ export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0
  * `sleeveless`, or `garment_anatomy.sleeve_length`) are never inflated by flat-lay mask noise.
  */
 export function resolveEffectiveSleeveFactor({ sleeveStyle, sleeveFromMask = null, suppress = false } = {}) {
-  if (suppress || !sleeveStyle || sleeveStyle.type === 'sleeveless') return 0;
+  if (suppress || !sleeveStyle) return 0;
   const baseFactor = Number.isFinite(sleeveStyle.factor) ? sleeveStyle.factor : 0;
   if (sleeveStyle.source === 'anatomy' || sleeveStyle.source === 'explicit') {
-    return baseFactor;
+    return sleeveStyle.type === 'sleeveless' ? 0 : baseFactor;
   }
   const maskFactor = Number.isFinite(sleeveFromMask?.factor) ? sleeveFromMask.factor : null;
   if (sleeveStyle.source === 'garment_default') {
     return maskFactor != null ? Math.max(baseFactor, maskFactor) : baseFactor;
   }
-  // aspect_fallback: trust the actual photo mask when available
+  // aspect_fallback: trust the actual photo mask when available (including cap/short/long sleeves on tall dresses)
   return maskFactor != null ? maskFactor : baseFactor;
 }
 
@@ -1098,13 +1103,29 @@ const ARCHETYPE_SUBTYPE_MATCHERS = [
     'poncho', 'пончо',
     '斗篷披肩', '墨西哥披风', 'ポンチョ', '판초', 'पोंचो',
   ])],
+  // Women's Intimates / Garters & Legwear (check garter BEFORE belt, stockings BEFORE tights)
+  ['garter_belt', buildUnicodeTermRegex([
+    'garter belt', 'suspender belt', 'thigh garter', 'bridal garter', 'wedding garter', 'leg garter', 'garter', 'garters',
+    'חגורת ביריות', 'ביריות', 'בירית', 'בירית ירך',
+    'пояс для чулок', 'подвязка', 'strumpfband', 'porte-jarretelles', 'liguero', 'giarrettiera',
+    'ガーター', '가터', '吊袜带',
+  ])],
+  ['leg_warmers', buildUnicodeTermRegex([
+    'leg warmers', 'leg warmer', 'חותלות', 'гетры', 'stulpen', 'guêtres', 'calentadores',
+    'レッグウォーマー', '레그워머', '袜套',
+  ])],
+  ['stockings', buildUnicodeTermRegex([
+    'thigh-high stockings', 'thigh high stockings', 'stockings', 'stay-ups', 'hold-ups',
+    'גרבי ירך', 'גרביוני ירך', 'чулки', 'halterlose strümpfe', 'medias hasta el muslo',
+    'ストッキング', '스타킹', '长筒丝袜',
+  ])],
   // Legwear / Hosiery
   ['tights', buildUnicodeTermRegex([
-    'tights', 'pantyhose', 'stockings', 'sheer tights', 'opaque tights', 'fishnets', 'fishnet tights',
+    'tights', 'pantyhose', 'sheer tights', 'opaque tights', 'fishnets', 'fishnet tights',
     'גרביונים', 'גרביון',
     'كولون', 'جوارب طويلة', 'شراب طويل',
-    'medias', 'leotardos', 'collants', 'collant', 'strumpfhose', 'calze', 'meia-calça', 'panty', 'колготки', 'чулки',
-    '连裤袜', '裤袜', '丝袜', '打底袜', 'タイツ', 'パンスト', 'ストッキング', '타이츠', '스타킹', 'टाइट्स',
+    'medias', 'leotardos', 'collants', 'collant', 'strumpfhose', 'calze', 'meia-calça', 'panty', 'колготки',
+    '连裤袜', '裤袜', '丝袜', '打底袜', 'タイツ', 'パンスト', '타이츠', 'टाइट्स',
   ])],
   ['socks', buildUnicodeTermRegex([
     'socks', 'sock', 'ankle socks', 'crew socks', 'knee socks', 'no-show socks', 'thigh-high socks', 'footies', 'compression socks',
@@ -1176,7 +1197,8 @@ export function detectGarmentArchetypeSubtype({ garmentText = '', rawSlot = '', 
   // Structured anatomy / explicit item_type check first when exact match
   const gaSub = String(garment?.garment_anatomy?.archetype || raw?.garment_anatomy?.archetype || '').toLowerCase().trim();
   const directKnown = new Set([
-    'jumpsuit', 'romper', 'overalls', 'socks', 'tights', 'cape', 'poncho', 'shawl',
+    'jumpsuit', 'romper', 'overalls', 'socks', 'tights', 'stockings', 'leg_warmers', 'garter_belt',
+    'cape', 'poncho', 'shawl',
     'swimsuit', 'bikini', 'bodysuit', 'necklace', 'choker', 'earrings', 'bracelet', 'ring',
     'bowtie', 'scarf', 'necktie', 'watch', 'belt', 'bag', 'glasses', 'gloves', 'hijab',
   ]);
@@ -1231,18 +1253,20 @@ export function detectGarmentArchetypeSubtype({ garmentText = '', rawSlot = '', 
 /**
  * Detects neckline / collar style from garment text, attributes, and slot.
  * Supported types:
- *  - 'strapless': Strapless, tube, corset, bustier, sweetheart, bandeau
+ *  - 'strapless': Strapless, tube, corset, bustier, bandeau
+ *  - 'sweetheart': Sweetheart neckline (twin-cup arch; preserves straps/cap sleeves when present)
+ *  - 'off_shoulder': Off-the-shoulder / bardot / cold-shoulder
  *  - 'v_neck': V-neck, plunging neck
  *  - 'scoop': Scoop neck, low round neck, U-neck
  *  - 'square': Square neck
- *  - 'boat_neck': Boatneck, off-shoulder, bateau, bardot
+ *  - 'boat_neck': Boatneck, bateau
  *  - 'halter': Halter neck
  *  - 'high_neck': Turtleneck, mock neck, funnel neck, roll neck
  *  - 'collared': Collared shirt, button-down, polo, mandarin
  *  - 'crew_neck': Round crew neck
  *  - 'standard': Default
  */
-export function detectNecklineStyle({ garmentText = '', garment = null } = {}) {
+export function detectExplicitNecklineStyle({ garmentText = '', garment = null } = {}) {
   const gaNeck = garment?.garment_anatomy?.neckline || garment?.rawItem?.garment_anatomy?.neckline;
   if (gaNeck) {
     const neckMap = {
@@ -1251,11 +1275,13 @@ export function detectNecklineStyle({ garmentText = '', garment = null } = {}) {
       open_lapel: 'v_neck',
       scoop: 'scoop',
       square: 'square',
+      boat_neck: 'boat_neck',
+      off_shoulder: 'off_shoulder',
       collar: 'collared',
       mandarin: 'collared',
       turtleneck: 'high_neck',
       strapless: 'strapless',
-      sweetheart: 'strapless',
+      sweetheart: 'sweetheart',
       halter: 'halter',
       one_shoulder: 'one_shoulder',
     };
@@ -1263,7 +1289,11 @@ export function detectNecklineStyle({ garmentText = '', garment = null } = {}) {
   }
   const metaText = garment ? resolveGarmentMetadataText(garment) : '';
   const text = `${garmentText} ${metaText} ${garment?.neckline || ''}`.toLowerCase();
-  return detectNecklineStyleFromText(text, garmentText);
+  return detectExplicitNecklineStyleFromText(text, garmentText);
+}
+
+export function detectNecklineStyle({ garmentText = '', garment = null } = {}) {
+  return detectExplicitNecklineStyle({ garmentText, garment }) || 'crew_neck';
 }
 
 
@@ -1482,6 +1512,8 @@ export function resolveGarmentRenderOrder(rawSlot, garmentText = '', isTucked = 
       return isTucked ? 5 : 8;
     case 'socks':
       return 6;
+    case 'garter':
+      return 6.5;
     case 'bottom':
       return 7;
     case 'dress':

@@ -20,24 +20,75 @@ const RE_HW_BEANIE = /(?:^|[^\p{L}\p{N}])(?:beanies?|skullcaps?|toques?|tuques?|
 const RE_HW_COWBOY = /(?:^|[^\p{L}\p{N}])(?:cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|קאובוי)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_NEWSBOY = /(?:^|[^\p{L}\p{N}])(?:newsboy|baker\s*boy|bakerboy|gatsby|cabbie|8-panel|eight\s*panel|applejack|poorboy|peaky|כובע\s*(?:ניוזבוי|גטסבי)|gavroche|ballonmütze|восьмиклинка|报童帽|八角帽|キャスケット|뉴스보이캡)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_FLAT_CAP = /(?:^|[^\p{L}\p{N}])(?:flat\s*cap|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|tweed\s*cap|קסקט)(?=$|[^\p{L}\p{N}])/iu;
-const RE_HW_BRIMMED = /(?:^|[^\p{L}\p{N}])(?:fedoras?|trilby|panama|bowler|derby|boater|bucket|sun\s*hat|sunhat|straw\s*hat|floppy|beach\s*hat|cloche|sombrero|פדורה|מגבעת|קלוש|כובע\s*(?:שמש|קש|טמבל))(?=$|[^\p{L}\p{N}])/iu;
-const RE_HW_BASEBALL_CAP = /(?:^|[^\p{L}\p{N}])(?:baseball|snapback|trucker|dad\s*hat|strapback|fitted\s*cap|visor|sports?\s*cap|tennis\s*cap|running\s*cap|golf\s*cap|caps?|כובע\s*מצחייה|מצחייה)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_FASCINATOR = /(?:^|[^\p{L}\p{N}])(?:fascinator|פסינייטור|כובעון\s*ערב|фасинатор)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_PILLBOX = /(?:^|[^\p{L}\p{N}])(?:pillbox|פילבוקס|шляпка[\s-]*таблетка)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_CLOCHE = /(?:^|[^\p{L}\p{N}])(?:cloche|קלוש|клош)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_BOATER = /(?:^|[^\p{L}\p{N}])(?:boater|בואטר|канотье)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_SUN_FLOPPY = /(?:^|[^\p{L}\p{N}])(?:sun\s*hat|sunhat|floppy|straw\s*hat|beach\s*hat|wide[\s-]*brim|כובע\s*שמש|כובע\s*קש|שוליים\s*רחבים|соломенная\s*шляпа)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_VISOR = /(?:^|[^\p{L}\p{N}])(?:sun\s*visor|tennis\s*visor|golf\s*visor|open[-\s]?top\s*visor|מצחיית\s*שמש|מצחיית\s*טניס|מצחיית\s*גולף|козырек\s*от\s*солнца|サンバイザー|선바이저)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_BUCKET = /(?:^|[^\p{L}\p{N}])(?:bucket\s*hat|bucket|כובע\s*דלי|כובע\s*טמבל|панама|バケットハット|버킷햇|渔夫帽)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_BRIMMED = /(?:^|[^\p{L}\p{N}])(?:fedoras?|trilby|panama|bowler|derby|sombrero|פדורה|מגבעת)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_BASEBALL_CAP = /(?:^|[^\p{L}\p{N}])(?:baseball|snapback|trucker|dad\s*hat|strapback|fitted\s*cap|sports?\s*cap|tennis\s*cap|running\s*cap|golf\s*cap|caps?|כובע\s*מצחייה)(?=$|[^\p{L}\p{N}])/iu;
 
 const HEADWEAR_SPEC = {
-  baseball_cap: { wFactor: 1.14, topFrac: -0.21, maxBotFrac: 0.365, targetCrownFrac: 0.42 },
-  flat_cap:     { wFactor: 1.10, topFrac: -0.17, maxBotFrac: 0.35,  targetCrownFrac: 0.38 },
-  newsboy:      { wFactor: 1.14, topFrac: -0.20, maxBotFrac: 0.36,  targetCrownFrac: 0.42 },
-  beanie:       { wFactor: 1.10, topFrac: -0.22, maxBotFrac: 0.28,  targetCrownFrac: 0.46 },
-  kippah:       { wFactor: 0.66, topFrac: -0.12, maxBotFrac: 0.10,  targetCrownFrac: 0.22 },
-  beret:        { wFactor: 1.24, topFrac: -0.20, maxBotFrac: 0.25,  targetCrownFrac: 0.42 },
-  fedora:       { wFactor: 1.54, topFrac: -0.23, maxBotFrac: 0.31,  targetCrownFrac: 0.46 },
-  cowboy:       { wFactor: 1.66, topFrac: -0.27, maxBotFrac: 0.31,  targetCrownFrac: 0.50 },
-  headscarf:    { wFactor: 1.26, topFrac: -0.14, maxBotFrac: 0.62,  targetCrownFrac: 0.72 },
-  bandana:      { wFactor: 1.08, topFrac: -0.10, maxBotFrac: 0.30,  targetCrownFrac: 0.40 },
-  headband:     { wFactor: 1.05, topFrac: 0.06,  maxBotFrac: 0.28,  targetCrownFrac: 0.22 },
-  trapper:      { wFactor: 1.24, topFrac: -0.20, maxBotFrac: 1.05,  targetCrownFrac: 0.44 },
-  legionnaire:  { wFactor: 1.20, topFrac: -0.20, maxBotFrac: 1.15,  targetCrownFrac: 0.42 },
+  baseball_cap: { wFactor: 1.14, wMin: 1.04, wMax: 1.32, topFrac: -0.21, topMin: -0.34, topMax: -0.12, maxBotFrac: 0.365, targetCrownFrac: 0.42 },
+  flat_cap:     { wFactor: 1.10, wMin: 1.02, wMax: 1.28, topFrac: -0.17, topMin: -0.28, topMax: -0.09, maxBotFrac: 0.35,  targetCrownFrac: 0.38 },
+  newsboy:      { wFactor: 1.14, wMin: 1.06, wMax: 1.34, topFrac: -0.20, topMin: -0.34, topMax: -0.11, maxBotFrac: 0.36,  targetCrownFrac: 0.42 },
+  beanie:       { wFactor: 1.08, wMin: 0.96, wMax: 1.22, topFrac: -0.22, topMin: -0.44, topMax: -0.12, maxBotFrac: 0.28,  targetCrownFrac: 0.46 },
+  kippah:       { wFactor: 0.66, wMin: 0.58, wMax: 0.78, topFrac: -0.12, topMin: -0.22, topMax: -0.05, maxBotFrac: 0.10,  targetCrownFrac: 0.22 },
+  beret:        { wFactor: 1.24, wMin: 1.10, wMax: 1.48, topFrac: -0.20, topMin: -0.34, topMax: -0.10, maxBotFrac: 0.25,  targetCrownFrac: 0.42 },
+  fedora:       { wFactor: 1.54, wMin: 1.26, wMax: 2.08, topFrac: -0.23, topMin: -0.46, topMax: -0.12, maxBotFrac: 0.31,  targetCrownFrac: 0.46 },
+  cowboy:       { wFactor: 1.66, wMin: 1.40, wMax: 2.15, topFrac: -0.27, topMin: -0.48, topMax: -0.15, maxBotFrac: 0.31,  targetCrownFrac: 0.50 },
+  headscarf:    { wFactor: 1.26, wMin: 1.10, wMax: 1.50, topFrac: -0.14, topMin: -0.28, topMax: -0.06, maxBotFrac: 0.62,  targetCrownFrac: 0.72 },
+  bandana:      { wFactor: 1.08, wMin: 0.98, wMax: 1.24, topFrac: -0.10, topMin: -0.22, topMax: -0.04, maxBotFrac: 0.30,  targetCrownFrac: 0.40 },
+  headband:     { wFactor: 1.05, wMin: 0.96, wMax: 1.16, topFrac: 0.06,  topMin: -0.02, topMax: 0.12,  maxBotFrac: 0.28,  targetCrownFrac: 0.22 },
+  trapper:      { wFactor: 1.24, wMin: 1.12, wMax: 1.42, topFrac: -0.20, topMin: -0.36, topMax: -0.10, maxBotFrac: 1.05,  targetCrownFrac: 0.44 },
+  legionnaire:  { wFactor: 1.20, wMin: 1.10, wMax: 1.62, topFrac: -0.20, topMin: -0.36, topMax: -0.10, maxBotFrac: 1.15,  targetCrownFrac: 0.42 },
+  fascinator:   { wFactor: 0.78, wMin: 0.62, wMax: 1.05, topFrac: -0.26, topMin: -0.44, topMax: -0.12, maxBotFrac: 0.14,  targetCrownFrac: 0.34 },
+  pillbox:      { wFactor: 0.92, wMin: 0.78, wMax: 1.12, topFrac: -0.24, topMin: -0.38, topMax: -0.12, maxBotFrac: 0.16,  targetCrownFrac: 0.34 },
+  cloche:       { wFactor: 1.18, wMin: 1.06, wMax: 1.38, topFrac: -0.20, topMin: -0.34, topMax: -0.10, maxBotFrac: 0.34,  targetCrownFrac: 0.48 },
+  sun_hat:      { wFactor: 1.92, wMin: 1.56, wMax: 2.45, topFrac: -0.24, topMin: -0.46, topMax: -0.12, maxBotFrac: 0.32,  targetCrownFrac: 0.48 },
+  boater:       { wFactor: 1.62, wMin: 1.36, wMax: 2.05, topFrac: -0.22, topMin: -0.40, topMax: -0.10, maxBotFrac: 0.28,  targetCrownFrac: 0.42 },
+  visor:        { wFactor: 1.24, wMin: 1.08, wMax: 1.48, topFrac: 0.02,  topMin: -0.06, topMax: 0.10,  maxBotFrac: 0.34,  targetCrownFrac: 0.28 },
+  bucket:       { wFactor: 1.38, wMin: 1.20, wMax: 1.68, topFrac: -0.21, topMin: -0.36, topMax: -0.10, maxBotFrac: 0.33,  targetCrownFrac: 0.44 },
 };
+
+const BASELINE_BRIM_RATIO = {
+  fedora: 1.48,
+  cowboy: 1.58,
+  legionnaire: 1.22,
+  fascinator: 1.05,
+  pillbox: 1.00,
+  cloche: 1.24,
+  sun_hat: 1.95,
+  boater: 1.65,
+  visor: 1.18,
+  bucket: 1.42,
+  beret: 1.18,
+  baseball_cap: 1.08,
+  flat_cap: 1.06,
+  newsboy: 1.08,
+  beanie: 1.02,
+  kippah: 1.00,
+  headscarf: 1.15,
+  bandana: 1.05,
+  headband: 1.00,
+  trapper: 1.12,
+};
+
+function clampHW(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function defaultHeadwearFallbackAnatomy() {
+  return {
+    isMale: false,
+    viewBoxHeight: 450,
+    yHeadTop: 52,
+    yChin: 99,
+    X0: 100,
+  };
+}
 
 /**
  * Classifies a headwear catalog item into its anatomical 2D fitting style.
@@ -63,6 +114,13 @@ export function classifyHeadwear2D(garment = {}) {
     if (RE_HW_COWBOY.test(t)) return 'cowboy';
     if (RE_HW_NEWSBOY.test(t)) return 'newsboy';
     if (RE_HW_FLAT_CAP.test(t)) return 'flat_cap';
+    if (RE_HW_FASCINATOR.test(t)) return 'fascinator';
+    if (RE_HW_PILLBOX.test(t)) return 'pillbox';
+    if (RE_HW_CLOCHE.test(t)) return 'cloche';
+    if (RE_HW_BOATER.test(t)) return 'boater';
+    if (RE_HW_SUN_FLOPPY.test(t)) return 'sun_hat';
+    if (RE_HW_VISOR.test(t)) return 'visor';
+    if (RE_HW_BUCKET.test(t)) return 'bucket';
     if (RE_HW_BRIMMED.test(t)) return 'fedora';
     return null;
   };
@@ -117,6 +175,8 @@ function scanAlphaSpans(alpha, w, h, threshold = 45) {
  *    point their bill downward across what would become the avatar's eyes/face.
  */
 export function analyzeHeadwearContour(alpha, w, h, kind = 'baseball_cap') {
+  const spec = HEADWEAR_SPEC[kind] || HEADWEAR_SPEC.baseball_cap;
+  const fallbackCrownHWRatio = spec.targetCrownFrac / (spec.wFactor * 0.70);
   if (!alpha || w < 8 || h < 8) {
     return {
       isSegmented: false,
@@ -126,6 +186,8 @@ export function analyzeHeadwearContour(alpha, w, h, kind = 'baseball_cap') {
       seamRatio: 1,
       isSideProfile: w > h * 1.28,
       maxW: w,
+      brimToCrownRatio: BASELINE_BRIM_RATIO[kind] || 1.0,
+      crownHeightToWidthRatio: fallbackCrownHWRatio,
     };
   }
 
@@ -267,6 +329,71 @@ export function analyzeHeadwearContour(alpha, w, h, kind = 'baseball_cap') {
     }
   }
 
+  // Measure brim-to-crown width ratio & crown height-to-width ratio from alpha spans
+  // so 2D fitting scales wide-brim sun hats wide, slim beanies snug, and tall crowns tall.
+  let brimToCrownRatio = BASELINE_BRIM_RATIO[kind] || 1.0;
+  let crownHeightToWidthRatio = fallbackCrownHWRatio;
+  if (isSegmented) {
+    let yFirst = 0;
+    while (yFirst < h && spans.width[yFirst] <= 0) yFirst++;
+    let yLast = h - 1;
+    while (yLast > yFirst && spans.width[yLast] <= 0) yLast--;
+    const occH = Math.max(1, yLast - yFirst + 1);
+
+    const upperWidths = [];
+    const uStart = yFirst + Math.floor(occH * 0.16);
+    const uEnd = Math.min(yLast, yFirst + Math.floor(occH * 0.48));
+    for (let y = uStart; y <= uEnd; y++) {
+      if (spans.width[y] > 0) upperWidths.push(spans.width[y]);
+    }
+    upperWidths.sort((a, b) => a - b);
+    const crownMidW = upperWidths.length > 0
+      ? upperWidths[Math.floor(upperWidths.length * 0.5)]
+      : maxW;
+
+    const lowerWidths = [];
+    const lStart = yFirst + Math.floor(occH * 0.52);
+    let brimPeakY = lStart;
+    let brimPeakW = 0;
+    for (let y = lStart; y <= yLast; y++) {
+      if (spans.width[y] > 0) {
+        lowerWidths.push(spans.width[y]);
+        if (spans.width[y] > brimPeakW) {
+          brimPeakW = spans.width[y];
+          brimPeakY = y;
+        }
+      }
+    }
+    lowerWidths.sort((a, b) => a - b);
+    const brimW = lowerWidths.length > 0
+      ? lowerWidths[Math.min(lowerWidths.length - 1, Math.floor(lowerWidths.length * 0.92))]
+      : maxW;
+
+    if (crownMidW > 0) {
+      brimToCrownRatio = clampHW(brimW / crownMidW, 0.78, 3.20);
+    }
+
+    let effCrownH = occH;
+    let effCrownW = Math.max(1, crownMidW);
+    if (kind === 'beanie' && crownBotFrac > crownTopFrac && crownWidthFrac > 0) {
+      effCrownH = Math.max(1, (crownBotFrac - crownTopFrac) * h);
+      effCrownW = Math.max(1, crownWidthFrac * w);
+    } else if (brimToCrownRatio > 1.24 && brimPeakY > yFirst + occH * 0.36) {
+      let crownBaseY = Math.min(brimPeakY, yFirst + Math.floor(occH * 0.58));
+      for (let y = yFirst + Math.floor(occH * 0.34); y < brimPeakY; y++) {
+        if (spans.width[y] > 0 && spans.width[y] <= crownMidW * 1.18) {
+          crownBaseY = y;
+        } else if (spans.width[y] > crownMidW * 1.22) {
+          break;
+        }
+      }
+      effCrownH = Math.max(occH * 0.34, crownBaseY - yFirst + 1);
+    }
+    crownHeightToWidthRatio = clampHW(effCrownH / effCrownW, 0.20, 2.20);
+  } else {
+    crownHeightToWidthRatio = clampHW(h / Math.max(1, w), 0.24, 1.90);
+  }
+
   return {
     isSegmented,
     rollDeg,
@@ -279,6 +406,8 @@ export function analyzeHeadwearContour(alpha, w, h, kind = 'baseball_cap') {
     crownTopFrac,
     crownBotFrac,
     crownWidthFrac,
+    brimToCrownRatio: Number(brimToCrownRatio.toFixed(3)),
+    crownHeightToWidthRatio: Number(crownHeightToWidthRatio.toFixed(3)),
   };
 }
 
@@ -653,7 +782,7 @@ function renderCrownBandanaCanvas(cropCanvas, alpha, w, h, kind) {
  *    eyebrows, eyes, nose, and face stay strictly uncovered.
  */
 export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = null, options = {}) {
-  const anatomy = liveAnatomy || getDefaultAvatarFitterGeometry('female');
+  const anatomy = liveAnatomy || defaultHeadwearFallbackAnatomy();
   const W = 200;
   const H = anatomy.viewBoxHeight || 450;
   const isMale = Boolean(anatomy.isMale);
@@ -667,7 +796,10 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
   const yHeadTop = Number.isFinite(anatomy.yHeadTop) ? anatomy.yHeadTop : 52;
   const yChin = Number.isFinite(anatomy.yChin) ? anatomy.yChin : (yHeadTop + 47);
   const headH = Math.max(24, yChin - yHeadTop);
-  const templeW = headH * (isMale ? 0.695 : 0.675);
+  const headW = Number.isFinite(anatomy.headW) && anatomy.headW > 10
+    ? anatomy.headW
+    : headH * (isMale ? 0.695 : 0.675);
+  const templeW = headW;
   const cx = typeof anatomy.centerXAtY === 'function'
     ? anatomy.centerXAtY(yHeadTop + headH * 0.25)
     : (anatomy.X0 || 100);
@@ -676,7 +808,7 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
   const imgH = loadedImg ? (loadedImg.naturalHeight || loadedImg.height || 0) : 0;
   const srcUrl = garment?.clean_image_url || garment?.image_url || garment?.imageUrl || garment?.url || '';
   const loadedImgSrc = loadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v4::${srcUrl}::${loadedImgSrc}::${isMale ? 'M' : 'F'}::${kind}::${yHeadTop.toFixed(1)}::${yChin.toFixed(1)}::${cx.toFixed(1)}::${imgW}x${imgH}`;
+  const cacheKey = `v5::${srcUrl}::${loadedImgSrc}::${isMale ? 'M' : 'F'}::${kind}::${bandanaStyle || ''}::${yHeadTop.toFixed(1)}::${yChin.toFixed(1)}::${headW.toFixed(1)}::${cx.toFixed(1)}::${imgW}x${imgH}`;
   if (fittedHeadwear2DCache.has(cacheKey)) {
     return fittedHeadwear2DCache.get(cacheKey);
   }
@@ -689,7 +821,11 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
   let isSegmentedCutout = false;
   let crownBotFrac = 1;
   let crownWidthFrac = 1;
-  let naturalAspect = spec.targetCrownFrac / (spec.wFactor * 0.70);
+  const baseBrimRatio = BASELINE_BRIM_RATIO[kind] || 1.0;
+  const baseCrownHWRatio = spec.targetCrownFrac / (spec.wFactor * 0.70);
+  let measuredBrimRatio = baseBrimRatio;
+  let measuredCrownHWRatio = baseCrownHWRatio;
+  let naturalAspect = baseCrownHWRatio;
 
   if (loadedImg && imgW >= 16 && imgH >= 16 && typeof document !== 'undefined') {
     try {
@@ -717,6 +853,12 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
           isSideProfile = analysis.isSideProfile;
           seamRatio = analysis.seamRatio;
           isSegmentedCutout = Boolean(analysis.isSegmented);
+          if (Number.isFinite(analysis.brimToCrownRatio)) {
+            measuredBrimRatio = analysis.brimToCrownRatio;
+          }
+          if (Number.isFinite(analysis.crownHeightToWidthRatio)) {
+            measuredCrownHWRatio = analysis.crownHeightToWidthRatio;
+          }
           if (kind === 'beanie' && isSegmentedCutout) {
             crownBotFrac = Number.isFinite(analysis.crownBotFrac) ? analysis.crownBotFrac : 1;
             crownWidthFrac = Number.isFinite(analysis.crownWidthFrac) ? analysis.crownWidthFrac : 1;
@@ -738,12 +880,41 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
       // CORS-tainted external URL or canvas unsupported -> fall through to proportional box only
       canvas = null;
     }
+  } else if (loadedImg && imgW >= 16 && imgH >= 16) {
+    // Headless / canvas-less image fallback: still modulate proportions gently from natural aspect
+    naturalAspect = clampHW(imgH / imgW, 0.25, 2.0);
+    measuredCrownHWRatio = clampHW(naturalAspect, 0.25, 1.8);
+    if (kind === 'fedora' || kind === 'cowboy' || kind === 'legionnaire') {
+      measuredBrimRatio = clampHW((imgW / imgH) * 0.92, 1.0, 2.6);
+    }
   }
 
+  // Modulate wFactor & topFrac smoothly from measured cutout ratios anchored to skull width (`headW`),
+  // clamped within realistic per-archetype bounds so wide-brim sun hats look wide, slim beanies hug
+  // the skull, and tall crowns are never squashed.
+  const brimScale = (isSegmentedCutout || (loadedImg && (kind === 'fedora' || kind === 'cowboy' || kind === 'legionnaire')))
+    ? clampHW(Math.pow(measuredBrimRatio / Math.max(0.5, baseBrimRatio), 0.72), 0.78, 1.48)
+    : 1.0;
+  const effectiveWFactor = clampHW(
+    spec.wFactor * (kind === 'beanie' ? (0.94 + 0.06 * brimScale) : brimScale),
+    spec.wMin ?? spec.wFactor * 0.85,
+    spec.wMax ?? spec.wFactor * 1.35
+  );
+
+  const crownDelta = (measuredCrownHWRatio - baseCrownHWRatio);
+  const topFracShift = (isSegmentedCutout || loadedImg) && kind !== 'headband'
+    ? clampHW(-crownDelta * 0.22, -0.22, 0.09)
+    : 0;
+  const effectiveTopFrac = clampHW(
+    spec.topFrac + topFracShift,
+    spec.topMin ?? spec.topFrac - 0.18,
+    spec.topMax ?? spec.topFrac + 0.08
+  );
+
   // Compute exact anatomical box in `200 x H` SVG space keeping face & eyes uncovered
-  const widthAdjust = isSideProfile && (kind === 'baseball_cap' || kind === 'flat_cap') ? 1.16 : 1.0;
-  let targetW = templeW * spec.wFactor * widthAdjust;
-  const topY = yHeadTop + headH * spec.topFrac;
+  const widthAdjust = isSideProfile && (kind === 'baseball_cap' || kind === 'flat_cap') ? 1.14 : 1.0;
+  let targetW = templeW * effectiveWFactor * widthAdjust;
+  const topY = yHeadTop + headH * effectiveTopFrac;
   const maxBotY = yHeadTop + headH * spec.maxBotFrac;
   const maxBoxH = Math.max(headH * 0.22, maxBotY - topY);
 
@@ -756,7 +927,7 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
   if (kind === 'beanie' && isSegmentedCutout && canvas && canvas.width > 0 && canvas.height > 0) {
     // Size the beanie so the actual knit crown matches head templeW, letting top pom-poms
     // extend above yHeadTop and hanging earflap cords/tassels drape below the brow cuff line.
-    targetW = (templeW * spec.wFactor) / Math.max(0.55, crownWidthFrac);
+    targetW = (templeW * effectiveWFactor) / Math.max(0.55, crownWidthFrac);
     const maxBeanieH = headH * 1.65;
     targetH = Math.min(maxBeanieH, targetW * naturalAspect);
     if (targetW * naturalAspect > maxBeanieH * 1.02) {
@@ -779,12 +950,13 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
     finalTopY = Math.max(2, anchorBotY - targetH);
   }
 
+  const effCx = kind === 'fascinator' ? cx + headW * 0.22 : cx;
   const box = {
-    x: Number((cx - targetW * 0.5).toFixed(2)),
+    x: Number((effCx - targetW * 0.5).toFixed(2)),
     y: Number(finalTopY.toFixed(2)),
     width: Number(targetW.toFixed(2)),
     height: Number(targetH.toFixed(2)),
-    leftPct: `${((cx / W) * 100).toFixed(2)}%`,
+    leftPct: `${((effCx / W) * 100).toFixed(2)}%`,
     topPct: `${((finalTopY / H) * 100).toFixed(2)}%`,
     widthPct: `${((targetW / W) * 100).toFixed(2)}%`,
     heightPct: `${((targetH / H) * 100).toFixed(2)}%`,
@@ -799,6 +971,11 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
       seamRatio: Number(seamRatio.toFixed(3)),
       foreshortenedVisor,
       isSideProfile,
+      brimToCrownRatio: Number(measuredBrimRatio.toFixed(3)),
+      crownHeightToWidthRatio: Number(measuredCrownHWRatio.toFixed(3)),
+      effectiveWFactor: Number(effectiveWFactor.toFixed(3)),
+      effectiveTopFrac: Number(effectiveTopFrac.toFixed(3)),
+      headW: Number(headW.toFixed(2)),
     },
   };
 

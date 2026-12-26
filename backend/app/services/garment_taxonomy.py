@@ -192,6 +192,8 @@ GARMENT_ANATOMY_ENUMS: dict[str, set[str]] = {
         "v_neck",
         "scoop",
         "square",
+        "boat_neck",
+        "off_shoulder",
         "collar",
         "mandarin",
         "turtleneck",
@@ -203,10 +205,18 @@ GARMENT_ANATOMY_ENUMS: dict[str, set[str]] = {
     },
     "silhouette_shape": {
         "fitted",
+        "bodycon",
+        "pencil",
         "straight",
+        "sheath",
         "a_line",
+        "fit_and_flare",
+        "empire",
         "flared",
+        "ballgown",
         "mermaid",
+        "wrap",
+        "shift",
         "boxy",
         "draped",
     },
@@ -223,6 +233,7 @@ CLOTHING_CATEGORIES_WITH_ANATOMY: set[str] = {
     "outerwear",
     "full body",
     "dress",
+    "underwear",
 }
 
 
