@@ -62,9 +62,135 @@ export function synthesizeShoeSurfaceBuffers({
     }
   }
   const hasAlphaCutout = sampleCnt > 0 && transpCnt / sampleCnt >= 0.02;
+
+  // Build border-connected exterior background mask for the primary photo so bright white
+  // patent-leather glare (`R,G,B > 242`) AND `rembg`-punched holes strictly inside the shoe
+  // silhouette are NEVER mistaken for background holes!
+  const extBgMask = new Uint8Array(width * height);
+  {
+    const isBgCandidate = (idx) => {
+      const o = idx * 4;
+      const a = rgbaData[o + 3];
+      if (a <= 45) return true;
+      if (hasAlphaCutout) return false;
+      return rgbaData[o] > 242 && rgbaData[o + 1] > 242 && rgbaData[o + 2] > 242;
+    };
+    const queue = new Int32Array(width * height);
+    let qHead = 0;
+    let qTail = 0;
+    const pushIfBg = (x, y) => {
+      const idx = y * width + x;
+      if (extBgMask[idx] || !isBgCandidate(idx)) return;
+      extBgMask[idx] = 1;
+      queue[qTail++] = idx;
+    };
+    for (let x = 0; x < width; x++) {
+      pushIfBg(x, 0);
+      pushIfBg(x, height - 1);
+    }
+    for (let y = 1; y < height - 1; y++) {
+      pushIfBg(0, y);
+      pushIfBg(width - 1, y);
+    }
+    while (qHead < qTail) {
+      const cur = queue[qHead++];
+      const cy = Math.floor(cur / width);
+      const cx = cur - cy * width;
+      if (cx > 0) pushIfBg(cx - 1, cy);
+      if (cx < width - 1) pushIfBg(cx + 1, cy);
+      if (cy > 0) pushIfBg(cx, cy - 1);
+      if (cy < height - 1) pushIfBg(cx, cy + 1);
+    }
+  }
+
+  // Heal enclosed transparent glare holes (`extBgMask === 0 && alpha <= 45`) using nearby opaque
+  // interior neighbors (avoiding white/light-gray bleed on dark patent shoes).
+  let primaryRgba = rgbaData;
+  let enclosedHoleCount = 0;
+  for (let i = 0; i < width * height; i++) {
+    if (extBgMask[i] === 0 && rgbaData[i * 4 + 3] <= 45) {
+      enclosedHoleCount++;
+    }
+  }
+  if (enclosedHoleCount > 0) {
+    const healed = new Uint8ClampedArray(rgbaData);
+    const fgPool = [];
+    for (let y = 0; y < height; y += 3) {
+      for (let x = 0; x < width; x += 3) {
+        const i = y * width + x;
+        if (extBgMask[i] === 0 && rgbaData[i * 4 + 3] > 180) {
+          const o = i * 4;
+          fgPool.push([rgbaData[o], rgbaData[o + 1], rgbaData[o + 2], lumOf(rgbaData[o], rgbaData[o + 1], rgbaData[o + 2])]);
+        }
+      }
+    }
+    fgPool.sort((a, b) => a[3] - b[3]);
+    const medFg = fgPool.length ? fgPool[Math.floor(fgPool.length * 0.35)] : [domRGB[0], domRGB[1], domRGB[2], lumOf(domRGB[0], domRGB[1], domRGB[2])];
+    const maxR = 14;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        if (extBgMask[i] !== 0 || rgbaData[i * 4 + 3] > 45) continue;
+        let sr = 0;
+        let sg = 0;
+        let sb = 0;
+        let sw = 0;
+        for (let rad = 2; rad <= maxR && sw < 4; rad += 3) {
+          const x0 = Math.max(0, x - rad);
+          const x1 = Math.min(width - 1, x + rad);
+          const y0 = Math.max(0, y - rad);
+          const y1 = Math.min(height - 1, y + rad);
+          const step = Math.max(1, Math.floor(rad / 2));
+          for (let sx = x0; sx <= x1; sx += step) {
+            for (const sy of [y0, y1]) {
+              const ni = sy * width + sx;
+              if (extBgMask[ni] === 0 && rgbaData[ni * 4 + 3] > 120) {
+                const no = ni * 4;
+                sr += rgbaData[no];
+                sg += rgbaData[no + 1];
+                sb += rgbaData[no + 2];
+                sw++;
+              }
+            }
+          }
+          for (let sy = y0 + step; sy < y1; sy += step) {
+            for (const sx of [x0, x1]) {
+              const ni = sy * width + sx;
+              if (extBgMask[ni] === 0 && rgbaData[ni * 4 + 3] > 120) {
+                const no = ni * 4;
+                sr += rgbaData[no];
+                sg += rgbaData[no + 1];
+                sb += rgbaData[no + 2];
+                sw++;
+              }
+            }
+          }
+        }
+        const o = i * 4;
+        if (sw > 0) {
+          healed[o] = Math.round(sr / sw);
+          healed[o + 1] = Math.round(sg / sw);
+          healed[o + 2] = Math.round(sb / sw);
+        } else {
+          healed[o] = medFg[0];
+          healed[o + 1] = medFg[1];
+          healed[o + 2] = medFg[2];
+        }
+        healed[o + 3] = 255;
+      }
+    }
+    primaryRgba = healed;
+  }
+
+  const isPrimaryBgMaskActive = (buf) => buf === primaryRgba || buf === rgbaData;
   const isFg = (buf, w, x, y, alphaCut, minAlpha = 45) => {
     if (x < 0 || x >= w) return false;
-    const o = (y * w + x) * 4;
+    const idx = y * w + x;
+    const o = idx * 4;
+    if (isPrimaryBgMaskActive(buf)) {
+      if (extBgMask[idx] === 1) return false;
+      return buf[o + 3] > minAlpha || buf === primaryRgba;
+    }
     const a = buf[o + 3];
     if (a <= minAlpha) return false;
     if (alphaCut) return true;
@@ -483,7 +609,7 @@ export function synthesizeShoeSurfaceBuffers({
     let sumY = 0;
     for (let y = pb.py0; y <= pb.py1; y += 2) {
       for (let x = pb.px0; x <= pb.px1; x += 2) {
-        if (inDiagHalf(x, y) && isFg(rgbaData, width, x, y, hasAlphaCutout, 120)) {
+        if (inDiagHalf(x, y) && isFg(primaryRgba, width, x, y, hasAlphaCutout, 120)) {
           sumX += x;
           sumY += y;
           mCnt++;
@@ -498,7 +624,7 @@ export function synthesizeShoeSurfaceBuffers({
     if (mCnt >= 20) {
       for (let y = pb.py0; y <= pb.py1; y += 2) {
         for (let x = pb.px0; x <= pb.px1; x += 2) {
-          if (inDiagHalf(x, y) && isFg(rgbaData, width, x, y, hasAlphaCutout, 120)) {
+          if (inDiagHalf(x, y) && isFg(primaryRgba, width, x, y, hasAlphaCutout, 120)) {
             const dx = x - centX;
             const dy = y - centY;
             mxx += dx * dx;
@@ -528,7 +654,7 @@ export function synthesizeShoeSurfaceBuffers({
       const ry = Math.round(py);
       if (rx < pb.px0 || rx > pb.px1 || ry < pb.py0 || ry > pb.py1) return false;
       if (!inDiagHalf(rx, ry)) return false;
-      return isFg(rgbaData, width, rx, ry, hasAlphaCutout, minAlpha);
+      return isFg(primaryRgba, width, rx, ry, hasAlphaCutout, minAlpha);
     };
     const sampleBoxXY = (lx, ly, fb = domRGB) => {
       const [px, py] = mapLocalToPhoto(lx, ly);
@@ -541,7 +667,7 @@ export function synthesizeShoeSurfaceBuffers({
         cPx = clampVal(cPx, pb.px0, pb.px1);
       }
       return sampleBilinear(
-        rgbaData,
+        primaryRgba,
         width,
         height,
         cPx,
@@ -616,9 +742,9 @@ export function synthesizeShoeSurfaceBuffers({
           const iy = clampVal(Math.round(py), pb.py0, pb.py1);
           const o = (iy * width + ix) * 4;
           return {
-            ok: isFg(rgbaData, width, ix, iy, hasAlphaCutout, 120),
-            lum: lumOf(rgbaData[o], rgbaData[o + 1], rgbaData[o + 2]),
-            ch: chromaOf(rgbaData[o], rgbaData[o + 1], rgbaData[o + 2]),
+            ok: isFg(primaryRgba, width, ix, iy, hasAlphaCutout, 120),
+            lum: lumOf(primaryRgba[o], primaryRgba[o + 1], primaryRgba[o + 2]),
+            ch: chromaOf(primaryRgba[o], primaryRgba[o + 1], primaryRgba[o + 2]),
           };
         };
         const trimEdge = (startX, dir) => {
@@ -829,7 +955,28 @@ export function synthesizeShoeSurfaceBuffers({
     const foreEdgeMedRGB = foreEdgeSamples.length ? foreEdgeSamples[Math.floor(foreEdgeSamples.length * 0.5)].rgb : domRGB;
     const foreEdgeLum = lumOf(foreEdgeMedRGB[0], foreEdgeMedRGB[1], foreEdgeMedRGB[2]);
 
+    // Estimate true shoe upper base color from forefoot + midfoot samples (rejecting extreme patent glare on dark shoes).
+    const basePool = [];
+    for (let k = 0; k <= 8; k++) {
+      const s = lerpVal(Math.max(0.36, cavFront + 0.04), 0.88, k / 8);
+      const fy = sToY(s);
+      const [xL, xR] = getSpanAtY(fy);
+      for (const pFrac of [0.10, 0.22, 0.35, 0.65, 0.78, 0.90]) {
+        const c = sampleBoxXY(lerpVal(xL, xR, pFrac), fy, foreEdgeMedRGB);
+        basePool.push({ rgb: c, lum: lumOf(c[0], c[1], c[2]) });
+      }
+    }
+    basePool.sort((a, b) => a.lum - b.lum);
+    const shoeBaseRGB = basePool.length ? basePool[Math.floor(basePool.length * 0.35)].rgb : foreEdgeMedRGB;
+    const shoeBaseLum = lumOf(shoeBaseRGB[0], shoeBaseRGB[1], shoeBaseRGB[2]);
+    // Glossy black patent leather can reflect bright white studio light right on the forefoot rim,
+    // lifting foreEdgeLum >= 95 while the shoe body itself (35th-pct) stays jet black (< 60).
+    const isDarkShoe = (foreEdgeLum < 95 && shoeBaseLum < 95) || shoeBaseLum < 60;
+
     const isDarkCollarLining = (c) => {
+      // On dark/black shoes (e.g. black patent Oxfords with black insoles), NEVER discard dark leather
+      // as "collar lining" — doing so deletes the entire heel counter and turns it light gray!
+      if (foreEdgeLum < 115 || foreEdgeLum <= insoleLum + 45) return false;
       const lv = lumOf(c[0], c[1], c[2]);
       if (rgbDist(c, insoleRGB) < 42) return true;
       // On bright-leather shoes with dark insoles (e.g. Lotto white shoe + black/navy collar lining),
@@ -848,7 +995,7 @@ export function synthesizeShoeSurfaceBuffers({
       const [xL, xR] = getSpanAtY(fy);
       for (const pFrac of [0.26, 0.38, 0.50, 0.62, 0.74]) {
         const fx = lerpVal(xL, xR, pFrac);
-        const c = sampleBoxXY(fx, fy, domRGB);
+        const c = sampleBoxXY(fx, fy, foreEdgeMedRGB);
         const lv = lumOf(c[0], c[1], c[2]);
         totalRearChecked++;
         if (lv < 85) {
@@ -867,7 +1014,7 @@ export function synthesizeShoeSurfaceBuffers({
       const [xL, xR] = getSpanAtY(fy);
       for (const pFrac of [0.016, 0.035, 0.058, 0.942, 0.965, 0.984]) {
         const fx = lerpVal(xL, xR, pFrac);
-        const c = sampleBoxXY(fx, fy, domRGB);
+        const c = sampleBoxXY(fx, fy, foreEdgeMedRGB);
         const lv = lumOf(c[0], c[1], c[2]);
         totalRearChecked++;
         if (lv < 85) {
@@ -881,8 +1028,17 @@ export function synthesizeShoeSurfaceBuffers({
     }
 
     const heelOuterRGB = (() => {
-      // On dark-overlay sneakers (e.g. Nike Dunk navy mudguard + navy heel tab), trust dark rear curve
-      // directly even when padded collar foam inside is bright white/grey!
+      // On dark shoes / dark-overlay sneakers (e.g. Black Patent Oxfords, Nike Dunk navy heel),
+      // trust verified dark rear curve/flank samples directly and NEVER let bright glare or
+      // noisy studio white in a staggered 2-shoe side photo turn the heel light gray!
+      if (isDarkShoe) {
+        const darkRear = [...rearCurveSamples, ...rearFlankSamples].filter((s) => s.lum < 115);
+        if (darkRear.length >= 4) {
+          darkRear.sort((a, b) => a.lum - b.lum);
+          return darkRear[Math.floor(darkRear.length * 0.40)].rgb;
+        }
+        return shoeBaseRGB;
+      }
       if (foreEdgeLum < 125 && rearCurveSamples.length >= 6) {
         rearCurveSamples.sort((a, b) => a.lum - b.lum);
         const curveDark = rearCurveSamples.filter((s) => s.lum < 120);
@@ -890,8 +1046,20 @@ export function synthesizeShoeSurfaceBuffers({
           return curveDark[Math.floor(curveDark.length * 0.5)].rgb;
         }
       }
-      // Two-tone heel authority from verified side view when no back photo is present (and distinct from forefoot color)
-      if (hasRealSidePhoto && sideHeelOuterRGB && !hasRealBackPhoto && rgbDist(sideHeelOuterRGB, foreEdgeMedRGB) > 45) {
+      // Two-tone heel authority from verified side view when no back photo is present (and distinct from forefoot color,
+      // excluding near-white background bleed).
+      const sideHeelLum = sideHeelOuterRGB ? lumOf(sideHeelOuterRGB[0], sideHeelOuterRGB[1], sideHeelOuterRGB[2]) : 255;
+      const rearConfirmsLight =
+        rearFlankSamples.length >= 6 &&
+        rearFlankSamples.filter((s) => s.lum > 155).length >= rearFlankSamples.length * 0.5;
+      if (
+        hasRealSidePhoto &&
+        sideHeelOuterRGB &&
+        sideHeelLum < 215 &&
+        !hasRealBackPhoto &&
+        rgbDist(sideHeelOuterRGB, foreEdgeMedRGB) > 45 &&
+        (foreEdgeLum >= 105 || rearConfirmsLight)
+      ) {
         return sideHeelOuterRGB;
       }
       // True dark outer heel counter on two-tone light-toe sneaker (both outer rear flanks & rear curve dark)
@@ -910,10 +1078,9 @@ export function synthesizeShoeSurfaceBuffers({
       return foreEdgeMedRGB;
     })();
 
-    // Measure clean midfoot quarter base leather color per flank using 75th-percentile luminance
-    // across s in [0.34..0.60], p in [0.06..0.20]: selects crisp white quarter leather on BOTH
-    // Lotto & Nike Dunk (so side logos/Swoosh pop cleanly above midsole) while staying brown on
-    // brown loafers and black on solid-black shoes!
+    // Measure clean midfoot quarter base leather color per flank:
+    //  - On bright/two-tone sneakers (Lotto, Nike Dunk), 75th-percentile selects crisp white quarter leather.
+    //  - On dark/black shoes (e.g. Black Patent Oxfords), 35th-percentile avoids glossy white studio glare!
     const measureMidQuarterBase = (isLeftInPhoto) => {
       const pool = [];
       for (let k = 0; k <= 10; k++) {
@@ -928,7 +1095,7 @@ export function synthesizeShoeSurfaceBuffers({
       }
       if (pool.length < 4) return heelOuterRGB;
       pool.sort((a, b) => a.lum - b.lum);
-      return pool[Math.floor(pool.length * 0.75)].rgb;
+      return pool[Math.floor(pool.length * (isDarkShoe ? 0.35 : 0.75))].rgb;
     };
     const midQuarterLeftRGB = measureMidQuarterBase(true);
     const midQuarterRightRGB = measureMidQuarterBase(false);
@@ -1004,6 +1171,9 @@ export function synthesizeShoeSurfaceBuffers({
       tongueFront,
       insoleRGB,
       insoleLum,
+      shoeBaseRGB,
+      shoeBaseLum,
+      isDarkShoe,
       heelOuterRGB,
       midQuarterLeftRGB,
       midQuarterRightRGB,
@@ -1245,6 +1415,33 @@ export function synthesizeShoeSurfaceBuffers({
           }
         }
 
+        // Compress blown-out achromatic patent-leather studio glare on dark shoes (toe cap / heel counter)
+        // into smooth glossy dark-leather sheen so 3D diffuse maps never show white cutout holes while
+        // Three.js PBR (`roughness: 0.16`) renders authentic moving specular highlights.
+        if (info.isDarkShoe) {
+          const pxLum = lumOf(rgb[0], rgb[1], rgb[2]);
+          const pxCh = chromaOf(rgb[0], rgb[1], rgb[2]);
+          if ((vLocal >= 0.60 || vLocal <= 0.30) && pxLum > 105 && pxCh < 28) {
+            const targetLum = 24 + smooth01(105, 255, pxLum) * 52;
+            const scale = targetLum / Math.max(1, pxLum);
+            const blend = smooth01(100, 155, pxLum);
+            rgb = [
+              lerpVal(rgb[0], rgb[0] * scale + info.shoeBaseRGB[0] * 0.22, blend),
+              lerpVal(rgb[1], rgb[1] * scale + info.shoeBaseRGB[1] * 0.22, blend),
+              lerpVal(rgb[2], rgb[2] * scale + info.shoeBaseRGB[2] * 0.22, blend),
+            ];
+          } else if ((uLocal < 0.28 || uLocal > 0.72) && pxLum > 165 && pxCh < 22) {
+            const midTarget = 32 + smooth01(165, 255, pxLum) * 54;
+            const scale = midTarget / Math.max(1, pxLum);
+            const blend = smooth01(165, 215, pxLum);
+            rgb = [
+              lerpVal(rgb[0], rgb[0] * scale + info.shoeBaseRGB[0] * 0.20, blend),
+              lerpVal(rgb[1], rgb[1] * scale + info.shoeBaseRGB[1] * 0.20, blend),
+              lerpVal(rgb[2], rgb[2] * scale + info.shoeBaseRGB[2] * 0.20, blend),
+            ];
+          }
+        }
+
         const outO = (cy * UW + cx) * 4;
         upperData[outO] = clampVal(Math.round(rgb[0]), 0, 255);
         upperData[outO + 1] = clampVal(Math.round(rgb[1]), 0, 255);
@@ -1454,6 +1651,7 @@ export function synthesizeShoeSurfaceBuffers({
     tongueData,
     hasUnwrappedUpperAtlas: true,
     hasDedicatedTongueTexture: true,
+    isDarkUpper: Boolean(tongueInfo.isDarkShoe),
     safeTongueBack,
     safeTongueFront,
     usedRealSidePhoto: hasRealSidePhoto,
@@ -1568,6 +1766,7 @@ export function buildShoeSurfaceTextures({
     tongueHeight: synthesized.tongueHeight,
     hasUnwrappedUpperAtlas: true,
     hasDedicatedTongueTexture: true,
+    isDarkUpper: Boolean(synthesized.isDarkUpper),
     usedRealSidePhoto: synthesized.usedRealSidePhoto,
   };
 }

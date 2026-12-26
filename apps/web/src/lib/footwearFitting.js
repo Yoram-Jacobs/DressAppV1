@@ -123,12 +123,14 @@ export function resolveFootwearSpec(garment) {
 
   const isSandalFromFa = Boolean(faSil && faSil !== 'closed_shoe');
   const isOverTheKnee = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:over[-_\s]*the[-_\s]*knee|thigh[-_\s]*high|cuissardes|[הו]?מגפי\s*ירך|מעל\s*הברך)(?=$|[^\p{L}\p{N}])|过膝|ニーハイ|싸이하이/iu);
-  const isKneeHigh = !isSandalFromFa && (isOverTheKnee || has(/(?:^|[^\p{L}\p{N}])(?:knee[-_\s]*high|tall\s*boots?|high\s*boots?|riding\s*boots?|wellington|bottes\s*hautes|hohe\s*stiefel|botas\s*altas|[הו]?(?:עד\s*הברך|מגפי\s*ברך|מגפ(?:יים|י)\s*(?:גבוה(?:ים|ות)|ברך|ירך)|גבוה(?:ים|ות)))(?=$|[^\p{L}\p{N}])|长靴|ロングブーツ|롱부츠/iu));
+  const isKneeHigh = !isSandalFromFa && (isOverTheKnee || has(/(?:^|[^\p{L}\p{N}])(?:knee[-_\s]*high|riding\s*boots?|[הו]?(?:עד\s*הברך|מגפי\s*ברך|מגפ(?:יים|י)\s*(?:ברך|ירך)))(?=$|[^\p{L}\p{N}])|ロングブーツ|롱부츠/iu));
   const isBoot = !isSandalFromFa && (isKneeHigh || has(/(?:^|[^\p{L}\p{N}])(?:boots?|bottes|stiefel|botas|stivali|сапог[иа]?|[הו]?מגפ(?:יים|י)?|جزمة)(?=$|[^\p{L}\p{N}])|靴子|ブーツ|부츠/iu));
   const isAnkleBoot = !isSandalFromFa && !isKneeHigh && has(/(?:^|[^\p{L}\p{N}])(?:ankle[-_\s]*boots?|booties?|chelseas?|chukkas?|desert\s*boots?|combat\s*boots?|dr\.?\s*martens|bottines?|stiefeletten?|botin(?:es)?|ботильон[ыа]?|челси|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|[הו]?צ['’׳]?אקה|[הו]?קרסול)(?=$|[^\p{L}\p{N}])|短靴|切尔西|ショートブーツ|サイドゴア/iu);
   const isEffectiveBoot = isBoot && !isAnkleBoot;
   const isSandal = isSandalFromFa || has(/(?:^|[^\p{L}\p{N}])(?:sandals?|flip[-_\s]*flops?|slides?|mules?|sandales?|sandalias?|сандал(?:ии|ей|и)?|босоножк\p{L}*|[הו]?סנדל(?:ים|י)?|[הו]?כפכפ(?:ים|י)?|صنادل|صندل)(?=$|[^\p{L}\p{N}])|凉鞋|サンダル|샌들/iu);
-  const isLoaferOrOxford = !isSandal && has(/(?:^|[^\p{L}\p{N}])(?:loafers?|oxfords?|derb(?:y|ies)|brogues?|moccasins?|dress\s*shoes?|[הו]?מוקסינ(?:ים)?|[הו]?אוקספורד|נעלי\s*אלגנט)(?=$|[^\p{L}\p{N}])/iu);
+  const isDressOxford = !isSandal && has(/(?:^|[^\p{L}\p{N}])(?:oxfords?|derb(?:y|ies)|brogues?|dress\s*shoes?|[הו]?אוקספורד|נעלי\s*אלגנט)(?=$|[^\p{L}\p{N}])/iu);
+  const isPatent = has(/(?:^|[^\p{L}\p{N}])(?:patent|glossy|lacquer|לקה)(?=$|[^\p{L}\p{N}])/iu);
+  const isLoaferOrOxford = isDressOxford || (!isSandal && has(/(?:^|[^\p{L}\p{N}])(?:loafers?|moccasins?|[הו]?מוקסינ(?:ים)?)(?=$|[^\p{L}\p{N}])/iu));
   const isSneaker = !isSandal && !isBoot && !isAnkleBoot && (
     has(/(?:^|[^\p{L}\p{N}])(?:sneakers?|trainers?|running(?:\s*shoes?)?|joggers?|jogging(?:\s*shoes?)?|tennis(?:\s*shoes?)?|athletic(?:\s*shoes?)?|sports?(?:\s*shoes?)?|cross[-\s]*trainers?|gym\s*shoes?|hiking\s*shoes?|trail\s*shoes?|trekking\s*shoes?|basketball\s*shoes?|safety\s*shoes?|work\s*shoes?|walking\s*shoes?|skate\s*shoes?|canvas\s*shoes?|plimsolls?|baskets?|zapatillas?|deportivas?|chaussures?\s*de\s*sport|laufschuhe?|sportschuhe?|turnschuhe?|кроссовк[иа]?|бегов\p{L}*|[הו]?סניקרס|נעלי\s*ספורט|נעלי\s*ריצה|נעלי\s*בטיחות|נעלי\s*עבודה|נעלי\s*הליכה|נעלי\s*טיולים|נעלי\s*שטח|נעלי\s*התעמלות|נעלי\s*אימון|נעלי\s*טניס)(?=$|[^\p{L}\p{N}])|运动鞋|スニーカー|스니커즈/iu) ||
     (!isLoaferOrOxford && (faSole === 'athletic' || faSole === 'lug_sole'))
@@ -177,7 +179,7 @@ export function resolveFootwearSpec(garment) {
   let soleThickness = 0.016;
   if (isEffectiveBoot) {
     kind = 'boot';
-    collar = isOverTheKnee ? 0.62 : (isKneeHigh ? 0.48 : 0.40);
+    collar = isOverTheKnee ? 0.62 : (isKneeHigh ? 0.48 : 0.22);
     soleThickness = isPlatform ? 0.038 : 0.022;
   } else if (isAnkleBoot) {
     kind = 'ankle_boot';
@@ -193,8 +195,8 @@ export function resolveFootwearSpec(garment) {
     soleThickness = isPlatform ? 0.036 : (faSole === 'contoured_cork' ? 0.020 : (heelHeight >= 0.04 ? 0.010 : 0.014));
   } else if (isLoaferOrOxford) {
     kind = 'loafer';
-    collar = 0.092;
-    soleThickness = isPlatform ? 0.034 : 0.018;
+    collar = isDressOxford && !isPlatform && heelHeight < 0.04 ? 0.076 : 0.092;
+    soleThickness = isPlatform ? 0.034 : (isDressOxford ? 0.015 : 0.018);
   }
 
   if (heelHeight >= 0.04 && (kind === 'flat' || kind === 'loafer')) {
@@ -238,7 +240,9 @@ export function resolveFootwearSpec(garment) {
     ? 'square'
     : (fa?.toe_style === 'pointed' || isPointedExplicit || (isPointedImplicit && !isRoundExplicit && !isRoundImplicit && !isSquareExplicit))
       ? 'pointed'
-      : 'round';
+      : (isDressOxford && !isRoundExplicit && !isSquareExplicit && !isPointedExplicit)
+        ? 'almond'
+        : 'round';
 
   let sandalStyle = null;
   if (kind === 'sandal') {
@@ -253,6 +257,8 @@ export function resolveFootwearSpec(garment) {
 
   return {
     kind,
+    isDressOxford,
+    isPatent,
     sandalStyle,
     footwearAnatomy: fa,
     hasRingHardware,

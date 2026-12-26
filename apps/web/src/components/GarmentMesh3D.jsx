@@ -1351,6 +1351,8 @@ export function GarmentMeshCore({
       ...conflictEmissiveProps,
     };
     const effectiveFilledTexture = (!isStandalone && wornFilledTexture) ? wornFilledTexture : filledTexture;
+    const isDarkShoe = Boolean(shoeTextures?.isDarkUpper);
+    const isPatentShoe = Boolean(footwearSpec?.isPatent);
     const frontMap = (rawSlot === 'shoes'
       ? (shoeTextures?.upperTexture || effectiveFilledTexture || opaqueTexture || texture)
       : rawSlot === 'headwear'
@@ -1368,6 +1370,9 @@ export function GarmentMeshCore({
 
     const frontMat = new THREE.MeshStandardMaterial({
       ...baseProps,
+      ...(rawSlot === 'shoes' && isPatentShoe
+        ? { roughness: 0.16, metalness: 0.14, envMapIntensity: 1.38 }
+        : {}),
       color: frontCol,
       map: frontMap,
     });
@@ -1410,8 +1415,21 @@ export function GarmentMeshCore({
     }
     if (rawSlot === 'shoes') {
       const isSandal = footwearSpec?.kind === 'sandal';
+      const isOxfordOrDark = Boolean(footwearSpec?.isDressOxford || isDarkShoe);
+      const parseHexLum = (hex) => {
+        if (typeof hex !== 'string') return null;
+        const m = hex.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+        if (!m) return null;
+        return 0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16);
+      };
       const footbedHex = shoeLayout?.footbedColor || dominantColor || shoeLayout?.soleColor || '#7a5238';
-      let soleHex = shoeLayout?.soleColor || (isSandal ? '#4a3224' : '#e2e4e8');
+      let soleHex = shoeLayout?.soleColor || (isSandal ? '#4a3224' : isOxfordOrDark ? '#181a1f' : '#e2e4e8');
+      if (isOxfordOrDark && (footwearSpec?.isDressOxford || isDarkShoe)) {
+        const sLum = parseHexLum(soleHex);
+        if (sLum != null && sLum > 195 && footwearSpec?.isDressOxford) {
+          soleHex = '#181a1f';
+        }
+      }
       if (isSandal && soleHex.toLowerCase() === footbedHex.toLowerCase()) {
         const m = soleHex.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
         if (m) {
@@ -1424,11 +1442,18 @@ export function GarmentMeshCore({
         side: THREE.FrontSide,
         transparent: false,
         alphaTest: 0,
-        roughness: Math.max(0.58, pbrProps.roughness),
-        metalness: 0.02,
+        roughness: footwearSpec?.isDressOxford ? 0.36 : Math.max(0.58, pbrProps.roughness),
+        metalness: footwearSpec?.isDressOxford ? 0.06 : 0.02,
         color: soleHex,
         map: null,
       });
+      let resolvedLiningHex = isSandal ? footbedHex : (shoeLayout?.insoleColor || shoeLayout?.liningColor || '#1c1f26');
+      if (!isSandal && isOxfordOrDark) {
+        const lLum = parseHexLum(resolvedLiningHex);
+        if (lLum != null && lLum > 72) {
+          resolvedLiningHex = '#16181d';
+        }
+      }
       const liningMat = new THREE.MeshStandardMaterial({
         ...baseProps,
         side: isSandal ? THREE.FrontSide : THREE.DoubleSide,
@@ -1436,7 +1461,7 @@ export function GarmentMeshCore({
         alphaTest: 0,
         roughness: isSandal ? 0.78 : 0.92,
         metalness: 0.0,
-        color: isSandal ? footbedHex : (shoeLayout?.insoleColor || shoeLayout?.liningColor || '#1c1f26'),
+        color: resolvedLiningHex,
         map: null,
       });
       const tongueMap = shoeTextures?.tongueTexture || null;
