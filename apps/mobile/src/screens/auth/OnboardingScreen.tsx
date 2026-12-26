@@ -35,7 +35,7 @@ import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { LanguagePicker } from '@mobile/components/LanguagePicker';
-import { DynamicAvatarSvg } from '@mobile/components/DynamicAvatarSvg';
+import { FittedAvatarStage } from '@mobile/components/stylist/FittedAvatarStage';
 import { api, tokenStore } from '@mobile/lib/api';
 import { emitAuthChange, isAuthUrlConsumed, markAuthUrlConsumed } from '@mobile/lib/authEvents';
 import { resetAllStores, userStore, useUserStore, closetStore } from '@mobile/lib/stores';
@@ -55,6 +55,7 @@ import {
   assembleStarterOutfit,
   resolveOnboardingImageUrl,
   flushOnboardingDraftToBackend,
+  emitOnboardingComplete,
 } from '@mobile/lib/onboarding/onboardingStore';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -117,6 +118,34 @@ const SKIN_TONE_PALETTE = [
   '#6D3B1F', '#ECC9A0',
 ];
 
+const HAIR_LENGTH_OPTIONS: Array<'short' | 'medium' | 'long'> = ['short', 'medium', 'long'];
+const HAIR_TYPE_OPTIONS: Array<'straight' | 'wavy' | 'curly' | 'coily'> = ['straight', 'wavy', 'curly', 'coily'];
+const HAIR_COLOR_SWATCHES = [
+  { name: 'Black', hex: '#181412', key: 'profile.hairColors.black' },
+  { name: 'Dark Brown', hex: '#322218', key: 'profile.hairColors.dark_brown' },
+  { name: 'Brunette', hex: '#523421', key: 'profile.hairColors.brown' },
+  { name: 'Auburn', hex: '#7A3522', key: 'profile.hairColors.auburn' },
+  { name: 'Blonde', hex: '#C8A56E', key: 'profile.hairColors.blonde' },
+  { name: 'Red', hex: '#9E3324', key: 'profile.hairColors.red' },
+  { name: 'Gray', hex: '#8F959B', key: 'profile.hairColors.gray' },
+];
+const HAIR_STYLE_PRESETS = {
+  female: [
+    { value: 'Karre', key: 'profile.hairFields.default_style_female', defaultLabel: 'Karre' },
+    { value: 'Long Flowing', key: 'profile.hairStyles.long_flowing', defaultLabel: 'Long Flowing' },
+    { value: 'Ponytail', key: 'profile.hairStyles.ponytail', defaultLabel: 'Ponytail' },
+    { value: 'Updo', key: 'profile.hairStyles.updo', defaultLabel: 'Updo' },
+    { value: 'Pixie', key: 'profile.hairStyles.pixie', defaultLabel: 'Pixie' },
+  ],
+  male: [
+    { value: 'Short Fashionable', key: 'profile.hairFields.default_style_male', defaultLabel: 'Short Fashionable' },
+    { value: 'Buzz Cut', key: 'profile.hairStyles.buzz_cut', defaultLabel: 'Buzz Cut' },
+    { value: 'Fade', key: 'profile.hairStyles.fade', defaultLabel: 'Fade' },
+    { value: 'Curly Top', key: 'profile.hairStyles.curly_top', defaultLabel: 'Curly Top' },
+    { value: 'Long Surfer', key: 'profile.hairStyles.long_surfer', defaultLabel: 'Long Surfer' },
+  ],
+};
+
 export default function OnboardingScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<any>();
@@ -129,6 +158,7 @@ export default function OnboardingScreen() {
 
   const isRtl = i18n.dir() === 'rtl';
   const fromSettings = Boolean(route?.params?.fromSettings);
+  const isGate = route?.name === 'OnboardingGate';
 
   const [draft, setDraft] = useState<OnboardingDraft>(() => {
     const initial: OnboardingDraft = {
@@ -198,15 +228,17 @@ export default function OnboardingScreen() {
     };
   }, []);
 
-  // Debounced live AI fit prediction (with instant geometric fallback)
+  // Debounced live AI fit prediction (updates fallback synchronously so avatar morphs immediately)
   useEffect(() => {
     const m = draft.measurements;
     const fallback = computeFallbackPrediction({
       height_cm: m.height_cm,
+      weight_kg: m.weight_kg,
       waist_cm: m.waist_cm,
       foot_length_cm: m.foot_length_cm,
       sex: draft.sex,
     });
+    setDraft((prev) => ({ ...prev, predicted_sizes: fallback }));
     const timer = setTimeout(async () => {
       const predictFn = (api as any).predictMeasurements || (api as any).misc?.predictMeasurements;
       if (typeof predictFn !== 'function') {
@@ -258,6 +290,7 @@ export default function OnboardingScreen() {
         ...prev,
         ...patch,
         measurements: { ...prev.measurements, ...(patch.measurements || {}) },
+        hair: { ...prev.hair, ...(patch.hair || {}) },
         professional: {
           ...prev.professional,
           ...(patch.professional || {}),
@@ -294,10 +327,15 @@ export default function OnboardingScreen() {
       newSex === 'male'
         ? { height_cm: 178, weight_kg: 76, waist_cm: 84, foot_length_cm: 27, skin_tone: draft.measurements.skin_tone }
         : { height_cm: 166, weight_kg: 60, waist_cm: 70, foot_length_cm: 24, skin_tone: draft.measurements.skin_tone };
+    const nextHair =
+      newSex === 'male'
+        ? { length: 'short' as const, type: draft.hair.type || 'straight', color: draft.hair.color || 'Dark Brown', style: 'Short Fashionable' }
+        : { length: 'medium' as const, type: draft.hair.type || 'straight', color: draft.hair.color || 'Brunette', style: 'Karre' };
     setActiveCategoryTab('recommended');
     updateDraft({
       sex: newSex,
       measurements: nextMeas,
+      hair: nextHair,
       starter_item_ids: nextAutoIds,
       aesthetics: newSex === 'male' ? draft.aesthetics.filter((a) => a !== 'dresses_skirts') : draft.aesthetics,
     });
@@ -482,10 +520,12 @@ export default function OnboardingScreen() {
               defaultValue: 'Your Style DNA and AI Size Passport have been updated!',
             }),
       );
-      if (fromSettings && navigation.canGoBack()) {
+      if (isGate) {
+        emitOnboardingComplete();
+      } else if (fromSettings && navigation.canGoBack()) {
         navigation.goBack();
       } else {
-        navigation.navigate('StylistTab' as any);
+        navigation.navigate('MeTab' as any, { screen: 'Home' });
       }
     } catch (err: any) {
       Alert.alert(
@@ -525,7 +565,7 @@ export default function OnboardingScreen() {
                   {t('auth.signInLink', { defaultValue: 'Sign in' })}
                 </Text>
               </TouchableOpacity>
-            ) : (
+            ) : !isGate ? (
               <TouchableOpacity
                 onPress={() => (navigation.canGoBack() ? navigation.goBack() : null)}
                 style={s.closeBtn}
@@ -534,7 +574,7 @@ export default function OnboardingScreen() {
               >
                 <Lucide.X size={20} color={colors.foreground} />
               </TouchableOpacity>
-            )}
+            ) : null}
             <LanguagePicker testIdSuffix="onboarding" />
           </View>
         </View>
@@ -859,21 +899,31 @@ export default function OnboardingScreen() {
               })}
             </Text>
 
-            {/* Live Avatar Stage */}
+            {/* Live Morphing Avatar Stage (reflects sliders, skin tone & hair in real time) */}
             <View style={s.avatarStage}>
-              <DynamicAvatarSvg
-                height={draft.measurements.height_cm}
-                shoulders={pred.shoulders}
-                chest={pred.chest}
-                waist={draft.measurements.waist_cm}
-                hip={pred.hip}
-                armLength={pred.sleeve}
-                inseam={pred.inseam}
-                gender={draft.sex}
-                skinColor={draft.measurements.skin_tone}
-                width={126}
-                showGuideLines={true}
-              />
+              <View style={s.fittedStageWrap}>
+                <FittedAvatarStage
+                  height={330}
+                  bgColor="#F8F6F1"
+                  interactive={true}
+                  outfitItems={{}}
+                  measurements={{
+                    height: draft.measurements.height_cm,
+                    weight: draft.measurements.weight_kg,
+                    waist: draft.measurements.waist_cm,
+                    foot_length: draft.measurements.foot_length_cm,
+                    shoulders: pred.shoulders,
+                    chest: pred.chest,
+                    hip: pred.hip,
+                    arm_length: pred.sleeve,
+                    inseam: pred.inseam,
+                    outseam: pred.outseam,
+                  }}
+                  sex={draft.sex}
+                  skinColor={draft.measurements.skin_tone}
+                  hair={draft.hair}
+                />
+              </View>
             </View>
 
             {/* 4 Sliders */}
@@ -957,6 +1007,98 @@ export default function OnboardingScreen() {
                 );
               })}
             </ScrollView>
+
+            {/* Hair Settings */}
+            <View style={s.hairCard}>
+              <Text style={s.sectionLabel}>
+                {t('profile.sections.hair', { defaultValue: 'HAIR' })}
+              </Text>
+
+              <Text style={s.hairSubLabel}>
+                {t('profile.hairFields.length', { defaultValue: 'Hair Length' })}
+              </Text>
+              <View style={s.row3}>
+                {HAIR_LENGTH_OPTIONS.map((len) => {
+                  const active = draft.hair.length === len;
+                  return (
+                    <TouchableOpacity
+                      key={len}
+                      onPress={() => updateDraft({ hair: { length: len } })}
+                      style={[s.segBtn, active && s.segBtnActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[s.segText, active && s.segTextActive]}>
+                        {t(`profile.hairFields.length_${len}`, { defaultValue: len.charAt(0).toUpperCase() + len.slice(1) })}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={s.hairSubLabel}>
+                {t('profile.hairFields.type', { defaultValue: 'Hair Type' })}
+              </Text>
+              <View style={s.chipWrap}>
+                {HAIR_TYPE_OPTIONS.map((ht) => {
+                  const active = draft.hair.type === ht;
+                  return (
+                    <TouchableOpacity
+                      key={ht}
+                      onPress={() => updateDraft({ hair: { type: ht } })}
+                      style={[s.chip, active && s.chipActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[s.chipText, active && s.chipTextActive]}>
+                        {t(`profile.hairFields.type_${ht}`, { defaultValue: ht.charAt(0).toUpperCase() + ht.slice(1) })}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={s.hairSubLabel}>
+                {t('profile.hairFields.color', { defaultValue: 'Hair Color' })}
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.toneRow}>
+                {HAIR_COLOR_SWATCHES.map((sw) => {
+                  const active = String(draft.hair.color || '').toLowerCase() === sw.name.toLowerCase();
+                  return (
+                    <TouchableOpacity
+                      key={sw.name}
+                      onPress={() => updateDraft({ hair: { color: sw.name } })}
+                      style={[s.toneDot, { backgroundColor: sw.hex }, active && s.toneDotActive]}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(sw.key, { defaultValue: sw.name })}
+                      accessibilityState={{ selected: active }}
+                    />
+                  );
+                })}
+              </ScrollView>
+
+              <Text style={s.hairSubLabel}>
+                {t('profile.hairFields.style', { defaultValue: 'Hair Style' })}
+              </Text>
+              <View style={s.chipWrap}>
+                {(HAIR_STYLE_PRESETS[draft.sex === 'male' ? 'male' : 'female'] || []).map((st) => {
+                  const active = String(draft.hair.style || '').toLowerCase() === st.value.toLowerCase();
+                  return (
+                    <TouchableOpacity
+                      key={st.value}
+                      onPress={() => updateDraft({ hair: { style: st.value } })}
+                      style={[s.chip, active && s.chipDarkActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[s.chipText, active && s.chipTextActive]}>
+                        {t(st.key, { defaultValue: st.defaultLabel })}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
 
             {/* Live AI Size Passport */}
             <View style={s.passportCard}>
@@ -1129,19 +1271,29 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={s.avatarStage}>
-              <DynamicAvatarSvg
-                height={draft.measurements.height_cm}
-                shoulders={pred.shoulders}
-                chest={pred.chest}
-                waist={draft.measurements.waist_cm}
-                hip={pred.hip}
-                armLength={pred.sleeve}
-                inseam={pred.inseam}
-                gender={draft.sex}
-                skinColor={draft.measurements.skin_tone}
-                width={126}
-                showGuideLines={false}
-              />
+              <View style={s.fittedStageWrap}>
+                <FittedAvatarStage
+                  height={370}
+                  bgColor="#F8F6F1"
+                  outfitItems={assembledOutfit.avatarOutfitItems}
+                  measurements={{
+                    height: draft.measurements.height_cm,
+                    weight: draft.measurements.weight_kg,
+                    waist: draft.measurements.waist_cm,
+                    foot_length: draft.measurements.foot_length_cm,
+                    shoulders: pred.shoulders,
+                    chest: pred.chest,
+                    hip: pred.hip,
+                    arm_length: pred.sleeve,
+                    inseam: pred.inseam,
+                    outseam: pred.outseam,
+                  }}
+                  sex={draft.sex}
+                  skinColor={draft.measurements.skin_tone}
+                  hair={draft.hair}
+                  interactive={true}
+                />
+              </View>
               <View style={s.harmonyPill}>
                 <Lucide.Check size={13} color="#047857" />
                 <Text style={s.harmonyText}>
@@ -1199,7 +1351,7 @@ export default function OnboardingScreen() {
                   <>
                     <Lucide.CheckCircle2 size={18} color="#FFFFFF" />
                     <Text style={s.primaryCtaText}>
-                      {t('onboarding.step4.enterClosetBtn', { defaultValue: 'Save & Enter My Stylist' })}
+                      {t('onboarding.step4.enterClosetBtn', { defaultValue: 'Save & Go to Home' })}
                     </Text>
                   </>
                 )}
@@ -1565,6 +1717,12 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) =>
       borderColor: colors.border,
       paddingVertical: 12,
       gap: 8,
+      overflow: 'hidden',
+    },
+    fittedStageWrap: {
+      width: '100%',
+      height: 370,
+      overflow: 'hidden',
     },
     sliderGroup: { gap: 4 },
     sliderHeader: {
@@ -1597,6 +1755,19 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) =>
     toneDotActive: {
       borderColor: colors.primary,
       borderWidth: 3,
+    },
+    hairCard: {
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: spacing[2],
+      marginTop: spacing[1],
+      gap: 8,
+    },
+    hairSubLabel: {
+      fontFamily: fonts.bodySemiBold,
+      fontSize: 11,
+      color: colors.mutedFg,
+      marginTop: 2,
     },
     passportCard: {
       borderRadius: radii.lg,

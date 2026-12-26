@@ -42,7 +42,7 @@ export default function AvatarStageEmbed() {
         bodyPhotoUrl={payload.bodyPhotoUrl || null}
         useBodyPhoto={Boolean(payload.useBodyPhoto)}
         closetItems={payload.closetItems || []}
-        interactive={false}
+        interactive={Boolean(payload.interactive)}
         enable3DTryOn={false}
         showAestheticNotice={false}
       />

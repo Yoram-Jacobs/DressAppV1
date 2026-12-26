@@ -20,12 +20,38 @@ export const ONBOARDING_DRAFT_KEY = 'dressapp.onboarding_draft';
 export const ONBOARDING_COMPLETED_KEY = 'dressapp.onboarding_completed';
 export const ONBOARDING_FIRST_OUTFIT_KEY = 'dressapp.onboarding_first_outfit';
 
+// Lightweight pub/sub so RootNavigator exits OnboardingGate immediately on completion.
+type OnboardingCompleteListener = () => void;
+const _completeListeners = new Set<OnboardingCompleteListener>();
+
+export function addOnboardingCompleteListener(fn: OnboardingCompleteListener): () => void {
+  _completeListeners.add(fn);
+  return () => {
+    _completeListeners.delete(fn);
+  };
+}
+
+export function emitOnboardingComplete(): void {
+  _completeListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {}
+  });
+}
+
 export interface OnboardingMeasurements {
   height_cm: number;
   weight_kg: number;
   waist_cm: number;
   foot_length_cm: number;
   skin_tone: string;
+}
+
+export interface OnboardingHair {
+  length: 'short' | 'medium' | 'long';
+  type: 'straight' | 'wavy' | 'curly' | 'coily';
+  color: string;
+  style: string;
 }
 
 export interface PredictedSizes {
@@ -69,6 +95,7 @@ export interface OnboardingDraft {
   };
   unit_system: 'metric' | 'imperial';
   measurements: OnboardingMeasurements;
+  hair: OnboardingHair;
   predicted_sizes: PredictedSizes | null;
   starter_item_ids: string[];
   weather?: OnboardingWeather | null;
@@ -102,6 +129,12 @@ export const DEFAULT_ONBOARDING_DRAFT: OnboardingDraft = {
     foot_length_cm: 24.5,
     skin_tone: '#E0AC69',
   },
+  hair: {
+    length: 'medium',
+    type: 'straight',
+    color: 'Brunette',
+    style: 'Karre',
+  },
   predicted_sizes: null,
   starter_item_ids: [],
   preferred_language: 'en',
@@ -116,23 +149,28 @@ export function resolveOnboardingImageUrl(rawUrl?: string | null): string {
 
 export function computeFallbackPrediction({
   height_cm,
+  weight_kg,
   waist_cm,
   foot_length_cm,
   sex,
 }: {
   height_cm?: number;
+  weight_kg?: number;
   waist_cm?: number;
   foot_length_cm?: number;
   sex?: string;
 }): PredictedSizes {
   const h = Number(height_cm) || 168;
-  const wa = Number(waist_cm) || 72;
-  const fl = Number(foot_length_cm) || 24.5;
   const isMale = sex === 'male';
+  const baseWeight = isMale ? 76 : 62;
+  const w = Number(weight_kg) || baseWeight;
+  const wa = Number(waist_cm) || (isMale ? 84 : 70);
+  const fl = Number(foot_length_cm) || (isMale ? 27.0 : 24.5);
+  const weightRatio = Math.max(0.84, Math.min(1.24, Math.pow(w / baseWeight, 0.35)));
 
-  const shoulders = Math.round((isMale ? h * 0.255 : h * 0.232) * 10) / 10;
-  const chest = Math.round(wa * (isMale ? 1.18 : 1.22) * 10) / 10;
-  const hip = Math.round(wa * (isMale ? 1.14 : 1.32) * 10) / 10;
+  const shoulders = Math.round((isMale ? h * 0.255 : h * 0.232) * (0.9 + 0.1 * weightRatio) * 10) / 10;
+  const chest = Math.round(wa * (isMale ? 1.18 : 1.22) * weightRatio * 10) / 10;
+  const hip = Math.round(wa * (isMale ? 1.14 : 1.32) * weightRatio * 10) / 10;
   const sleeve = Math.round(h * 0.36 * 10) / 10;
   const inseam = Math.round(h * 0.45 * 10) / 10;
   const outseam = Math.round(h * 0.61 * 10) / 10;
@@ -179,6 +217,10 @@ export async function getOnboardingDraft(): Promise<OnboardingDraft | null> {
         ...DEFAULT_ONBOARDING_DRAFT.measurements,
         ...(parsed.measurements || {}),
       },
+      hair: {
+        ...DEFAULT_ONBOARDING_DRAFT.hair,
+        ...(parsed.hair || {}),
+      },
       professional: {
         ...DEFAULT_ONBOARDING_DRAFT.professional,
         ...(parsed.professional || {}),
@@ -197,8 +239,9 @@ export async function getOnboardingDraft(): Promise<OnboardingDraft | null> {
   }
 }
 
-export type OnboardingDraftPatch = Omit<Partial<OnboardingDraft>, 'measurements' | 'professional'> & {
+export type OnboardingDraftPatch = Omit<Partial<OnboardingDraft>, 'measurements' | 'hair' | 'professional'> & {
   measurements?: Partial<OnboardingMeasurements>;
+  hair?: Partial<OnboardingHair>;
   professional?: Omit<Partial<OnboardingDraft['professional']>, 'business'> & {
     business?: Partial<OnboardingDraft['professional']['business']>;
   };
@@ -216,6 +259,11 @@ export async function saveOnboardingDraft(
       ...DEFAULT_ONBOARDING_DRAFT.measurements,
       ...(baseDraft.measurements || {}),
       ...(patch.measurements || {}),
+    },
+    hair: {
+      ...DEFAULT_ONBOARDING_DRAFT.hair,
+      ...(baseDraft.hair || {}),
+      ...(patch.hair || {}),
     },
     professional: {
       ...DEFAULT_ONBOARDING_DRAFT.professional,
@@ -243,6 +291,8 @@ export async function markOnboardingCompleted(userId = 'done'): Promise<void> {
 
 export async function hasCompletedOnboarding(user: any, hasClosetItems = false): Promise<boolean> {
   if (hasClosetItems) return true;
+  if (user?.onboarding_completed === true) return true;
+  if (user?.migration_flag) return true;
   try {
     const done = await AsyncStorage.getItem(ONBOARDING_COMPLETED_KEY);
     if (done && (!user?.id || done === String(user.id) || done === 'done')) {
@@ -430,6 +480,31 @@ export function autoSelectStarterCapsule({
 export interface AssembledStarterOutfit {
   mode: 'full_body' | 'separates';
   pieces: OnboardingStarterItem[];
+  avatarOutfitItems: Record<string, any>;
+}
+
+function toStarterAvatarEntry(item: OnboardingStarterItem, role: string) {
+  const overlayUrl = resolveOnboardingImageUrl(item.avatar_overlay_url || item.image_url);
+  const cutoutUrl = resolveOnboardingImageUrl(item.image_url);
+  return {
+    id: item.id,
+    closet_item_id: item.id,
+    role,
+    title: item.title,
+    name: item.name || item.title,
+    category: item.category,
+    sub_category: item.sub_category,
+    item_type: item.item_type,
+    dress_code: item.dress_code,
+    color: item.color,
+    url: overlayUrl,
+    imageUrl: overlayUrl,
+    image_url: cutoutUrl,
+    clean_image_url: cutoutUrl,
+    original_image_url: cutoutUrl,
+    avatar_overlay_url: item.avatar_overlay_url ? resolveOnboardingImageUrl(item.avatar_overlay_url) : null,
+    is_starter_capsule: true,
+  };
 }
 
 export function assembleStarterOutfit(selectedIds: string[] = []): AssembledStarterOutfit {
@@ -443,12 +518,22 @@ export function assembleStarterOutfit(selectedIds: string[] = []): AssembledStar
   const outer = items.find((i) => i.category === 'Outerwear' || isStarterOuterOrMidLayer(i));
   const footwear = items.find((i) => i.category === 'Footwear');
 
+  const avatarOutfitItems: Record<string, any> = {};
+
   if (fullBody && (!baseTop || !bottom)) {
+    avatarOutfitItems.dress = toStarterAvatarEntry(fullBody, 'dress');
+    if (outer) avatarOutfitItems.outerwear = toStarterAvatarEntry(outer, 'outerwear');
+    if (footwear) avatarOutfitItems.shoes = toStarterAvatarEntry(footwear, 'shoes');
     const pieces = [fullBody, outer, footwear].filter(Boolean) as OnboardingStarterItem[];
-    return { mode: 'full_body', pieces };
+    return { mode: 'full_body', pieces, avatarOutfitItems };
   }
+
+  if (baseTop) avatarOutfitItems.top = toStarterAvatarEntry(baseTop, 'top');
+  if (bottom) avatarOutfitItems.bottom = toStarterAvatarEntry(bottom, 'bottom');
+  if (outer) avatarOutfitItems.outerwear = toStarterAvatarEntry(outer, 'outerwear');
+  if (footwear) avatarOutfitItems.shoes = toStarterAvatarEntry(footwear, 'shoes');
   const pieces = [baseTop, bottom, outer, footwear].filter(Boolean) as OnboardingStarterItem[];
-  return { mode: 'separates', pieces: pieces.length > 0 ? pieces : items.slice(0, 4) };
+  return { mode: 'separates', pieces: pieces.length > 0 ? pieces : items.slice(0, 4), avatarOutfitItems };
 }
 
 // ── Backend Persistence Flush ────────────────────────────────────────────────
@@ -480,6 +565,10 @@ export async function flushOnboardingDraftToBackend({
     gender: draft.sex,
     preferred_language: draft.preferred_language || 'en',
     skin_tone: m.skin_tone || '#E0AC69',
+    hair: {
+      ...(currentUser?.hair || {}),
+      ...(draft.hair || DEFAULT_ONBOARDING_DRAFT.hair),
+    },
     body_measurements: {
       ...(currentUser?.body_measurements || {}),
       height: Number(m.height_cm) || 168,

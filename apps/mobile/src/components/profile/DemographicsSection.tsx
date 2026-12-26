@@ -21,9 +21,11 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
+import { CalendarDatePickerModal } from '@mobile/components/common/CalendarDatePickerModal';
 import { CompactSelectField } from './CompactSettingsControls';
 
 const GENDER_OPTIONS = ['female', 'male'];
@@ -85,6 +87,7 @@ export function DemographicsSection({
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [pickerOpen, setPickerOpen] = useState<'gender' | 'marital' | null>(null);
+  const [birthdayPickerOpen, setBirthdayPickerOpen] = useState(false);
 
   return (
     <View style={styles.container}>
@@ -177,15 +180,30 @@ export function DemographicsSection({
       <View style={styles.row}>
         <View style={styles.halfField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
-            {t('profile.birthday', { defaultValue: 'Birthday (YYYY-MM-DD)' })}
+            {t('profile.birthday', { defaultValue: 'Birthday' })}
           </Text>
-          <TextInput
-            style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-            value={birthday}
-            onChangeText={setBirthday}
-            placeholder={t('profile.birthdayPlaceholder', { defaultValue: 'YYYY-MM-DD' })}
-            placeholderTextColor={colors.mutedFg}
-          accessibilityLabel={t('profile.birthdayPlaceholder', { defaultValue: 'YYYY-MM-DD' })} />
+          <TouchableOpacity
+            onPress={() => setBirthdayPickerOpen(true)}
+            style={[
+              styles.input,
+              styles.dateField,
+              { backgroundColor: colors.secondary, borderColor: colors.border },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={t('profile.birthday', { defaultValue: 'Select birthday' })}
+            testID="profile-birthday-picker-btn"
+          >
+            <Text
+              style={[
+                styles.dateFieldText,
+                { color: birthday ? colors.foreground : colors.mutedFg },
+              ]}
+              numberOfLines={1}
+            >
+              {birthday || t('profile.birthdayPlaceholder', { defaultValue: 'YYYY-MM-DD' })}
+            </Text>
+            <Lucide.Calendar size={16} color={colors.mutedFg} />
+          </TouchableOpacity>
         </View>
         <View style={styles.halfField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
@@ -232,6 +250,15 @@ export function DemographicsSection({
           />
         </View>
       </View>
+
+      <CalendarDatePickerModal
+        visible={birthdayPickerOpen}
+        value={birthday}
+        title={t('profile.birthday', { defaultValue: 'Birthday' })}
+        onSelect={setBirthday}
+        onClear={() => setBirthday('')}
+        onClose={() => setBirthdayPickerOpen(false)}
+      />
 
       <TaxonomySelectModal
         visible={pickerOpen === 'gender'}
@@ -330,6 +357,17 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: fontSizes.sm,
     fontFamily: fonts.body,
+  },
+  dateField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 38,
+  },
+  dateFieldText: {
+    fontSize: fontSizes.sm,
+    fontFamily: fonts.body,
+    flex: 1,
   },
   chipsContainer: {
     flexDirection: 'row',

@@ -397,4 +397,8 @@ export {
   getTierDisplayPrice,
   computeAtzmaiFeeCents,
 } from './pricingPlan.js';
+export {
+  propagateLinkedMeasurements,
+  deriveStandardSizes,
+} from './linkedMeasurements.js';
 

@@ -32,6 +32,7 @@ export interface FittedAvatarStageProps {
   skinColor?: string;
   hair?: any;
   shapeParams?: Record<string, any>;
+  interactive?: boolean;
 }
 
 export function FittedAvatarStage({
@@ -46,6 +47,7 @@ export function FittedAvatarStage({
   skinColor,
   hair,
   shapeParams,
+  interactive = false,
 }: FittedAvatarStageProps): React.JSX.Element {
   const { colors } = useTheme();
 
@@ -71,6 +73,7 @@ export function FittedAvatarStage({
       bodyPhotoUrl: avatarMode === 'photo' ? bodyPhotoUrl || null : null,
       useBodyPhoto: avatarMode === 'photo' && Boolean(bodyPhotoUrl),
       bgColor: bgColor || 'transparent',
+      interactive: Boolean(interactive),
     }),
     [
       compactOutfitItems,
@@ -83,6 +86,7 @@ export function FittedAvatarStage({
       avatarMode,
       bodyPhotoUrl,
       bgColor,
+      interactive,
     ]
   );
 

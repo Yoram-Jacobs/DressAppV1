@@ -216,6 +216,12 @@ export const DEFAULT_ONBOARDING_DRAFT = {
     foot_length_cm: 24.5,
     skin_tone: '#E0AC69',
   },
+  hair: {
+    length: 'medium',
+    type: 'straight',
+    color: 'Brunette',
+    style: 'Karre',
+  },
   predicted_sizes: null,
   starter_item_ids: [],
   migration_flag: null,
@@ -235,6 +241,10 @@ export function getOnboardingDraft() {
       measurements: {
         ...DEFAULT_ONBOARDING_DRAFT.measurements,
         ...(parsed.measurements || {}),
+      },
+      hair: {
+        ...DEFAULT_ONBOARDING_DRAFT.hair,
+        ...(parsed.hair || {}),
       },
       professional: {
         ...DEFAULT_ONBOARDING_DRAFT.professional,
@@ -264,6 +274,11 @@ export function saveOnboardingDraft(patch = {}, baseDraft = null) {
       ...DEFAULT_ONBOARDING_DRAFT.measurements,
       ...(existing.measurements || {}),
       ...(patch.measurements || {}),
+    },
+    hair: {
+      ...DEFAULT_ONBOARDING_DRAFT.hair,
+      ...(existing.hair || {}),
+      ...(patch.hair || {}),
     },
     professional: {
       ...DEFAULT_ONBOARDING_DRAFT.professional,
@@ -1130,6 +1145,12 @@ export async function flushOnboardingDraftToBackend({
 
     profilePatch.sex = draft.sex || currentUser?.sex || 'female';
     profilePatch.skin_tone = draftM.skin_tone || currentUser?.skin_tone || '#E0AC69';
+    if (draft.hair && typeof draft.hair === 'object') {
+      profilePatch.hair = {
+        ...(currentUser?.hair || {}),
+        ...draft.hair,
+      };
+    }
     profilePatch.units = {
       weight: draft.unit_system === 'imperial' ? 'lb' : 'kg',
       length: draft.unit_system === 'imperial' ? 'in' : 'cm',

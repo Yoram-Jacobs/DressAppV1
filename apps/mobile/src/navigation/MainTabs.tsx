@@ -130,6 +130,7 @@ export function MainTabs() {
 
   return (
     <Tab.Navigator
+      initialRouteName="MeTab"
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
@@ -218,13 +219,15 @@ export function MainTabs() {
           tabBarIcon: ({ focused, color }) => tabIcon('me', focused, color, facePhotoUrl),
         }}
         listeners={({ navigation }) => ({
-          tabPress: () => {
+          tabPress: (e) => {
+            // Tapping Me tab navigates straight to Profile (while MeTab initial screen is Home).
+            e.preventDefault();
             if (navigation.isFocused()) {
               resetScreenScroll('Profile');
-              navigation.navigate('MeTab', {
-                screen: 'Profile',
-              });
             }
+            navigation.navigate('MeTab', {
+              screen: 'Profile',
+            });
           },
         })}
       />

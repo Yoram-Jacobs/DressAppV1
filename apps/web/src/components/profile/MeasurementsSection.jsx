@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Ruler, Sparkles, Loader2 } from 'lucide-react';
+import { Ruler, Sparkles, Loader2, Link2, Unlink2 } from 'lucide-react';
 import { AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
+import { propagateLinkedMeasurements } from '@dressapp/api-client';
 import { toast } from 'sonner';
 import { MeasurementNumField, MeasurementTextField } from './primitives.jsx';
 
@@ -21,6 +22,8 @@ export function MeasurementsSection({
 }) {
   const [predictingState, setPredicting] = useState(false);
   const [hasPredictedState, setHasPredicted] = useState(false);
+  const [linkProportions, setLinkProportions] = useState(true);
+  const focusValuesRef = useRef({});
   const lastCallRef = useRef('');
 
   const isFemaleProp = isFemale ?? form.sex === 'female';
@@ -187,6 +190,47 @@ export function MeasurementsSection({
     return `profile.unit${lUnit === 'in' ? 'In' : 'Cm'}`;
   };
 
+  const handleFieldFocus = (field, val) => {
+    focusValuesRef.current[field] = val;
+  };
+
+  const handleFieldBlur = (field, newVal) => {
+    if (!linkProportions) return;
+    const prevVal = focusValuesRef.current[field];
+    if (prevVal === undefined || String(prevVal) === String(newVal)) return;
+    const { patch, updatedFields } = propagateLinkedMeasurements({
+      field,
+      prevValue: prevVal,
+      newValue: newVal,
+      current: form.body_measurements || {},
+      sex: form.sex || 'female',
+      unit: lUnit === 'in' ? 'in' : 'cm',
+    });
+    focusValuesRef.current[field] = newVal;
+    if (updatedFields.length === 0) return;
+
+    if (setForm) {
+      setForm((prev) => ({
+        ...prev,
+        body_measurements: {
+          ...prev.body_measurements,
+          ...patch,
+        },
+      }));
+    } else if (setNested) {
+      setNested('body_measurements', patch);
+    } else if (typeof onChange === 'function') {
+      Object.entries(patch).forEach(([k, v]) => onChange(k, v));
+    }
+
+    toast.info(
+      t('profile.measurements.linkedUpdated', {
+        fields: updatedFields.join(', '),
+        defaultValue: `Also updated linked measurements: ${updatedFields.join(', ')}`,
+      })
+    );
+  };
+
   const num = (field, label, unit = 'len', isAi = false) => {
     const translatedUnit = t(unitKey(unit));
     return (
@@ -196,6 +240,8 @@ export function MeasurementsSection({
         label={`${label} (${translatedUnit})`}
         value={form.body_measurements?.[field]}
         onChange={onChange}
+        onFocus={unit === 'len' ? handleFieldFocus : undefined}
+        onBlur={unit === 'len' ? handleFieldBlur : undefined}
         testId={`profile-measurement-${field}`}
         isAi={isAi}
         predicting={effectivePredicting && isAi}
@@ -258,14 +304,29 @@ export function MeasurementsSection({
 
           {showCalculatedAndOther && (
             <>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[12px] font-semibold text-text-brand flex items-center gap-1.5">
                   <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
                   {t('profile.measurements.calculatedSection', {
                     defaultValue: 'Calculated Body Dimensions (AI Generated)',
                   })}
                 </span>
-                <Button
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLinkProportions((v) => !v)}
+                    data-testid="profile-link-proportions-toggle"
+                    aria-pressed={linkProportions}
+                    className={`h-7 px-2.5 inline-flex items-center gap-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                      linkProportions
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        : 'bg-white text-text-brand border-border'
+                    }`}
+                  >
+                    {linkProportions ? <Link2 className="h-3 w-3" /> : <Unlink2 className="h-3 w-3" />}
+                    {t('profile.measurements.linkProportions', { defaultValue: 'Link proportions' })}
+                  </button>
+                  <Button
                   type="button"
                   variant="outline"
                   size="xs"
@@ -296,6 +357,7 @@ export function MeasurementsSection({
                         defaultValue: 'Calculate with AI',
                       })}
                 </Button>
+                </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 {num('shoulders', t('profile.measurements.shoulders'), 'len', true)}

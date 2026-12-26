@@ -104,6 +104,11 @@ export function ProfileScreen() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [autoSaveState, setAutoSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const hydratedRef = useRef(false);
+  const lastSavedJsonRef = useRef<string>('');
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [userId, setUserId] = useState<string>('');
   const [langModalOpen, setLangModalOpen] = useState(false);
 
@@ -476,166 +481,165 @@ export function ProfileScreen() {
     }));
   };
 
-  const handleSaveAll = async () => {
-    setSaving(true);
-    try {
-      const payload: any = {
-        first_name: firstName || undefined,
-        last_name: lastName || undefined,
-        display_name: displayName || `${firstName} ${lastName}`.trim() || undefined,
-        avatar_url: facePhotoUrl || undefined,
-        face_photo_url: facePhotoUrl || undefined,
-        body_photo_url: bodyPhotoUrl || undefined,
-        skin_tone: skinTone || undefined,
-        avatar_gender: (gender || '').toLowerCase() === 'male' ? 'male' : 'female',
-        phone: phone || undefined,
-        birthday: birthday || undefined,
-        date_of_birth: birthday || undefined,
-        gender: gender || undefined,
-        sex: (gender || '').toLowerCase() === 'male' ? 'male' : 'female',
-        marital_status: maritalStatus || undefined,
-        personal_status: maritalStatus || undefined,
-        occupation: occupation || undefined,
-        city: city || undefined,
-        country: country || undefined,
-        address: {
-          city: city || undefined,
-          country: country || undefined,
+  const buildSavePayload = useCallback(() => {
+    const cleanCity = city.trim() || undefined;
+    const cleanCountry = country.trim() || undefined;
+    const cleanAddress = cleanCity || cleanCountry ? { city: cleanCity, country: cleanCountry } : undefined;
+    return {
+      first_name: firstName || undefined,
+      last_name: lastName || undefined,
+      display_name: displayName || `${firstName} ${lastName}`.trim() || undefined,
+      avatar_url: facePhotoUrl || undefined,
+      face_photo_url: facePhotoUrl || undefined,
+      body_photo_url: bodyPhotoUrl || undefined,
+      skin_tone: skinTone || undefined,
+      avatar_gender: (gender || '').toLowerCase() === 'male' ? 'male' : 'female',
+      phone: phone || undefined,
+      birthday: birthday || undefined,
+      date_of_birth: birthday || undefined,
+      gender: gender || undefined,
+      sex: (gender || '').toLowerCase() === 'male' ? 'male' : 'female',
+      marital_status: maritalStatus || undefined,
+      personal_status: maritalStatus || undefined,
+      occupation: occupation || undefined,
+      // Send nested dicts ONLY (never alongside flat city/country) to avoid MongoDB WriteError 40 path conflict
+      ...(cleanAddress ? { address: cleanAddress, home_location: cleanAddress } : {}),
+      units: { weight: 'kg', length: 'cm' },
+      hair: {
+        length: hairLength || undefined,
+        type: hairType || undefined,
+        color: hairColor || undefined,
+        style: hairStyle || undefined,
+      },
+      body_measurements: {
+        height: parseFloat(height) || undefined,
+        weight: parseFloat(weight) || undefined,
+        waist: parseFloat(waist) || undefined,
+        foot_length: parseFloat(footLength) || undefined,
+        chest: parseFloat(chest) || undefined,
+        hip: parseFloat(hips) || undefined,
+        shoulders: parseFloat(shoulders) || undefined,
+        sleeve: parseFloat(sleeve) || undefined,
+        inseam: parseFloat(inseam) || undefined,
+        outseam: parseFloat(outseam) || undefined,
+        shoe_size: shoeSize || undefined,
+        shirt_size: topSize || undefined,
+        pants_size: bottomSize || undefined,
+        dress_size: dressSize || undefined,
+        bra_size: braSize || undefined,
+      },
+      style_profile: {
+        aesthetics: selectedAesthetics,
+        avoid: colorsToAvoid,
+      },
+      preferred_voice_id: preferredVoiceId,
+      scheduler_settings: {
+        enabled: schedulerEnabled,
+        time: morningTime,
+        frequency: schedulerFrequency,
+        style_option: schedulerStyleOption,
+        description: schedulerCustomStyle,
+        custom_style: schedulerCustomStyle || (schedulerStyleOption === 'tags' ? schedulerSelectedTags.join(', ') : ''),
+        selected_tags: schedulerSelectedTags,
+        style_dress_for: schedulerStyleOption === 'custom'
+          ? (schedulerCustomStyle || 'casual')
+          : schedulerStyleOption === 'tags'
+            ? (schedulerSelectedTags.join(', ') || 'casual')
+            : schedulerStyleOption,
+        weather_sync: weatherSync,
+        calendar_sync: calendarSync,
+        respect_occupation: respectOccupation,
+        campaign_notification_prefs: {
+          notification_frequency: campaignFrequency,
+          max_campaign_distance_km: Number(campaignMaxDistance) || 25,
+          ...campaignChannels,
         },
-        home_location: {
-          city: city || undefined,
-          country: country || undefined,
+      },
+      professional: {
+        is_professional: isStylist,
+        profession: profession || undefined,
+        business: {
+          name: businessName || undefined,
+          address: businessAddress || undefined,
+          phone: businessPhone || undefined,
+          email: businessEmail || undefined,
+          website: businessWebsite || undefined,
+          description: stylistBio || undefined,
         },
-        units: { weight: 'kg', length: 'cm' },
-        hair: {
-          length: hairLength || undefined,
-          type: hairType || undefined,
-          color: hairColor || undefined,
-          style: hairStyle || undefined,
-        },
-        body_measurements: {
-          height: parseFloat(height) || undefined,
-          weight: parseFloat(weight) || undefined,
-          waist: parseFloat(waist) || undefined,
-          foot_length: parseFloat(footLength) || undefined,
-          chest: parseFloat(chest) || undefined,
-          hip: parseFloat(hips) || undefined,
-          shoulders: parseFloat(shoulders) || undefined,
-          sleeve: parseFloat(sleeve) || undefined,
-          inseam: parseFloat(inseam) || undefined,
-          outseam: parseFloat(outseam) || undefined,
-          shoe_size: shoeSize || undefined,
-          shirt_size: topSize || undefined,
-          pants_size: bottomSize || undefined,
-          dress_size: dressSize || undefined,
-          bra_size: braSize || undefined,
-        },
-        style_profile: {
-          aesthetics: selectedAesthetics,
-          fit_preference: fitPreference,
-          avoid: colorsToAvoid,
-          colors_to_avoid: colorsToAvoid,
-          preferred_dress_code: preferredDressCode,
-        },
-        preferred_voice_id: preferredVoiceId,
-        scheduler_settings: {
-          enabled: schedulerEnabled,
-          time: morningTime,
-          frequency: schedulerFrequency,
-          style_option: schedulerStyleOption,
-          description: schedulerCustomStyle,
-          custom_style: schedulerCustomStyle || (schedulerStyleOption === 'tags' ? schedulerSelectedTags.join(', ') : ''),
-          selected_tags: schedulerSelectedTags,
-          style_dress_for: schedulerStyleOption === 'custom'
-            ? (schedulerCustomStyle || 'casual')
-            : schedulerStyleOption === 'tags'
-              ? (schedulerSelectedTags.join(', ') || 'casual')
-              : schedulerStyleOption,
-          weather_sync: weatherSync,
-          calendar_sync: calendarSync,
-          respect_occupation: respectOccupation,
-          campaign_notification_prefs: {
-            notification_frequency: campaignFrequency,
-            max_campaign_distance_km: Number(campaignMaxDistance) || 25,
-            ...campaignChannels,
-          },
-        },
-        professional: {
-          is_professional: isStylist,
-          profession: profession || undefined,
-          business: {
-            name: businessName || undefined,
-            address: businessAddress || undefined,
-            phone: businessPhone || undefined,
-            email: businessEmail || undefined,
-            website: businessWebsite || undefined,
-            description: stylistBio || undefined,
-          },
-        },
-        paypal_receiver_email: paypalEmail || undefined,
-        shopping_assistant: {
-          enabled: shoppingAssistantEnabled,
-          monthly_budget: Number(monthlyBudget) || undefined,
-          preferred_stores: preferredStores,
-          sustainable_only: sustainableOnly,
-        },
-      };
+      },
+      paypal_receiver_email: paypalEmail || undefined,
+      shopping_assistant: {
+        enabled: shoppingAssistantEnabled,
+        monthly_budget: Number(monthlyBudget) || undefined,
+        preferred_stores: preferredStores,
+        sustainable_only: sustainableOnly,
+      },
+    };
+  }, [
+    firstName, lastName, displayName, facePhotoUrl, bodyPhotoUrl, skinTone, gender,
+    phone, birthday, maritalStatus, occupation, city, country,
+    hairLength, hairType, hairColor, hairStyle,
+    height, weight, waist, footLength, chest, hips, shoulders, sleeve, inseam, outseam,
+    shoeSize, topSize, bottomSize, dressSize, braSize,
+    selectedAesthetics, colorsToAvoid, preferredVoiceId,
+    schedulerEnabled, morningTime, schedulerFrequency, schedulerStyleOption,
+    schedulerCustomStyle, schedulerSelectedTags, weatherSync, calendarSync, respectOccupation,
+    campaignFrequency, campaignMaxDistance, campaignChannels,
+    isStylist, profession, businessName, businessAddress, businessPhone, businessEmail,
+    businessWebsite, stylistBio, paypalEmail,
+    shoppingAssistantEnabled, monthlyBudget, preferredStores, sustainableOnly,
+  ]);
 
-      const res = await api.patchMe(payload);
+  const performAutoSave = useCallback(async (payloadObj: any, serialized: string) => {
+    setSaving(true);
+    setAutoSaveState('saving');
+    try {
+      const res = await api.patchMe(payloadObj);
+      lastSavedJsonRef.current = serialized;
       if (res) {
         userStore.setUser(res);
-        // Update user local state directly from patch response without full wipe
-        if (res.first_name !== undefined) setFirstName(res.first_name || '');
-        if (res.last_name !== undefined) setLastName(res.last_name || '');
-        if (res.display_name !== undefined) setDisplayName(res.display_name || '');
-        if (res.phone !== undefined) setPhone(res.phone || '');
-        if (res.date_of_birth !== undefined) setBirthday(res.date_of_birth || '');
-        if (res.sex !== undefined) setGender(res.sex || 'female');
-        if (res.personal_status !== undefined) setMaritalStatus(res.personal_status || 'single');
-        if (res.occupation !== undefined) setOccupation(res.occupation || '');
-        if (res.address?.city !== undefined) setCity(res.address.city || '');
-        if (res.address?.country !== undefined) setCountry(res.address.country || '');
-        if (res.face_photo_url !== undefined || res.avatar_url !== undefined) {
-          setFacePhotoUrl(res.face_photo_url || res.avatar_url || '');
-        }
-        if (res.body_photo_url !== undefined) {
-          setBodyPhotoUrl(res.body_photo_url || '');
-        }
-        if (res.skin_tone !== undefined) {
-          setSkinTone(res.skin_tone || '#E0AC69');
-        }
-        if (res.scheduler_settings) {
-          const s = res.scheduler_settings;
-          if (s.enabled !== undefined) setSchedulerEnabled(Boolean(s.enabled));
-          if (s.time) setMorningTime(s.time);
-          if (s.frequency) setSchedulerFrequency(s.frequency);
-          if (s.style_option) setSchedulerStyleOption(s.style_option);
-          if (s.description !== undefined) {
-            setSchedulerCustomStyle(s.description || '');
-          } else if (s.style_option !== 'tags' && s.custom_style !== undefined) {
-            setSchedulerCustomStyle(s.custom_style || '');
-          }
-          if (Array.isArray(s.selected_tags)) {
-            setSchedulerSelectedTags(s.selected_tags);
-          }
-          if (s.weather_sync !== undefined) setWeatherSync(Boolean(s.weather_sync));
-          if (s.calendar_sync !== undefined) setCalendarSync(Boolean(s.calendar_sync));
-          if (s.respect_occupation !== undefined) setRespectOccupation(Boolean(s.respect_occupation));
-        }
       }
-      Alert.alert(
-        t('common.success', { defaultValue: 'Success' }),
-        t('profile.profileSaved', { defaultValue: 'Profile updated successfully!' })
-      );
+      setAutoSaveState('saved');
+      if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
+      savedBadgeTimerRef.current = setTimeout(() => setAutoSaveState('idle'), 2000);
     } catch (err: any) {
-      Alert.alert(
-        t('common.error', { defaultValue: 'Error' }),
-        err?.response?.data?.detail || 'Failed to update profile.'
-      );
+      const detail = err?.response?.data?.detail;
+      console.warn('[ProfileScreen] Auto-save failed:', typeof detail === 'string' ? detail : JSON.stringify(detail || err?.message));
+      setAutoSaveState('error');
     } finally {
       setSaving(false);
     }
-  };
+  }, []);
+
+  // Debounced auto-save whenever any editable setting changes (after initial load)
+  useEffect(() => {
+    if (loading) return;
+    const payloadObj = buildSavePayload();
+    const serialized = JSON.stringify(payloadObj);
+    if (!hydratedRef.current) {
+      // Snapshot initial hydrated values without triggering a write on mount
+      hydratedRef.current = true;
+      lastSavedJsonRef.current = serialized;
+      return;
+    }
+    if (serialized === lastSavedJsonRef.current) return;
+
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      performAutoSave(payloadObj, serialized);
+    }, 700);
+
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [loading, buildSavePayload, performAutoSave]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
+    };
+  }, []);
 
   const handleLanguageSelect = async (langCode: string) => {
     try {
@@ -711,23 +715,23 @@ export function ProfileScreen() {
                   <Lucide.Moon size={17} color="#FFFFFF" />
                 )}
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.bannerSaveBtn}
-                onPress={handleSaveAll}
-                disabled={saving}
-              accessibilityRole="button" >
-                {saving ? (
-                  <ActivityIndicator size="small" color="#FFF" />
-                ) : (
-                  <>
-                    <Lucide.Save size={14} color="#FFF" />
-                    <Text style={styles.bannerSaveBtnText}>{t('common.save', { defaultValue: 'Save' })}</Text>
-                  </>
-                )}
-              </TouchableOpacity>
             </View>
           </View>
+
+          {autoSaveState !== 'idle' && (
+            <View style={styles.autoSaveChip}>
+              {autoSaveState === 'saving' && <ActivityIndicator size={11} color="#FFFFFF" />}
+              {autoSaveState === 'saved' && <Lucide.Check size={12} color="#6EE7B7" />}
+              {autoSaveState === 'error' && <Lucide.AlertCircle size={12} color="#FCA5A5" />}
+              <Text style={styles.autoSaveChipText}>
+                {autoSaveState === 'saving'
+                  ? t('common.saving', { defaultValue: 'Saving…' })
+                  : autoSaveState === 'saved'
+                    ? t('common.saved', { defaultValue: 'Saved' })
+                    : t('common.saveError', { defaultValue: 'Could not save' })}
+              </Text>
+            </View>
+          )}
 
           <Text
             style={[
@@ -1678,22 +1682,6 @@ export function ProfileScreen() {
           </View>
         )}
 
-        {/* Global Save Profile Button */}
-        <TouchableOpacity
-          style={[styles.mainSaveBtn, { backgroundColor: colors.accent }]}
-          onPress={handleSaveAll}
-          disabled={saving}
-        accessibilityRole="button" >
-          {saving ? (
-            <ActivityIndicator size="small" color="#FFF" />
-          ) : (
-            <>
-              <Lucide.Save size={18} color="#FFF" />
-              <Text style={styles.mainSaveBtnText}>{t('profile.saveProfile', { defaultValue: 'Save Full Profile' })}</Text>
-            </>
-          )}
-        </TouchableOpacity>
-
         {/* Sign Out Button */}
         <TouchableOpacity
           style={[styles.signOutBtn, { borderColor: colors.border, backgroundColor: colors.card }]}
@@ -1836,6 +1824,22 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: fontSizes.xs,
     fontWeight: '600',
+  },
+  autoSaveChip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 99,
+    marginTop: 6,
+  },
+  autoSaveChipText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
   },
   scrollContent: {
     padding: spacing.md,

@@ -129,7 +129,7 @@ export function Field({ label, children, htmlFor }) {
   );
 }
 
-export function MeasurementNumField({ field, label, value, onChange, testId, isAi, predicting }) {
+export function MeasurementNumField({ field, label, value, onChange, onFocus, onBlur, testId, isAi, predicting }) {
   return (
     <Field
       label={
@@ -150,6 +150,8 @@ export function MeasurementNumField({ field, label, value, onChange, testId, isA
           autoComplete="off"
           value={predicting ? '...' : (value ?? '')}
           onChange={(e) => onChange(field, e.target.value)}
+          onFocus={onFocus ? (e) => onFocus(field, e.target.value) : undefined}
+          onBlur={onBlur ? (e) => onBlur(field, e.target.value) : undefined}
           data-testid={testId}
           disabled={predicting}
         />

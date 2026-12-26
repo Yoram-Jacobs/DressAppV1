@@ -22,6 +22,7 @@ import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
+import { propagateLinkedMeasurements } from '@dressapp/api-client';
 import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
 import { CompactSelectField } from './CompactSettingsControls';
 
@@ -101,7 +102,93 @@ export function MeasurementsSection({
   const [predicting, setPredicting] = useState(false);
   const [sizePicker, setSizePicker] = useState<'top' | 'bottom' | null>(null);
   const [predictedSuccess, setPredictedSuccess] = useState(false);
+  const [linkProportions, setLinkProportions] = useState(true);
+  const [linkedNotice, setLinkedNotice] = useState<string | null>(null);
+  const focusValuesRef = useRef<Record<string, string>>({});
+  const linkedNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCallRef = useRef('');
+
+  useEffect(() => {
+    return () => {
+      if (linkedNoticeTimerRef.current) clearTimeout(linkedNoticeTimerRef.current);
+    };
+  }, []);
+
+  const fieldDisplayLabel = useCallback(
+    (key: string) => {
+      switch (key) {
+        case 'shoulders': return t('profile.shoulders', { defaultValue: 'Shoulders' });
+        case 'chest': return t('profile.chest', { defaultValue: 'Chest/Bust' });
+        case 'hip': return t('profile.hips', { defaultValue: 'Hips' });
+        case 'waist': return t('profile.waist', { defaultValue: 'Waist' });
+        case 'sleeve': return t('profile.sleeve', { defaultValue: 'Sleeve' });
+        case 'inseam': return t('profile.inseam', { defaultValue: 'Inseam' });
+        case 'outseam': return t('profile.outseam', { defaultValue: 'Outseam' });
+        case 'shirt_size': return t('profile.standardTopSize', { defaultValue: 'Top Size' });
+        case 'pants_size': return t('profile.standardBottomSize', { defaultValue: 'Bottom Size' });
+        case 'dress_size': return t('profile.dressSize', { defaultValue: 'Dress Size' });
+        case 'shoe_size': return t('profile.shoeSize', { defaultValue: 'Shoe Size' });
+        default: return key;
+      }
+    },
+    [t]
+  );
+
+  const handleFieldFocus = (field: string, val: string) => {
+    focusValuesRef.current[field] = val;
+  };
+
+  const handleFieldCommit = (field: string, newVal: string) => {
+    if (!linkProportions) return;
+    const prevVal = focusValuesRef.current[field];
+    if (prevVal === undefined || prevVal === newVal) return;
+    const { patch, updatedFields } = propagateLinkedMeasurements({
+      field,
+      prevValue: prevVal,
+      newValue: newVal,
+      current: {
+        height,
+        waist,
+        foot_length: footLength,
+        chest,
+        hip: hips,
+        shoulders,
+        sleeve,
+        inseam,
+        outseam,
+        shirt_size: topSize,
+        pants_size: bottomSize,
+        dress_size: dressSize || '',
+        shoe_size: shoeSize,
+      },
+      sex: gender,
+      unit: unitSystem === 'imperial' ? 'in' : 'cm',
+    });
+    focusValuesRef.current[field] = newVal;
+    if (updatedFields.length === 0) return;
+
+    if (patch.shoulders !== undefined) setShoulders(String(patch.shoulders));
+    if (patch.chest !== undefined) setChest(String(patch.chest));
+    if (patch.hip !== undefined) setHips(String(patch.hip));
+    if (patch.waist !== undefined) setWaist(String(patch.waist));
+    if (patch.sleeve !== undefined) setSleeve(String(patch.sleeve));
+    if (patch.inseam !== undefined) setInseam(String(patch.inseam));
+    if (patch.outseam !== undefined) setOutseam(String(patch.outseam));
+    if (patch.shirt_size !== undefined) setTopSize(String(patch.shirt_size));
+    if (patch.pants_size !== undefined) setBottomSize(String(patch.pants_size));
+    if (patch.dress_size !== undefined && setDressSize) setDressSize(String(patch.dress_size));
+    if (patch.shoe_size !== undefined) setShoeSize(String(patch.shoe_size));
+
+    const names = updatedFields.map(fieldDisplayLabel).join(', ');
+    setLinkedNotice(
+      t('profile.measurements.linkedUpdated', {
+        fields: names,
+        defaultValue: `Also updated: ${names}`,
+      })
+    );
+    if (linkedNoticeTimerRef.current) clearTimeout(linkedNoticeTimerRef.current);
+    linkedNoticeTimerRef.current = setTimeout(() => setLinkedNotice(null), 3000);
+  };
 
   const lengthUnit = unitSystem === 'metric' ? 'cm' : 'in';
   const weightUnit = unitSystem === 'metric' ? 'kg' : 'lbs';
@@ -279,6 +366,8 @@ export function MeasurementsSection({
               style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]}
               value={height}
               onChangeText={setHeight}
+              onFocus={() => handleFieldFocus('height', height)}
+              onEndEditing={(e) => handleFieldCommit('height', e.nativeEvent.text)}
               keyboardType="numeric"
               placeholder={unitSystem === 'metric' ? '170' : '67'}
               placeholderTextColor={colors.mutedFg}
@@ -309,6 +398,8 @@ export function MeasurementsSection({
               style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]}
               value={waist}
               onChangeText={setWaist}
+              onFocus={() => handleFieldFocus('waist', waist)}
+              onEndEditing={(e) => handleFieldCommit('waist', e.nativeEvent.text)}
               keyboardType="numeric"
               placeholder={unitSystem === 'metric' ? '74' : '29'}
               placeholderTextColor={colors.mutedFg}
@@ -322,6 +413,8 @@ export function MeasurementsSection({
               style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]}
               value={footLength}
               onChangeText={setFootLength}
+              onFocus={() => handleFieldFocus('foot_length', footLength)}
+              onEndEditing={(e) => handleFieldCommit('foot_length', e.nativeEvent.text)}
               keyboardType="numeric"
               placeholder={unitSystem === 'metric' ? '25.5' : '10'}
               placeholderTextColor={colors.mutedFg}
@@ -393,10 +486,38 @@ export function MeasurementsSection({
         onClose={() => setSizePicker(null)}
       />
 
-      {/* Detailed Body Measurements */}
-      <Text style={[styles.subSectionTitle, { color: colors.foreground }]}>
-        Detailed Body Proportions ({lengthUnit})
-      </Text>
+      {/* Detailed Body Measurements + Link Proportions Toggle */}
+      <View style={styles.subSectionHeader}>
+        <Text style={[styles.subSectionTitle, { color: colors.foreground }]}>
+          Detailed Body Proportions ({lengthUnit})
+        </Text>
+        <TouchableOpacity
+          onPress={() => setLinkProportions((v) => !v)}
+          style={[
+            styles.linkToggle,
+            {
+              backgroundColor: linkProportions ? 'rgba(31, 92, 69, 0.12)' : colors.secondary,
+              borderColor: linkProportions ? colors.accent : colors.border,
+            },
+          ]}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: linkProportions }}
+          accessibilityLabel={t('profile.measurements.linkProportions', { defaultValue: 'Link proportions' })}
+          testID="profile-link-proportions-toggle"
+        >
+          {linkProportions ? (
+            <Lucide.Link2 size={13} color={colors.accent} />
+          ) : (
+            <Lucide.Unlink2 size={13} color={colors.mutedFg} />
+          )}
+          <Text style={[styles.linkToggleText, { color: linkProportions ? colors.accent : colors.mutedFg }]}>
+            {t('profile.measurements.linkProportions', { defaultValue: 'Link' })}
+          </Text>
+        </TouchableOpacity>
+      </View>
+      {linkedNotice && (
+        <Text style={[styles.linkedNoticeText, { color: colors.accent }]}>{linkedNotice}</Text>
+      )}
 
       {/* Chest, Hips, Shoulders */}
       <View style={styles.threeColRow}>
@@ -408,6 +529,8 @@ export function MeasurementsSection({
             style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
             value={chest}
             onChangeText={setChest}
+            onFocus={() => handleFieldFocus('chest', chest)}
+            onEndEditing={(e) => handleFieldCommit('chest', e.nativeEvent.text)}
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '92' : '36'}
             placeholderTextColor={colors.mutedFg}
@@ -421,6 +544,8 @@ export function MeasurementsSection({
             style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
             value={hips}
             onChangeText={setHips}
+            onFocus={() => handleFieldFocus('hip', hips)}
+            onEndEditing={(e) => handleFieldCommit('hip', e.nativeEvent.text)}
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '98' : '38'}
             placeholderTextColor={colors.mutedFg}
@@ -434,6 +559,8 @@ export function MeasurementsSection({
             style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
             value={shoulders}
             onChangeText={setShoulders}
+            onFocus={() => handleFieldFocus('shoulders', shoulders)}
+            onEndEditing={(e) => handleFieldCommit('shoulders', e.nativeEvent.text)}
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '40' : '16'}
             placeholderTextColor={colors.mutedFg}
@@ -464,6 +591,8 @@ export function MeasurementsSection({
             style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
             value={inseam}
             onChangeText={setInseam}
+            onFocus={() => handleFieldFocus('inseam', inseam)}
+            onEndEditing={(e) => handleFieldCommit('inseam', e.nativeEvent.text)}
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '78' : '31'}
             placeholderTextColor={colors.mutedFg}
@@ -477,6 +606,8 @@ export function MeasurementsSection({
             style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
             value={outseam}
             onChangeText={setOutseam}
+            onFocus={() => handleFieldFocus('outseam', outseam)}
+            onEndEditing={(e) => handleFieldCommit('outseam', e.nativeEvent.text)}
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '102' : '40'}
             placeholderTextColor={colors.mutedFg}
@@ -652,5 +783,29 @@ const styles = StyleSheet.create({
   },
   sizeChipText: {
     fontSize: fontSizes.xs,
+  },
+  subSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  linkToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.full,
+    borderWidth: 1,
+  },
+  linkToggleText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+  },
+  linkedNoticeText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
+    marginTop: -4,
   },
 });

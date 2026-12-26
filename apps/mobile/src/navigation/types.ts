@@ -95,5 +95,6 @@ export type MainTabsParamList = {
 // ── Root Navigator ────────────────────────────────────────────────────────
 export type RootStackParamList = {
   Auth: NavigatorScreenParams<AuthStackParamList>;
+  OnboardingGate: undefined;
   Main: NavigatorScreenParams<MainTabsParamList>;
 };

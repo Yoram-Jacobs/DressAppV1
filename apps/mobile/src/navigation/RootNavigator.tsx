@@ -25,6 +25,7 @@ import type { RootStackParamList } from './types';
 
 import { AuthStack } from './stacks/AuthStack';
 import { MainTabs } from './MainTabs';
+import OnboardingScreen from '@mobile/screens/auth/OnboardingScreen';
 import { useAuthState } from '@mobile/hooks/useAuthState';
 import { WorkProgressFloater } from '@mobile/components/WorkProgressFloater';
 import { WorkBatchDoneToast } from '@mobile/components/WorkBatchDoneToast';
@@ -35,14 +36,19 @@ import { api } from '@mobile/lib/api';
 import {
   getOnboardingDraft,
   flushOnboardingDraftToBackend,
+  hasCompletedOnboarding,
+  addOnboardingCompleteListener,
 } from '@mobile/lib/onboarding/onboardingStore';
 
 const Root = createNativeStackNavigator<RootStackParamList>();
+
+type OnboardingGateState = 'idle' | 'checking' | 'needed' | 'done';
 
 export function RootNavigator() {
   const { t } = useTranslation();
   const navRef = useNavigationContainerRef<RootStackParamList>();
   const { isAuthenticated, isLoading } = useAuthState();
+  const [onboardingState, setOnboardingState] = React.useState<OnboardingGateState>('idle');
   const prevAuthRef = React.useRef<boolean | null>(null);
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
   const lastHandledShareRef = React.useRef<string | null>(null);
@@ -50,14 +56,88 @@ export function RootNavigator() {
   // Global cross-device real-time sync
   useUniversalSync(isAuthenticated);
 
-  // Eager prewarm all database loading screens when authenticated
+  // Exit OnboardingGate immediately once a new user completes Step 4.
+  useEffect(() => {
+    return addOnboardingCompleteListener(() => {
+      setOnboardingState('done');
+    });
+  }, []);
+
+  // Gate every sign-in / app boot:
+  //   1) If a guest completed Step 4 before OAuth, flush that draft first → Home.
+  //   2) Check backend user profile + closet count:
+  //        - New account (not completed onboarding) → OnboardingGate walkthrough.
+  //        - Existing completed account → Main (initial screen: Home).
   useEffect(() => {
     if (isLoading) return;
-    if (isAuthenticated) {
-      prewarmAllStores({ force: true }).catch(() => {});
-    } else {
+    if (!isAuthenticated) {
+      setOnboardingState('idle');
       resetAllStores();
+      return;
     }
+
+    let cancelled = false;
+    setOnboardingState('checking');
+
+    (async () => {
+      try {
+        // 1. Flush pending Step 4 guest draft immediately after OAuth sign-in
+        const draft = await getOnboardingDraft();
+        if (draft && draft.step >= 4) {
+          const { updatedUser } = await flushOnboardingDraftToBackend({
+            api,
+            closetStore,
+            currentUser: userStore.getSnapshot?.()?.user || null,
+            draft,
+            t,
+          });
+          if (updatedUser) userStore.setUser(updatedUser);
+          if (!cancelled) {
+            prewarmAllStores({ force: true }).catch(() => {});
+            setOnboardingState('done');
+          }
+          return;
+        }
+
+        // 2. Fetch fresh user + closet presence to detect new vs returning accounts
+        const [meRes, closetRes] = await Promise.allSettled([
+          api.getMe(),
+          api.listCloset({ limit: 1 }),
+        ]);
+
+        const me = meRes.status === 'fulfilled' ? meRes.value : null;
+        if (me) userStore.setUser(me);
+
+        // Fail open on transient network error so offline returning users aren't blocked
+        if (!me) {
+          if (!cancelled) {
+            prewarmAllStores({ force: true }).catch(() => {});
+            setOnboardingState('done');
+          }
+          return;
+        }
+
+        const closetTotal =
+          closetRes.status === 'fulfilled'
+            ? Number(closetRes.value?.total ?? closetRes.value?.items?.length ?? 0)
+            : 0;
+        const completed = await hasCompletedOnboarding(me, closetTotal > 0);
+
+        if (!cancelled) {
+          prewarmAllStores({ force: true }).catch(() => {});
+          setOnboardingState(completed ? 'done' : 'needed');
+        }
+      } catch {
+        if (!cancelled) {
+          prewarmAllStores({ force: true }).catch(() => {});
+          setOnboardingState('done');
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [isAuthenticated, isLoading]);
 
   // Wire the API adapter so onUnauthorized can navigate to Auth
@@ -65,41 +145,18 @@ export function RootNavigator() {
     setNavigationRef(navRef);
   }, [navRef]);
 
-  // Atomically reset navigation stack ONLY when auth state actually transitions
+  // Keep prevAuthRef synced cleanly; root screen switching is driven declaratively by
+  // isAuthenticated + onboardingState below so new accounts never flash Home/Closet.
   useEffect(() => {
-    if (!isLoading && navRef.isReady()) {
-      if (prevAuthRef.current !== null && prevAuthRef.current !== isAuthenticated) {
-        const targetRoute = isAuthenticated ? 'Main' : 'Auth';
-        // Only auto-flush a guest onboarding draft when transitioning guest -> signed in
-        if (prevAuthRef.current === false && isAuthenticated) {
-          getOnboardingDraft()
-            .then(async (draft) => {
-              if (!draft || draft.step < 4) return;
-              const { updatedUser } = await flushOnboardingDraftToBackend({
-                api,
-                closetStore,
-                currentUser: userStore.getSnapshot?.()?.user || null,
-                draft,
-                t,
-              });
-              if (updatedUser) userStore.setUser(updatedUser);
-              prewarmAllStores({ force: true }).catch(() => {});
-            })
-            .catch(() => {});
-        }
-        navRef.reset({
-          index: 0,
-          routes: [{ name: targetRoute }],
-        });
-      }
+    if (!isLoading) {
       prevAuthRef.current = isAuthenticated;
     }
-  }, [isAuthenticated, isLoading, navRef]);
+  }, [isAuthenticated, isLoading]);
 
   // Handle incoming Android/iOS Share Sheet intents imperatively via navRef
   // (never via React Navigation `linking`, which caused post-OAuth black screen).
   useEffect(() => {
-    if (isLoading || !isAuthenticated || !hasShareIntent || !navRef.isReady()) {
+    if (isLoading || !isAuthenticated || onboardingState !== 'done' || !hasShareIntent || !navRef.isReady()) {
       return;
     }
 
@@ -148,9 +205,9 @@ export function RootNavigator() {
     }, 120);
 
     return () => clearTimeout(timer);
-  }, [isLoading, isAuthenticated, hasShareIntent, shareIntent, navRef, resetShareIntent]);
+  }, [isLoading, isAuthenticated, onboardingState, hasShareIntent, shareIntent, navRef, resetShareIntent]);
 
-  if (isLoading) {
+  if (isLoading || (isAuthenticated && (onboardingState === 'idle' || onboardingState === 'checking'))) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color="#1F5C45" />
@@ -164,10 +221,12 @@ export function RootNavigator() {
   return (
     <NavigationContainer ref={navRef}>
       <Root.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
-        {isAuthenticated ? (
-          <Root.Screen name="Main" component={MainTabs} />
-        ) : (
+        {!isAuthenticated ? (
           <Root.Screen name="Auth" component={AuthStack} />
+        ) : onboardingState === 'needed' ? (
+          <Root.Screen name="OnboardingGate" component={OnboardingScreen} />
+        ) : (
+          <Root.Screen name="Main" component={MainTabs} />
         )}
       </Root.Navigator>
       <WorkProgressFloater />

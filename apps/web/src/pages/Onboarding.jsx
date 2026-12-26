@@ -100,18 +100,50 @@ const PROFESSION_OPTIONS = [
   { id: 'image_consultant', labelKey: 'onboarding.pro.consultant', defaultLabel: 'Image Consultant' },
 ];
 
-function computeFallbackPrediction({ height_cm, waist_cm, foot_length_cm, sex }) {
-  const h = Number(height_cm) || 168;
-  const wa = Number(waist_cm) || 72;
-  const fl = Number(foot_length_cm) || 24.5;
-  const isMale = sex === 'male';
+const HAIR_LENGTH_OPTIONS = ['short', 'medium', 'long'];
+const HAIR_TYPE_OPTIONS = ['straight', 'wavy', 'curly', 'coily'];
+const HAIR_COLOR_SWATCHES = [
+  { name: 'Black', hex: '#181412', key: 'profile.hairColors.black' },
+  { name: 'Dark Brown', hex: '#322218', key: 'profile.hairColors.dark_brown' },
+  { name: 'Brunette', hex: '#523421', key: 'profile.hairColors.brown' },
+  { name: 'Auburn', hex: '#7A3522', key: 'profile.hairColors.auburn' },
+  { name: 'Blonde', hex: '#C8A56E', key: 'profile.hairColors.blonde' },
+  { name: 'Red', hex: '#9E3324', key: 'profile.hairColors.red' },
+  { name: 'Gray', hex: '#8F959B', key: 'profile.hairColors.gray' },
+];
+const HAIR_STYLE_PRESETS = {
+  female: [
+    { value: 'Karre', key: 'profile.hairFields.default_style_female', defaultLabel: 'Karre' },
+    { value: 'Long Flowing', key: 'profile.hairStyles.long_flowing', defaultLabel: 'Long Flowing' },
+    { value: 'Ponytail', key: 'profile.hairStyles.ponytail', defaultLabel: 'Ponytail' },
+    { value: 'Updo', key: 'profile.hairStyles.updo', defaultLabel: 'Updo' },
+    { value: 'Pixie', key: 'profile.hairStyles.pixie', defaultLabel: 'Pixie' },
+  ],
+  male: [
+    { value: 'Short Fashionable', key: 'profile.hairFields.default_style_male', defaultLabel: 'Short Fashionable' },
+    { value: 'Buzz Cut', key: 'profile.hairStyles.buzz_cut', defaultLabel: 'Buzz Cut' },
+    { value: 'Fade', key: 'profile.hairStyles.fade', defaultLabel: 'Fade' },
+    { value: 'Curly Top', key: 'profile.hairStyles.curly_top', defaultLabel: 'Curly Top' },
+    { value: 'Long Surfer', key: 'profile.hairStyles.long_surfer', defaultLabel: 'Long Surfer' },
+  ],
+};
 
-  const shoulders = Math.round((isMale ? h * 0.255 : h * 0.232) * 10) / 10;
-  const chest = Math.round((wa * (isMale ? 1.18 : 1.22)) * 10) / 10;
-  const hip = Math.round((wa * (isMale ? 1.14 : 1.32)) * 10) / 10;
-  const sleeve = Math.round((h * 0.36) * 10) / 10;
-  const inseam = Math.round((h * 0.45) * 10) / 10;
-  const outseam = Math.round((h * 0.61) * 10) / 10;
+function computeFallbackPrediction({ height_cm, weight_kg, waist_cm, foot_length_cm, sex }) {
+  const h = Number(height_cm) || 168;
+  const isMale = sex === 'male';
+  const baseWeight = isMale ? 76 : 62;
+  const w = Number(weight_kg) || baseWeight;
+  const wa = Number(waist_cm) || (isMale ? 84 : 70);
+  const fl = Number(foot_length_cm) || (isMale ? 27.0 : 24.5);
+  // Subtle mass-based adjustment so Weight slider visibly morphs shoulders/chest/hips in real time
+  const weightRatio = Math.max(0.84, Math.min(1.24, Math.pow(w / baseWeight, 0.35)));
+
+  const shoulders = Math.round((isMale ? h * 0.255 : h * 0.232) * (0.9 + 0.1 * weightRatio) * 10) / 10;
+  const chest = Math.round(wa * (isMale ? 1.18 : 1.22) * weightRatio * 10) / 10;
+  const hip = Math.round(wa * (isMale ? 1.14 : 1.32) * weightRatio * 10) / 10;
+  const sleeve = Math.round(h * 0.36 * 10) / 10;
+  const inseam = Math.round(h * 0.45 * 10) / 10;
+  const outseam = Math.round(h * 0.61 * 10) / 10;
 
   let shirt_size = 'M';
   if (chest < 88) shirt_size = 'XS';
@@ -212,10 +244,15 @@ export default function Onboarding() {
       newSex === 'male'
         ? { height_cm: 178, weight_kg: 76, waist_cm: 84, foot_length_cm: 27.0, skin_tone: draft.measurements?.skin_tone || '#E0AC69' }
         : { height_cm: 166, weight_kg: 60, waist_cm: 70, foot_length_cm: 24.0, skin_tone: draft.measurements?.skin_tone || '#E0AC69' };
+    const defaultHair =
+      newSex === 'male'
+        ? { length: 'short', type: draft.hair?.type || 'straight', color: draft.hair?.color || 'Dark Brown', style: 'Short Fashionable' }
+        : { length: 'medium', type: draft.hair?.type || 'straight', color: draft.hair?.color || 'Brunette', style: 'Karre' };
 
     updateDraft({
       sex: newSex,
       measurements: defaultMeas,
+      hair: defaultHair,
       starter_item_ids: nextAutoIds,
     });
   };
@@ -231,9 +268,8 @@ export default function Onboarding() {
       sex: draft.sex,
     });
 
-    if (!draft.predicted_sizes) {
-      setDraft((prev) => ({ ...prev, predicted_sizes: fallback }));
-    }
+    // Update fallback immediately on every slider change so the live 3D avatar morphs instantaneously
+    setDraft((prev) => ({ ...prev, predicted_sizes: fallback }));
 
     const timer = setTimeout(async () => {
       const predictFn = api.predictMeasurements || api.misc?.predictMeasurements;
@@ -1096,6 +1132,116 @@ export default function Onboarding() {
                     />
                   </div>
 
+                  {/* Hair Settings Picker */}
+                  <div className="pt-3 border-t border-border space-y-2.5" data-testid="onboarding-hair-settings">
+                    <div className="text-xs font-bold text-dark-brand">
+                      {t('profile.sections.hair', { defaultValue: 'Hair' })}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <div className="text-[11px] font-semibold text-text-brand mb-1">
+                          {t('profile.hairFields.length', { defaultValue: 'Hair Length' })}
+                        </div>
+                        <div className="flex gap-1.5">
+                          {HAIR_LENGTH_OPTIONS.map((len) => {
+                            const active = (draft.hair?.length || (draft.sex === 'male' ? 'short' : 'medium')) === len;
+                            return (
+                              <button
+                                key={len}
+                                type="button"
+                                onClick={() => updateDraft({ hair: { ...(draft.hair || {}), length: len } })}
+                                data-testid={`onboarding-hair-length-${len}`}
+                                className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-all ${
+                                  active
+                                    ? 'bg-primary-brand text-white border-primary-brand'
+                                    : 'bg-white text-dark-brand border-border hover:border-primary-brand'
+                                }`}
+                              >
+                                {t(`profile.hairFields.length_${len}`, { defaultValue: len.charAt(0).toUpperCase() + len.slice(1) })}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] font-semibold text-text-brand mb-1">
+                          {t('profile.hairFields.type', { defaultValue: 'Hair Type' })}
+                        </div>
+                        <div className="flex gap-1">
+                          {HAIR_TYPE_OPTIONS.map((ht) => {
+                            const active = (draft.hair?.type || 'straight') === ht;
+                            return (
+                              <button
+                                key={ht}
+                                type="button"
+                                onClick={() => updateDraft({ hair: { ...(draft.hair || {}), type: ht } })}
+                                data-testid={`onboarding-hair-type-${ht}`}
+                                className={`flex-1 py-1.5 px-1 rounded-lg text-[11px] font-bold border transition-all ${
+                                  active
+                                    ? 'bg-primary-brand text-white border-primary-brand'
+                                    : 'bg-white text-dark-brand border-border hover:border-primary-brand'
+                                }`}
+                              >
+                                {t(`profile.hairFields.type_${ht}`, { defaultValue: ht.charAt(0).toUpperCase() + ht.slice(1) })}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-[11px] font-semibold text-text-brand mb-1">
+                        {t('profile.hairFields.color', { defaultValue: 'Hair Color' })}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {HAIR_COLOR_SWATCHES.map((sw) => {
+                          const active = String(draft.hair?.color || '').toLowerCase() === sw.name.toLowerCase();
+                          return (
+                            <button
+                              key={sw.name}
+                              type="button"
+                              onClick={() => updateDraft({ hair: { ...(draft.hair || {}), color: sw.name } })}
+                              title={t(sw.key, { defaultValue: sw.name })}
+                              data-testid={`onboarding-hair-color-${sw.name.toLowerCase().replace(/\s+/g, '-')}`}
+                              className={`w-7 h-7 rounded-full border-2 transition-all ${
+                                active ? 'border-primary-brand ring-2 ring-primary-brand/30 scale-110' : 'border-black/15'
+                              }`}
+                              style={{ backgroundColor: sw.hex }}
+                              aria-label={t(sw.key, { defaultValue: sw.name })}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-[11px] font-semibold text-text-brand mb-1">
+                        {t('profile.hairFields.style', { defaultValue: 'Hair Style' })}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(HAIR_STYLE_PRESETS[draft.sex === 'male' ? 'male' : 'female'] || []).map((st) => {
+                          const active = String(draft.hair?.style || '').toLowerCase() === st.value.toLowerCase();
+                          return (
+                            <button
+                              key={st.value}
+                              type="button"
+                              onClick={() => updateDraft({ hair: { ...(draft.hair || {}), style: st.value } })}
+                              data-testid={`onboarding-hair-style-${st.value.toLowerCase().replace(/\s+/g, '-')}`}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+                                active
+                                  ? 'bg-dark-brand text-white border-dark-brand'
+                                  : 'bg-white text-dark-brand border-border hover:border-dark-brand/40'
+                              }`}
+                            >
+                              {t(st.key, { defaultValue: st.defaultLabel })}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Live AI Size Passport Readout */}
                   <div
                     className="bg-white rounded-[14px] border border-border p-3.5 space-y-2.5"
@@ -1175,6 +1321,7 @@ export default function Onboarding() {
                       measurements={avatarMeasurements}
                       sex={draft.sex === 'male' ? 'male' : 'female'}
                       skinColor={draft.measurements?.skin_tone || '#E0AC69'}
+                      hair={draft.hair}
                       outfitItems={showStep2Garments ? assembledOutfit.avatarOutfitItems : {}}
                       showPointCloudMesh={showPointCloudMesh}
                       interactive={true}
@@ -1472,6 +1619,7 @@ export default function Onboarding() {
                       measurements={avatarMeasurements}
                       sex={draft.sex === 'male' ? 'male' : 'female'}
                       skinColor={draft.measurements?.skin_tone || '#E0AC69'}
+                      hair={draft.hair}
                       outfitItems={assembledOutfit.avatarOutfitItems}
                       showPointCloudMesh={showStep4Mesh}
                       interactive={true}
