@@ -262,6 +262,28 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
     expect(blackShortCurlyBun.morphs.hair_curly).toBe(1);
     expect(blackShortCurlyBun.morphs.hair_updo).toBe(1);
     expect(blackShortCurlyBun.morphs.hair_long).toBe(0);
+    expect(blackShortCurlyBun.styleAddon).toBe('bun');
+    expect(blackShortCurlyBun.lengthBucket).toBe('short');
+
+    const blondeLongPonytail = resolveHairProperties(
+      { length: 'long', type: 'straight', color: 'Blonde', style: 'Ponytail' },
+      false
+    );
+    expect(blondeLongPonytail.color).toBe('#D4AF6A');
+    expect(blondeLongPonytail.morphs.hair_updo).toBe(1);
+    expect(blondeLongPonytail.styleAddon).toBe('ponytail');
+    expect(blondeLongPonytail.lengthBucket).toBe('long');
+    expect(blondeLongPonytail.textureType).toBe('straight');
+
+    expect(
+      resolveHairProperties({ length: 'long', style: 'קוקו' }, false).styleAddon
+    ).toBe('ponytail');
+    expect(
+      resolveHairProperties({ length: 'long', style: 'Braid' }, false).styleAddon
+    ).toBe('braid');
+    expect(
+      resolveHairProperties({ length: 'long', style: 'Long Surfer' }, true).styleAddon
+    ).toBe('long_back');
 
     const maleBuzzCoily = computeMorphInfluences({
       height: 180,

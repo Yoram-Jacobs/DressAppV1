@@ -1,8 +1,13 @@
-import React, { useMemo, useEffect, useRef } from 'react';
+import React, { useMemo, useEffect, useRef, useState } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { poseAvatarGeometry } from '@/lib/footwearFitting';
 import { resolveHairProperties, applyAvatarAppearance } from './DynamicAvatar';
 import { normalizeMaleAvatarScene } from '@/lib/avatarPosture';
+import {
+  buildHairStyleAddonGroup,
+  computeHairAddonTransform,
+  disposeHairStyleAddonGroup,
+} from '@/lib/avatarHairBuilder3D';
 import {
   MALE_GLB_URL,
   FEMALE_GLB_URL,
@@ -41,6 +46,7 @@ export default function AvatarMesh3D({
   const originalGeomMap = useRef(new WeakMap());
   const originalMorphDictMap = useRef(new WeakMap());
   const lastNotifiedSceneSigRef = useRef('');
+  const [bakedHairBox, setBakedHairBox] = useState(null);
 
   const hairProps = useMemo(() => {
     if (providedHairProps) return providedHairProps;
@@ -107,6 +113,7 @@ export default function AvatarMesh3D({
       coveredZones &&
       (coveredZones.hasShoes || coveredZones.hasGloves || coveredZones.hasHeadwear || coveredZones.hasHijab || coveredZones.hasHoodOn)
     );
+    let nextHairBox = null;
     clonedScene.traverse((node) => {
       const original = originalGeomMap.current.get(node);
       if (!node.isMesh || !original) return;
@@ -192,6 +199,24 @@ export default function AvatarMesh3D({
         node.morphTargetInfluences = undefined;
         node.morphTargetDictionary = undefined;
       }
+      if (isHairNode && !isSkinNode && node.visible && node.geometry?.attributes?.position) {
+        node.geometry.computeBoundingBox?.();
+        if (node.geometry.boundingBox) {
+          nextHairBox = node.geometry.boundingBox.clone();
+        }
+      }
+    });
+
+    setBakedHairBox((prev) => {
+      if (!nextHairBox) return prev ? null : prev;
+      if (
+        prev &&
+        Math.abs(prev.max.y - nextHairBox.max.y) < 1e-4 &&
+        Math.abs(prev.min.z - nextHairBox.min.z) < 1e-4
+      ) {
+        return prev;
+      }
+      return nextHairBox;
     });
 
     const morphSig = Object.entries(effectiveMorphs || {})
@@ -279,11 +304,54 @@ export default function AvatarMesh3D({
     });
   }, [clonedScene, skinColor, hairProps, isMale, effectiveMorphs, castShadow, receiveShadow]);
 
+  // Procedural 3D hairstyle attachment (ponytail, bun, braid, male long drape)
+  const hairHiddenByCoverage = Boolean(
+    coveredZones?.hasHijab || coveredZones?.hasHoodOn || coveredZones?.hasHeadwear
+  );
+  const hairAddonGroup = useMemo(() => {
+    const mode = hairProps?.styleAddon;
+    if (!mode || mode === 'none' || hairHiddenByCoverage) return null;
+    const { anchor, scale } = computeHairAddonTransform(bakedHairBox, isMale, effectiveMorphs);
+    return buildHairStyleAddonGroup({
+      styleAddon: mode,
+      lengthBucket: hairProps?.lengthBucket || 'medium',
+      textureType: hairProps?.textureType || 'straight',
+      color: hairProps?.color,
+      roughness: hairProps?.roughness,
+      metalness: hairProps?.metalness,
+      isMale,
+      anchor,
+      scale,
+      castShadow,
+      receiveShadow,
+    });
+  }, [
+    hairProps?.styleAddon,
+    hairProps?.lengthBucket,
+    hairProps?.textureType,
+    hairProps?.color,
+    hairProps?.roughness,
+    hairProps?.metalness,
+    hairHiddenByCoverage,
+    bakedHairBox,
+    isMale,
+    effectiveMorphs,
+    castShadow,
+    receiveShadow,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      disposeHairStyleAddonGroup(hairAddonGroup);
+    };
+  }, [hairAddonGroup]);
+
   if (!clonedScene) return null;
 
   return (
     <group ref={groupRef} position={transform.position} scale={transform.scale}>
       <primitive object={clonedScene} />
+      {hairAddonGroup ? <primitive object={hairAddonGroup} /> : null}
     </group>
   );
 }

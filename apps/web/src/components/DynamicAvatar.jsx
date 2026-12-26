@@ -8,6 +8,11 @@ import { isMaleGender } from '@/lib/gender';
 
 import { normalizeMaleAvatarScene } from '@/lib/avatarPosture';
 import { attachModernUnderwearShader } from '@/lib/avatarUnderwearShader';
+import {
+  buildHairStyleAddonGroup,
+  computeHairAddonTransform,
+  disposeHairStyleAddonGroup,
+} from '@/lib/avatarHairBuilder3D';
 
 const MALE_GLB_URL = '/models/avatar_male_1.glb?v=mblab4';
 const FEMALE_GLB_URL = '/models/avatar_female_1.glb?v=mblab4';
@@ -18,7 +23,7 @@ export const CANONICAL_FEMALE_SNAPSHOT_URL = '/models/avatar_female_canonical.pn
 // Cache rendered 3D WebGL snapshots (`data:image/png;base64,...`) keyed by avatar signature
 // so grids with 40+ Saved Outfit cards can render the 3D avatar instantaneously without
 // exceeding the browser's 8-16 active WebGL context limit.
-const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v14_';
+const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v15_';
 const MAX_LOCAL_SNAPSHOTS = 2;
 
 function purgeLegacySnapshots(storage) {
@@ -619,8 +624,15 @@ export function resolveHairProperties(hair = {}, isMale = false) {
     morphs.hair_coily = 1.0;
   }
 
-  // Style-specific structural shapes (Updo / Bun / Ponytail & Layered / Blowout / Pompadour Volume)
-  if (/bun|updo|ponytail|pony|chignon|topknot|tied|braid|גולגול|קוקו|אסוף|צמה|chignon|moño|coleta|كعكة|ضفيرة/.test(rawStyle)) {
+  // Style-specific structural shapes (Updo / Bun / Ponytail / Braid & Layered / Blowout / Pompadour Volume)
+  const isPonytailStyle =
+    /ponytail|pony|קוקו|coleta|queue[\s-]de[\s-]cheval|pferdeschwanz|coda di cavallo|paardenstaart|rabo de cavalo|хвост|马尾|ポニーテール|पोनीटेल|ذيل حصان/.test(rawStyle);
+  const isBraidStyle =
+    /braid|plait|צמה|trenza|tresse|flecht|treccia|vlecht|trança|коса|辫|編み込み|चोटी|ضفيرة/.test(rawStyle);
+  const isBunStyle =
+    /bun|updo|chignon|topknot|tied|גולגול|אסוף|moño|كعكة|пучок|お団子|发髻/.test(rawStyle);
+
+  if (isPonytailStyle || isBraidStyle || isBunStyle) {
     morphs.hair_updo = 1.0;
     morphs.hair_long = 0;
   }
@@ -628,11 +640,42 @@ export function resolveHairProperties(hair = {}, isMale = false) {
     morphs.hair_volume = Math.max(morphs.hair_volume, 0.85);
   }
 
+  let lengthBucket = 'medium';
+  if (rawLength === 'short' || /short|קצר|corto|court|kurz|cort|短|ショート/.test(rawLength)) {
+    lengthBucket = 'short';
+  } else if (rawLength === 'long' || /long|ארוך|largo|lang|lungo|длин|长|ロング/.test(rawLength)) {
+    lengthBucket = 'long';
+  } else if (morphs.hair_short > 0.5) {
+    lengthBucket = 'short';
+  } else if (morphs.hair_long >= 0.9 || /long|flowing|waist|mermaid|ארוך|גולש/.test(rawStyle)) {
+    lengthBucket = 'long';
+  }
+
+  let textureType = 'straight';
+  if (morphs.hair_coily > 0) textureType = 'coily';
+  else if (morphs.hair_curly > 0) textureType = 'curly';
+  else if (morphs.hair_wavy > 0) textureType = 'wavy';
+
+  let styleAddon = 'none';
+  if (isPonytailStyle) {
+    styleAddon = 'ponytail';
+  } else if (isBraidStyle) {
+    styleAddon = 'braid';
+  } else if (isBunStyle) {
+    styleAddon = 'bun';
+  } else if (isMale && lengthBucket === 'long') {
+    // Male GLB's `hair_long` morph only extends ~3.6 cm; attach a flowing back drape
+    styleAddon = 'long_back';
+  }
+
   return {
     color,
     roughness,
     metalness,
     morphs,
+    styleAddon,
+    lengthBucket,
+    textureType,
   };
 }
 
@@ -1096,6 +1139,40 @@ function Realistic3DAvatarMesh({
 
   if (!clonedScene) return null;
 
+  const hairAddonGroup = useMemo(() => {
+    const mode = hairProps?.styleAddon;
+    if (!mode || mode === 'none') return null;
+    const { anchor, scale } = computeHairAddonTransform(null, isMale, morphInfluences);
+    return buildHairStyleAddonGroup({
+      styleAddon: mode,
+      lengthBucket: hairProps?.lengthBucket || 'medium',
+      textureType: hairProps?.textureType || 'straight',
+      color: hairProps?.color,
+      roughness: hairProps?.roughness,
+      metalness: hairProps?.metalness,
+      isMale,
+      anchor,
+      scale,
+      castShadow: false,
+      receiveShadow: false,
+    });
+  }, [
+    hairProps?.styleAddon,
+    hairProps?.lengthBucket,
+    hairProps?.textureType,
+    hairProps?.color,
+    hairProps?.roughness,
+    hairProps?.metalness,
+    isMale,
+    morphInfluences,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      disposeHairStyleAddonGroup(hairAddonGroup);
+    };
+  }, [hairAddonGroup]);
+
   return (
     <group
       ref={groupRef}
@@ -1104,6 +1181,7 @@ function Realistic3DAvatarMesh({
       rotation={[0, rotationY, 0]}
     >
       <primitive object={clonedScene} />
+      {hairAddonGroup ? <primitive object={hairAddonGroup} /> : null}
     </group>
   );
 }
@@ -1175,8 +1253,18 @@ export default function DynamicAvatar({
     const morphKey = Object.entries(morphInfluences)
       .map(([k, v]) => `${k}:${Number(v || 0).toFixed(2)}`)
       .join('|');
-    return `v9_prop_${isMale ? 'M' : 'F'}_${activeSkinColor}_${hairProps.color}_${hairProps.roughness}_${Number(height) || 170}_${morphKey}`;
-  }, [isMale, activeSkinColor, hairProps.color, hairProps.roughness, height, morphInfluences]);
+    return `v10_prop_${isMale ? 'M' : 'F'}_${activeSkinColor}_${hairProps.color}_${hairProps.roughness}_${hairProps.styleAddon || 'none'}_${hairProps.lengthBucket || 'medium'}_${hairProps.textureType || 'straight'}_${Number(height) || 170}_${morphKey}`;
+  }, [
+    isMale,
+    activeSkinColor,
+    hairProps.color,
+    hairProps.roughness,
+    hairProps.styleAddon,
+    hairProps.lengthBucket,
+    hairProps.textureType,
+    height,
+    morphInfluences,
+  ]);
 
   const [snapshotUrl, setSnapshotUrl] = useState(
     () => getCachedSnapshot(avatarSignature, isMale)
