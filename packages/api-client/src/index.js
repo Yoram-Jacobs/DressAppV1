@@ -180,6 +180,13 @@ export {
   createInMemoryEmbedTransport,
 } from './embedBridge.js';
 export {
+  isMultiPieceGroup,
+  deriveGroupSetName,
+  collectGroupItemsForGarment,
+  classifyGroupPieceForSet,
+  expandGroupSetPieces,
+} from './groupSets.js';
+export {
   ACCESSORY_ROLES,
   normalizeOutfitSlotRole,
   resolveGarmentSlot,

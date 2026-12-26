@@ -56,10 +56,16 @@ export function FittedAvatarStage({
     [outfitItems]
   );
 
-  const compactClosetItems = useMemo(
-    () => compactEmbedClosetItems(closetItems, 120),
-    [closetItems]
-  );
+  const compactClosetItems = useMemo(() => {
+    const reqIds = new Set<string>();
+    Object.values(outfitItems || {}).forEach((it: any) => {
+      if (!it || typeof it !== 'object') return;
+      if (it.group_id) reqIds.add(String(it.group_id));
+      if (it.closet_item_id) reqIds.add(String(it.closet_item_id));
+      if (it.id) reqIds.add(String(it.id));
+    });
+    return compactEmbedClosetItems(closetItems, 120, reqIds);
+  }, [closetItems, outfitItems]);
 
   const payload = useMemo(
     () => ({

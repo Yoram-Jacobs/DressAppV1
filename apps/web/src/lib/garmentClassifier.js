@@ -1632,13 +1632,13 @@ export function classifyGroupMemberRole(hostItem = null, memberItem = null, host
   }
 
   // 2. Formal vest stored under category "Outerwear" grouped with a blazer/jacket/coat:
-  //    render the vest inside the outerwear layer as slot 'top' (renderOrder 8, hasOuterwear=true)
+  //    route the vest as 'mid_layer' (renders at 12.2 between base shirt 8 and outer blazer 12.5)
   if (
     memberSubtype === 'vest' &&
     effHostSlot === 'outerwear' &&
     hostSubtype !== 'vest'
   ) {
-    return { kind: 'set_piece', slot: 'top' };
+    return { kind: 'set_piece', slot: 'mid_layer' };
   }
 
   // 3. Symmetrical case: blazer/jacket/coat grouped under a vest host

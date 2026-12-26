@@ -7,8 +7,14 @@
  *
  * Zero React or store dependencies.
  */
+import {
+  isMultiPieceGroup,
+  deriveGroupSetName,
+  collectGroupItemsForGarment,
+  classifyGroupPieceForSet,
+} from '@dressapp/api-client';
 import { bestImageUrl, resolveMediaUrl } from '@/lib/itemImage';
-import { isOuterwearMidLayer } from './garmentClassifier';
+import { isOuterwearMidLayer, isSleevelessVestText } from './garmentClassifier';
 
 const PREVIEW_PRIMARY_SLOTS = new Set([
   'headwear',
@@ -256,21 +262,40 @@ export function normalizeAvatarViewerGarments(outfitItems, allClosetItems = []) 
 
     const groupId = item.group_id || closetItem?.group_id || null;
     let groupSameSlotUrls = [];
-    if (groupId) {
-      const groupItems = closetList.filter((it) => it && it.group_id === groupId);
-      const categories = new Set(groupItems.map((it) => String(it.category || '').toLowerCase().trim()));
+    if (groupId || Array.isArray(item.group_members) || Array.isArray(closetItem?.group_members) || Array.isArray(item.group_items)) {
+      const groupItems = collectGroupItemsForGarment(
+        { ...(closetItem || {}), ...item },
+        closetList
+      );
 
-      if (categories.size > 1) {
+      if (isMultiPieceGroup(groupItems)) {
+        const setName = item.group_name || closetItem?.group_name || deriveGroupSetName(groupItems);
         const bySlot = {};
+        const hostDoc = closetItem ? { ...closetItem, ...item } : item;
         groupItems.forEach((gItem) => {
-          const gSlot = resolveStageGarmentSlot(gItem.category, gItem, gItem);
-          if (gSlot) {
-            if (!bySlot[gSlot]) bySlot[gSlot] = [];
-            bySlot[gSlot].push(gItem);
-          }
+          const rawSlot = resolveStageGarmentSlot(gItem.category, gItem, gItem);
+          if (!rawSlot) return;
+          const gTxt = `${gItem.title || ''} ${gItem.name || ''} ${gItem.sub_category || ''} ${gItem.item_type || ''}`;
+          const isVest = isSleevelessVestText(gTxt);
+          const hasNonVestOuter = groupItems.some((other) => {
+            if (!other || (other.id || other._id) === (gItem.id || gItem._id)) return false;
+            const oSlot = resolveStageGarmentSlot(other.category, other, other);
+            const oTxt = `${other.title || ''} ${other.name || ''} ${other.sub_category || ''} ${other.item_type || ''}`;
+            return oSlot === 'outerwear' && !isSleevelessVestText(oTxt);
+          });
+          // Route formal vest in a suit/layered set to 'mid_layer' so BOTH vest (z-25) and jacket (z-30) render in 2D
+          const cls = (gItem.id || gItem._id) !== (hostDoc.id || hostDoc._id)
+            ? classifyGroupPieceForSet(hostDoc, gItem)
+            : null;
+          const gSlot2d = (rawSlot === 'outerwear' && isVest && hasNonVestOuter) || cls?.role === 'mid_layer'
+            ? 'mid_layer'
+            : rawSlot;
+          if (!bySlot[gSlot2d]) bySlot[gSlot2d] = [];
+          bySlot[gSlot2d].push(gItem);
         });
-        Object.entries(bySlot).forEach(([gSlot, slotGroupItems], gIdx) => {
+        Object.entries(bySlot).forEach(([gSlot2d, slotGroupItems], gIdx) => {
           const gItem = slotGroupItems[0];
+          const gSlot3d = gSlot2d === 'mid_layer' ? 'outerwear' : gSlot2d;
           const gUrl = resolvePieceImageUrl(gItem);
           const extraUrls = slotGroupItems
             .slice(1)
@@ -281,8 +306,10 @@ export function normalizeAvatarViewerGarments(outfitItems, allClosetItems = []) 
             placeholder: resolveMediaUrl(gItem.placeholder_data_url || null),
             id: gItem.id || gItem._id,
             group_id: groupId,
+            group_name: setName,
+            is_group_set: true,
             view_urls: extraUrls,
-            role: gSlot,
+            role: gSlot2d === 'mid_layer' ? 'mid_layer' : gSlot3d,
             category: gItem.category || '',
             sub_category: gItem.sub_category || '',
             subcategory: gItem.subcategory || '',
@@ -300,10 +327,10 @@ export function normalizeAvatarViewerGarments(outfitItems, allClosetItems = []) 
             material: gItem.material || '',
             avatar_fit: gItem.avatar_fit || null,
           };
-          if (!res[gSlot] || (gSlot === 'outerwear' && isOuterMidLayerDoc(res[gSlot]) && !isOuterMidLayerDoc(builtGroupEntry))) {
-            res[gSlot] = builtGroupEntry;
+          if (!res[gSlot2d] || (gSlot2d === 'outerwear' && isOuterMidLayerDoc(res[gSlot2d]) && !isOuterMidLayerDoc(builtGroupEntry))) {
+            res[gSlot2d] = builtGroupEntry;
           }
-          const key3d = !res3d[gSlot] ? gSlot : `${gSlot}_${rawIdx}_${gIdx}`;
+          const key3d = !res3d[gSlot3d] ? gSlot3d : `${gSlot3d}_${rawIdx}_${gIdx}`;
           res3d[key3d] = builtGroupEntry;
         });
         return;

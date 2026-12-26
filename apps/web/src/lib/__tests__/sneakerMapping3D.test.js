@@ -1482,38 +1482,57 @@ describe('synthesizeShoeSurfaceBuffers', () => {
     expect(spec.collar).toBeLessThanOrEqual(0.080);
     expect(spec.toeShape).toBe('almond');
 
-    // Geometry: sleek low dress profile, distinct arch waist rise above rear heel block, no protruding collar cylinder
-    const oxGeo = createRealisticFootwearGeometry({ isMale: true, spec, standalone: true });
-    const pos = oxGeo.getAttribute('position');
-    const idx = oxGeo.getIndex();
-    const anatomy = getFootAnatomy(true);
-    let heelSoleMinY = Infinity;
-    let waistSoleMinY = Infinity;
-    let foreSoleMinY = Infinity;
-    let maxCollarWallY = -Infinity;
-    let minOuterUpperY = Infinity;
-    for (const grp of oxGeo.groups) {
-      for (let k = grp.start; k < grp.start + grp.count; k++) {
-        const vi = idx.getX(k);
-        const y = pos.getY(vi);
-        const z = pos.getZ(vi);
-        if (grp.materialIndex === 1) {
-          if (z < anatomy.heelZ + 0.035) heelSoleMinY = Math.min(heelSoleMinY, y);
-          else if (z > anatomy.heelZ + 0.065 && z < anatomy.ballZ - 0.025) waistSoleMinY = Math.min(waistSoleMinY, y);
-          else if (z >= anatomy.ballZ - 0.005 && z <= anatomy.ballZ + 0.025) foreSoleMinY = Math.min(foreSoleMinY, y);
-        } else if (grp.materialIndex === 2) {
-          if (y > maxCollarWallY) maxCollarWallY = y;
-        } else if (grp.materialIndex === 0 && z <= anatomy.ankleZ) {
-          if (y > minOuterUpperY) minOuterUpperY = y;
+    // Geometry: sleek low dress profile, both heel and forefoot/toe grounded on the same floor plane,
+    // distinct raised midfoot arch waist, slimmer forefoot sole than heel block, no protruding collar cylinder
+    for (const isStandalone of [true, false]) {
+      const oxGeo = createRealisticFootwearGeometry({ isMale: true, spec, standalone: isStandalone });
+      const pos = oxGeo.getAttribute('position');
+      const idx = oxGeo.getIndex();
+      const anatomy = getFootAnatomy(true);
+      let heelSoleMinY = Infinity;
+      let heelSoleMaxY = -Infinity;
+      let waistSoleMinY = Infinity;
+      let foreSoleMinY = Infinity;
+      let foreSoleMaxY = -Infinity;
+      let toeSoleMinY = Infinity;
+      let maxCollarWallY = -Infinity;
+      let minOuterUpperY = Infinity;
+      for (const grp of oxGeo.groups) {
+        for (let k = grp.start; k < grp.start + grp.count; k++) {
+          const vi = idx.getX(k);
+          const y = pos.getY(vi);
+          const z = pos.getZ(vi);
+          if (grp.materialIndex === 1) {
+            if (z < anatomy.heelZ + 0.035) {
+              heelSoleMinY = Math.min(heelSoleMinY, y);
+              heelSoleMaxY = Math.max(heelSoleMaxY, y);
+            } else if (z > anatomy.heelZ + 0.065 && z < anatomy.ballZ - 0.025) {
+              waistSoleMinY = Math.min(waistSoleMinY, y);
+            } else if (z >= anatomy.ballZ - 0.002 && z <= anatomy.ballZ + 0.025) {
+              foreSoleMinY = Math.min(foreSoleMinY, y);
+              foreSoleMaxY = Math.max(foreSoleMaxY, y);
+            }
+            if (z >= anatomy.toeZ - 0.012) {
+              toeSoleMinY = Math.min(toeSoleMinY, y);
+            }
+          } else if (grp.materialIndex === 2) {
+            if (y > maxCollarWallY) maxCollarWallY = y;
+          } else if (grp.materialIndex === 0 && z <= anatomy.ankleZ) {
+            if (y > minOuterUpperY) minOuterUpperY = y;
+          }
         }
       }
+      // Midfoot arch waist rises clearly off the floor above the rear heel block
+      expect(waistSoleMinY).toBeGreaterThan(heelSoleMinY + 0.005);
+      // Forefoot/ball and toe touch the exact same floor plane as the rear heel block
+      expect(Math.abs(foreSoleMinY - heelSoleMinY)).toBeLessThanOrEqual(0.001);
+      expect(Math.abs(toeSoleMinY - heelSoleMinY)).toBeLessThanOrEqual(0.0015);
+      // Forefoot leather sole is noticeably slimmer than the stacked rear dress heel
+      expect(foreSoleMaxY - foreSoleMinY).toBeLessThan((heelSoleMaxY - heelSoleMinY) - 0.005);
+      // Inner lining (group 2) must NEVER protrude above the outer upper rim
+      expect(maxCollarWallY).toBeLessThanOrEqual(minOuterUpperY - 0.0005);
+      oxGeo.dispose?.();
     }
-    // Arch waist rises noticeably higher off the ground than the rear dress heel block
-    expect(waistSoleMinY).toBeGreaterThan(heelSoleMinY + 0.006);
-    expect(foreSoleMinY).toBeGreaterThan(heelSoleMinY + 0.004);
-    // Inner lining (group 2) must NEVER protrude above the outer upper rim
-    expect(maxCollarWallY).toBeLessThanOrEqual(minOuterUpperY - 0.0005);
-    oxGeo.dispose?.();
 
     // Surface synthesis: black patent pair with black insole, bright white toe glare AND rembg-punched alpha=0 glare hole
     // plus a noisy white-backed staggered side photo

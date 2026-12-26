@@ -30,6 +30,7 @@ import { useTheme } from '@mobile/theme';
 import {
   addGarmentToDraft,
   buildDailyProposalUpdatePayload,
+  expandGroupSetPieces,
   isMidLayerGarment,
   removeGarmentsFromDraft,
   replaceOutfitPiece,
@@ -58,6 +59,11 @@ export interface TryOnItem {
   color?: string;
   image_url?: string;
   thumbnail_data_url?: string;
+  group_id?: string | null;
+  group_name?: string | null;
+  is_group_set?: boolean;
+  group_piece_count?: number;
+  _expandedFromGroup?: boolean;
 }
 
 interface VirtualTryOnViewProps {
@@ -192,6 +198,7 @@ export function VirtualTryOnView({
     headwear: true,
     glasses: true,
     top: true,
+    mid_layer: true,
     bottom: true,
     shoes: true,
     outerwear: true,
@@ -230,7 +237,7 @@ export function VirtualTryOnView({
     }
   }, [user?.body_photo_url, avatarParams?.body_photo_url]);
 
-  const garmentList = useMemo(() => {
+  const garmentList = useMemo<TryOnItem[]>(() => {
     const raw = activeOutfit.length > 0
       ? activeOutfit
       : (outfitData?.garments || outfitData?.items || []);
@@ -245,7 +252,9 @@ export function VirtualTryOnView({
       ];
     }
 
-    return raw.map((g: any, idx: number) => {
+    const expandedRaw = expandGroupSetPieces(raw, allStoreItems);
+
+    return expandedRaw.map((g: any, idx: number) => {
       const targetId = g.closet_item_id || g.id;
       const closetItem = allStoreItems.find(
         (it: any) => it && (
@@ -277,19 +286,25 @@ export function VirtualTryOnView({
         cAny?.original_image_url;
 
       const imageUrl = resolveImageUrl(rawImageUrl);
+      const resolvedRole = g.role === 'mid_layer' ? 'mid_layer' : (g.role || closetItem?.category || g.category || 'Top');
 
       return {
         id: targetId || `item_${idx}`,
         closet_item_id: closetItem?.id || targetId,
         name: subCategory,
         sub_category: subCategory,
-        role: g.role || closetItem?.category || g.category || 'Top',
+        role: resolvedRole,
         category: closetItem?.category || g.category || g.role || 'Top',
         color,
         image_url: imageUrl,
+        group_id: g.group_id || closetItem?.group_id || null,
+        group_name: g.group_name || closetItem?.group_name || null,
+        is_group_set: Boolean(g.is_group_set || closetItem?.is_group_set),
+        group_piece_count: g.group_piece_count,
+        _expandedFromGroup: Boolean(g._expandedFromGroup),
         _isDeletedGhost: Boolean(allStoreItems.length > 0 && targetId && !closetItem && !imageUrl),
       };
-    }).filter((it: any) => !it._isDeletedGhost);
+    }).filter((it: any) => !it._isDeletedGhost) as TryOnItem[];
   }, [activeOutfit, outfitData, closetItems, t]);
 
   const [localGarments, setLocalGarments] = useState<TryOnItem[] | null>(null);
@@ -386,7 +401,12 @@ export function VirtualTryOnView({
       const closetItem: any = closetItems.find(
         (it: any) => it && (it.id === targetId || it._id === targetId || String(it.id) === String(targetId))
       );
-      const slot = resolveSlot(g.role, g.category, g.name, closetItem);
+      const slot = g.role === 'mid_layer' ? 'mid_layer' : resolveSlot(g.role, g.category, g.name, closetItem);
+      // Avoid overwriting outerwear when a second mid-layer piece (e.g. vest inside a 3-piece suit) shares the slot
+      if (slot === 'outerwear' && map.outerwear) {
+        map.mid_layer = isMidLayerGarment(closetItem || g) ? g : map.outerwear;
+        if (isMidLayerGarment(closetItem || g)) return;
+      }
       map[slot] = g;
     });
     return map;
@@ -1041,7 +1061,7 @@ export function VirtualTryOnView({
                 const closetItem: any = closetItems.find(
                   (it: any) => it && (it.id === targetId || it._id === targetId || String(it.id) === String(targetId))
                 );
-                const slot = resolveSlot(g.role, g.category, g.name, closetItem);
+                const slot = g.role === 'mid_layer' ? 'mid_layer' : resolveSlot(g.role, g.category, g.name, closetItem);
                 const isVisible = visibleLayers[slot] !== false;
                 const pieceKey = `${idx}:${targetId || g.role || idx}`;
                 const isSelectedForSwap = isEditingOutfit && selectedSwapKeys.includes(pieceKey);
@@ -1107,6 +1127,11 @@ export function VirtualTryOnView({
                       <Text style={[styles.layerName, { color: colors.foreground }]} numberOfLines={1}>
                         {g.name}
                       </Text>
+                      {Boolean(g.is_group_set && g.group_name) && (
+                        <Text style={[styles.layerRole, { color: colors.mutedFg, fontSize: 10, marginTop: 1 }]} numberOfLines={1}>
+                          {g.group_name}
+                        </Text>
+                      )}
                     </TouchableOpacity>
 
                     {/* Right: Remove + Selection circle in Edit Mode OR Toggle visibility */}

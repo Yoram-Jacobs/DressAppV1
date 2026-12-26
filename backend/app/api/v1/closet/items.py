@@ -330,11 +330,14 @@ async def list_items(
                 "title": 1,
                 "group_id": 1,
                 "group_role": 1,
+                "group_name": 1,
+                "is_group_set": 1,
                 "category": 1,
                 "sub_category": 1,
                 "item_type": 1,
                 "color": 1,
                 "colors": 1,
+                "dress_code": 1,
                 "view_angle": 1,
                 "caption": 1,
                 "clean_image_url": 1,
@@ -361,9 +364,18 @@ async def list_items(
             gid = it.get("group_id")
             if gid:
                 host_id = it.get("id")
-                it["group_members"] = [
+                members = [
                     m for m in members_by_group.get(gid, []) if m.get("id") != host_id
                 ]
+                it["group_members"] = members
+                if members:
+                    from app.services.group_set_naming import derive_group_set_name, is_multi_piece_group
+
+                    all_group_docs = [it, *members]
+                    if is_multi_piece_group(all_group_docs):
+                        it["is_group_set"] = True
+                        if not it.get("group_name"):
+                            it["group_name"] = derive_group_set_name(all_group_docs)
 
     if layer_filtered_total is not None:
         total = layer_filtered_total
@@ -418,6 +430,14 @@ async def get_item(
             if "_id" in m:
                 m.pop("_id")
     item["group_members"] = members
+    if members:
+        from app.services.group_set_naming import derive_group_set_name, is_multi_piece_group
+
+        all_group_docs = [item, *members]
+        if is_multi_piece_group(all_group_docs):
+            item["is_group_set"] = True
+            if not item.get("group_name"):
+                item["group_name"] = derive_group_set_name(all_group_docs)
     return item
 
 

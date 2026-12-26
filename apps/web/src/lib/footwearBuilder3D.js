@@ -2560,8 +2560,15 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
             ? bootFootTop
             : sideCollarY;
 
-  const toeCapY = yWelt + (kind === 'sneaker' ? 0.032 : isDressOxford ? 0.022 : kind === 'loafer' ? 0.034 : 0.028);
-  const ballDorsalY = yWelt + (kind === 'sneaker' ? 0.058 : isDressOxford ? 0.044 : kind === 'loafer' ? 0.058 : 0.044);
+  const oxfordForeSoleThickness = Math.min(soleThickness * 0.54, 0.0078);
+  const oxfordForeTopY = yOutsoleBottom + oxfordForeSoleThickness;
+
+  const toeCapY = isDressOxford && !spec?.isPlatform && standalone
+    ? oxfordForeTopY + 0.022
+    : yWelt + (kind === 'sneaker' ? 0.032 : isDressOxford ? 0.022 : kind === 'loafer' ? 0.034 : 0.028);
+  const ballDorsalY = isDressOxford && !spec?.isPlatform && standalone
+    ? oxfordForeTopY + 0.044
+    : yWelt + (kind === 'sneaker' ? 0.058 : isDressOxford ? 0.044 : kind === 'loafer' ? 0.058 : 0.044);
 
   const evalStationAtZ = (zTarget) => {
     const zC = clamp(zTarget, zStart, zEnd);
@@ -2583,16 +2590,15 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     const springT = smoothstep(ballZ, toeApexZ, z);
     if (isDressOxford && !spec?.isPlatform) {
       // Authentic Oxford dress sole: distinct stacked rear heel block (yOutsoleBottom),
-      // crisp heel breast transitioning into raised midfoot arch waist, and slim leather forefoot outsole.
-      const toeSpringLift = 0.0028 * springT * springT;
+      // crisp heel breast transitioning into raised midfoot arch waist, and slim leather
+      // forefoot outsole & toe resting squarely on the floor plane (yOutsoleBottom).
       const pastHeelBreast = smoothstep(heelZ + 0.048, heelZ + 0.058, z);
-      const intoForefoot = smoothstep(ballZ - 0.018, ballZ - 0.002, z);
-      const heelBotY = yOutsoleBottom;
-      const foreBotY = yWelt - 0.0085 + toeSpringLift;
-      const waistArchRise = Math.sin(smoothstep(heelZ + 0.050, ballZ - 0.010, z) * Math.PI) * 0.0065;
-      const botY = lerp(heelBotY, foreBotY, pastHeelBreast) + waistArchRise * (1 - intoForefoot * 0.6);
-      const foxingRise = 0.0018;
-      const topY = yWelt + foxingRise + toeSpringLift * 0.85;
+      const intoForefoot = smoothstep(ballZ - 0.024, ballZ - 0.002, z);
+      const waistArchRise = pastHeelBreast * (1 - intoForefoot) * 0.0072;
+      const botY = yOutsoleBottom + waistArchRise;
+      const heelTopY = yWelt + 0.0018;
+      const weltPitchT = smoothstep(heelZ + 0.052, ballZ - 0.004, z);
+      const topY = Math.max(lerp(heelTopY, oxfordForeTopY, weltPitchT), botY + 0.0048);
       const flange = 0.0016 * (1 - 0.10 * springT);
       return { botY, topY, flange };
     }
@@ -2816,7 +2822,8 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
         const ringPt = evalSoleRingPoint(st, hw, botY, topY, flange, c);
         // Converge cleanly onto exact welt-plane apex shared with toeCapGrid / heelEndCap.
         const x = lerp(st.cx, ringPt.x, radialScale);
-        const y = lerp(topY, ringPt.y, Math.pow(radialScale, isSneakerOrLoafer ? 0.85 : 1.0));
+        const soleCapYExp = isDressOxford && isToeEnd ? 0.52 : (isSneakerOrLoafer ? 0.85 : 1.0);
+        const y = lerp(topY, ringPt.y, Math.pow(radialScale, soleCapYExp));
         const z = lerp(st.z, capZ, zBlend);
         return { x, y, z, u: 0.5 * radialScale, v: isToeEnd ? 1.0 : 0.0 };
       },

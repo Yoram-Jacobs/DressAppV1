@@ -65,6 +65,8 @@ export interface ClosetItem {
   dpp_data?: any;
   group_id?: string | null;
   group_role?: 'host' | 'member' | null;
+  group_name?: string | null;
+  is_group_set?: boolean;
   group_members?: ClosetItem[];
   in_suitcase?: boolean;
   created_at?: string;
@@ -340,7 +342,7 @@ export const closetRepo = {
 
     // 3. Network write with sanitized payload to avoid Pydantic extra='forbid' 422 errors
     const ALLOWED_PATCH_KEYS = new Set([
-      'source', 'group_id', 'group_role', 'name', 'title', 'caption',
+      'source', 'group_id', 'group_role', 'group_name', 'is_group_set', 'name', 'title', 'caption',
       'category', 'sub_category', 'item_type', 'brand', 'gender', 'dress_code',
       'season', 'tradition', 'size', 'color', 'colors', 'material', 'fabric_materials',
       'pattern', 'state', 'condition', 'quality', 'repair_advice', 'price_cents',

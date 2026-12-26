@@ -79,8 +79,30 @@ async def group_items(
         {"$set": {"group_id": group_id, "group_role": "member", "group_analysis_status": "pending", "updated_at": datetime.now(timezone.utc).isoformat()}}
     )
 
-    # Run group reanalysis in the background
-    background_tasks.add_task(reanalyze_group_helper, group_id, user["id"])
+    # Eagerly compute semantic set name for multi-piece sets (e.g. 3-piece suit, tracksuit)
+    from app.services.group_set_naming import derive_group_set_name, is_multi_piece_group
+
+    group_docs = await db.closet_items.find({"group_id": group_id, "user_id": user["id"]}, {"_id": 0}).to_list(None)
+    if is_multi_piece_group(group_docs):
+        derived_name = derive_group_set_name(group_docs)
+        await db.closet_items.update_many(
+            {"group_id": group_id, "user_id": user["id"]},
+            {
+                "$set": {
+                    "group_name": derived_name,
+                    "is_group_set": True,
+                    "group_analysis_status": "ready",
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                }
+            },
+        )
+    else:
+        await db.closet_items.update_many(
+            {"group_id": group_id, "user_id": user["id"]},
+            {"$set": {"group_name": None, "is_group_set": False}},
+        )
+        # Run group reanalysis in the background for homogeneous camera-angle groups
+        background_tasks.add_task(reanalyze_group_helper, group_id, user["id"])
 
     updated_host = await db.closet_items.find_one({"id": host_id})
     updated_member = await db.closet_items.find_one({"id": member_id})
@@ -297,7 +319,7 @@ async def ungroup_item(
     # Ungroup this item (set group fields to None)
     await db.closet_items.update_one(
         {"id": item_id, "user_id": user["id"]},
-        {"$set": {"group_id": None, "group_role": None, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        {"$set": {"group_id": None, "group_role": None, "group_name": None, "is_group_set": False, "updated_at": datetime.now(timezone.utc).isoformat()}}
     )
 
     # Check remaining items in the group
@@ -309,7 +331,7 @@ async def ungroup_item(
         # Only 1 item left -> dissolve group entirely
         await db.closet_items.update_many(
             {"group_id": group_id, "user_id": user["id"]},
-            {"$set": {"group_id": None, "group_role": None, "group_analysis_status": None, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            {"$set": {"group_id": None, "group_role": None, "group_name": None, "is_group_set": False, "group_analysis_status": None, "updated_at": datetime.now(timezone.utc).isoformat()}}
         )
     else:
         # If multiple remain, and the ungrouped item was the host, pick a new host
@@ -443,7 +465,7 @@ async def group_edit(
     for remove_id in payload.ungroup_member_ids:
         await db.closet_items.update_one(
             {"id": remove_id, "user_id": user["id"]},
-            {"$set": {"group_id": None, "group_role": None, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            {"$set": {"group_id": None, "group_role": None, "group_name": None, "is_group_set": False, "updated_at": datetime.now(timezone.utc).isoformat()}}
         )
 
     # 5. Process swapping host role
@@ -479,17 +501,33 @@ async def group_edit(
         # Only 1 item left -> dissolve group entirely
         await db.closet_items.update_many(
             {"group_id": group_id, "user_id": user["id"]},
-            {"$set": {"group_id": None, "group_role": None, "group_analysis_status": None, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            {"$set": {"group_id": None, "group_role": None, "group_name": None, "is_group_set": False, "group_analysis_status": None, "updated_at": datetime.now(timezone.utc).isoformat()}}
         )
     else:
-        # Mark all remaining items in the group as pending!
-        remaining_ids = [r["id"] for r in remaining]
-        await db.closet_items.update_many(
-            {"id": {"$in": remaining_ids}},
-            {"$set": {"group_analysis_status": "pending", "updated_at": datetime.now(timezone.utc).isoformat()}}
-        )
-        # Re-run group analysis in the background
-        background_tasks.add_task(reanalyze_group_helper, group_id, user["id"])
+        from app.services.group_set_naming import derive_group_set_name, is_multi_piece_group
+
+        if is_multi_piece_group(remaining):
+            derived_name = derive_group_set_name(remaining)
+            await db.closet_items.update_many(
+                {"group_id": group_id, "user_id": user["id"]},
+                {
+                    "$set": {
+                        "group_name": derived_name,
+                        "is_group_set": True,
+                        "group_analysis_status": "ready",
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                },
+            )
+        else:
+            # Mark all remaining items in the group as pending!
+            remaining_ids = [r["id"] for r in remaining]
+            await db.closet_items.update_many(
+                {"id": {"$in": remaining_ids}},
+                {"$set": {"group_name": None, "is_group_set": False, "group_analysis_status": "pending", "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+            # Re-run group analysis in the background
+            background_tasks.add_task(reanalyze_group_helper, group_id, user["id"])
 
     # Fetch and return the updated host
     updated_host = await db.closet_items.find_one({"id": active_host_id})

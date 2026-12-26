@@ -43,6 +43,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
+import {
+  collectGroupItemsForGarment,
+  deriveGroupSetName,
+  isMultiPieceGroup,
+} from '@dressapp/api-client';
 import { useClosetStore, closetStore, ClosetItem } from '@mobile/lib/stores/closetStore';
 import { closetRepo } from '@mobile/lib/repositories/closetRepository';
 import { OutfitCompletionSheet } from '@mobile/components/OutfitCompletionSheet';
@@ -343,8 +348,17 @@ export function ClosetScreen() {
 
       const runGrouping = async () => {
         const groupId = targetItem.group_id || targetId;
-        closetStore.upsert({ ...targetItem, group_id: groupId, group_role: 'host' });
-        closetStore.upsert({ ...sourceItem, group_id: groupId, group_role: 'member' });
+        const nextGroupDocs = [
+          { ...targetItem, group_id: groupId, group_role: 'host' as const },
+          { ...sourceItem, group_id: groupId, group_role: 'member' as const },
+          ...items.filter(
+            (it) => it && it.group_id === groupId && it.id !== targetItem.id && it.id !== sourceItem.id
+          ),
+        ];
+        const nextIsSet = isMultiPieceGroup(nextGroupDocs);
+        const nextGroupName = nextIsSet ? deriveGroupSetName(nextGroupDocs) : null;
+        closetStore.upsert({ ...targetItem, group_id: groupId, group_role: 'host', group_name: nextGroupName, is_group_set: nextIsSet });
+        closetStore.upsert({ ...sourceItem, group_id: groupId, group_role: 'member', group_name: nextGroupName, is_group_set: nextIsSet });
 
         try {
           Vibration.vibrate(50);
@@ -679,6 +693,14 @@ export function ClosetScreen() {
     const isDragged = draggedId === item.id;
     const isDragOver = dragOverId === item.id;
     const imgUri = getItemImageUrl(item);
+    const groupDocs = item.group_id ? collectGroupItemsForGarment(item, items) : [];
+    const isSetCard = Boolean(item.is_group_set || isMultiPieceGroup(groupDocs));
+    const displayTitle = isSetCard
+      ? (item.group_name || deriveGroupSetName(groupDocs) || item.title || item.name || 'Garment')
+      : (item.title || item.name || 'Garment');
+    const setCategorySummary = isSetCard
+      ? Array.from(new Set(groupDocs.map((g) => labelForItemCategory(g, t)).filter(Boolean))).join(' · ')
+      : '';
 
     if (viewMode === 'list') {
       return (
@@ -742,10 +764,12 @@ export function ClosetScreen() {
 
           <View style={styles.listInfo}>
             <Text style={[styles.listTitle, { color: colors.foreground }]} numberOfLines={1}>
-              {item.title || item.name || 'Garment'}
+              {displayTitle}
             </Text>
-            <Text style={[styles.listSub, { color: colors.mutedFg }]}>
-              {[item.brand, labelForItemCategory(item, t)].filter(Boolean).join(' · ')}
+            <Text style={[styles.listSub, { color: colors.mutedFg }]} numberOfLines={1}>
+              {isSetCard && setCategorySummary
+                ? setCategorySummary
+                : [item.brand, labelForItemCategory(item, t)].filter(Boolean).join(' · ')}
             </Text>
             {Array.isArray(item.tags) && item.tags.length > 0 ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
@@ -859,10 +883,12 @@ export function ClosetScreen() {
 
         <View style={styles.gridDetails}>
           <Text style={[styles.gridTitle, { color: colors.foreground }]} numberOfLines={1}>
-            {item.title || item.name || 'Garment'}
+            {displayTitle}
           </Text>
           <Text style={[styles.gridSub, { color: colors.mutedFg }]} numberOfLines={1}>
-            {item.brand || labelForItemCategory(item, t) || t('closet.unnamedItem', { defaultValue: 'Piece' })}
+            {isSetCard && setCategorySummary
+              ? setCategorySummary
+              : (item.brand || labelForItemCategory(item, t) || t('closet.unnamedItem', { defaultValue: 'Piece' }))}
           </Text>
           {Array.isArray(item.tags) && item.tags.length > 0 ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: 3 }}>

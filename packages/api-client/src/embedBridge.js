@@ -75,17 +75,26 @@ export function hasRemoteImageUrl(item) {
  * @param {{ alwaysStripBase64?: boolean }} [options]
  * @returns {any}
  */
-export function compactEmbedGarment(item, { alwaysStripBase64 = false } = {}) {
+export function compactEmbedGarment(item, { alwaysStripBase64 = false, _nested = false } = {}) {
   if (!item || typeof item !== 'object') return item;
-  if (!alwaysStripBase64 && !hasRemoteImageUrl(item)) {
-    return item;
+  let working = item;
+  if (!_nested && Array.isArray(item.group_members) && item.group_members.length > 0) {
+    working = {
+      ...item,
+      group_members: item.group_members.map((m) =>
+        m && typeof m === 'object' ? compactEmbedGarment(m, { alwaysStripBase64: true, _nested: true }) : m
+      ),
+    };
+  }
+  if (!alwaysStripBase64 && !hasRemoteImageUrl(working)) {
+    return working;
   }
   const {
     thumbnail_data_url: _t,
     placeholder_data_url: _p,
     image_data_url: _d,
     ...rest
-  } = item;
+  } = working;
   return rest;
 }
 
@@ -107,15 +116,34 @@ export function compactEmbedOutfitItems(outfitItems) {
 
 /**
  * Slices and strips inline base64 fields from closet summary arrays for WebView payloads.
+ * Preserves any closet items belonging to `requiredGroupIds` so large closets (> maxItems)
+ * never drop group/set siblings from 2D or 3D embeds.
  * @param {any[] | null | undefined} closetItems
  * @param {number} [maxItems]
+ * @param {string[] | Set<string>} [requiredGroupIds]
  * @returns {any[]}
  */
-export function compactEmbedClosetItems(closetItems, maxItems = 120) {
+export function compactEmbedClosetItems(closetItems, maxItems = 120, requiredGroupIds = null) {
   if (!Array.isArray(closetItems) || closetItems.length === 0) return [];
-  return closetItems
-    .slice(0, maxItems)
-    .map((it) => compactEmbedGarment(it, { alwaysStripBase64: true }));
+  const reqGroups = requiredGroupIds
+    ? new Set(Array.from(requiredGroupIds).filter(Boolean).map(String))
+    : null;
+  const sliced = closetItems.slice(0, maxItems);
+  if (reqGroups && reqGroups.size > 0) {
+    const includedIds = new Set(sliced.map((it) => String(it?.id || it?._id || '')).filter(Boolean));
+    closetItems.slice(maxItems).forEach((it) => {
+      if (!it) return;
+      const id = String(it.id || it._id || '');
+      const gid = it.group_id ? String(it.group_id) : '';
+      if ((gid && reqGroups.has(gid)) || (id && reqGroups.has(id))) {
+        if (!id || !includedIds.has(id)) {
+          sliced.push(it);
+          if (id) includedIds.add(id);
+        }
+      }
+    });
+  }
+  return sliced.map((it) => compactEmbedGarment(it, { alwaysStripBase64: true }));
 }
 
 /**

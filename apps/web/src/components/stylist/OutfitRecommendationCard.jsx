@@ -9,6 +9,9 @@ import { ShareOutfitButton } from '@/components/stylist/ShareOutfitButton';
 import { useAuth } from '@/lib/auth';
 import OutfitAvatarViewer from '@/components/OutfitAvatarViewer';
 import { HarmonyBadge } from '@/components/stylist/HarmonyBadge';
+import {
+  expandGroupSetPieces,
+} from '@dressapp/api-client';
 import { closetStore } from '@/lib/closetStore';
 import { bestImageUrl, resolveMediaUrl } from '@/lib/itemImage';
 
@@ -24,7 +27,11 @@ const DressingRoom3D = lazy(() => import('@/components/DressingRoom3D'));
 export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, onSave, draggable, onDragStart, occasion = null }) {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const items = (rec?.items || []).filter(Boolean);
+  const items = useMemo(() => {
+    const raw = (rec?.items || []).filter(Boolean);
+    const localItems = (closetStore.getItemsSnapshot() || []).filter(Boolean);
+    return expandGroupSetPieces(raw, localItems);
+  }, [rec?.items]);
   const ids = items
     .map((it) => it?.closet_item_id || it?.id)
     .filter(Boolean);
@@ -44,12 +51,16 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
         const itId = it.closet_item_id || it.id;
         const itemObj = (itId ? itemData[itId] : null) || (itId ? localMap.get(itId) : null);
         const resolvedUrl = (itId ? images[itId] : null) || (itemObj ? bestImageUrl(itemObj) : null) || it.clean_image_url || it.reconstructed_image_url || it.image_url || it.url || null;
-        const roleKey = String(it.role).toLowerCase().trim();
+        const roleKey = it.role === 'mid_layer' ? 'mid_layer' : String(it.role).toLowerCase().trim();
         map[roleKey] = {
           ...(itemObj || {}),
           ...it,
           id: itId,
           closet_item_id: itId,
+          group_id: itemObj?.group_id || it.group_id || null,
+          group_name: itemObj?.group_name || it.group_name || null,
+          is_group_set: Boolean(itemObj?.is_group_set || it.is_group_set),
+          group_members: itemObj?.group_members || it.group_members || undefined,
           url: resolvedUrl,
           imageUrl: resolvedUrl,
           image_url: resolvedUrl,
@@ -232,6 +243,11 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
                       <span className="block text-xs font-medium text-foreground leading-snug line-clamp-2">
                         {itTitle}
                       </span>
+                      {it.is_group_set && it.group_name && (
+                        <span className="block text-[10px] text-muted-foreground leading-tight truncate mt-0.5">
+                          {it.group_name}
+                        </span>
+                      )}
                       {itSubtitle && (
                         <span className="block text-[11px] text-muted-foreground leading-tight truncate mt-0.5">
                           {itSubtitle}

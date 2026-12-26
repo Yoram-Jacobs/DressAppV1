@@ -784,7 +784,20 @@ async def reanalyze_group_helper(group_id: str, user_id: str) -> None:
 
     cursor = db.closet_items.find(
         {"user_id": user_id, "group_id": group_id},
-        {"_id": 0, "id": 1, "original_image_url": 1, "category": 1},
+        {
+            "_id": 0,
+            "id": 1,
+            "original_image_url": 1,
+            "category": 1,
+            "sub_category": 1,
+            "item_type": 1,
+            "title": 1,
+            "name": 1,
+            "color": 1,
+            "colors": 1,
+            "dress_code": 1,
+            "group_role": 1,
+        },
     )
     items = [d async for d in cursor]
     if not items:
@@ -795,20 +808,31 @@ async def reanalyze_group_helper(group_id: str, user_id: str) -> None:
         )
         return
 
-    categories = {
-        str(r.get("category") or "").strip().lower().replace(" ", "_")
-        for r in items
-        if r.get("category")
-    }
-    if len(categories) > 1:
+    from app.services.group_set_naming import derive_group_set_name, is_multi_piece_group
+
+    if is_multi_piece_group(items):
+        group_name = derive_group_set_name(items)
         logger.info(
-            f"reanalyze_group_helper: group {group_id} is an outfit set with multiple categories; completing without unifying tags"
+            f"reanalyze_group_helper: group {group_id} is an outfit set ({group_name!r}); completing without unifying item tags"
         )
         await db.closet_items.update_many(
-            {"user_id": user_id, "group_id": group_id, "group_analysis_status": "pending"},
-            {"$set": {"group_analysis_status": "ready", "updated_at": datetime.now(timezone.utc).isoformat()}},
+            {"user_id": user_id, "group_id": group_id},
+            {
+                "$set": {
+                    "group_name": group_name,
+                    "is_group_set": True,
+                    "group_analysis_status": "ready",
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                }
+            },
         )
         return
+
+    # Single-garment multi-angle group: clear any stale multi-piece set metadata
+    await db.closet_items.update_many(
+        {"user_id": user_id, "group_id": group_id},
+        {"$set": {"group_name": None, "is_group_set": False}},
+    )
 
     owner = await repos.find_one(db.users, {"id": user_id}) or {"id": user_id}
     logger.info(f"reanalyze_group_helper: starting reanalysis for {len(items)} items in group={group_id}")

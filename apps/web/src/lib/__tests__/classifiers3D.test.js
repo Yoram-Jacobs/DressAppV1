@@ -322,7 +322,7 @@ describe('classifiers3D — detectGarmentArchetypeSubtype & slot routing', () =>
     });
     expect(classifyGroupMemberRole(blazerHost, formalVest, 'outerwear')).toEqual({
       kind: 'set_piece',
-      slot: 'top',
+      slot: 'mid_layer',
     });
     expect(classifyGroupMemberRole(formalVest, blazerHost, 'outerwear')).toEqual({
       kind: 'set_piece',

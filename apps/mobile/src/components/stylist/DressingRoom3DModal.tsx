@@ -81,9 +81,16 @@ function DressingRoom3DModalContent(props: DressingRoom3DModalProps): React.JSX.
   );
 
   const compactClosetItems = useMemo(() => {
-    const compacted = compactEmbedClosetItems(closetItems, 120);
+    const reqIds = new Set<string>();
+    Object.values(outfitItems || {}).forEach((it: any) => {
+      if (!it || typeof it !== 'object') return;
+      if (it.group_id) reqIds.add(String(it.group_id));
+      if (it.closet_item_id) reqIds.add(String(it.closet_item_id));
+      if (it.id) reqIds.add(String(it.id));
+    });
+    const compacted = compactEmbedClosetItems(closetItems, 120, reqIds);
     return compacted.length > 0 ? compacted : undefined;
-  }, [closetItems]);
+  }, [closetItems, outfitItems]);
 
   const payload = useMemo(() => {
     const next: Record<string, any> = {

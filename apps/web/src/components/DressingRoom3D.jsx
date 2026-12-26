@@ -44,6 +44,11 @@ import {
   isHoodedGarment,
   isSleevelessVestText,
 } from '@/lib/garmentClassifier';
+import {
+  deriveGroupSetName,
+  isMultiPieceGroup,
+  collectGroupItemsForGarment,
+} from '@dressapp/api-client';
 import { preloadGarmentTextures } from '@/lib/garmentTextureLoader';
 import { computeMorphInfluences, resolveHairProperties } from './DynamicAvatar';
 import { resolveEffectiveGarmentUrl, resolveMediaUrl } from '@/lib/itemImage';
@@ -205,18 +210,48 @@ class SafeAvatarWrapper extends React.Component {
   }
 }
 
+// ─── Static Spotlight Shadow Map Controller (avoids re-rendering shadow map on pure camera orbit) ───
+function StaticShadowMapController({ shadowKey }) {
+  const { gl } = useThree();
+  const pendingUpdatesRef = useRef(2);
+
+  useEffect(() => {
+    if (!gl?.shadowMap) return undefined;
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    pendingUpdatesRef.current = 2;
+    return () => {
+      if (gl?.shadowMap) {
+        gl.shadowMap.autoUpdate = true;
+      }
+    };
+  }, [gl, shadowKey]);
+
+  useFrame(() => {
+    if (!gl?.shadowMap) return;
+    if (pendingUpdatesRef.current > 0) {
+      gl.shadowMap.needsUpdate = true;
+      pendingUpdatesRef.current -= 1;
+    }
+  });
+
+  return null;
+}
+
 // ─── Creamy Boutique Studio Pedestal & Room ───
-function StudioPedestal() {
+function StudioPedestal({ shadowBakeKey = 'init', ready = true }) {
   return (
     <group position={[0, 0, 0]}>
-      {/* Soft warm contact shadow on floor */}
+      {/* Soft warm contact shadow baked once per outfit/avatar change (not every orbit frame) */}
       <SafeShadowWrapper>
         <ContactShadows
+          key={shadowBakeKey}
+          frames={ready ? 2 : 1}
           opacity={0.42}
           scale={2.6}
           blur={1.8}
           far={1.4}
-          resolution={512}
+          resolution={256}
           color="#3A3226"
           position={[0, 0.001, 0]}
         />
@@ -754,6 +789,10 @@ export default function DressingRoom3D({
         colors: obj.colors || match?.colors || null,
         length: obj.length || '',
         pattern: obj.pattern || match?.pattern || '',
+        group_id: obj.group_id || match?.group_id || null,
+        group_name: obj.group_name || match?.group_name || null,
+        is_group_set: Boolean(obj.is_group_set || match?.is_group_set),
+        displayRole: extra.displayRole || obj.displayRole || (obj.role === 'mid_layer' ? 'mid_layer' : slotVal),
         heel_height: obj.heel_height,
         sole_type: obj.sole_type,
         footwear_anatomy: obj.footwear_anatomy || obj.item?.footwear_anatomy || obj.closet_item?.footwear_anatomy || match?.footwear_anatomy || null,
@@ -826,6 +865,37 @@ export default function DressingRoom3D({
       if (g.side_view_url) pushView(g.side_view_url, 'side');
       if (g.profile_image_url) pushView(g.profile_image_url, 'side');
       if (g.top_image_url) pushView(g.top_image_url, 'top');
+      const itemId = g.id || g._id || g.closet_item_id;
+      const closetMatch = itemId
+        ? allClosetItems.find((it) => (it.id || it._id) === itemId)
+        : null;
+      const effectiveGroupId = g.group_id || closetMatch?.group_id;
+      const hydratedMembers = hydratedGroupMembers[itemId];
+      const allGroupDocs = collectGroupItemsForGarment(
+        {
+          ...(closetMatch || {}),
+          ...g,
+          group_members: [
+            ...(Array.isArray(g.group_members) ? g.group_members : []),
+            ...(Array.isArray(closetMatch?.group_members) ? closetMatch.group_members : []),
+            ...(Array.isArray(hydratedMembers) ? hydratedMembers : []),
+          ],
+        },
+        allClosetItems
+      );
+      const isHostGroupSet = isMultiPieceGroup(allGroupDocs);
+      const derivedSetName = isHostGroupSet
+        ? (g.group_name || closetMatch?.group_name || deriveGroupSetName(allGroupDocs))
+        : null;
+      const setMeta = isHostGroupSet
+        ? {
+            group_id: effectiveGroupId || itemId || null,
+            group_name: derivedSetName,
+            is_group_set: true,
+            group_piece_count: allGroupDocs.length,
+          }
+        : {};
+
       const handleGroupMember = (m) => {
         if (!m) return;
         const mId = typeof m === 'object' ? (m.id || m._id || m.closet_item_id) : null;
@@ -833,25 +903,27 @@ export default function DressingRoom3D({
         const memberRole = classifyGroupMemberRole(g, m, normSlot);
         if (memberRole.kind === 'set_piece') {
           if (mId && expandedPieceIds.has(mId)) return;
-          if (explicitSlots.has(memberRole.slot)) return;
-          const piece = buildNormalizedGarment(m, memberRole.slot);
+          const isMidLayerPiece = memberRole.slot === 'mid_layer';
+          const renderSlot = isMidLayerPiece ? 'outerwear' : memberRole.slot;
+          // Allow mid_layer pieces (e.g. formal vest inside a 3-piece suit) to layer under outerwear blazer/jacket
+          // instead of being dropped because 'outerwear' or 'top' is already in explicitSlots.
+          if (!isMidLayerPiece && explicitSlots.has(renderSlot)) return;
+          const piece = buildNormalizedGarment(m, renderSlot, {
+            ...setMeta,
+            displayRole: isMidLayerPiece ? 'mid_layer' : renderSlot,
+          });
           if (!piece.url) return;
           if (mId) expandedPieceIds.add(mId);
-          explicitSlots.add(memberRole.slot);
+          if (!isMidLayerPiece) explicitSlots.add(renderSlot);
           list.push(piece);
         } else {
           pushView(m);
         }
       };
 
-      const itemId = g.id || g._id || g.closet_item_id;
       (Array.isArray(g.group_members) ? g.group_members : []).forEach(handleGroupMember);
       (Array.isArray(g.group_items) ? g.group_items : []).forEach(handleGroupMember);
 
-      // Also check closetStore for item group siblings with the same garment role/category
-      const closetMatch = itemId
-        ? allClosetItems.find((it) => (it.id || it._id) === itemId)
-        : null;
       if (closetMatch) {
         (Array.isArray(closetMatch.view_urls) ? closetMatch.view_urls : []).forEach((u) => pushView(u));
         (Array.isArray(closetMatch.additional_images) ? closetMatch.additional_images : []).forEach((u) => pushView(u));
@@ -861,8 +933,6 @@ export default function DressingRoom3D({
         if (closetMatch.side_image_url) pushView(closetMatch.side_image_url, 'side');
         if (closetMatch.top_image_url) pushView(closetMatch.top_image_url, 'top');
       }
-      const effectiveGroupId = g.group_id || closetMatch?.group_id;
-      const hydratedMembers = hydratedGroupMembers[itemId];
       if (Array.isArray(hydratedMembers) && hydratedMembers.length > 0) {
         hydratedMembers.forEach(handleGroupMember);
       }
@@ -875,7 +945,10 @@ export default function DressingRoom3D({
         });
       }
 
+      const hostDisplayRole = g.role === 'mid_layer' ? 'mid_layer' : (isHostGroupSet && isSleevelessVestText(resolveGarmentMetadataText(g)) ? 'mid_layer' : normSlot);
       list.push(buildNormalizedGarment(g, normSlot, {
+        ...setMeta,
+        displayRole: hostDisplayRole,
         url: frontUrl,
         extraViews,
         extraViewMeta,
@@ -894,10 +967,18 @@ export default function DressingRoom3D({
   useEffect(() => {
     let cancelled = false;
     const toFetch = activeGarments.filter((g) => {
-      const gid = g.rawItem?.group_id;
+      const gid = g.rawItem?.group_id || g.group_id;
       if (!gid || !g.id) return false;
-      if (Array.isArray(g.extraViews) && g.extraViews.length > 0) return false;
       if (hydratedFetchedRef.current.has(g.id)) return false;
+      const isSetItem = Boolean(g.is_group_set || g.rawItem?.is_group_set);
+      if (isSetItem) {
+        const presentInGroup = activeGarments.filter((x) => x.group_id === gid).length;
+        if (presentInGroup >= (g.group_piece_count || 2) && Array.isArray(g.extraViews) && g.extraViews.length > 0) {
+          return false;
+        }
+        return presentInGroup < 2;
+      }
+      if (Array.isArray(g.extraViews) && g.extraViews.length > 0) return false;
       return true;
     });
     if (toFetch.length === 0) return undefined;
@@ -935,6 +1016,10 @@ export default function DressingRoom3D({
 
   const [studioGarmentsReady, setStudioGarmentsReady] = useState(false);
   const hasRevealedStudioRef = useRef(false);
+  const [avatarShadowTick, setAvatarShadowTick] = useState(0);
+  const handleAvatarSceneUpdated = useCallback(() => {
+    setAvatarShadowTick((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     if (!isDialogOpen) {
@@ -1208,19 +1293,56 @@ export default function DressingRoom3D({
     });
   }, [activeMeasurements, isMale, activeShapeParams, activeHair]);
 
+  const shadowBakeKey = useMemo(() => {
+    const garmentsSig = activeGarments
+      .map((g) => `${g.slot}:${g.id}:${isGarmentVisible(g) ? 1 : 0}`)
+      .join('|');
+    const morphSig = Object.entries(morphInfluences || {})
+      .map(([k, v]) => `${k}:${Number(v || 0).toFixed(3)}`)
+      .join(',');
+    return [
+      studioGarmentsReady ? 1 : 0,
+      showAvatar ? 1 : 0,
+      isMale ? 1 : 0,
+      hoodMode || 'off',
+      effectiveCollarMode || 'open',
+      effectiveBandanaStyle || 'none',
+      Number(footPose?.groupLift || 0).toFixed(3),
+      avatarShadowTick,
+      garmentsSig,
+      morphSig,
+    ].join(';');
+  }, [
+    studioGarmentsReady,
+    showAvatar,
+    isMale,
+    hoodMode,
+    effectiveCollarMode,
+    effectiveBandanaStyle,
+    footPose?.groupLift,
+    avatarShadowTick,
+    activeGarments,
+    isGarmentVisible,
+    morphInfluences,
+  ]);
+
   // Synchronized metric transform group: locks avatar and garments in 1:1 scale & floor alignment
   // In standalone Garment Studio mode (!showAvatar), keep canonical 1:1 framing so hidden
-  // avatar height/tall morphs never shift standalone garments out of the camera center.
+  // avatar height/tall morphs never shift standalone garments out of the camera center,
+  // while lifting standalone footwear by +0.0081 so yOutsoleBottom + groupLift rests flush on the dais.
   const avatarMetricTransform = useMemo(() => {
     if (!showAvatar) {
-      return { scale: [1, 1, 1], position: [0, 0, 0] };
+      return {
+        scale: [1, 1, 1],
+        position: [0, coveredZones.hasShoes ? 0.0081 : 0, 0],
+      };
     }
     return getAvatarMetricTransform({
       isMale,
       height: activeMeasurements?.height,
       morphInfluences,
     });
-  }, [showAvatar, isMale, activeMeasurements?.height, morphInfluences]);
+  }, [showAvatar, coveredZones.hasShoes, isMale, activeMeasurements?.height, morphInfluences]);
 
   const toggleLayer = useCallback((garmentOrId) => {
     const targetId = typeof garmentOrId === 'object' ? garmentOrId.id : garmentOrId;
@@ -1468,8 +1590,11 @@ export default function DressingRoom3D({
               onUserInteraction={() => setAutoRotate(false)}
             />
 
+            {/* Freeze spotlight shadow map while only the camera orbits */}
+            <StaticShadowMapController shadowKey={shadowBakeKey} />
+
             {/* Studio pedestal & contact shadow remain stable regardless of garment loading */}
-            <StudioPedestal />
+            <StudioPedestal shadowBakeKey={shadowBakeKey} ready={studioGarmentsReady} />
 
             {/* Shared Metric Space: avatar and garments are wrapped in the exact same metric transform */}
             <group
@@ -1493,6 +1618,7 @@ export default function DressingRoom3D({
                         meterScale={false}
                         castShadow={true}
                         receiveShadow={true}
+                        onSceneUpdated={handleAvatarSceneUpdated}
                       />
                     </Suspense>
                   </SafeAvatarWrapper>
@@ -2029,10 +2155,19 @@ export default function DressingRoom3D({
                               <p className="text-[11px] font-semibold truncate leading-tight group-hover:text-primary-brand transition-colors">
                                 {g.name}
                               </p>
-                              <div className="flex items-center gap-1.5 mt-0.5">
+                              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                                 <span className="text-[9px] uppercase tracking-wider text-primary-brand font-medium">
-                                  {labelForRole(g.slot, t, g)}
+                                  {labelForRole(g.displayRole || g.slot, t, g)}
                                 </span>
+                                {g.is_group_set && g.group_name && (
+                                  <span
+                                    className="text-[9px] font-medium text-[#4B5563] bg-[#F3EFE8] border border-[#E5DFD5] px-1.5 py-0.2 rounded-full truncate max-w-[140px]"
+                                    title={g.group_name}
+                                    data-testid={`rack-set-badge-${g.id}`}
+                                  >
+                                    {g.group_name}
+                                  </span>
+                                )}
                                 {hasConflict && (
                                   <span
                                     className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-amber-800 bg-amber-200/70 px-1.5 py-0.2 rounded-full"

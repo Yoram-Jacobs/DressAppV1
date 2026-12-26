@@ -805,6 +805,11 @@ export function applyAvatarAppearance(scene, {
     const mats = Array.isArray(node.material) ? node.material : (node.material ? [node.material] : []);
     mats.forEach((mat) => {
       if (!mat) return;
+      if ('transmission' in mat && mat.transmission > 0) {
+        mat.transmission = 0;
+        if ('thickness' in mat) mat.thickness = 0;
+        mat.needsUpdate = true;
+      }
       const matName = String(mat.name || '').toLowerCase();
       if (matName.includes('skin')) {
         mat.color.copy(skinThreeColor);
@@ -830,6 +835,8 @@ export function applyAvatarAppearance(scene, {
         mat.opacity = 0.18;
         mat.roughness = 0.05;
         mat.depthWrite = false;
+        if ('transmission' in mat) mat.transmission = 0;
+        if ('thickness' in mat) mat.thickness = 0;
         mat.needsUpdate = true;
       } else if (matName.includes('iris')) {
         mat.color.set('#4A6B82');

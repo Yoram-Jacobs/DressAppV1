@@ -66,6 +66,7 @@ import { ThumbRepairChip } from "@/components/closet/ThumbRepairChip";
 import { api } from "@/lib/api";
 import { bestImageUrl, isCleanImagePending } from "@/lib/itemImage";
 import ProgressiveImage from "@/components/ui/ProgressiveImage";
+import { deriveGroupSetName, isMultiPieceGroup } from "@dressapp/api-client";
 import {
   labelForCategory,
   labelForItemCategory,
@@ -2205,12 +2206,14 @@ function ItemCardInner({ item: rawItem, isSelected, showCheckbox, score, onOpen3
   }, [item.group_id]);
 
   const isSet = useMemo(() => {
-    if (groupItems.length <= 1) return false;
-    const categories = new Set(
-      groupItems.filter(Boolean).map((it) => resolveEffectiveCategoryKey(it)),
-    );
-    return categories.size > 1;
-  }, [groupItems]);
+    if (item.is_group_set) return true;
+    return isMultiPieceGroup(groupItems);
+  }, [groupItems, item.is_group_set]);
+
+  const setDisplayName = useMemo(() => {
+    if (!isSet) return null;
+    return item.group_name || deriveGroupSetName(groupItems) || item.title;
+  }, [isSet, item.group_name, item.title, groupItems]);
 
   return (
     <Card
@@ -2396,8 +2399,8 @@ function ItemCardInner({ item: rawItem, isSelected, showCheckbox, score, onOpen3
       <CardContent className="p-4">
         {/* TITLE + BADGES */}
         <div className="flex items-start justify-between gap-3">
-          <h3 className="min-w-0 flex-1 text-[14px] font-bold leading-5 text-dark-brand truncate">
-            {item.title}
+          <h3 className="min-w-0 flex-1 text-[14px] font-bold leading-5 text-dark-brand truncate" title={setDisplayName || item.title}>
+            {setDisplayName || item.title}
           </h3>
           <div className="flex shrink-0 items-center gap-1.5">
             {isSet && (

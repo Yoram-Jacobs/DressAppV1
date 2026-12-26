@@ -420,3 +420,171 @@ export function getLegSlice(y, isMale) {
   const profile = isMale ? LEG_PROFILE_MALE : LEG_PROFILE_FEMALE;
   return interpolateProfile(profile, y);
 }
+
+/**
+ * Bakes active morph target deltas directly into base position/normal buffers and
+ * strips `morphAttributes` so Three.js runs the lightweight non-morphed vertex shader
+ * without evaluating 22 morph attributes across every avatar pass per frame.
+ * Never mutates `originalGeometry`.
+ */
+export function bakeAvatarMorphTargets(
+  originalGeometry,
+  morphTargetDictionary,
+  morphInfluences,
+  { transformBase = null, preserveMorphsForPose = false, postCloneTransform = null } = {}
+) {
+  if (!originalGeometry?.attributes?.position) return null;
+
+  const activeEntries = [];
+  if (morphTargetDictionary && morphInfluences) {
+    Object.entries(morphInfluences).forEach(([targetName, rawVal]) => {
+      const val = Number(rawVal);
+      if (!Number.isFinite(val) || Math.abs(val) <= 1e-5) return;
+      const idx = morphTargetDictionary[targetName] ?? morphTargetDictionary[`${targetName} `];
+      if (idx !== undefined) {
+        activeEntries.push([idx, val]);
+      }
+    });
+  }
+
+  let bakedGeo;
+  let morphPositions;
+  let morphNormals;
+  const relative = originalGeometry.morphTargetsRelative !== false;
+
+  if (preserveMorphsForPose) {
+    bakedGeo = originalGeometry.clone();
+    if (typeof transformBase === 'function') {
+      transformBase(bakedGeo);
+    }
+    if (typeof postCloneTransform === 'function') {
+      postCloneTransform(bakedGeo);
+    }
+    morphPositions = bakedGeo.morphAttributes?.position || [];
+    morphNormals = bakedGeo.morphAttributes?.normal || [];
+  } else {
+    bakedGeo = new originalGeometry.constructor();
+    Object.entries(originalGeometry.attributes).forEach(([key, attr]) => {
+      if (attr && typeof attr.clone === 'function') {
+        bakedGeo.setAttribute(key, attr.clone());
+      }
+    });
+    if (originalGeometry.index && typeof originalGeometry.index.clone === 'function') {
+      bakedGeo.setIndex(originalGeometry.index.clone());
+    }
+    if (Array.isArray(originalGeometry.groups)) {
+      originalGeometry.groups.forEach((g) => {
+        bakedGeo.addGroup(g.start, g.count, g.materialIndex);
+      });
+    }
+    if (typeof transformBase === 'function') {
+      transformBase(bakedGeo);
+    }
+    morphPositions = originalGeometry.morphAttributes?.position || [];
+    morphNormals = originalGeometry.morphAttributes?.normal || [];
+  }
+
+  const posAttr = bakedGeo.attributes?.position;
+  const posArr = posAttr?.array;
+  const normAttr = bakedGeo.attributes?.normal;
+  const normArr = normAttr?.array;
+  let normalsModified = false;
+
+  if (activeEntries.length > 0 && posAttr && posArr) {
+    if (!relative) {
+      let weightSum = 0;
+      for (let e = 0; e < activeEntries.length; e += 1) {
+        const idx = activeEntries[e][0];
+        if (morphPositions[idx]) weightSum += activeEntries[e][1];
+      }
+      const baseScale = 1 - weightSum;
+      for (let i = 0; i < posArr.length; i += 1) {
+        posArr[i] *= baseScale;
+      }
+      if (normArr) {
+        let normWeightSum = 0;
+        for (let e = 0; e < activeEntries.length; e += 1) {
+          const idx = activeEntries[e][0];
+          if (morphNormals[idx]) normWeightSum += activeEntries[e][1];
+        }
+        if (normWeightSum !== 0) {
+          const normBaseScale = 1 - normWeightSum;
+          for (let i = 0; i < normArr.length; i += 1) {
+            normArr[i] *= normBaseScale;
+          }
+          normalsModified = true;
+        }
+      }
+    }
+
+    for (let e = 0; e < activeEntries.length; e += 1) {
+      const [idx, weight] = activeEntries[e];
+      const mp = morphPositions[idx];
+      if (mp) {
+        if (!mp.normalized && mp.array instanceof Float32Array && posArr instanceof Float32Array) {
+          const src = mp.array;
+          const len = Math.min(posArr.length, src.length);
+          for (let i = 0; i < len; i += 1) {
+            posArr[i] += src[i] * weight;
+          }
+        } else {
+          const count = Math.min(posAttr.count, mp.count);
+          for (let i = 0; i < count; i += 1) {
+            posAttr.setXYZ(
+              i,
+              posAttr.getX(i) + mp.getX(i) * weight,
+              posAttr.getY(i) + mp.getY(i) * weight,
+              posAttr.getZ(i) + mp.getZ(i) * weight
+            );
+          }
+        }
+      }
+
+      const mn = morphNormals[idx];
+      if (mn && normAttr && normArr) {
+        normalsModified = true;
+        if (!mn.normalized && mn.array instanceof Float32Array && normArr instanceof Float32Array) {
+          const src = mn.array;
+          const len = Math.min(normArr.length, src.length);
+          for (let i = 0; i < len; i += 1) {
+            normArr[i] += src[i] * weight;
+          }
+        } else {
+          const count = Math.min(normAttr.count, mn.count);
+          for (let i = 0; i < count; i += 1) {
+            normAttr.setXYZ(
+              i,
+              normAttr.getX(i) + mn.getX(i) * weight,
+              normAttr.getY(i) + mn.getY(i) * weight,
+              normAttr.getZ(i) + mn.getZ(i) * weight
+            );
+          }
+        }
+      }
+    }
+
+    if (normalsModified && normArr) {
+      const count = normAttr.count;
+      for (let i = 0; i < count; i += 1) {
+        const i3 = i * 3;
+        const nx = normArr[i3];
+        const ny = normArr[i3 + 1];
+        const nz = normArr[i3 + 2];
+        const len = Math.hypot(nx, ny, nz);
+        if (len > 1e-8) {
+          const inv = 1 / len;
+          normArr[i3] = nx * inv;
+          normArr[i3 + 1] = ny * inv;
+          normArr[i3 + 2] = nz * inv;
+        }
+      }
+    }
+  }
+
+  bakedGeo.morphAttributes = {};
+  if (posAttr) posAttr.needsUpdate = true;
+  if (normAttr) normAttr.needsUpdate = true;
+  bakedGeo.computeBoundingBox?.();
+  bakedGeo.computeBoundingSphere?.();
+  return bakedGeo;
+}

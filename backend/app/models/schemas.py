@@ -542,6 +542,8 @@ class Listing(BaseDoc):
     garment_anatomy: GarmentAnatomy | dict[str, Any] | None = None
     group_id: str | None = None
     group_role: Literal["host", "member"] | None = None
+    group_name: str | None = None
+    is_group_set: bool = False
     group_items: list[dict[str, Any]] = Field(default_factory=list)
     brand: str | None = None
     color: str | None = None

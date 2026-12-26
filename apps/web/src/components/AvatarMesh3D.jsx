@@ -8,6 +8,7 @@ import {
   FEMALE_GLB_URL,
   getAvatarMetricTransform,
   retractCoveredAvatarSkin,
+  bakeAvatarMorphTargets,
 } from '@/lib/avatarAnatomyMath';
 
 /**
@@ -31,17 +32,32 @@ export default function AvatarMesh3D({
   groupRef: externalGroupRef,
   footPose = null,
   coveredZones = null,
+  onSceneUpdated = null,
 }) {
   const modelUrl = isMale ? MALE_GLB_URL : FEMALE_GLB_URL;
   const { scene } = useGLTF(modelUrl);
   const internalRef = useRef(null);
   const groupRef = externalGroupRef || internalRef;
   const originalGeomMap = useRef(new WeakMap());
+  const originalMorphDictMap = useRef(new WeakMap());
+  const lastNotifiedSceneSigRef = useRef('');
 
   const hairProps = useMemo(() => {
     if (providedHairProps) return providedHairProps;
     return resolveHairProperties(hair, isMale);
   }, [providedHairProps, hair, isMale]);
+
+  const effectiveMorphs = useMemo(() => {
+    if ((coveredZones?.hasHoodOn || coveredZones?.hasHijab) && morphInfluences) {
+      return Object.fromEntries(
+        Object.entries(morphInfluences).map(([k, v]) => [
+          k,
+          k.startsWith('hair_') ? (coveredZones?.hasHijab ? 0 : Math.min(Number(v) || 0, 0.35)) : v,
+        ])
+      );
+    }
+    return morphInfluences;
+  }, [morphInfluences, coveredZones?.hasHoodOn, coveredZones?.hasHijab]);
 
   // Clone GLTF scene and its materials, immediately applying custom avatar appearance
   // synchronously so Three.js NEVER renders an unstyled default avatar (eliminating the blink).
@@ -62,6 +78,10 @@ export default function AvatarMesh3D({
       if (node.isMesh && node.geometry) {
         delete node.userData.originalGeometry;
         originalGeomMap.current.set(node, node.geometry);
+        originalMorphDictMap.current.set(
+          node,
+          node.morphTargetDictionary ? { ...node.morphTargetDictionary } : null
+        );
       }
     });
 
@@ -69,16 +89,17 @@ export default function AvatarMesh3D({
       skinColor,
       hairProps,
       isMale,
-      morphInfluences,
+      morphInfluences: effectiveMorphs,
       castShadow,
       receiveShadow,
     });
 
     return clone;
-  }, [scene, skinColor, hairProps, isMale, morphInfluences, castShadow, receiveShadow]);
+  }, [scene, skinColor, hairProps, isMale, effectiveMorphs, castShadow, receiveShadow]);
 
-  // Heeled footwear & covered-skin retraction: re-pose the feet (heel raised, pivot about
-  // the ball of the foot) and retract covered skin zones so skin never bleeds through garments.
+  // Heeled footwear, covered-skin retraction, and morph-target baking:
+  // Bake active morph target deltas directly into static buffers and strip `morphAttributes`
+  // so Three.js uses the lightweight non-morphed vertex shader every frame.
   // Works on per-instance geometry copies so the shared GLTF stays untouched.
   useEffect(() => {
     if (!clonedScene) return;
@@ -93,6 +114,10 @@ export default function AvatarMesh3D({
       if (node.geometry !== original) {
         node.geometry.dispose?.();
         node.geometry = original;
+      }
+      const savedDict = originalMorphDictMap.current.get(node);
+      if (savedDict && !node.morphTargetDictionary) {
+        node.morphTargetDictionary = savedDict;
       }
       const matName = Array.isArray(node.material)
         ? node.material.map((m) => m?.name).join(' ')
@@ -127,19 +152,69 @@ export default function AvatarMesh3D({
           return;
         }
       }
-      if (!footPose?.active && !hasCoverage) return;
+      if (!original.attributes?.position) return;
+      const hasMorphAttributes = Boolean(
+        original.morphAttributes &&
+        ((original.morphAttributes.position?.length || 0) > 0 ||
+          (original.morphAttributes.normal?.length || 0) > 0)
+      );
       if (!original.boundingBox) original.computeBoundingBox?.();
       // Skip hair/head-only meshes located high above the shoulders unless a hat, hijab, or hood-on is worn
-      if (original.boundingBox && original.boundingBox.min.y > 1.42 && !(coveredZones?.hasHeadwear || coveredZones?.hasHijab || coveredZones?.hasHoodOn)) return;
-      let nextGeo = original.clone();
-      if (hasCoverage) {
-        nextGeo = retractCoveredAvatarSkin(nextGeo, coveredZones, isMale, node.name, matName);
+      const skipRetractAndPose = Boolean(
+        original.boundingBox &&
+        original.boundingBox.min.y > 1.42 &&
+        !(coveredZones?.hasHeadwear || coveredZones?.hasHijab || coveredZones?.hasHoodOn)
+      );
+      const shouldRetract = hasCoverage && !skipRetractAndPose;
+      const shouldPoseFeet = Boolean(
+        footPose?.active &&
+        !skipRetractAndPose &&
+        (!original.boundingBox || original.boundingBox.min.y <= 0.2)
+      );
+      if (!hasMorphAttributes && !shouldRetract && !shouldPoseFeet) return;
+
+      const bakedGeo = bakeAvatarMorphTargets(
+        original,
+        savedDict,
+        effectiveMorphs,
+        {
+          preserveMorphsForPose: shouldPoseFeet,
+          transformBase: shouldRetract
+            ? (geo) => retractCoveredAvatarSkin(geo, coveredZones, isMale, node.name, matName)
+            : null,
+          postCloneTransform: shouldPoseFeet
+            ? (geo) => poseAvatarGeometry(geo, footPose)
+            : null,
+        }
+      );
+      if (bakedGeo) {
+        node.geometry = bakedGeo;
+        node.morphTargetInfluences = undefined;
+        node.morphTargetDictionary = undefined;
       }
-      if (footPose?.active && (!original.boundingBox || original.boundingBox.min.y <= 0.2)) {
-        nextGeo = poseAvatarGeometry(nextGeo, footPose);
-      }
-      node.geometry = nextGeo;
     });
+
+    const morphSig = Object.entries(effectiveMorphs || {})
+      .map(([k, v]) => `${k}:${Number(v || 0).toFixed(3)}`)
+      .join(',');
+    const sceneSig = [
+      isMale ? 1 : 0,
+      footPose?.active ? 1 : 0,
+      Number(footPose?.groupLift || 0).toFixed(3),
+      coveredZones?.hasShoes ? 1 : 0,
+      coveredZones?.hasGloves ? 1 : 0,
+      coveredZones?.hasHeadwear ? 1 : 0,
+      coveredZones?.hasHijab ? 1 : 0,
+      coveredZones?.hasHoodOn ? 1 : 0,
+      coveredZones?.shoeKind || '',
+      Number(coveredZones?.shoeCollar || 0).toFixed(3),
+      coveredZones?.gloveStyle || '',
+      morphSig,
+    ].join('|');
+    if (sceneSig !== lastNotifiedSceneSigRef.current) {
+      lastNotifiedSceneSigRef.current = sceneSig;
+      onSceneUpdated?.();
+    }
 
     return () => {
       // Clean up cloned geometries when unmounting or dependencies change
@@ -150,9 +225,13 @@ export default function AvatarMesh3D({
           node.geometry.dispose?.();
           node.geometry = original;
         }
+        const savedDict = originalMorphDictMap.current.get(node);
+        if (node.isMesh && savedDict && !node.morphTargetDictionary) {
+          node.morphTargetDictionary = savedDict;
+        }
       });
     };
-  }, [clonedScene, footPose, coveredZones, isMale]);
+  }, [clonedScene, footPose, coveredZones, isMale, effectiveMorphs, onSceneUpdated]);
 
   // Clean up cloned materials and textures upon unmount
   useEffect(() => {
@@ -190,14 +269,6 @@ export default function AvatarMesh3D({
   // Reactive updates for prop changes (ensures re-rendering when colors or morphs update)
   useEffect(() => {
     if (!clonedScene) return;
-    const effectiveMorphs = (coveredZones?.hasHoodOn || coveredZones?.hasHijab) && morphInfluences
-      ? Object.fromEntries(
-          Object.entries(morphInfluences).map(([k, v]) => [
-            k,
-            k.startsWith('hair_') ? (coveredZones?.hasHijab ? 0 : Math.min(Number(v) || 0, 0.35)) : v,
-          ])
-        )
-      : morphInfluences;
     applyAvatarAppearance(clonedScene, {
       skinColor,
       hairProps,
@@ -206,7 +277,7 @@ export default function AvatarMesh3D({
       castShadow,
       receiveShadow,
     });
-  }, [clonedScene, skinColor, hairProps, isMale, morphInfluences, coveredZones?.hasHoodOn, coveredZones?.hasHijab, castShadow, receiveShadow]);
+  }, [clonedScene, skinColor, hairProps, isMale, effectiveMorphs, castShadow, receiveShadow]);
 
   if (!clonedScene) return null;
 
