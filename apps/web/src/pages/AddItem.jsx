@@ -641,6 +641,7 @@ export default function AddItem() {
   // hidden <input> .click() path — the browser handles its own last-dir.
   const [isUrlModalOpen, setIsUrlModalOpen] = useState(false);
   const [urlInput, setUrlInput] = useState("");
+  const [urlError, setUrlError] = useState("");
   const [isUrlLoading, setIsUrlLoading] = useState(false);
 
   const { openFilePicker: openImagePicker } = useRememberedDirectory("images");
@@ -650,15 +651,16 @@ export default function AddItem() {
   const handleUrlUpload = async (url) => {
     if (!url || !url.trim()) return;
     if (isFree && countBillableClosetItems(closetItems) >= maxClosetSlots) {
-      toast.error(
-        t("common.upgradeToUse", {
-          feature: t("common.features.moreClosetSlots"),
-          defaultValue: "Upgrade your plan to use more closet slots",
-        }),
-      );
+      const limitMsg = t("common.upgradeToUse", {
+        feature: t("common.features.moreClosetSlots"),
+        defaultValue: "Upgrade your plan to use more closet slots",
+      });
+      setUrlError(limitMsg);
+      toast.error(limitMsg);
       return;
     }
     setIsUrlLoading(true);
+    setUrlError("");
     const loadingId = toast.loading(
       t("addItem.urlImporting", {
         defaultValue: "Importing image from URL...",
@@ -702,6 +704,7 @@ export default function AddItem() {
 
         setIsUrlModalOpen(false);
         setUrlInput("");
+        setUrlError("");
         toast.success(
           t("addItem.urlImportSuccess", {
             defaultValue: "Image imported successfully!",
@@ -711,22 +714,29 @@ export default function AddItem() {
 
         await handleFiles([file]);
       } else {
-        toast.error(
-          t("addItem.urlImportFailed", {
-            defaultValue: "Failed to import image from URL",
-          }),
-          { id: loadingId },
-        );
+        const msg = t("addItem.urlImportFailed", {
+          defaultValue: "Failed to import image from URL",
+        });
+        setUrlError(msg);
+        toast.error(msg, { id: loadingId });
       }
     } catch (err) {
       console.error("[handleUrlUpload] Error:", err);
-      toast.error(
-        err?.response?.data?.detail ||
+      const rawDetail = err?.response?.data?.detail;
+      const detail =
+        typeof rawDetail === "string"
+          ? rawDetail
+          : Array.isArray(rawDetail)
+            ? rawDetail.map((d) => d?.msg || String(d)).join("; ")
+            : "";
+      const msg =
+        detail ||
+        err?.message ||
         t("addItem.urlImportFailed", {
           defaultValue: "Failed to import image from URL",
-        }),
-        { id: loadingId },
-      );
+        });
+      setUrlError(msg);
+      toast.error(msg, { id: loadingId });
     } finally {
       setIsUrlLoading(false);
     }
@@ -3578,6 +3588,7 @@ export default function AddItem() {
               if (!open) {
                 setIsUrlModalOpen(false);
                 setUrlInput("");
+                setUrlError("");
               }
             }}
           >
@@ -3605,7 +3616,10 @@ export default function AddItem() {
                       defaultValue: "https://example.com/garment.jpg",
                     })}
                     value={urlInput}
-                    onChange={(e) => setUrlInput(e.target.value)}
+                    onChange={(e) => {
+                      setUrlInput(e.target.value);
+                      if (urlError) setUrlError("");
+                    }}
                     disabled={isUrlLoading}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !isUrlLoading) {
@@ -3623,6 +3637,14 @@ export default function AddItem() {
                                 focus:border-primary-brand
                                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1"
                   />
+                  {urlError ? (
+                    <p
+                      role="alert"
+                      className="text-xs text-red-600 mt-1 break-words"
+                    >
+                      {urlError}
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <DialogFooter className="sm:justify-end gap-2">
@@ -3632,6 +3654,7 @@ export default function AddItem() {
                   onClick={() => {
                     setIsUrlModalOpen(false);
                     setUrlInput("");
+                    setUrlError("");
                   }}
                   disabled={isUrlLoading}
                   className="h-auto
@@ -5320,6 +5343,14 @@ function ItemCard({
                     data-testid="add-item-name"
                     className="font-display text-lg bg-transparent border-0 border-b rounded-none px-0 focus-visible:ring-0 focus-visible:border-[hsl(var(--accent))]"
                   />
+                  {urlError ? (
+                    <p
+                      role="alert"
+                      className="text-xs text-red-600 mt-1 break-words"
+                    >
+                      {urlError}
+                    </p>
+                  ) : null}
                 </div>
                 {!isBusy && isDrapedClothCandidate(fields) && (
                   <DrapedClothSwitcher

@@ -68,6 +68,10 @@ async def fetch_image_url(
     import base64
 
     url = sanitize_product_url(payload.url)
+    if url.startswith("//"):
+        url = f"https:{url}"
+    elif url and not urlparse(url).scheme and "." in url.split("/", 1)[0]:
+        url = f"https://{url}"
     parsed = urlparse(url)
     domain = parsed.netloc.lower()
     referer = resolve_retail_referer(domain, parsed.scheme)
@@ -89,9 +93,14 @@ async def fetch_image_url(
         "Cache-Control": "no-cache",
         "Pragma": "no-cache",
     }
+    minimal_headers = {
+        "User-Agent": "DressApp/1.0 (+https://dressapp.co)",
+        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+    }
     from app.services.security_validator import SafeFetchError, is_safe_external_url, safe_fetch_external
 
     if not is_safe_external_url(url):
+        logger.warning("fetch-image-url blocked unsafe/invalid URL: %s", url[:160])
         raise HTTPException(status_code=400, detail="Invalid or prohibited external URL destination.")
 
     try:
@@ -104,6 +113,15 @@ async def fetch_image_url(
                 max_redirects=5,
                 max_bytes=15_000_000,
             )
+            if resp.status_code in (403, 406):
+                logger.info("fetch-image-url got %s for %s; retrying with minimal headers", resp.status_code, url[:160])
+                resp = await safe_fetch_external(
+                    url,
+                    client=client,
+                    headers=minimal_headers,
+                    max_redirects=5,
+                    max_bytes=15_000_000,
+                )
             resp.raise_for_status()
             content = resp.content
             content_type = resp.headers.get("content-type", "")
@@ -156,16 +174,35 @@ async def fetch_image_url(
                     max_redirects=5,
                     max_bytes=15_000_000,
                 )
+                if img_resp.status_code in (403, 406):
+                    img_resp = await safe_fetch_external(
+                        resolved_img_url,
+                        client=client,
+                        headers=minimal_headers,
+                        max_redirects=5,
+                        max_bytes=15_000_000,
+                    )
                 img_resp.raise_for_status()
                 content = img_resp.content
                 content_type = img_resp.headers.get("content-type", "image/jpeg")
 
+            ct_lower = (content_type or "").lower()
+            if ct_lower and not (ct_lower.startswith("image/") or "octet-stream" in ct_lower):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"URL did not return an image (content-type: {content_type.split(';')[0]}).",
+                )
+
             b64_str = base64.b64encode(content).decode("ascii")
             return {"image_b64": b64_str, "mime_type": content_type}
+    except HTTPException:
+        raise
     except SafeFetchError as s_err:
+        logger.warning("fetch-image-url SafeFetchError for %s: %s", url[:160], s_err)
         raise HTTPException(status_code=400, detail=f"Blocked unsafe URL destination: {s_err}") from s_err
     except httpx.HTTPStatusError as http_err:
         status_code = http_err.response.status_code
+        logger.warning("fetch-image-url HTTP %s for %s", status_code, url[:160])
         if status_code in (403, 429):
             detail_msg = (
                 f"Webpage returned status {status_code}. "
@@ -177,11 +214,13 @@ async def fetch_image_url(
             detail_msg = f"Failed to load image (status {status_code})."
         raise HTTPException(status_code=400, detail=detail_msg)
     except httpx.TimeoutException:
+        logger.warning("fetch-image-url timeout for %s", url[:160])
         raise HTTPException(
             status_code=400,
             detail="Connection timed out while fetching image from URL. The host server took too long to respond."
         )
     except Exception as e:
+        logger.warning("fetch-image-url failed for %s: %s", url[:160], e)
         raise HTTPException(
             status_code=400,
             detail=f"Failed to fetch image from URL: {str(e)}"
