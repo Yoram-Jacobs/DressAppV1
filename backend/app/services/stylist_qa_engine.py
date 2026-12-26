@@ -3779,7 +3779,7 @@ async def evaluate_and_authorize_outfit(
         # - A true base shirt ('top') is mandatory whenever:
         #   (a) no full-body dress is present (including whenever ANY outerwear/sweater/hoodie is worn), OR
         #   (b) outerwear is present, OR
-        #   (c) a full-body garment (abaya, galabiya, kurta dress, or winter/cool non-wool dress) requires a base shirt/thermal layer underneath.
+        #   (c) a non-standalone full-body garment (abaya, thobe, kurta dress) requires a base shirt/thermal layer underneath.
         roles_present = {str(it.get("role") or "").lower() for it in valid_items}
         has_dress = bool(dresses_in_outfit) or ("dress" in roles_present or "full_body" in roles_present)
         active_dress_doc = (

@@ -289,7 +289,7 @@ def assess_thermal_comfort(
             "- Outerwear / Warm Layer REQUIRED: NEVER recommend a bare short-sleeve T-shirt or "
             "sleeveless top alone — pair it with removable sleeved outerwear (coat, jacket, blazer, raincoat, windcoat, sweater, hoodie, or cardigan). "
             "ALL outerwear (including coats, sweaters, hoodies, raincoats, windcoats, jackets, formal/tailored jackets, leather/motorcycle jackets) MUST have a base shirt ('top') underneath. "
-            "Full-body garments (abaya, galabiya, kurta dress, etc.) also require a shirt or warm thermal layer ('top') underneath unless made from wool or an insulating thermal material. "
+            "Saris, kaftans, gowns, galabias, and dresses are standalone full-body garments and do NOT require a base shirt ('top') underneath (add removable outerwear over them for warmth when needed). "
             "Even if the user prefers short-sleeve shirts (worn indoors in heated/AC workspaces), ALWAYS pair the short-sleeve base top with removable outerwear for the morning commute and stepping outside. "
             "NEVER treat a sleeveless suit vest/waistcoat (ווסט/waistcoat) as warm outerwear or rain protection."
         )
@@ -852,6 +852,22 @@ _TRADITIONAL_FULLBODY_KEYWORDS = (
     "अबाया", "काफ्तान", "कुर्ता",
 )
 
+_STANDALONE_FULLBODY_NO_BASE_LAYER_KEYWORDS = (
+    "sari", "saree", "saris", "sarees",
+    "kaftan", "caftan", "kaftans", "caftans",
+    "gown", "gowns",
+    "galabiya", "galabia", "jalabiya", "galabeya", "galabiyas", "galabias",
+    "סארי", "כפתן", "קפטן", "גלבייה", "ג'לביה", "ג'לבייה", "שמלה", "שמלת",
+    "ساري", "قفطان", "جلابية", "جلابيه", "فستان",
+    "साड़ी", "काफ्तान",
+)
+
+_BASE_LAYER_REQUIRED_TRADITIONAL_KEYWORDS = (
+    "abaya", "עבאיה", "عباية", "عبايه", "अबाया",
+    "thobe", "thawb", "kandura", "dishdasha", "ת'וב", "דשדאשה", "ثوب", "كندورة", "دشداشة",
+    "kurta dress",
+)
+
 
 def normalize_item_seasons(item: dict[str, Any]) -> set[str]:
     """Normalize an item's season list across all 13 DressApp languages to {'spring','summer','fall','winter','all'}."""
@@ -957,6 +973,19 @@ def is_traditional_fullbody_garment(item: dict[str, Any]) -> bool:
     return any(kw in blob for kw in _TRADITIONAL_FULLBODY_KEYWORDS)
 
 
+def is_standalone_fullbody_no_base_layer(item: dict[str, Any]) -> bool:
+    """Return True for saris, kaftans, gowns, galabias, and dresses that do NOT need a base layer."""
+    blob = _garment_blob(item)
+    if any(kw in blob for kw in _BASE_LAYER_REQUIRED_TRADITIONAL_KEYWORDS):
+        return False
+    if any(kw in blob for kw in _STANDALONE_FULLBODY_NO_BASE_LAYER_KEYWORDS):
+        return True
+    if re.search(r"\bdress(?:es)?\b(?!\s+(?:shirt|shoe|pant|trouser|belt|watch|code|tier))", blob):
+        return True
+    cat_raw = str(item.get("category") or "").strip().lower().replace("-", "_").replace(" ", "_")
+    return cat_raw in ("dress", "dresses", "gown")
+
+
 def fullbody_requires_base_layer(
     item: dict[str, Any],
     assessment: ThermalAssessment | None = None,
@@ -965,10 +994,12 @@ def fullbody_requires_base_layer(
 ) -> bool:
     """Return True when a full-body garment requires a base shirt / warm thermal layer underneath.
 
-    Abayas, galabiyas, kurta dresses, kaftans, and thobes require a shirt/thermal base layer unless
-    made from wool or an insulating thermal material; other non-wool dresses also require a thermal
-    base layer in cool/cold/winter/rainy conditions.
+    Saris, kaftans, gowns, galabias, and dresses are standalone full-body garments and do NOT
+    require a base layer underneath. Remaining traditional garments (such as abayas, thobes, and
+    kurta dresses) still require a base shirt unless made from wool/insulating thermal material.
     """
+    if is_standalone_fullbody_no_base_layer(item):
+        return False
     if is_thermally_self_insulating_fullbody(item):
         return False
     if is_traditional_fullbody_garment(item):

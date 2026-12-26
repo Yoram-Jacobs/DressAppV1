@@ -329,9 +329,10 @@ def retrieve_fashion_axioms(
 
     # Egyptian & Levantine Galabiya Protocol
     if any(w in text_corpus for w in (
-        "galabiya", "jalabiya", "galabeya", "جلابية", "جلابيه", "ג'לביה", "גלבייה"
+        "galabiya", "galabia", "jalabiya", "galabeya", "جلابية", "جلابيه", "ג'לביה", "גלבייה"
     )):
         add_rule("rule_cultural_galabiya_etiquette")
+        add_rule("rule_layering_standalone_fullbody_no_base_layer")
 
     # South Asian Kurta & Sherwani Formal Pairing
     if any(w in text_corpus for w in (
@@ -347,6 +348,7 @@ def retrieve_fashion_axioms(
     )):
         add_rule("rule_cultural_kaftan_vs_kurta_distinction")
         add_rule("rule_cultural_kaftan_kurta_hybrid")
+        add_rule("rule_layering_standalone_fullbody_no_base_layer")
 
     if any(w in text_corpus for w in (
         "kurti", "kurta vs kurti", "kurti vs kurta", "nehru collar", "mandarin collar",
@@ -360,6 +362,7 @@ def retrieve_fashion_axioms(
         "साड़ी", "लहंगा", "סארי", "להנגה", "kanjeevaram", "banarasi"
     )):
         add_rule("rule_cultural_sari_lehenga_ensemble")
+        add_rule("rule_layering_standalone_fullbody_no_base_layer")
 
     # North African Djellaba & Babouche
     if any(w in text_corpus for w in (
@@ -830,6 +833,20 @@ def retrieve_fashion_axioms(
         if not is_female:
             add_rule("rule_men_style_odd_jacket_separates_contrast")
         add_rule("rule_layering_universal_quick_rules")
+
+    # Standalone full-body garments (saris, kaftans, gowns, galabias, dresses) never require a base layer
+    _standalone_fb_corpus = f"{text_corpus} {closet_brand_corpus}"
+    if any(
+        w in _standalone_fb_corpus
+        for w in (
+            "sari", "saree", "kaftan", "caftan", "gown",
+            "galabiya", "galabia", "jalabiya", "galabeya",
+            "סארי", "כפתן", "קפטן", "גלבייה", "ג'לביה", "ג'לבייה", "שמלה", "שמלת",
+            "ساري", "قفطان", "جلابية", "جلابيه", "فستان",
+            "साड़ी", "काफ्तान",
+        )
+    ) or bool(re.search(r"\bdress(?:es)?\b(?!\s+(?:code|tier|shirt|shoe|pant|trouser|belt|watch|up|down))", _standalone_fb_corpus)):
+        add_rule("rule_layering_standalone_fullbody_no_base_layer")
 
     if any(w in text_corpus for w in ("pattern", "stripes", "checks", "plaid", "דוגמה", "פסים", "משבצות", "print")):
         add_rule("rule_pattern_scale_contrast")

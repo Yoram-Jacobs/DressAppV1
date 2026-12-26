@@ -4953,5 +4953,19 @@
     },
     "priority": 9,
     "example": "Black leather belt, structured black crossbody, silver watch, and black loafers anchor a navy-and-white smart-casual outfit."
+  },
+  {
+    "id": "rule_layering_standalone_fullbody_no_base_layer",
+    "category": "silhouette_proportion",
+    "title": "Standalone Full-Body Garments Do Not Require a Base Layer (Saris, Kaftans, Gowns, Galabias & Dresses)",
+    "rule_statement": "Saris/sarees, kaftans/caftans, gowns, galabiyas/galabias, and dresses are standalone full-body garments and do NOT require a shirt, T-shirt, polo, or thermal base layer underneath—even in cool or rainy weather. For added warmth in cooler conditions, suggest removable outerwear layered over the garment (such as a shawl, wrap, cardigan, coat, or blazer) rather than forcing a base shirt underneath.",
+    "negative_constraint": "Never require or warn about a missing shirt/T-shirt/thermal base layer underneath a sari, kaftan, gown, galabia, or dress.",
+    "criteria": {
+      "dress_codes": ["casual", "smart-casual", "business", "cocktail", "formal", "black-tie", "traditional"],
+      "primary_roles": ["dress"],
+      "tags": ["sari", "saree", "kaftan", "caftan", "gown", "galabiya", "galabia", "dress", "full_body", "no_base_layer"]
+    },
+    "priority": 10,
+    "example": "Maroon Banarasi Silk Saree paired with classic closed-toe court heels is complete without a base shirt underneath; in cool weather, add a pashmina shawl or tailored coat over it."
   }
 ]

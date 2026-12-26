@@ -1861,7 +1861,7 @@ def evaluate_outfit_aesthetics(
                 severity="high",
                 rule_id="rule_layering_fullbody_base_shirt",
                 title="Full-Body Garment Requires Base / Thermal Layer",
-                message="Non-wool full-body garments (such as abaya, galabiya, kurta dress, or winter dresses) require a shirt or warm thermal layer underneath.",
+                message="Non-wool traditional full-body garments (such as abaya, thobe, or kurta dress) require a shirt or warm thermal layer underneath.",
                 action="Add a base shirt or warm thermal undershirt beneath the full-body garment.",
                 affected_roles=["top", "dress"],
                 affected_item_ids=[str(dresses[0].get("id") or "")],
