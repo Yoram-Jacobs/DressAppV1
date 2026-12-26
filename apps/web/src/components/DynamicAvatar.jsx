@@ -1137,8 +1137,6 @@ function Realistic3DAvatarMesh({
     }
   });
 
-  if (!clonedScene) return null;
-
   const hairAddonGroup = useMemo(() => {
     const mode = hairProps?.styleAddon;
     if (!mode || mode === 'none') return null;
@@ -1172,6 +1170,8 @@ function Realistic3DAvatarMesh({
       disposeHairStyleAddonGroup(hairAddonGroup);
     };
   }, [hairAddonGroup]);
+
+  if (!clonedScene) return null;
 
   return (
     <group
