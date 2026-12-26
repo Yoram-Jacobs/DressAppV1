@@ -340,4 +340,45 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
     );
     expect(otkBootTop).toBeLessThan(g.yKnees);
   });
+
+  test('split-hem tailored blazer without armpit gaps does not mis-split torso or trigger wing retarget', () => {
+    const W = 200;
+    const H = 180;
+    const alpha = new Uint8ClampedArray(W * H);
+    for (let y = 0; y < H; y++) {
+      const f = y / (H - 1);
+      if (f < 0.05) {
+        fillRowSpan(alpha, W, H, y, 76, 124);
+      } else if (f < 0.88) {
+        const half = Math.round(45 + f * 52);
+        fillRowSpan(alpha, W, H, y, 100 - half, 100 + half);
+      } else {
+        // Center-front cutaway hem split right down the middle
+        fillRowSpan(alpha, W, H, y, 36, 98);
+        fillRowSpan(alpha, W, H, y, 112, 188);
+      }
+    }
+    const res = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
+    expect(res.needsSleeveRetarget).toBe(false);
+  });
+
+  test('tailored jacket with narrow vertical hanging sleeves disables horizontal wing retargeting', () => {
+    const W = 200;
+    const H = 200;
+    const alpha = new Uint8ClampedArray(W * H);
+    for (let y = 0; y < H; y++) {
+      const f = y / (H - 1);
+      if (f < 0.25) {
+        // Unified upper shoulder yoke
+        fillRowSpan(alpha, W, H, y, 25, 175);
+      } else {
+        // Central torso + tall narrow vertical sleeves hanging straight down
+        fillRowSpan(alpha, W, H, y, 60, 140);
+        fillRowSpan(alpha, W, H, y, 18, 48);
+        fillRowSpan(alpha, W, H, y, 152, 182);
+      }
+    }
+    const res = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
+    expect(res.needsSleeveRetarget).toBe(false);
+  });
 });

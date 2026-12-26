@@ -1297,7 +1297,8 @@ export function detectTopTorsoAndSleeves(croppedAlpha, cropW, cropH, topCenterU 
   const centerPx = Math.max(2, Math.min(cropW - 3, topCenterU * (cropW - 1)));
   const minRunW = Math.max(2, Math.floor(cropW * 0.03));
   const yStart = Math.floor(cropH * 0.24);
-  const yEnd = Math.floor(cropH * 0.94);
+  const yEnd = Math.floor(cropH * 0.86);
+  const centerMargin = cropW * 0.06;
 
   const gapTorsoLefts = [];
   const gapTorsoRights = [];
@@ -1325,14 +1326,12 @@ export function detectTopTorsoAndSleeves(croppedAlpha, cropW, cropH, topCenterU 
     }
 
     if (runs.length >= 2) {
-      let torsoRun = runs.find((r) => r.start <= centerPx && centerPx <= r.end);
-      if (!torsoRun) {
-        torsoRun = runs.reduce((best, cur) => {
-          const curDist = Math.abs(0.5 * (cur.start + cur.end) - centerPx);
-          const bestDist = Math.abs(0.5 * (best.start + best.end) - centerPx);
-          return curDist < bestDist ? cur : best;
-        });
-      }
+      // Require the torso run to genuinely straddle centerPx so a center-front
+      // blazer/jacket hem split is never mistaken for an armpit gap.
+      const torsoRun = runs.find(
+        (r) => r.start < centerPx - centerMargin && r.end > centerPx + centerMargin
+      );
+      if (!torsoRun) continue;
       const runFrac = (torsoRun.end - torsoRun.start + 1) / cropW;
       if (runFrac >= 0.22 && runFrac <= 0.78) {
         gapTorsoLefts.push(torsoRun.start);
@@ -1373,6 +1372,10 @@ export function detectTopTorsoAndSleeves(croppedAlpha, cropW, cropH, topCenterU 
   const minWingPx = Math.max(8, cropW * 0.10);
 
   if (torsoFrac < 0.24 || torsoFrac > 0.76 || torsoLeftX < minWingPx || cropW - 1 - torsoRightX < minWingPx) {
+    return none;
+  }
+  const torsoCenterX = 0.5 * (torsoLeftX + torsoRightX);
+  if (Math.abs(torsoCenterX - centerPx) > cropW * 0.14) {
     return none;
   }
 
@@ -1532,12 +1535,37 @@ export function detectTopTorsoAndSleeves(croppedAlpha, cropW, cropH, topCenterU 
     return none;
   }
 
+  const leftMinTop = Math.min(...leftWing.columns.map((c) => c.yTop));
+  const rightMinTop = Math.min(...rightWing.columns.map((c) => c.yTop));
+  if (leftMinTop <= cropH * 0.05 || rightMinTop <= cropH * 0.05) {
+    // A wing reaching the collar apex swallowed the torso/shoulder/collar.
+    return none;
+  }
+
   const sleeveLenPx = Math.max(leftWing.lengthPx, rightWing.lengthPx);
   const lenToTorsoW = sleeveLenPx / Math.max(1, torsoWidth);
   const lenToTorsoH = sleeveLenPx / Math.max(1, cropH);
   const wingSpanRatio = (leftSpanPx + rightSpanPx) / Math.max(1, cropW);
   const tipAsymmetryFrac = Math.abs(leftWing.yMidTip - rightWing.yMidTip) / Math.max(1, cropH);
-  const needsSleeveRetarget = wingSpanRatio >= 0.24 || tipAsymmetryFrac >= 0.08;
+  // Reject horizontal-column wing retargeting when sleeves hang nearly straight down
+  // beside the torso (e.g. tailored blazers with a narrow vertical armpit slit):
+  // mapping vertical cuff columns sideways causes sawtooth stripes and shoulder tears.
+  const leftStartY = leftWing.columns[0]?.yTop ?? 0;
+  const rightStartY = rightWing.columns[0]?.yTop ?? 0;
+  const avgStartFrac = (0.5 * (leftStartY + rightStartY)) / Math.max(1, cropH);
+  const leftVertH = Math.max(
+    1,
+    Math.max(...leftWing.columns.map((c) => c.yBot)) - leftMinTop
+  );
+  const rightVertH = Math.max(
+    1,
+    Math.max(...rightWing.columns.map((c) => c.yBot)) - rightMinTop
+  );
+  const isVerticalHangingSleeve =
+    avgStartFrac >= 0.42 ||
+    (leftVertH > leftSpanPx * 2.0 && rightVertH > rightSpanPx * 2.0);
+  const needsSleeveRetarget =
+    !isVerticalHangingSleeve && (wingSpanRatio >= 0.24 || tipAsymmetryFrac >= 0.08);
 
   return {
     needsSleeveRetarget,
@@ -2503,6 +2531,65 @@ function warpRealGarmentPhotoToDefaultCanvas(
     const dy = ySvgTop * SCALE;
     const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
 
+    // For separated trouser legs below the crotch, warp each leg independently onto the
+    // avatar's left/right anatomical leg envelopes so splayed A-frame flat-lay photos
+    // (e.g. wide-spread dress pants) never leave bare skin exposed down the center.
+    if (isPantsOrShorts && ySvgMid > yCrotchTarget) {
+      const sy0Leg = Math.max(0, Math.min(cropH - 1, Math.floor(sy)));
+      const sy1Leg = Math.max(sy0Leg + 1, Math.min(cropH, Math.ceil(sy + sh)));
+      const yMidLeg = Math.min(cropH - 1, Math.floor(0.5 * (sy0Leg + sy1Leg)));
+      const rowOffLeg = yMidLeg * cropW;
+      const minLegRunW = Math.max(4, Math.floor(cropW * 0.06));
+      const legRuns = [];
+      let inLegRun = false;
+      let lr0 = 0;
+      for (let x = 0; x < cropW; x++) {
+        if (croppedAlpha[rowOffLeg + x] > 55) {
+          if (!inLegRun) {
+            inLegRun = true;
+            lr0 = x;
+          }
+        } else if (inLegRun) {
+          if (x - lr0 >= minLegRunW) legRuns.push({ start: lr0, end: x - 1 });
+          inLegRun = false;
+        }
+      }
+      if (inLegRun && cropW - lr0 >= minLegRunW) {
+        legRuns.push({ start: lr0, end: cropW - 1 });
+      }
+      if (legRuns.length >= 2) {
+        const leftRun = legRuns[0];
+        const rightRun = legRuns[legRuns.length - 1];
+        const gapPx = rightRun.start - leftRun.end;
+        if (gapPx >= Math.max(4, Math.floor(cropW * 0.03))) {
+          const uLegFromCrotch = Math.max(
+            0,
+            Math.min(1, (ySvgMid - yCrotchTarget) / Math.max(1, yBot0 - yCrotchTarget))
+          );
+          const outerLegHalfW = halfWidthAtY(ySvgMid);
+          const wInnerKnee = g.wInnerKnee ?? (g.isMale ? 13.2 : 14.5);
+          const wInnerAnkle = g.wInnerAnkle ?? (g.isMale ? 16.8 : 21.5);
+          const kneeAnkleInner =
+            ySvgMid <= g.yKnees
+              ? wInnerKnee *
+                Math.min(1, Math.max(0, (ySvgMid - yCrotchTarget) / Math.max(1, g.yKnees - yCrotchTarget)))
+              : wInnerKnee +
+                (wInnerAnkle - wInnerKnee) *
+                  Math.min(1, Math.max(0, (ySvgMid - g.yKnees) / Math.max(1, g.yAnkles - g.yKnees)));
+          const innerLegHalfW = Math.max(0, Math.min(outerLegHalfW - 8, kneeAnkleInner - 2.0 * uLegFromCrotch));
+          const leftW = Math.max(1, leftRun.end - leftRun.start + 1);
+          const rightW = Math.max(1, rightRun.end - rightRun.start + 1);
+          const dstLeftX = (g.x0 - outerLegHalfW) * SCALE;
+          const dstLeftW = Math.max(4, (outerLegHalfW - innerLegHalfW) * SCALE);
+          const dstRightX = (g.x0 + innerLegHalfW) * SCALE;
+          const dstRightW = Math.max(4, (outerLegHalfW - innerLegHalfW) * SCALE);
+          ctx.drawImage(cropCanvas, leftRun.start, sy, leftW, sh, dstLeftX, dy, dstLeftW, dh);
+          ctx.drawImage(cropCanvas, rightRun.start, sy, rightW, sh, dstRightX, dy, dstRightW, dh);
+          continue;
+        }
+      }
+    }
+
     const sliceSpanU = Math.max(0.22, smoothU1[s] - smoothU0[s]);
     const sliceCenterU = 0.5 * (smoothU0[s] + smoothU1[s]);
     const targetHalfW = halfWidthAtY(ySvgMid);
@@ -3161,7 +3248,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v14::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v15::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
