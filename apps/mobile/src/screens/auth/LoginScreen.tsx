@@ -269,15 +269,15 @@ export default function LoginScreen() {
               <View style={s.dividerLine} />
             </View>
 
-            {/* Navigate to register */}
+            {/* Navigate to onboarding walkthrough */}
             <Button
               testID="login-register-link-button"
               mode="text"
-              onPress={() => navigation.navigate('Register')}
+              onPress={() => navigation.navigate('Onboarding')}
               labelStyle={s.ghostLabel}
               style={s.ghostBtn}
             >
-              {t('auth.noAccount', { defaultValue: "Don't have an account? Register" })}
+              {t('auth.noAccount', { defaultValue: "Don't have an account? Get Started" })}
             </Button>
           </View>
         </ScrollView>

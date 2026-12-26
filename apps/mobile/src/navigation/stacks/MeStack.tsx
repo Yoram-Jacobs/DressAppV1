@@ -6,6 +6,7 @@ import { fonts } from '@mobile/theme/tokens';
 
 import { ProfileScreen } from '@mobile/screens/me/ProfileScreen';
 import HomeScreen from '@mobile/screens/home/HomeScreen';
+import OnboardingScreen from '@mobile/screens/auth/OnboardingScreen';
 import { WardrobeStatsScreen } from '@mobile/screens/me/WardrobeStatsScreen';
 import { DeleteAccountScreen } from '@mobile/screens/me/DeleteAccountScreen';
 import { PrivacyScreen } from '@mobile/screens/me/PrivacyScreen';
@@ -36,6 +37,7 @@ export function MeStack() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="Home" component={HomeScreen} />
+      <Stack.Screen name="Onboarding" component={OnboardingScreen} />
       <Stack.Screen name="WardrobeStats" component={WardrobeStatsScreen} />
       <Stack.Screen name="Stats" component={WardrobeStatsScreen} />
       <Stack.Screen name="Outfits" component={OutfitsScreen} />

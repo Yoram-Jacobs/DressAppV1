@@ -908,6 +908,18 @@ export function ProfileScreen() {
                 {t('nav.insights', { defaultValue: 'Wardrobe Insights' })}
               </Text>
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.exploreItem, { backgroundColor: colors.secondary }]}
+              onPress={() => navigation.navigate('Onboarding' as any, { fromSettings: true })}
+              accessibilityRole="button"
+              testID="profile-onboarding-walkthrough-btn"
+            >
+              <Lucide.Sparkles size={20} color={colors.primary} />
+              <Text style={[styles.exploreItemText, { color: colors.foreground }]}>
+                {t('onboarding.step1.badge', { defaultValue: 'Setup Walkthrough' })}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 

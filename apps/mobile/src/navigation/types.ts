@@ -11,6 +11,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export type AuthStackParamList = {
   Login: undefined;
   Register: undefined;
+  Onboarding: { fromSettings?: boolean } | undefined;
   AuthCallback: { code?: string; state?: string; error?: string };
 };
 
@@ -52,6 +53,7 @@ export type MarketStackParamList = {
 export type MeStackParamList = {
   Profile: undefined;
   Home: undefined;
+  Onboarding: { fromSettings?: boolean } | undefined;
   WardrobeStats: undefined;
   Stats: undefined;
   Outfits: undefined;

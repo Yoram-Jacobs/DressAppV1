@@ -29,8 +29,13 @@ import { useAuthState } from '@mobile/hooks/useAuthState';
 import { WorkProgressFloater } from '@mobile/components/WorkProgressFloater';
 import { WorkBatchDoneToast } from '@mobile/components/WorkBatchDoneToast';
 import { HelpModal } from '@mobile/components/help';
-import { prewarmAllStores, resetAllStores } from '@mobile/lib/stores';
+import { prewarmAllStores, resetAllStores, closetStore, userStore } from '@mobile/lib/stores';
 import { useUniversalSync } from '@mobile/hooks/useUniversalSync';
+import { api } from '@mobile/lib/api';
+import {
+  getOnboardingDraft,
+  flushOnboardingDraftToBackend,
+} from '@mobile/lib/onboarding/onboardingStore';
 
 const Root = createNativeStackNavigator<RootStackParamList>();
 
@@ -65,6 +70,23 @@ export function RootNavigator() {
     if (!isLoading && navRef.isReady()) {
       if (prevAuthRef.current !== null && prevAuthRef.current !== isAuthenticated) {
         const targetRoute = isAuthenticated ? 'Main' : 'Auth';
+        // Only auto-flush a guest onboarding draft when transitioning guest -> signed in
+        if (prevAuthRef.current === false && isAuthenticated) {
+          getOnboardingDraft()
+            .then(async (draft) => {
+              if (!draft || draft.step < 4) return;
+              const { updatedUser } = await flushOnboardingDraftToBackend({
+                api,
+                closetStore,
+                currentUser: userStore.getSnapshot?.()?.user || null,
+                draft,
+                t,
+              });
+              if (updatedUser) userStore.setUser(updatedUser);
+              prewarmAllStores({ force: true }).catch(() => {});
+            })
+            .catch(() => {});
+        }
         navRef.reset({
           index: 0,
           routes: [{ name: targetRoute }],
