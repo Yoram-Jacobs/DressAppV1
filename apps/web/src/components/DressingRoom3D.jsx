@@ -298,6 +298,7 @@ function CameraController({
   activeGarmentSlot,
   showAvatar,
   initialTarget,
+  autoRotate,
   onUserInteraction,
 }) {
   const { camera } = useThree();
@@ -392,7 +393,25 @@ function CameraController({
       }
       return;
     }
-    if (!cameraPreset) return;
+    if (!cameraPreset) {
+      if (autoRotate && controlsRef?.current) {
+        const safeDelta = Math.min(Math.max(0, delta), 0.1);
+        // Constant angular velocity matching OrbitControls autoRotateSpeed=10.0 at 60 FPS
+        // (6.0s per full 360° orbit), independent of WebView/device frame rate.
+        const AUTO_ROTATE_RAD_PER_SEC = (2 * Math.PI) / 6;
+        const t = controlsRef.current.target;
+        const dx = camera.position.x - t.x;
+        const dz = camera.position.z - t.z;
+        const radius = Math.hypot(dx, dz);
+        if (radius > 1e-4 && Number.isFinite(radius)) {
+          const nextAngle = Math.atan2(dx, dz) - AUTO_ROTATE_RAD_PER_SEC * safeDelta;
+          camera.position.x = t.x + Math.sin(nextAngle) * radius;
+          camera.position.z = t.z + Math.cos(nextAngle) * radius;
+          controlsRef.current.update();
+        }
+      }
+      return;
+    }
     frameCount.current += 1;
     // Clamp delta so resumption from inactive background tab (delta > 1s) does not cause math divergence
     const safeDelta = Math.min(Math.max(0, delta), 0.1);
@@ -1435,8 +1454,7 @@ export default function DressingRoom3D({
               rotateSpeed={1.0}
               enableDamping={true}
               dampingFactor={0.08}
-              autoRotate={autoRotate}
-              autoRotateSpeed={10.0}
+              autoRotate={false}
             />
 
             <CameraController
@@ -1446,6 +1464,7 @@ export default function DressingRoom3D({
               activeGarmentSlot={primarySlot}
               showAvatar={showAvatar}
               initialTarget={initialCamConfig.target}
+              autoRotate={autoRotate}
               onUserInteraction={() => setAutoRotate(false)}
             />
 

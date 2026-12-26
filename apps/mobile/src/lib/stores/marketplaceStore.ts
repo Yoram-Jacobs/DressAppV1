@@ -5,7 +5,7 @@
  * Provides instant zero-latency rendering, AsyncStorage caching, and useSyncExternalStore subscription.
  */
 
-import { api } from '@mobile/lib/api';
+import { api, tokenStore } from '@mobile/lib/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore, useEffect } from 'react';
 
@@ -193,10 +193,12 @@ export const marketplaceStore = {
 
   async prewarm(options: { force?: boolean } = {}): Promise<void> {
     if (!options.force && this.isFresh()) return;
-    await Promise.allSettled([
-      this.fetchBrowse({}, { force: options.force }),
-      this.fetchTransactions({ force: options.force }),
-    ]);
+    const tasks: Promise<any>[] = [this.fetchBrowse({}, { force: options.force })];
+    const token = await tokenStore.get();
+    if (token) {
+      tasks.push(this.fetchTransactions({ force: options.force }));
+    }
+    await Promise.allSettled(tasks);
   },
 
   async fetchBrowse(params: Record<string, any> = {}, { force = false } = {}): Promise<void> {
@@ -244,6 +246,8 @@ export const marketplaceStore = {
   },
 
   async fetchTransactions({ force = false } = {}): Promise<void> {
+    const token = await tokenStore.get();
+    if (!token) return;
     if (!force && Date.now() - _state.lastTxFetch < FRESH_MS && _state.transactions.length > 0) {
       return;
     }
@@ -256,8 +260,11 @@ export const marketplaceStore = {
         listing_title: it.listing_title || it.title,
       }));
       setState((prev) => ({ ...prev, transactions: items, lastTxFetch: Date.now() }));
-    } catch (err) {
-      console.warn('Failed to load transactions:', err);
+    } catch (err: any) {
+      const status = err?.response?.status ?? err?.status;
+      if (status !== 401) {
+        console.warn('Failed to load transactions:', err);
+      }
     }
   },
 
