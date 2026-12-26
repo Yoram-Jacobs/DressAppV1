@@ -152,7 +152,7 @@ export default function Home() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { canAccessScheduler } = useTierLimits();
+  const { canAccessScheduler, canAccessTrendScout } = useTierLimits();
   const closet = useClosetStore({ prewarm: true });
   const loc = useAppLocation();
   const isAdmin = (user?.roles || []).includes("admin");
@@ -207,6 +207,7 @@ export default function Home() {
   const trendDate = trendStore.cards?.[0]?.date || null;
 
   const fetchTrends = async (force = false) => {
+    if (!canAccessTrendScout) return;
     try {
       await trendStore.prewarm({ language, country, force });
     } catch {
@@ -281,10 +282,10 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (user) {
+    if (user && canAccessTrendScout) {
       fetchTrends();
     }
-  }, [user?.id, language, country]);
+  }, [user?.id, canAccessTrendScout, language, country]);
 
   useEffect(() => {
     setCounts((prev) => {
@@ -340,7 +341,7 @@ export default function Home() {
   const weatherIcon = tomorrowWeather?.icon ? `https://openweathermap.org/img/wn/${tomorrowWeather.icon}@2x.png` : cloudyImg;
 
   const totalGarments = closet.total || (closet.items?.length ?? 0);
-  const isClosetEmpty = totalGarments === 0;
+  const isClosetEmpty = closet.isLoaded && !closet.loading && totalGarments === 0;
 
   const dailyProposal = dailyStore?.dailyProposal || (dailyStore?.proposals && dailyStore.proposals[0]) || null;
   const garmentsSummary = dailyProposal?.items?.length

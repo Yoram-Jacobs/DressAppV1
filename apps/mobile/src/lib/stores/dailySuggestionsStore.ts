@@ -143,12 +143,11 @@ export const dailySuggestionsStore = {
         }));
         return;
       }
-      if (!data || !data.items || data.items.length === 0) {
-        data = await api.plannerScout({ occasion: 'daily' });
-      }
+      // Only load cached/generated proposals during background prewarm.
+      // Never auto-call paid `plannerScout` on boot/sync — users trigger generation explicitly.
       setState((prev) => ({
         ...prev,
-        suggestion: data,
+        suggestion: data && Array.isArray(data.items) && data.items.length > 0 ? data : prev.suggestion,
         loading: false,
         lastFetch: Date.now(),
         error: null,

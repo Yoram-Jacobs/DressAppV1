@@ -163,13 +163,11 @@ let _state = loadState();
 let _idbPromise = typeof window !== 'undefined' ? getItem('closet_items').then(items => {
   if (items && items.length > 0 && _state.items.length === 0) {
     _state.items = items.filter(Boolean);
+    _state.isLoaded = true;
+    _notify();
   }
-  _state.isLoaded = true;
-  _notify();
 }).catch(e => {
   console.error('Failed to load items from IndexedDB', e);
-  _state.isLoaded = true;
-  _notify();
 }) : Promise.resolve();
 
 const _listeners = new Set();
@@ -459,6 +457,14 @@ export const closetStore = {
     if (this._repairTimeout) {
       clearTimeout(this._repairTimeout);
       this._repairTimeout = null;
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('dressapp.closet.filters');
+        window.dispatchEvent(new Event('local-storage-dressapp.closet.filters'));
+      } catch {
+        // ignore
+      }
     }
     _set({
       items: [],

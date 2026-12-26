@@ -1224,7 +1224,12 @@ async def demote_user_to_free_plan(
     effective_limit = min(150, FREE_CLOSET_LIMIT + bonus)
 
     cursor = db_connection.closet_items.find(
-        {"user_id": user_id, "archived": {"$ne": True}},
+        {
+            "user_id": user_id,
+            "archived": {"$ne": True},
+            "is_starter_capsule": {"$ne": True},
+            "tags": {"$nin": ["starter_capsule"]},
+        },
         {"_id": 0, "id": 1, "created_at": 1},
     ).sort([("created_at", -1), ("_id", -1)])
     all_items = await cursor.to_list(length=10000)

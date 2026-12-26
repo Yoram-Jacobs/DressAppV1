@@ -324,6 +324,8 @@ export {
   removeClosetItem,
   removeClosetItems,
   mergeIncrementalClosetItems,
+  isStarterCapsuleItem,
+  countBillableClosetItems,
   computeClosetSlotSummary,
 } from './closetStoreCore.js';
 export {

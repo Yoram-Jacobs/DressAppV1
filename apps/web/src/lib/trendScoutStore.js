@@ -31,6 +31,7 @@ let _state = {
 const _cacheByKey = new Map();
 const _inFlightByKey = new Map();
 const _lastErrorByKey = new Map();
+const _forbiddenKeys = new Set();
 const _listeners = new Set();
 
 function _buildCacheKey(language, country, gender) {
@@ -71,6 +72,10 @@ export const trendScoutStore = {
     const key = _buildCacheKey(language, country, gender);
     const existingFlight = _inFlightByKey.get(key);
     if (existingFlight) return existingFlight;
+
+    if (!force && _forbiddenKeys.has(key)) {
+      return _state;
+    }
 
     const lastErrAt = _lastErrorByKey.get(key) || 0;
     if (!force && Date.now() - lastErrAt < ERROR_COOLDOWN_MS) {
@@ -132,8 +137,14 @@ export const trendScoutStore = {
         });
         return _state;
       } catch (err) {
+        const status = err?.response?.status ?? err?.status;
+        if (status === 403 || status === 401) {
+          _forbiddenKeys.add(key);
+        }
         _lastErrorByKey.set(key, Date.now());
-        console.warn('trendScoutStore.prewarm failed:', err);
+        if (status !== 403) {
+          console.warn('trendScoutStore.prewarm failed:', err);
+        }
         _set({ error: err });
         return _state;
       } finally {
@@ -155,6 +166,7 @@ export const trendScoutStore = {
     _cacheByKey.clear();
     _inFlightByKey.clear();
     _lastErrorByKey.clear();
+    _forbiddenKeys.clear();
     _state = {
       cards: [],
       lastSync: 0,

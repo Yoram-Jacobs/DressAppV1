@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useMemo, lazy, Suspense } from "react";
+import { countBillableClosetItems } from "@dressapp/api-client";
 import {
   useNavigate,
   useSearchParams,
@@ -648,7 +649,7 @@ export default function AddItem() {
 
   const handleUrlUpload = async (url) => {
     if (!url || !url.trim()) return;
-    if (isFree && (closetItems?.length || 0) >= maxClosetSlots) {
+    if (isFree && countBillableClosetItems(closetItems) >= maxClosetSlots) {
       toast.error(
         t("common.upgradeToUse", {
           feature: t("common.features.moreClosetSlots"),
@@ -1533,7 +1534,7 @@ export default function AddItem() {
       });
       return;
     }
-    if (isFree && (closetItems?.length || 0) >= maxClosetSlots) {
+    if (isFree && countBillableClosetItems(closetItems) >= maxClosetSlots) {
       toast.error(
         t("common.upgradeToUse", {
           feature: t("common.features.moreClosetSlots"),

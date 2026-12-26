@@ -582,11 +582,7 @@ async def planner_scout_endpoint(
     from app.db.database import get_db
     db = get_db()
     
-    # 1. Billing check & deduction
-    from app.services.credit_manager import charge_credits
-    await charge_credits(db, user, cost=1, operation="stylist_suggest")
-
-    # 2. Grounded styling context (weather, calendar, projected & set-hydrated wardrobe)
+    # 1. Grounded styling context (weather, calendar, projected & set-hydrated wardrobe)
     from app.services.stylist_scheduler_brain import norm_category as _brain_norm_category
 
     ctx = await StylingContext.build(
@@ -648,6 +644,10 @@ async def planner_scout_endpoint(
 
     if not shoes or (not has_full_body and not has_separates):
         raise HTTPException(status_code=400, detail="Ensure your closet has either a Full-Body item (dress/sari) or a Top + Bottom combination, plus shoes.")
+
+    # Charge only after validating the closet can produce a suggestion
+    from app.services.credit_manager import charge_credits
+    await charge_credits(db, user, cost=1, operation="stylist_suggest")
 
     def slim(lst):
         return [

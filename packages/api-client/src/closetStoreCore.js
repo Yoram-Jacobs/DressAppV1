@@ -102,6 +102,36 @@ export function mergeIncrementalClosetItems(existing, incoming = [], deletedIds 
 }
 
 /**
+ * Return true when a closet item was seeded during onboarding (starter capsule)
+ * and must be excluded from Free-tier capacity & AI credits counts.
+ * @param {Record<string, any> | null | undefined} item
+ * @returns {boolean}
+ */
+export function isStarterCapsuleItem(item) {
+  if (!item || typeof item !== 'object') return false;
+  if (Boolean(item.is_starter_capsule)) return true;
+  const tags = Array.isArray(item.tags) ? item.tags : [];
+  return tags.some((t) => String(t ?? '').trim().toLowerCase() === 'starter_capsule');
+}
+
+/**
+ * Count active user-uploaded closet items that count toward Free-tier capacity
+ * and credit calculations (excluding archived items and onboarding starter items).
+ * @param {Array<Record<string, any>>} items
+ * @returns {number}
+ */
+export function countBillableClosetItems(items) {
+  if (!Array.isArray(items)) return 0;
+  let count = 0;
+  for (const it of items) {
+    if (!it || it.archived === true) continue;
+    if (isStarterCapsuleItem(it)) continue;
+    count += 1;
+  }
+  return count;
+}
+
+/**
  * Compute lightweight category slot counts for Wardrobe summary widgets.
  * @param {Array<Record<string, any>>} items
  * @returns {{ total: number, byCategory: Record<string, number> }}

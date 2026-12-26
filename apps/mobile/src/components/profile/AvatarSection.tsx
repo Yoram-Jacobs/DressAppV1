@@ -28,7 +28,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
-import { DynamicAvatarSvg } from '@mobile/components/DynamicAvatarSvg';
+import { FittedAvatarStage } from '@mobile/components/stylist/FittedAvatarStage';
 import { api } from '@mobile/lib/api';
 
 import { resolveImageUrl } from '@mobile/lib/imageUtils';
@@ -51,12 +51,20 @@ interface AvatarSectionProps {
   userGender?: string;
   bodyMeasurements?: {
     height?: number;
+    weight?: number;
     chest?: number;
     waist?: number;
     hip?: number;
     shoulders?: number;
     armLength?: number;
     inseam?: number;
+    outseam?: number;
+  };
+  hair?: {
+    length?: string;
+    type?: string;
+    color?: string;
+    style?: string;
   };
   onSaveSuccess?: () => void;
 }
@@ -70,6 +78,7 @@ export function AvatarSection({
   setSkinTone,
   userGender = 'female',
   bodyMeasurements,
+  hair,
   onSaveSuccess,
 }: AvatarSectionProps) {
   const { t } = useTranslation();
@@ -348,17 +357,25 @@ export function AvatarSection({
             </View>
           ) : (
             <View style={styles.mannequinWrap}>
-              <DynamicAvatarSvg
-                height={h}
-                shoulders={sh}
-                chest={ch}
-                waist={w}
-                hip={hp}
-                armLength={arm}
-                inseam={ins}
+              <FittedAvatarStage
+                height={300}
+                bgColor={colors.card}
+                interactive={true}
+                outfitItems={{}}
+                measurements={{
+                  height: h,
+                  weight: bodyMeasurements?.weight,
+                  shoulders: sh,
+                  chest: ch,
+                  waist: w,
+                  hip: hp,
+                  armLength: arm,
+                  inseam: ins,
+                  outseam: bodyMeasurements?.outseam,
+                }}
+                sex={silhouette}
                 skinColor={skinTone}
-                gender={silhouette}
-                width={170}
+                hair={hair}
               />
               {!!resolvedBodyUrl && (
                 <TouchableOpacity
@@ -566,7 +583,7 @@ const styles = StyleSheet.create({
   svgWrap: {
     borderRadius: radii.md,
     borderWidth: 1,
-    height: 280,
+    height: 300,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

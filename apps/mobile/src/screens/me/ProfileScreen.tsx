@@ -383,43 +383,71 @@ export function ProfileScreen() {
         setTierName(effectiveTier);
 
         const isFree = !effectiveTier || effectiveTier.toLowerCase() === 'free';
-        let remainingDaily = 10;
-        if (isFree) {
-          if (u.daily_credits_remaining !== undefined && u.daily_credits_remaining !== null) {
-            remainingDaily = Number(u.daily_credits_remaining);
-          } else if (u.daily_credits !== undefined && u.daily_credits !== null) {
-            remainingDaily = Number(u.daily_credits);
-          } else {
-            const dailyUsed = u.ai_configuration?.ai_daily_used 
-              ?? u.ai_daily_used 
-              ?? u.ai_configuration?.daily_request_count 
-              ?? u.daily_usage 
-              ?? 0;
-            remainingDaily = 10 - Number(dailyUsed);
+        const computePhotoCredits = (usr: any): number => {
+          if (typeof usr?.total_credits === 'number') return usr.total_credits;
+          if (typeof usr?.ai_credits === 'number') return usr.ai_credits;
+          if (Array.isArray(usr?.credit_buckets)) {
+            const now = Date.now();
+            return usr.credit_buckets.reduce((sum: number, b: any) => {
+              if (!b || typeof b.amount !== 'number') return sum;
+              if (b.type === 'free' && b.expires_at) {
+                const exp = Date.parse(b.expires_at);
+                if (!Number.isNaN(exp) && now > exp) return sum;
+              }
+              return sum + b.amount;
+            }, 0);
           }
-          remainingDaily = Math.min(10, Math.max(0, Math.round(remainingDaily)));
-          setDailyCredits(remainingDaily);
-          setCredits(remainingDaily);
+          return 0;
+        };
 
-          // Check live balance from API if available
+        if (isFree) {
+          const initialDaily =
+            typeof u.onprem_credits_balance === 'number'
+              ? u.onprem_credits_balance
+              : typeof u.ai_configuration?.onprem_credits_balance === 'number'
+                ? u.ai_configuration.onprem_credits_balance
+                : typeof u.daily_credits_remaining === 'number'
+                  ? u.daily_credits_remaining
+                  : Math.max(
+                      0,
+                      10 - Number(
+                        u.ai_configuration?.ai_daily_used
+                        ?? u.ai_daily_used
+                        ?? u.ai_configuration?.daily_request_count
+                        ?? u.daily_usage
+                        ?? 0
+                      )
+                    );
+          const clampedDaily = Math.max(0, Math.round(Number(initialDaily)));
+          setOnPremCredits(clampedDaily);
+          setDailyCredits(clampedDaily);
+          setCredits(computePhotoCredits(u));
+
+          // Fetch live balances (separate Daily credits vs Photo credit buckets)
           try {
             const balRes: any = await (client as any).get('/ai-credits/balance');
-            if (balRes?.data) {
-              const used = balRes.data.daily_usage ?? balRes.data.daily_used ?? 0;
-              const liveRemaining = Math.min(10, Math.max(0, 10 - Number(used)));
-              setDailyCredits(liveRemaining);
-              setCredits(liveRemaining);
+            const balData = balRes?.data;
+            if (balData) {
+              if (typeof balData.onprem_credits_balance === 'number') {
+                setOnPremCredits(balData.onprem_credits_balance);
+                setDailyCredits(balData.onprem_credits_balance);
+              }
+              if (typeof balData.total_credits === 'number') {
+                setCredits(balData.total_credits);
+              } else if (typeof balData.current_credits === 'number') {
+                setCredits(balData.current_credits);
+              }
             }
           } catch {
-            // Keep fallback calculation from u
+            // Keep fallback values from u
           }
         } else {
-          setCredits(u.credits ?? u.ai_configuration?.current_credits ?? 0);
+          setCredits(computePhotoCredits(u));
         }
 
         setClosetBonus(u.closet_capacity_bonus || 0);
 
-        // Instant zero-latency wardrobe count from closetRepo
+        // Instant zero-latency wardrobe count from closetRepo (includes onboarding starter items in summary)
         const summary = closetRepo.getSummary();
         if (summary.total > 0) {
           setClosetCount(summary.total);
@@ -1120,12 +1148,20 @@ export function ProfileScreen() {
                           userGender={gender}
                           bodyMeasurements={{
                             height: parseFloat(height) || 168,
+                            weight: parseFloat(weight) || undefined,
                             chest: parseFloat(chest) || 88,
                             waist: parseFloat(waist) || 68,
                             hip: parseFloat(hips) || 94,
                             shoulders: parseFloat(shoulders) || 38,
                             inseam: parseFloat(inseam) || 76,
+                            outseam: parseFloat(outseam) || undefined,
                             armLength: parseFloat(sleeve) || 58,
+                          }}
+                          hair={{
+                            length: hairLength,
+                            type: hairType,
+                            color: hairColor,
+                            style: hairStyle,
                           }}
                           onSaveSuccess={() => loadProfile()}
                         />
@@ -1346,7 +1382,7 @@ export function ProfileScreen() {
                               : `${t('profile.subFreeSummary', {
                                   defaultValue: 'Free Plan: {{count}} / {{capacity}} items used',
                                   count: closetCount,
-                                  capacity: Math.min(150, 50 + closetBonus),
+                                  capacity: Math.min(150, 100 + closetBonus),
                                 })} • ${t('profile.onPremAiCreditsCounter', {
                                   count: onPremCredits,
                                   defaultValue: `Daily credits: ${onPremCredits}`,

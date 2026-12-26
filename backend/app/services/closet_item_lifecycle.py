@@ -87,30 +87,43 @@ async def save_closet_item_document(
                 },
             )
 
-        current_count = await db.closet_items.count_documents({"user_id": user["id"], "archived": {"$ne": True}})
-        capacity_limit = min(150, 100 + user.get("closet_capacity_bonus", 0))
-        if current_count >= capacity_limit:
-            raise HTTPException(
-                status_code=402,
-                detail={
-                    "code": "closet_capacity_exceeded",
-                    "message": f"You have reached your free closet capacity of {capacity_limit} items. Upgrade to Manager or Professional to add more items.",
-                    "capacity": capacity_limit,
-                    "current_count": current_count
-                }
-            )
+        _raw_tags = getattr(payload, "tags", None) or []
+        is_starter_item = bool(
+            getattr(payload, "is_starter_capsule", False)
+            or ("starter_capsule" in [str(t).strip().lower() for t in _raw_tags])
+        )
 
-        if (payload.image_base64 or payload.crop_base64) and not getattr(payload, "from_one_pass", False):
-            from app.services.credit_manager import charge_credits
-            if not await charge_credits(db, user, cost=1, operation="add_item", raise_on_insufficient=False):
+        # Onboarding starter capsule items are excluded from Free-tier capacity & AI credits
+        if not is_starter_item:
+            current_count = await db.closet_items.count_documents({
+                "user_id": user["id"],
+                "archived": {"$ne": True},
+                "is_starter_capsule": {"$ne": True},
+                "tags": {"$nin": ["starter_capsule"]},
+            })
+            capacity_limit = min(150, 100 + user.get("closet_capacity_bonus", 0))
+            if current_count >= capacity_limit:
                 raise HTTPException(
                     status_code=402,
                     detail={
-                        "code": "daily_ai_limit_reached",
-                        "message": "Daily AI operation limit of 10 requests reached. Upgrade your plan to use more AI actions.",
-                        "feature": "moreAiActions",
+                        "code": "closet_capacity_exceeded",
+                        "message": f"You have reached your free closet capacity of {capacity_limit} items. Upgrade to Manager or Professional to add more items.",
+                        "capacity": capacity_limit,
+                        "current_count": current_count
                     }
                 )
+
+            if (payload.image_base64 or payload.crop_base64) and not getattr(payload, "from_one_pass", False):
+                from app.services.credit_manager import charge_credits
+                if not await charge_credits(db, user, cost=1, operation="add_item", raise_on_insufficient=False):
+                    raise HTTPException(
+                        status_code=402,
+                        detail={
+                            "code": "daily_ai_limit_reached",
+                            "message": "Daily AI operation limit of 10 requests reached. Upgrade your plan to use more AI actions.",
+                            "feature": "moreAiActions",
+                        }
+                    )
 
     # Compress input base64 images to avoid bloating MongoDB
     if payload.image_base64:

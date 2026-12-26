@@ -394,7 +394,12 @@ async def compute_demotion_impact(db: Any, user: dict[str, Any]) -> dict[str, in
     bonus = int(user.get("closet_capacity_bonus") or 0)
     effective_limit = min(150, FREE_CLOSET_LIMIT + bonus)
     active_count = await db.closet_items.count_documents(
-        {"user_id": user["id"], "archived": {"$ne": True}}
+        {
+            "user_id": user["id"],
+            "archived": {"$ne": True},
+            "is_starter_capsule": {"$ne": True},
+            "tags": {"$nin": ["starter_capsule"]},
+        }
     )
     return {
         "active_count": int(active_count),
