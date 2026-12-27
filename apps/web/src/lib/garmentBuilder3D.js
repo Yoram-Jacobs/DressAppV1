@@ -1668,20 +1668,45 @@ function appendDressShoulderStraps({
   };
 
   for (const sign of [-1, 1]) {
-    // Anchor endpoints slightly inside the curved front/back bodice top rims so straps merge
-    // seamlessly into the bodice without horizontal wings or sharp protrusions.
+    // Wide embellished cap-shoulder sleeves span from the inner collarbone arch (`pInner`:
+    // exposing the neck & trapezius) continuously down to the horizontal armhole hem (`pOuter`:
+    // connecting the front and back bodice corners right across the outer upper arm/deltoid)
+    // so there are zero exposed shoulder wedges, zero missing patches, and zero pointed corners.
     const p0 = wideStraps
-      ? [sign * (isMale ? 0.118 : 0.106), yFrontAnchor - 0.018, fZ - 0.010]
+      ? [sign * (isMale ? 0.114 : 0.102), yFrontAnchor - 0.012, fZ - 0.008]
       : [sign * (isMale ? 0.104 : 0.096), yFrontAnchor - 0.008, fZ];
     const p1 = wideStraps
-      ? [sign * (isMale ? 0.150 : 0.136), shY + 0.044, fZ * 0.45 + sZ * 0.55]
+      ? [sign * (isMale ? 0.146 : 0.132), shY + 0.044, fZ * 0.45 + sZ * 0.55]
       : [sign * (isMale ? 0.110 : 0.102), shY + 0.038, fZ * 0.52 + sZ * 0.48];
     const p2 = wideStraps
-      ? [sign * (isMale ? 0.156 : 0.142), shY + 0.040, sZ * 0.45 + bZ * 0.55]
+      ? [sign * (isMale ? 0.152 : 0.138), shY + 0.040, sZ * 0.45 + bZ * 0.55]
       : [sign * (isMale ? 0.122 : 0.112), shY + 0.034, sZ * 0.52 + bZ * 0.48];
     const p3 = wideStraps
-      ? [sign * (isMale ? 0.120 : 0.108), yBackAnchor - 0.014, bZ + 0.008]
+      ? [sign * (isMale ? 0.116 : 0.104), yBackAnchor - 0.010, bZ + 0.008]
       : [sign * (isMale ? 0.114 : 0.106), yBackAnchor - 0.006, bZ];
+
+    // Outer cap-sleeve hem curve running cleanly and horizontally across the lateral deltoid
+    // at `yHem` (connecting the front bodice corner `deg ≈ 60` directly to the back corner `deg ≈ 120`
+    // along the exact green line, with zero upward arch gap).
+    const yHem = isMale ? (yFrontAnchor - 0.025) : (yFrontAnchor - 0.028);
+    const o0 = [sign * (isMale ? 0.160 : 0.146), yHem, isMale ? (fZ - 0.018) : (fZ - 0.016)];
+    const o1 = [sign * (isMale ? 0.264 : 0.236), yHem, sZ + (fZ - sZ) * 0.46];
+    const o2 = [sign * (isMale ? 0.264 : 0.236), yHem, sZ + (bZ - sZ) * 0.46];
+    const o3 = [sign * (isMale ? 0.160 : 0.146), yHem, isMale ? (bZ + 0.024) : (bZ + 0.022)];
+    const pushOutsideArmXZAtY = (p, sideSign, minClear) => {
+      const uArm = clamp((armSeg0[1] - p[1]) / Math.max(1e-4, armSeg0[1] - armSeg1[1]), 0, 1);
+      const ax = sideSign * (armSeg0[0] + (armSeg1[0] - armSeg0[0]) * uArm);
+      const az = armSeg0[2] + (armSeg1[2] - armSeg0[2]) * uArm;
+      const rad = armRad0 + (armRad1 - armRad0) * uArm + minClear;
+      const dx = p[0] - ax;
+      const dz = p[2] - az;
+      const dXZ = Math.hypot(dx, dz) || 1e-4;
+      if (dXZ < rad && sideSign * dx >= -0.02) {
+        const s = rad / dXZ;
+        p[0] = ax + dx * s;
+        p[2] = az + dz * s;
+      }
+    };
 
     const [uCapMin, uCapMax] = shoulderUvMask
       ? sampleOpaqueUSpan(shoulderUvMask, clamp(vStrapTop - 0.05, 0.45, 0.96), sign < 0 ? 'left_sleeve' : 'right_sleeve')
@@ -1690,7 +1715,7 @@ function appendDressShoulderStraps({
           clamp(uCenter + (sign < 0 ? -0.10 : 0.18), 0.06, 0.96),
         ];
 
-    const cols = wideStraps ? 5 : 2;
+    const cols = wideStraps ? 7 : 2;
     const gridPts = [];
     const gridUvs = [];
 
@@ -1710,28 +1735,33 @@ function appendDressShoulderStraps({
       const oy = ny * outSign * thick;
       const oz = nz * outSign * thick;
 
-      const crestW = Math.sin(t * Math.PI);
       const clearFade = smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.84, 1.0, t));
       const rowPts = [];
       const rowUvs = [];
       if (wideStraps) {
-        // Taper smoothly toward front/back bodice anchors so no sharp corners poke out
-        const widthScale = 0.42 + 0.58 * crestW;
-        const innerX = cx - sign * (0.026 * widthScale);
-        const outerX = cx + sign * (0.052 * widthScale);
+        const [oxOuter, oyOuter, ozOuter] = evalBezier(o0, o1, o2, o3, t);
+        const crestW = Math.sin(t * Math.PI);
+        const pInBase = [cx - sign * 0.008 * crestW, cy + oy, cz + oz];
+        const pOutBase = [oxOuter, oyOuter, ozOuter];
         const uInner = clamp(sign < 0 ? uCapMax : uCapMin, 0.04, 0.96);
         const uOuter = clamp(sign < 0 ? uCapMin : uCapMax, 0.04, 0.96);
         const vRow = clamp(vStrapTop * (1 - t * 0.75) + vStrapBot * (t * 0.75), 0.12, 0.96);
-        const maxCapDrop = isMale ? 0.042 : 0.038;
         for (let k = 0; k < cols; k++) {
           const wFrac = k / (cols - 1);
-          const vx = innerX + (outerX - innerX) * wFrac;
-          const capDrop = -maxCapDrop * Math.pow(wFrac, 1.45) * crestW;
-          const pt = [vx, cy + oy + capDrop, cz + oz];
-          if (clearFade > 0.01) {
-            pushOutsideShoulderCapsule(pt, sign, 0.0065 * clearFade);
-            pushOutsideTorso(pt, 0.0055 * clearFade);
+          // Convex dome bulge over the shoulder joint from inner collarbone arch down to horizontal hem
+          const domeArc = Math.sin(wFrac * Math.PI) * (0.014 + 0.018 * crestW);
+          const vx = pInBase[0] + (pOutBase[0] - pInBase[0]) * wFrac + sign * domeArc * 0.85;
+          const vy = pInBase[1] + (pOutBase[1] - pInBase[1]) * wFrac + domeArc * 0.55;
+          const vz = pInBase[2] + (pOutBase[2] - pInBase[2]) * wFrac;
+          const pt = [vx, vy, vz];
+          if (k === cols - 1) {
+            // Keep the bottom cap-sleeve hem strictly horizontal in Y by pushing radially in (X,Z) only
+            pushOutsideArmXZAtY(pt, sign, 0.007);
+          } else {
+            // Guarantee continuous full clearance over the entire upper-arm/deltoid capsule
+            pushOutsideShoulderCapsule(pt, sign, 0.007);
           }
+          pushOutsideTorso(pt, 0.006);
           rowPts.push(pt);
           rowUvs.push([uInner + (uOuter - uInner) * wFrac, vRow]);
         }
@@ -1767,9 +1797,13 @@ function appendDressShoulderStraps({
             smoothed[i][d] = 0.25 * gridPts[i - 1][k][d] + 0.50 * gridPts[i][k][d] + 0.25 * gridPts[i + 1][k][d];
           }
           const t = i / nSeg;
-          const clearFade = smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.84, 1.0, t));
+          const clearFade = wideStraps ? 1.0 : smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.84, 1.0, t));
           if (clearFade > 0.01) {
-            pushOutsideShoulderCapsule(smoothed[i], sign, 0.006 * clearFade);
+            if (wideStraps && k === cols - 1) {
+              pushOutsideArmXZAtY(smoothed[i], sign, 0.007);
+            } else {
+              pushOutsideShoulderCapsule(smoothed[i], sign, (wideStraps ? 0.007 : 0.006) * clearFade);
+            }
           }
         }
         for (let i = 1; i < nSeg; i++) {
