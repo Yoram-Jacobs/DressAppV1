@@ -1629,22 +1629,58 @@ function appendDressShoulderStraps({
     ];
   };
 
+  // Shoulder humeral-head / upper-deltoid capsule matching `appendArmSleevesToGeometry`
+  // so every strap vertex clears the avatar's bare shoulder skin with zero missing patches.
+  const armSeg0 = isMale ? [0.142, 1.406, 0.006] : [0.128, 1.340, 0.014];
+  const armSeg1 = isMale ? [0.208, 1.382, -0.008] : [0.184, 1.298, 0.008];
+  const armRad0 = isMale ? 0.094 : 0.072;
+  const armRad1 = isMale ? 0.088 : 0.060;
+  const pushOutsideShoulderCapsule = (p, sideSign, minClear) => {
+    const ax = sideSign * armSeg0[0], ay = armSeg0[1], az = armSeg0[2];
+    const bx = sideSign * armSeg1[0], by = armSeg1[1], bz = armSeg1[2];
+    const abx = bx - ax, aby = by - ay, abz = bz - az;
+    const abLenSq = abx * abx + aby * aby + abz * abz || 1;
+    const u = clamp(((p[0] - ax) * abx + (p[1] - ay) * aby + (p[2] - az) * abz) / abLenSq, 0, 1);
+    const cx = ax + abx * u, cy = ay + aby * u, cz = az + abz * u;
+    const rad = armRad0 + (armRad1 - armRad0) * u;
+    const dx = p[0] - cx, dy = p[1] - cy, dz = p[2] - cz;
+    const dist = Math.hypot(dx, dy, dz) || 1e-4;
+    const req = rad + minClear;
+    if (dist < req) {
+      const k = req / dist;
+      p[0] = cx + dx * k;
+      p[1] = cy + dy * k;
+      p[2] = cz + dz * k;
+    }
+  };
+  const pushOutsideTorso = (p, minClear) => {
+    const sl = getTorsoSlice(clamp(p[1], 0.8, 1.52), isMale);
+    const rx = Math.max(0.04, sl.rx + minClear);
+    const rz = Math.max(0.04, (p[2] >= sl.cz ? (sl.rzFront || sl.rz) : (sl.rzBack || sl.rz)) + minClear);
+    const nx = p[0] / rx;
+    const nz = (p[2] - sl.cz) / rz;
+    const e = Math.hypot(nx, nz);
+    if (e > 1e-4 && e < 1.0) {
+      const s = 1.0 / e;
+      p[0] *= s;
+      p[2] = sl.cz + (p[2] - sl.cz) * s;
+    }
+  };
+
   for (const sign of [-1, 1]) {
-    // Wide embellished cap-shoulder straps sit directly on the shoulder joints (exposing the
-    // trapezius) and drape downward over the rounded deltoid joint with zero air gap.
-    // Control points compensate for cubic Bezier 0.25/0.75 midpoint weighting so B(0.5) crests
-    // flush right on top of the female shoulder surface (y ≈ 1.405 at rx = 0.149).
+    // Anchor endpoints slightly inside the curved front/back bodice top rims so straps merge
+    // seamlessly into the bodice without horizontal wings or sharp protrusions.
     const p0 = wideStraps
-      ? [sign * (isMale ? 0.132 : 0.122), yFrontAnchor - 0.012, fZ]
+      ? [sign * (isMale ? 0.118 : 0.106), yFrontAnchor - 0.018, fZ - 0.010]
       : [sign * (isMale ? 0.104 : 0.096), yFrontAnchor - 0.008, fZ];
     const p1 = wideStraps
-      ? [sign * (isMale ? 0.164 : 0.150), shY + 0.041, fZ * 0.45 + sZ * 0.55]
+      ? [sign * (isMale ? 0.150 : 0.136), shY + 0.044, fZ * 0.45 + sZ * 0.55]
       : [sign * (isMale ? 0.110 : 0.102), shY + 0.038, fZ * 0.52 + sZ * 0.48];
     const p2 = wideStraps
-      ? [sign * (isMale ? 0.170 : 0.156), shY + 0.037, sZ * 0.45 + bZ * 0.55]
+      ? [sign * (isMale ? 0.156 : 0.142), shY + 0.040, sZ * 0.45 + bZ * 0.55]
       : [sign * (isMale ? 0.122 : 0.112), shY + 0.034, sZ * 0.52 + bZ * 0.48];
     const p3 = wideStraps
-      ? [sign * (isMale ? 0.136 : 0.126), yBackAnchor - 0.010, bZ]
+      ? [sign * (isMale ? 0.120 : 0.108), yBackAnchor - 0.014, bZ + 0.008]
       : [sign * (isMale ? 0.114 : 0.106), yBackAnchor - 0.006, bZ];
 
     const [uCapMin, uCapMax] = shoulderUvMask
@@ -1655,7 +1691,9 @@ function appendDressShoulderStraps({
         ];
 
     const cols = wideStraps ? 5 : 2;
-    const baseIdx = verts.length / 3;
+    const gridPts = [];
+    const gridUvs = [];
+
     for (let i = 0; i <= nSeg; i++) {
       const t = i / nSeg;
       const [cx, cy, cz] = evalBezier(p0, p1, p2, p3, t);
@@ -1669,42 +1707,89 @@ function appendDressShoulderStraps({
       const ny = tz / tl;
       const nz = -ty / tl;
       const outSign = (ny * (cy - (yFrontAnchor + yBackAnchor) * 0.5) + nz * (cz - sZ)) >= 0 ? 1 : -1;
-      const ox = 0;
       const oy = ny * outSign * thick;
       const oz = nz * outSign * thick;
 
       const crestW = Math.sin(t * Math.PI);
+      const clearFade = smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.84, 1.0, t));
+      const rowPts = [];
+      const rowUvs = [];
       if (wideStraps) {
-        const widthScale = 0.72 + 0.28 * crestW;
-        const innerX = cx - sign * (0.028 * widthScale);
-        const outerX = cx + sign * (0.044 * widthScale);
+        // Taper smoothly toward front/back bodice anchors so no sharp corners poke out
+        const widthScale = 0.42 + 0.58 * crestW;
+        const innerX = cx - sign * (0.026 * widthScale);
+        const outerX = cx + sign * (0.052 * widthScale);
         const uInner = clamp(sign < 0 ? uCapMax : uCapMin, 0.04, 0.96);
         const uOuter = clamp(sign < 0 ? uCapMin : uCapMax, 0.04, 0.96);
         const vRow = clamp(vStrapTop * (1 - t * 0.75) + vStrapBot * (t * 0.75), 0.12, 0.96);
-        const maxCapDrop = isMale ? 0.044 : 0.040;
+        const maxCapDrop = isMale ? 0.042 : 0.038;
         for (let k = 0; k < cols; k++) {
           const wFrac = k / (cols - 1);
           const vx = innerX + (outerX - innerX) * wFrac;
-          const capDrop = -maxCapDrop * Math.pow(wFrac, 1.55) * crestW;
-          const vy = cy + oy + capDrop;
-          const vz = cz + oz;
-          verts.push(vx + ox, vy, vz);
-          uvs.push(uInner + (uOuter - uInner) * wFrac, vRow);
+          const capDrop = -maxCapDrop * Math.pow(wFrac, 1.45) * crestW;
+          const pt = [vx, cy + oy + capDrop, cz + oz];
+          if (clearFade > 0.01) {
+            pushOutsideShoulderCapsule(pt, sign, 0.0065 * clearFade);
+            pushOutsideTorso(pt, 0.0055 * clearFade);
+          }
+          rowPts.push(pt);
+          rowUvs.push([uInner + (uOuter - uInner) * wFrac, vRow]);
         }
       } else {
         const innerX = cx - sign * baseHalfW;
         const outerX = cx + sign * baseHalfW;
-        verts.push(innerX + ox, cy + oy, cz + oz);
-        verts.push(outerX + ox, cy + oy, cz + oz);
+        const pIn = [innerX, cy + oy, cz + oz];
+        const pOut = [outerX, cy + oy, cz + oz];
+        if (clearFade > 0.01) {
+          pushOutsideShoulderCapsule(pIn, sign, 0.0055 * clearFade);
+          pushOutsideShoulderCapsule(pOut, sign, 0.0055 * clearFade);
+          pushOutsideTorso(pIn, 0.0045 * clearFade);
+          pushOutsideTorso(pOut, 0.0045 * clearFade);
+        }
+        rowPts.push(pIn, pOut);
         const uInner = clamp(uCenter + sign * 0.05, 0.04, 0.96);
         const uOuter = clamp(uCenter + sign * 0.075, 0.04, 0.96);
-        uvs.push(uInner, clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96));
-        uvs.push(uOuter, clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96));
+        rowUvs.push(
+          [uInner, clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96)],
+          [uOuter, clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96)]
+        );
+      }
+      gridPts.push(rowPts);
+      gridUvs.push(rowUvs);
+    }
+
+    // 2-pass smooth along arch parameter t (endpoints stay welded into bodice) for silky curvature
+    for (let pass = 0; pass < 2; pass++) {
+      for (let k = 0; k < cols; k++) {
+        const smoothed = gridPts.map((row) => [row[k][0], row[k][1], row[k][2]]);
+        for (let i = 1; i < nSeg; i++) {
+          for (let d = 0; d < 3; d++) {
+            smoothed[i][d] = 0.25 * gridPts[i - 1][k][d] + 0.50 * gridPts[i][k][d] + 0.25 * gridPts[i + 1][k][d];
+          }
+          const t = i / nSeg;
+          const clearFade = smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.84, 1.0, t));
+          if (clearFade > 0.01) {
+            pushOutsideShoulderCapsule(smoothed[i], sign, 0.006 * clearFade);
+          }
+        }
+        for (let i = 1; i < nSeg; i++) {
+          gridPts[i][k] = smoothed[i];
+        }
+      }
+    }
+
+    const baseIdx = verts.length / 3;
+    for (let i = 0; i <= nSeg; i++) {
+      for (let k = 0; k < cols; k++) {
+        verts.push(gridPts[i][k][0], gridPts[i][k][1], gridPts[i][k][2]);
+        uvs.push(gridUvs[i][k][0], gridUvs[i][k][1]);
       }
     }
 
     for (let i = 0; i < nSeg; i++) {
-      const targetIdx = i < nSeg / 2 ? frontIndices : backIndices;
+      // Keep wide embellished cap straps on the front photo material throughout the entire arch
+      // so there is zero color seam halfway over the shoulder.
+      const targetIdx = wideStraps ? frontIndices : (i < nSeg / 2 ? frontIndices : backIndices);
       for (let k = 0; k < cols - 1; k++) {
         const a = baseIdx + i * cols + k;
         const b = a + 1;

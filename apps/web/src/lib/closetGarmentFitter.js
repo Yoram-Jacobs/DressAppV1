@@ -2699,124 +2699,113 @@ function warpRealGarmentPhotoToDefaultCanvas(
       );
 
       if (isWideSkirtDress) {
-        const waistEndS = Math.min(SLICES - 1, sWaist + Math.round(SLICES * 0.30));
-        const maxLeftDist = g.x0 - 1.5;
-        const maxRightDist = CANVAS_W / SCALE - 1.5 - g.x0;
-        const leftCapW = maxLeftDist / Math.max(0.15, bodiceCenterU);
-        const rightCapW = maxRightDist / Math.max(0.15, 1 - bodiceCenterU);
+        // ── Straight A-line / Triangle Skirt below waist (ZERO spherical bulge, ZERO hip pinch) ──
+        // Above sWaist: keep the upper bodice & cap sleeves fitted to the chest/shoulders.
+        // At & below sWaist: map the actual opaque left/right photo edges linearly from a smooth
+        // waist half-width (`waistHalfW`) down to the full hem half-width (`hemHalfW`) in a
+        // straight triangle, guaranteeing hips & underwear stay completely covered.
+        const maxLeftDist = g.x0 - 2.0;
+        const maxRightDist = CANVAS_W / SCALE - 2.0 - g.x0;
+        const maxHemHalfW = Math.min(maxLeftDist, maxRightDist);
         const smooth01 = (a, b, x) => {
           const t = Math.max(0, Math.min(1, (x - a) / Math.max(1e-5, b - a)));
           return t * t * (3 - 2 * t);
         };
 
-        // Precompute continuous per-slice full canvas widths without discontinuous waist cliffs
-        const sliceFullWidths = new Float64Array(SLICES);
-        const sliceRowSpans = new Float64Array(SLICES);
-        const renderedHalfW = new Float64Array(SLICES);
+        const photoLeftU = new Float64Array(SLICES);
+        const photoRightU = new Float64Array(SLICES);
         for (let s = 0; s < SLICES; s++) {
-          const t0 = s / SLICES;
-          const t1 = (s + 1) / SLICES;
-          const tMid = 0.5 * (t0 + t1);
-          const ySvgMid = yTop0 + tMid * (yBot0 - yTop0);
-          const rowSpanU = Math.max(0.10, smoothU1[s] - smoothU0[s]);
-          sliceRowSpans[s] = rowSpanU;
-
-          let wSlice = bodiceFullSvgWidth;
-          if (s > sWaist) {
-            const uSkirt = smooth01(sWaist, waistEndS, s);
-            wSlice = bodiceFullSvgWidth * (1 - uSkirt) + skirtEndFullWidth * uSkirt;
-          }
-
-          // Anatomical coverage floor across shoulders -> chest -> waist -> hip -> knee so hips stay covered
-          let minHalfW = 0;
-          if (ySvgMid <= g.yShoulders + 5) {
-            minHalfW = g.wShoulders * 0.88;
-          } else if (ySvgMid <= g.yChest + 14) {
-            minHalfW = g.wChest + 7.5;
-          } else if (ySvgMid <= g.yWaist + 4) {
-            const tCw = smooth01(g.yChest + 14, g.yWaist + 4, ySvgMid);
-            minHalfW = (g.wChest + 7.5) * (1 - tCw) + (g.wWaist + 3.0) * tCw;
-          } else if (ySvgMid <= g.yHip + 6) {
-            const tWh = smooth01(g.yWaist + 4, g.yHip + 6, ySvgMid);
-            minHalfW = (g.wWaist + 3.0) * (1 - tWh) + (g.wHip + 4.0) * tWh;
-          } else if (ySvgMid < g.yKnees) {
-            const kneeMinHalfW = Math.max(g.wOuterKnee + 4.0, g.wHip + 8.0);
-            const tHk = smooth01(g.yHip + 6, g.yKnees, ySvgMid);
-            minHalfW = (g.wHip + 4.0) * (1 - tHk) + kneeMinHalfW * tHk;
-          }
-          if (isFloorLengthGown && ySvgMid >= g.yAnkles - 12) {
-            minHalfW = Math.max(minHalfW, Math.max(g.wFootTip - g.x0 + 26, 48));
-          }
-          if (minHalfW > 0) {
-            const minFullW = Math.min(bodiceFullSvgWidth * 1.38, (2 * minHalfW) / rowSpanU);
-            if (wSlice < minFullW) wSlice = minFullW;
-          }
-
-          // Smoothly engage canvas-edge safety cap across the waist transition instead of snapping
-          const maxSafeW = Math.max(
-            minHalfW > 0 ? Math.min(bodiceFullSvgWidth * 1.38, (2 * minHalfW) / rowSpanU) : 0,
-            Math.min(leftCapW, rightCapW)
-          );
-          const capBlend = smooth01(Math.max(0, sWaist - 1), sWaist + Math.round(SLICES * 0.12), s);
-          if (capBlend > 0 && maxSafeW > 40 && wSlice > maxSafeW) {
-            wSlice = wSlice * (1 - capBlend) + maxSafeW * capBlend;
-          }
-          sliceFullWidths[s] = wSlice;
-          renderedHalfW[s] = 0.5 * wSlice * rowSpanU;
+          photoLeftU[s] = Math.max(0.05, bodiceCenterU - smoothU0[s]);
+          photoRightU[s] = Math.max(0.05, smoothU1[s] - bodiceCenterU);
         }
 
-        // Enforce monotonic non-decreasing rendered skirt half-width below sWaist and clamp any
-        // waist-bulge overshoot against the smooth envelope from sWaist down to the flared skirt.
-        const maxCanvasCapW = Math.min(leftCapW, rightCapW);
-        const startHalfW = renderedHalfW[sWaist];
-        let endFlareRefS = Math.min(SLICES - 1, sWaist + Math.round(SLICES * 0.35));
-        let endFlareHalfW = startHalfW;
-        for (let s = sWaist + 1; s < SLICES; s++) {
-          if (renderedHalfW[s] >= endFlareHalfW) {
-            endFlareHalfW = renderedHalfW[s];
-            if (s >= endFlareRefS) endFlareRefS = s;
-          }
-        }
-        const safeCapHalf = maxCanvasCapW > 40 ? maxCanvasCapW * 0.5 : 98;
-        const skirtPeakS = Math.max(sWaist + 1, endFlareRefS);
-        for (let s = sWaist + 1; s < SLICES; s++) {
-          const tEnv = smooth01(sWaist, skirtPeakS, s);
-          const envMax = startHalfW + (Math.max(startHalfW, endFlareHalfW) - startHalfW) * tEnv;
-          let targetHalf = Math.min(renderedHalfW[s], Math.max(renderedHalfW[s - 1], envMax));
-          // Never shrink narrower than the slice right above it below the waist
-          targetHalf = Math.max(targetHalf, renderedHalfW[s - 1]);
-          renderedHalfW[s] = targetHalf;
-          let wRebuilt = (2 * targetHalf) / Math.max(0.10, sliceRowSpans[s]);
-          if (sliceRowSpans[s] > 0.32 && maxCanvasCapW > 40 && wRebuilt > maxCanvasCapW) {
-            wRebuilt = maxCanvasCapW;
-            renderedHalfW[s] = Math.max(renderedHalfW[s - 1], Math.min(safeCapHalf, 0.5 * wRebuilt * sliceRowSpans[s]));
-          }
-          sliceFullWidths[s] = wRebuilt;
-        }
+        // Compute waist half-width right at sWaist (snug to waist, never ballooning above chest width)
+        const waistRawHalfL = photoLeftU[sWaist] * bodiceFullSvgWidth;
+        const waistRawHalfR = photoRightU[sWaist] * bodiceFullSvgWidth;
+        const waistHalfW = Math.max(
+          g.wWaist + 3.0,
+          Math.min(g.wChest + 3.5, 0.5 * (waistRawHalfL + waistRawHalfR))
+        );
+        const hemHalfW = Math.max(
+          Math.min(maxHemHalfW, 0.5 * skirtMaxSpanU * skirtEndFullWidth),
+          isFloorLengthGown
+            ? Math.min(maxHemHalfW, Math.max(g.wFootTip - g.x0 + 36, 82))
+            : Math.min(maxHemHalfW, g.wHip + 26)
+        );
+        const yWaistSvg = yTop0 + ((sWaist + 0.5) / SLICES) * (yBot0 - yTop0);
 
-        // Smooth waist-transition widths (5-tap weighted average) so rendered edge curves cleanly without spikes
-        const smoothedFullWidths = new Float64Array(SLICES);
+        const targetHalfL = new Float64Array(SLICES);
+        const targetHalfR = new Float64Array(SLICES);
         for (let s = 0; s < SLICES; s++) {
-          let wSum = 0;
-          let kSum = 0;
+          const ySvgMid = yTop0 + ((s + 0.5) / SLICES) * (yBot0 - yTop0);
+          if (s <= sWaist) {
+            const rawL = photoLeftU[s] * bodiceFullSvgWidth;
+            const rawR = photoRightU[s] * bodiceFullSvgWidth;
+            // Gently taper the bottom few bodice rows right above sWaist into waistHalfW so there
+            // is zero step or spherical bulge at the waist seam while keeping cap sleeves intact.
+            const tTaper = smooth01(Math.max(0, sWaist - 4), sWaist, s);
+            const effL = rawL > waistHalfW ? rawL * (1 - tTaper) + waistHalfW * tTaper : rawL;
+            const effR = rawR > waistHalfW ? rawR * (1 - tTaper) + waistHalfW * tTaper : rawR;
+            targetHalfL[s] = effL;
+            targetHalfR[s] = effR;
+          } else {
+            const yFrac = Math.max(0, Math.min(1, (ySvgMid - yWaistSvg) / Math.max(1, yBot0 - yWaistSvg)));
+            let triHalf = waistHalfW + (hemHalfW - waistHalfW) * yFrac;
+            // Safety floor covering avatar pelvis/hips (straight triangle is already wider on ball gowns)
+            if (ySvgMid <= g.yHip + 6) {
+              const tWh = smooth01(g.yWaist, g.yHip + 6, ySvgMid);
+              triHalf = Math.max(triHalf, (g.wWaist + 3.0) * (1 - tWh) + (g.wHip + 6.0) * tWh);
+            }
+            // Keep waist-to-knee strictly symmetric straight triangle; allow subtle natural train
+            // asymmetry only on the lower 35% of floor-length gowns, capped safely inside canvas.
+            let hL = Math.min(maxLeftDist, triHalf);
+            let hR = Math.min(maxRightDist, triHalf);
+            if (isFloorLengthGown && yFrac > 0.62) {
+              const asymBlend = smooth01(0.62, 0.96, yFrac);
+              const symU = Math.max(0.08, 0.5 * (photoLeftU[s] + photoRightU[s]));
+              const ratioL = Math.min(1.18, Math.max(0.92, photoLeftU[s] / symU));
+              const ratioR = Math.min(1.18, Math.max(0.92, photoRightU[s] / symU));
+              hL = Math.min(maxLeftDist, triHalf * (1 - asymBlend) + triHalf * ratioL * asymBlend);
+              hR = Math.min(maxRightDist, triHalf * (1 - asymBlend) + triHalf * ratioR * asymBlend);
+            }
+            targetHalfL[s] = hL;
+            targetHalfR[s] = hR;
+          }
+        }
+
+        // Smooth waist-seam transition across target rendered edges (never blurring width multipliers!)
+        const smoothHalfL = new Float64Array(targetHalfL);
+        const smoothHalfR = new Float64Array(targetHalfR);
+        for (let s = Math.max(1, sWaist - 3); s <= Math.min(SLICES - 2, sWaist + 3); s++) {
+          smoothHalfL[s] = 0.25 * targetHalfL[s - 1] + 0.50 * targetHalfL[s] + 0.25 * targetHalfL[s + 1];
+          smoothHalfR[s] = 0.25 * targetHalfR[s - 1] + 0.50 * targetHalfR[s] + 0.25 * targetHalfR[s + 1];
+        }
+
+        // Smooth photoLeftU/photoRightU slightly so tiny lace cutouts don't ripple the straight edge
+        const smoothPL = new Float64Array(SLICES);
+        const smoothPR = new Float64Array(SLICES);
+        for (let s = 0; s < SLICES; s++) {
+          let sumL = 0;
+          let sumR = 0;
+          let cnt = 0;
           for (let d = -2; d <= 2; d++) {
             const idx = Math.max(0, Math.min(SLICES - 1, s + d));
-            const wt = d === 0 ? 0.36 : (Math.abs(d) === 1 ? 0.22 : 0.10);
-            wSum += sliceFullWidths[idx] * wt;
-            kSum += wt;
+            sumL += photoLeftU[idx];
+            sumR += photoRightU[idx];
+            cnt++;
           }
-          smoothedFullWidths[s] = wSum / kSum;
+          smoothPL[s] = sumL / cnt;
+          smoothPR[s] = sumR / cnt;
         }
 
-        // Render fine ~2px vertical strips with linearly interpolated full width so slice boundaries
-        // never create visible sawtooth spikes around the waist/hip transition.
+        // Render fine ~2px vertical strips with linearly interpolated edge targets & photo spans
         const renderStrips = Math.max(SLICES, Math.ceil((yBot0 - yTop0) * SCALE / 2));
-        const sampleSmoothWidth = (tMid) => {
+        const sampleArr = (arr, tMid) => {
           const pos = Math.max(0, Math.min(SLICES - 1, tMid * (SLICES - 1)));
           const i0 = Math.floor(pos);
           const i1 = Math.min(SLICES - 1, i0 + 1);
           const frac = pos - i0;
-          return smoothedFullWidths[i0] * (1 - frac) + smoothedFullWidths[i1] * frac;
+          return arr[i0] * (1 - frac) + arr[i1] * frac;
         };
         const splitX = midPhotoXDress(bodiceCenterU, cropW);
         const rightSrcW = Math.max(1, cropW - splitX);
@@ -2833,10 +2822,13 @@ function warpRealGarmentPhotoToDefaultCanvas(
           const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
           const dy = ySvgTop * SCALE;
           const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
-          const sliceFullW = sampleSmoothWidth(tMid);
 
-          const leftDestW = bodiceCenterU * sliceFullW * SCALE;
-          const rightDestW = (1 - bodiceCenterU) * sliceFullW * SCALE;
+          const hL = sampleArr(smoothHalfL, tMid);
+          const hR = sampleArr(smoothHalfR, tMid);
+          const pL = sampleArr(smoothPL, tMid);
+          const pR = sampleArr(smoothPR, tMid);
+          const leftDestW = (hL / Math.max(0.05, pL)) * bodiceCenterU * SCALE;
+          const rightDestW = (hR / Math.max(0.05, pR)) * (1 - bodiceCenterU) * SCALE;
           ctx.drawImage(cropCanvas, 0, sy, splitX, sh, g.x0 * SCALE - leftDestW, dy, leftDestW + 0.5, dh);
           ctx.drawImage(
             cropCanvas,
