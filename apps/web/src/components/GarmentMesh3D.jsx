@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
 import { buildAvatarMorphField, applyAvatarMorphsToGeometry } from '@/lib/avatarMorphField';
@@ -1195,7 +1195,7 @@ export function GarmentMeshCore({
       beltLayout,
       subtype: isJewelryNeckwearArchetype ? archetypeSubtype : undefined,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, activeTopUvLayout, interiorOpening, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, bandanaStyle, hasHoodOn, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer, archetypeSubtype, isSocksArchetype, isGarterArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasSleevedOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, topUvLayout, activeTopUvLayout, interiorOpening, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, bandanaStyle, hasHoodOn, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer, archetypeSubtype, isSocksArchetype, isGarterArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory =
@@ -1235,7 +1235,7 @@ export function GarmentMeshCore({
         });
     // Footwear follows the heeled foot pose applied to the avatar
     return rawSlot === 'shoes' ? poseGeometry(morphed, footPose) : morphed;
-  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, autoHasSleeves, garmentText, aspect, garment, isOverCoat, hasOverCoat, archetypeSubtype, isSocksArchetype, isGarterArchetype, isJumpsuitArchetype, isSwimwearArchetype]);
+  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, garmentText, aspect, garment, isOverCoat, hasOverCoat, archetypeSubtype, isSocksArchetype, isGarterArchetype, isJumpsuitArchetype, isSwimwearArchetype]);
 
   const heelGeometry = useMemo(
     () => (rawSlot === 'shoes' && visible && footwearSpec && footwearSpec.heelHeight >= 0.02
@@ -1354,6 +1354,8 @@ export function GarmentMeshCore({
     });
   }, [hasLapelProfileAttr, rawSlot, garmentText, baseGeometry, itemIsHooded, hoodMode, hasCollaredTop, collarMode, hasNecktie]);
   const hasActiveCollarShader = collarLapelConfig.kind > 0;
+  const collarLapelConfigRef = useRef(collarLapelConfig);
+  collarLapelConfigRef.current = collarLapelConfig;
 
   const fallbackMaterials = useMemo(() => {
     const fallbackCol = dominantColor && dominantColor !== '#ffffff' && dominantColor !== '#222226' && dominantColor !== '#18181B' ? dominantColor : '#CBD5E1';
@@ -1612,13 +1614,13 @@ export function GarmentMeshCore({
       map: resolvedCollarMap,
     });
     if (hasActiveCollarShader) {
-      attachCollarLapelShader(frontMat, collarLapelConfig);
+      attachCollarLapelShader(frontMat, collarLapelConfigRef.current);
       if (!itemIsHooded) {
-        attachCollarLapelShader(collarMat, collarLapelConfig);
+        attachCollarLapelShader(collarMat, collarLapelConfigRef.current);
       }
     }
     return [frontMat, backMat, fabricTileMat, collarMat];
-  }, [filledTexture, wornFilledTexture, isStandalone, opaqueTexture, texture, headwearAtlasTexture, hijabTexture, isHijab, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat, isSocksArchetype, isGarterArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
+  }, [filledTexture, wornFilledTexture, isStandalone, opaqueTexture, texture, headwearAtlasTexture, hijabTexture, isHijab, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat, isSocksArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
 
   useEffect(() => {
     if (!hasActiveCollarShader) return;

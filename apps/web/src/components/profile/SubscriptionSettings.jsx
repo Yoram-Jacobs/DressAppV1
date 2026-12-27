@@ -150,7 +150,7 @@ export function SubscriptionSettings() {
       searchParams.delete('sub_status');
       setSearchParams(searchParams);
     }
-  }, [searchParams, setSearchParams, refresh]);
+  }, [searchParams, setSearchParams, refresh, t]);
 
   return (
     <AccordionItem

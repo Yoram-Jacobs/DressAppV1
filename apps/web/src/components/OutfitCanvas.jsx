@@ -246,7 +246,7 @@ export function OutfitCanvasPreview({ canvas, onExpand }) {
     return map;
   }, [canvas.candidates]);
 
-  const slots = canvas.slots || [];
+  const slots = useMemo(() => canvas.slots || [], [canvas.slots]);
   const filled = slots.filter((s) => !s.is_gap).length;
   const gaps = slots.length - filled;
   const market = canvas.marketplace_suggestions || [];
@@ -388,7 +388,7 @@ export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId 
     return map;
   }, [canvas.candidates]);
 
-  const slots = canvas.slots || [];
+  const slots = useMemo(() => canvas.slots || [], [canvas.slots]);
   const rejected = canvas.rejected || [];
   const market = canvas.marketplace_suggestions || [];
   const pro = canvas.professional_suggestion;

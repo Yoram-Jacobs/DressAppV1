@@ -234,6 +234,8 @@ export function LocationProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const hasLiveBrowserCoords = Boolean(state.coords && !state.isFallback && state.source === 'browser');
+
   // When browser blocks location ('denied' or 'unavailable'), default to the
   // user's contact details location from their profile (address or home_location).
   useEffect(() => {
@@ -242,7 +244,7 @@ export function LocationProvider({ children }) {
     if (!isBlocked) return;
 
     // If we already have live browser GPS coords active in this session, keep them
-    if (state.coords && !state.isFallback && state.source === 'browser') {
+    if (hasLiveBrowserCoords) {
       return;
     }
 
@@ -326,7 +328,7 @@ export function LocationProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [state.permissionState, user?.address, user?.home_location, updateUserLocal]);
+  }, [state.permissionState, hasLiveBrowserCoords, user?.address, user?.home_location, updateUserLocal]);
 
   const persistToServer = useCallback(async (payload) => {
     try {

@@ -109,20 +109,22 @@ export default function AvatarMesh3D({
   // Works on per-instance geometry copies so the shared GLTF stays untouched.
   useEffect(() => {
     if (!clonedScene) return;
+    const origGeomMap = originalGeomMap.current;
+    const origMorphDictMap = originalMorphDictMap.current;
     const hasCoverage = Boolean(
       coveredZones &&
       (coveredZones.hasShoes || coveredZones.hasGloves || coveredZones.hasHeadwear || coveredZones.hasHijab || coveredZones.hasHoodOn)
     );
     let nextHairBox = null;
     clonedScene.traverse((node) => {
-      const original = originalGeomMap.current.get(node);
+      const original = origGeomMap.get(node);
       if (!node.isMesh || !original) return;
       node.visible = true;
       if (node.geometry !== original) {
         node.geometry.dispose?.();
         node.geometry = original;
       }
-      const savedDict = originalMorphDictMap.current.get(node);
+      const savedDict = origMorphDictMap.get(node);
       if (savedDict && !node.morphTargetDictionary) {
         node.morphTargetDictionary = savedDict;
       }
@@ -245,12 +247,12 @@ export default function AvatarMesh3D({
       // Clean up cloned geometries when unmounting or dependencies change
       if (!clonedScene) return;
       clonedScene.traverse((node) => {
-        const original = originalGeomMap.current.get(node);
+        const original = origGeomMap.get(node);
         if (node.isMesh && node.geometry && original && node.geometry !== original) {
           node.geometry.dispose?.();
           node.geometry = original;
         }
-        const savedDict = originalMorphDictMap.current.get(node);
+        const savedDict = origMorphDictMap.get(node);
         if (node.isMesh && savedDict && !node.morphTargetDictionary) {
           node.morphTargetDictionary = savedDict;
         }
@@ -260,11 +262,12 @@ export default function AvatarMesh3D({
 
   // Clean up cloned materials and textures upon unmount
   useEffect(() => {
+    const origGeomMap = originalGeomMap.current;
     return () => {
       if (!clonedScene) return;
       clonedScene.traverse((node) => {
         if (node.isMesh) {
-          const original = originalGeomMap.current.get(node);
+          const original = origGeomMap.get(node);
           if (node.geometry && original && node.geometry !== original) {
             node.geometry.dispose?.();
           }

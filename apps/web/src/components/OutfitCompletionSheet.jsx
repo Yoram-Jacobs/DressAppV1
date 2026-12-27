@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Sparkles,
@@ -276,7 +276,7 @@ export function OutfitCompletionSheet({
   const [isSaving, setIsSaving] = useState(false);
   const [savedOutfitNames, setSavedOutfitNames] = useState(() => new Set());
 
-  const buildOutfitPiecesMap = (rec) => {
+  const buildOutfitPiecesMap = useCallback((rec) => {
     if (!rec) return { map: {}, resolvedGarments: [] };
     const map = {};
     const resolvedGarments = [];
@@ -345,7 +345,7 @@ export function OutfitCompletionSheet({
     });
 
     return { map, resolvedGarments };
-  };
+  }, [result?.anchors, result?.closet_suggestions, orderedAnchors, allClosetItems]);
 
   const handleTryOnAvatar = (rec) => {
     const { map, resolvedGarments } = buildOutfitPiecesMap(rec);
@@ -457,7 +457,7 @@ export function OutfitCompletionSheet({
       }
     }
     return items;
-  }, [result, allClosetItems, orderedAnchors]);
+  }, [result, allClosetItems, orderedAnchors, buildOutfitPiecesMap]);
 
   const constructingMarketItems = useMemo(() => {
     if (!result || !result.market_suggestions?.length) return [];

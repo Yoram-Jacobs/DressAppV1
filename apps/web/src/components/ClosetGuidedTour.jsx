@@ -107,8 +107,9 @@ export default function ClosetGuidedTour({
   }, [user, dob, phone]);
 
   // Check calendar connection status once on mount & handle post-OAuth return
+  const userId = user?.id;
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
 
     // Listen for ?calendar=connected or ?calendar=error from Google OAuth redirect
     const cal = searchParams.get('calendar');
@@ -131,8 +132,8 @@ export default function ClosetGuidedTour({
     }
 
     // Only query calendarStatus once per user session
-    if (checkedCalendarUserIdRef.current === user.id) return;
-    checkedCalendarUserIdRef.current = user.id;
+    if (checkedCalendarUserIdRef.current === userId) return;
+    checkedCalendarUserIdRef.current = userId;
 
     let mounted = true;
     api
@@ -147,7 +148,7 @@ export default function ClosetGuidedTour({
     return () => {
       mounted = false;
     };
-  }, [user?.id, searchParams, setSearchParams, t, refresh]);
+  }, [userId, searchParams, setSearchParams, t, refresh]);
 
   // Auto-launch tour for newly onboarded users landing in /closet or when triggered via ?tour=1 / custom event
   useEffect(() => {
@@ -233,6 +234,31 @@ export default function ClosetGuidedTour({
       isComplete: doneCount === pillars.length,
     };
   }, [user, calendarConnected]);
+
+  const handleConnectCalendar = useCallback(async () => {
+    setConnectingCalendar(true);
+    try {
+      const res = await api.googleOAuthStart('/closet');
+      if (res?.authorization_url) {
+        window.location.href = res.authorization_url;
+      } else {
+        toast.error(
+          t('closetTour.calendarError', {
+            defaultValue: 'Could not start Google Calendar connection.',
+          })
+        );
+      }
+    } catch (err) {
+      toast.error(
+        err?.message ||
+          t('closetTour.calendarError', {
+            defaultValue: 'Could not start Google Calendar connection.',
+          })
+      );
+    } finally {
+      setConnectingCalendar(false);
+    }
+  }, [t]);
 
   // Tour steps definition
   const steps = useMemo(
@@ -338,7 +364,7 @@ export default function ClosetGuidedTour({
         },
       },
     ],
-    [t, calendarConnected, connectingCalendar, canAccessMigration, navigate, onOpenMigration]
+    [t, calendarConnected, connectingCalendar, canAccessMigration, navigate, onOpenMigration, handleConnectCalendar]
   );
 
   // Measure and spotlight the current step's target DOM element
@@ -423,31 +449,6 @@ export default function ClosetGuidedTour({
   const handleStartTour = () => {
     setTourStep(0);
     setTourOpen(true);
-  };
-
-  const handleConnectCalendar = async () => {
-    setConnectingCalendar(true);
-    try {
-      const res = await api.googleOAuthStart('/closet');
-      if (res?.authorization_url) {
-        window.location.href = res.authorization_url;
-      } else {
-        toast.error(
-          t('closetTour.calendarError', {
-            defaultValue: 'Could not start Google Calendar connection.',
-          })
-        );
-      }
-    } catch (err) {
-      toast.error(
-        err?.message ||
-          t('closetTour.calendarError', {
-            defaultValue: 'Could not start Google Calendar connection.',
-          })
-      );
-    } finally {
-      setConnectingCalendar(false);
-    }
   };
 
   const handleSyncFromGoogle = async () => {

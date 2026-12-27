@@ -42,6 +42,8 @@ export default function ShareOutfitModal({ open, onOpenChange, outfit, sessionId
   const [rendering, setRendering] = useState(false);
   const [copied, setCopied] = useState(false);
   const [images, setImages] = useState({});
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
 
   const items = useMemo(() => {
     // Standardize garments format between recommendation items and saved outfits
@@ -51,6 +53,7 @@ export default function ShareOutfitModal({ open, onOpenChange, outfit, sessionId
   const ids = useMemo(() => {
     return items.map((it) => it.closet_item_id || it.id).filter(Boolean);
   }, [items]);
+  const idsKey = ids.join('|');
 
   // Fetch garment images on mount so they are loaded and ready for rendering
   useEffect(() => {
@@ -64,7 +67,7 @@ export default function ShareOutfitModal({ open, onOpenChange, outfit, sessionId
     const toFetch = [];
 
     for (const id of ids) {
-      if (id in images) continue;
+      if (id in imagesRef.current) continue;
       const localItem = localMap.get(id);
       if (localItem) {
         fetchedImages[id] = bestImageUrl(localItem);
@@ -99,7 +102,7 @@ export default function ShareOutfitModal({ open, onOpenChange, outfit, sessionId
     return () => {
       cancelled = true;
     };
-  }, [open, ids.join('|')]);
+  }, [open, ids, idsKey]);
 
   const outfitItemsMap = useMemo(() => {
     const map = {};
@@ -137,7 +140,7 @@ export default function ShareOutfitModal({ open, onOpenChange, outfit, sessionId
                 role: it.role,
                 description: it.description || it.title || '',
                 color: it.color || candidate?.color || candidate?.color_name || null,
-                image_url: images[id] || it.image_url || null,
+                image_url: imagesRef.current[id] || it.image_url || null,
               };
             }),
           },

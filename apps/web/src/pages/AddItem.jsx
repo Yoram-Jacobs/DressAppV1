@@ -1831,6 +1831,9 @@ export default function AddItem() {
   };
 
   // Support pasting images directly from clipboard anywhere on the page (Ctrl+V)
+  const handleFilesRef = useRef(handleFiles);
+  handleFilesRef.current = handleFiles;
+
   useEffect(() => {
     const handlePaste = (e) => {
       const activeTag = document.activeElement?.tagName;
@@ -1861,13 +1864,13 @@ export default function AddItem() {
             defaultValue: "Image pasted from clipboard!",
           }),
         );
-        handleFiles(pastedFiles);
+        handleFilesRef.current(pastedFiles);
       }
     };
 
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
-  }, [handleFiles, t]);
+  }, [t]);
 
   // Carved out of handleFiles so the pre-flight dialog can call it
   // after the user resolves the duplicates list. ``fingerprints`` is

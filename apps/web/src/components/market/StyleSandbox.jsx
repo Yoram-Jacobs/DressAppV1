@@ -58,7 +58,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
   const { user, refresh: refreshUser } = useAuth();
   const { isFree } = useTierLimits();
   const store = useClosetStore();
-  const items = store.items || [];
+  const items = useMemo(() => store.items || [], [store.items]);
 
   const fitCheck = useMemo(() => checkListingFit(listingItem, user, t), [listingItem, user, t]);
 

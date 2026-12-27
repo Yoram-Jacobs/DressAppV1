@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Sparkles,
@@ -319,14 +319,18 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     selectedStyle, selectedTag,
     outerwearApi, outerwearShellApi, topApi, fullBodyApi, bottomApi, shoeApi, accessoryApi,
     filteredMidLayers.length, filteredOuterwearShells.length, filteredTops.length, filteredFullBodies.length,
-    filteredBottoms.length, filteredShoes.length, filteredAccessories.length
+    filteredBottoms.length, filteredShoes.length, filteredAccessories.length,
+    setOuterwearFocusIdx, setOuterwearShellFocusIdx, setTopFocusIdx, setFullBodyFocusIdx,
+    setBottomFocusIdx, setShoeFocusIdx, setAccessoryFocusIdx,
+    setOuterwearSelectedIdx, setOuterwearShellSelectedIdx, setTopSelectedIdx, setFullBodySelectedIdx,
+    setBottomSelectedIdx, setShoeSelectedIdx, setAccessorySelectedIdx, setActiveFloaterItemId
   ]);
 
   // Clear only the floater popover while scrolling carousels; keep selected outfit pieces intact
   // so programmatic scrollTo or browsing other carousels never wipes selections or disables Save/Update.
-  const handleStartScroll = () => {
+  const handleStartScroll = useCallback(() => {
     setActiveFloaterItemId(null);
-  };
+  }, [setActiveFloaterItemId]);
 
   // Explicitly clear all selected garments across every carousel (used on Cancel / after completing an edit session).
   const clearAllSelections = () => {
@@ -341,7 +345,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
   };
 
   // Bind Carousel API listeners
-  const setupCarouselListeners = (api, setFocusIdx, onSelectExtra) => {
+  const setupCarouselListeners = useCallback((api, setFocusIdx, onSelectExtra) => {
     if (!api) return;
     const onSelect = () => {
       setFocusIdx(api.selectedScrollSnap());
@@ -361,11 +365,11 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       api.off('scroll', handleStartScroll);
       api.off('pointerUp', onPointerUp);
     };
-  };
+  }, [handleStartScroll]);
 
   // Outerwear & Outer Shell listeners
-  useEffect(() => setupCarouselListeners(outerwearApi, setOuterwearFocusIdx, () => setIncludeOuterwear(true)), [outerwearApi]);
-  useEffect(() => setupCarouselListeners(outerwearShellApi, setOuterwearShellFocusIdx, () => setIncludeOuterwearShell(true)), [outerwearShellApi]);
+  useEffect(() => setupCarouselListeners(outerwearApi, setOuterwearFocusIdx, () => setIncludeOuterwear(true)), [outerwearApi, setOuterwearFocusIdx, setIncludeOuterwear, setupCarouselListeners]);
+  useEffect(() => setupCarouselListeners(outerwearShellApi, setOuterwearShellFocusIdx, () => setIncludeOuterwearShell(true)), [outerwearShellApi, setOuterwearShellFocusIdx, setIncludeOuterwearShell, setupCarouselListeners]);
 
   // Keep newly mounted / sub-filtered carousels scrolled to focused indices
   useEffect(() => {
@@ -592,22 +596,31 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     if (editingProposal.why || editingProposal.description) {
       setAiRationale(editingProposal.why || editingProposal.description);
     }
-  }, [editingProposal, items]);
+  }, [
+    editingProposal, items,
+    accessoryApi, bottomApi, fullBodyApi, outerwearApi, outerwearShellApi, shoeApi, topApi,
+    setAccessoryFocusIdx, setAccessorySelectedIdx, setAccessorySubFilter, setActiveFloaterItemId,
+    setAiRationale, setBottomFocusIdx, setBottomSelectedIdx, setFullBodyFocusIdx, setFullBodySelectedIdx,
+    setIncludeAccessory, setIncludeOuterwear, setIncludeOuterwearShell, setIsFullBodyMode,
+    setOuterwearFocusIdx, setOuterwearSelectedIdx, setOuterwearShellFocusIdx, setOuterwearShellSelectedIdx,
+    setSelectedStyle, setSelectedTag, setShoeFocusIdx, setShoeSelectedIdx, setTagInput,
+    setTopFocusIdx, setTopSelectedIdx, setWeather, setWeatherData,
+  ]);
 
   // Full Body listeners (activates full body mode, restricts bottoms)
-  useEffect(() => setupCarouselListeners(fullBodyApi, setFullBodyFocusIdx, () => setIsFullBodyMode(true)), [fullBodyApi]);
+  useEffect(() => setupCarouselListeners(fullBodyApi, setFullBodyFocusIdx, () => setIsFullBodyMode(true)), [fullBodyApi, setFullBodyFocusIdx, setIsFullBodyMode, setupCarouselListeners]);
 
   // Top listeners (activates separates mode, restricts full body)
-  useEffect(() => setupCarouselListeners(topApi, setTopFocusIdx, () => setIsFullBodyMode(false)), [topApi]);
+  useEffect(() => setupCarouselListeners(topApi, setTopFocusIdx, () => setIsFullBodyMode(false)), [topApi, setTopFocusIdx, setIsFullBodyMode, setupCarouselListeners]);
 
   // Bottom listeners (activates separates mode, restricts full body)
-  useEffect(() => setupCarouselListeners(bottomApi, setBottomFocusIdx, () => setIsFullBodyMode(false)), [bottomApi]);
+  useEffect(() => setupCarouselListeners(bottomApi, setBottomFocusIdx, () => setIsFullBodyMode(false)), [bottomApi, setBottomFocusIdx, setIsFullBodyMode, setupCarouselListeners]);
 
   // Shoes listeners
-  useEffect(() => setupCarouselListeners(shoeApi, setShoeFocusIdx), [shoeApi]);
+  useEffect(() => setupCarouselListeners(shoeApi, setShoeFocusIdx), [shoeApi, setShoeFocusIdx, setupCarouselListeners]);
 
   // Accessories listeners
-  useEffect(() => setupCarouselListeners(accessoryApi, setAccessoryFocusIdx, () => setIncludeAccessory(true)), [accessoryApi]);
+  useEffect(() => setupCarouselListeners(accessoryApi, setAccessoryFocusIdx, () => setIncludeAccessory(true)), [accessoryApi, setAccessoryFocusIdx, setIncludeAccessory, setupCarouselListeners]);
 
   // Sync State -> Carousel API scrollTo
   useEffect(() => {

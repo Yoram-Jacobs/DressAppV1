@@ -199,7 +199,12 @@ export default function HelpMenu({ initialTab, onClose }) {
     if (initialTab) {
       setActiveTab(initialTab);
     } else {
-      setActiveTab(resolveHelpTabForLocation(location, viewerIsPro));
+      setActiveTab(
+        resolveHelpTabForLocation(
+          { pathname: location.pathname, search: location.search, hash: location.hash },
+          viewerIsPro,
+        ),
+      );
     }
   }, [initialTab, location.pathname, location.search, location.hash, viewerIsPro]);
 

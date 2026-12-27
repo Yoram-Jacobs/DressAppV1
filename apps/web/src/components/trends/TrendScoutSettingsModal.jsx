@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Dialog,
@@ -57,12 +57,7 @@ export function TrendScoutSettingsModal({ open, onOpenChange, onRefreshTriggered
   const [connectingPlatform, setConnectingPlatform] = useState(null);
   const [handleInput, setHandleInput] = useState('');
 
-  useEffect(() => {
-    if (!open) return;
-    fetchSettings();
-  }, [open]);
-
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.getSettings();
@@ -77,7 +72,12 @@ export function TrendScoutSettingsModal({ open, onOpenChange, onRefreshTriggered
     } finally {
       setLoading(false);
     }
-  };
+  }, [t]);
+
+  useEffect(() => {
+    if (!open) return;
+    fetchSettings();
+  }, [open, fetchSettings]);
 
   const handleTogglePlatform = (platformId) => {
     setSocialPlatforms((prev) =>

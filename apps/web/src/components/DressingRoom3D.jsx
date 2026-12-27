@@ -1367,7 +1367,7 @@ export default function DressingRoom3D({
     if (!showAvatar) {
       setCameraPreset('garment');
     }
-  }, []);
+  }, [showAvatar]);
 
   const handleResetCamera = useCallback(() => {
     setAutoRotate(false);

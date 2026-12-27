@@ -327,7 +327,7 @@ export default function Closet() {
     draggedIdRef.current = draggedId;
   }, [draggedId]);
 
-  const evaluateDragOver = () => {
+  const evaluateDragOver = useCallback(() => {
     const x = touchCurrentPosRef.current.x;
     const y = touchCurrentPosRef.current.y;
     const element = document.elementFromPoint(x, y);
@@ -341,7 +341,7 @@ export default function Closet() {
       }
     }
     setDragOverId(null);
-  };
+  }, []);
 
   const dragCurrentYRef = useRef(0);
 
@@ -356,7 +356,14 @@ export default function Closet() {
     };
   }, []);
 
-  const startAutoScroll = () => {
+  const stopAutoScroll = useCallback(() => {
+    if (scrollIntervalRef.current) {
+      clearInterval(scrollIntervalRef.current);
+      scrollIntervalRef.current = null;
+    }
+  }, []);
+
+  const startAutoScroll = useCallback(() => {
     if (scrollIntervalRef.current) return;
     scrollIntervalRef.current = setInterval(() => {
       if (!isTouchDraggingRef.current && !draggedIdRef.current) {
@@ -385,14 +392,7 @@ export default function Closet() {
         }
       }
     }, 30);
-  };
-
-  const stopAutoScroll = () => {
-    if (scrollIntervalRef.current) {
-      clearInterval(scrollIntervalRef.current);
-      scrollIntervalRef.current = null;
-    }
-  };
+  }, [evaluateDragOver, stopAutoScroll]);
 
   useEffect(() => {
     isTouchDraggingRef.current = isTouchDragging;
@@ -401,13 +401,13 @@ export default function Closet() {
     } else {
       stopAutoScroll();
     }
-  }, [isTouchDragging, draggedId]);
+  }, [isTouchDragging, draggedId, startAutoScroll, stopAutoScroll]);
 
   useEffect(() => {
     return () => {
       stopAutoScroll();
     };
-  }, []);
+  }, [stopAutoScroll]);
 
   // Disable native touchscreen vertical scrolling when dragging is active
   // by using a non-passive event listener on window.
@@ -733,10 +733,10 @@ export default function Closet() {
   // with workStore, which manages single-instance background polling
   // across pages and updates closetStore in place.
   // ──────────────────────────────────────────────────────────────────
-  useEffect(() => {
+  const pendingMatteIds = useMemo(() => {
     const now = Date.now();
     const MAX_POLL_AGE_MS = 2 * 60 * 1000; // 2 minutes max age for in-flight background tasks
-    const pendingIds = (store.items || [])
+    return (store.items || [])
       .filter((it) => {
         if (!it || it.clean_image_status !== "pending") return false;
         if (it.clean_image_url) return false;
@@ -747,17 +747,15 @@ export default function Closet() {
         }
         return true;
       })
-      .map((it) => it.id);
-
-    if (pendingIds.length === 0) return;
-    workStore.registerPolishItems(pendingIds);
-  }, [
-    (store.items || [])
-      .filter((it) => it && it.clean_image_status === "pending" && !it.clean_image_url)
       .map((it) => it.id)
-      .sort()
-      .join(","),
-  ]);
+      .sort();
+  }, [store.items]);
+  const pendingMatteKey = pendingMatteIds.join(",");
+
+  useEffect(() => {
+    if (!pendingMatteKey) return;
+    workStore.registerPolishItems(pendingMatteKey.split(","));
+  }, [pendingMatteKey]);
 
   // Mount: eager sync (force prewarm if empty, incremental otherwise).
   useEffect(() => {

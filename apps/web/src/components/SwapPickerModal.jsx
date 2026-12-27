@@ -58,7 +58,7 @@ export function SwapPickerModal({
       })
       .catch(() => toast.error(t('components.swapPickerModal.could_not_load_your_closet')))
       .finally(() => setLoading(false));
-  }, [open]);
+  }, [open, t]);
 
   const imageFor = (it) => bestImageUrl(it) || null;
 

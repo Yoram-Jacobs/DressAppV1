@@ -66,13 +66,22 @@ export default function OutfitPiecePreview({
   const effectiveSkinColor =
     String(rawSkin).trim().toLowerCase() === '#9ca3af' ? '#E0AC69' : rawSkin;
 
-  const rawMeasurements =
-    measurements ||
-    effectiveProfile?.body_measurements ||
-    effectiveProfile?.measurements ||
-    storedUser?.body_measurements ||
-    storedUser?.measurements ||
-    {};
+  const rawMeasurements = useMemo(
+    () =>
+      measurements ||
+      effectiveProfile?.body_measurements ||
+      effectiveProfile?.measurements ||
+      storedUser?.body_measurements ||
+      storedUser?.measurements ||
+      {},
+    [
+      measurements,
+      effectiveProfile?.body_measurements,
+      effectiveProfile?.measurements,
+      storedUser?.body_measurements,
+      storedUser?.measurements,
+    ]
+  );
 
   const rawHair = useMemo(() => {
     return hair || effectiveProfile?.hair || storedUser?.hair || {};
