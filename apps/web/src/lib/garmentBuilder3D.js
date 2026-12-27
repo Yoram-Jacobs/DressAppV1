@@ -1630,19 +1630,21 @@ function appendDressShoulderStraps({
   };
 
   for (const sign of [-1, 1]) {
-    // Wide embellished straps sit out near outer shoulders exposing the trapezius; both narrow and
-    // wide straps hug the anatomical collarbone/shoulder ridge flush with zero floating air gap.
+    // Wide embellished cap-shoulder straps sit directly on the shoulder joints (exposing the
+    // trapezius) and drape downward over the rounded deltoid joint with zero air gap.
+    // Control points compensate for cubic Bezier 0.25/0.75 midpoint weighting so B(0.5) crests
+    // flush right on top of the female shoulder surface (y ≈ 1.405 at rx = 0.149).
     const p0 = wideStraps
-      ? [sign * (isMale ? 0.118 : 0.110), yFrontAnchor - 0.010, fZ]
+      ? [sign * (isMale ? 0.132 : 0.122), yFrontAnchor - 0.012, fZ]
       : [sign * (isMale ? 0.104 : 0.096), yFrontAnchor - 0.008, fZ];
     const p1 = wideStraps
-      ? [sign * (isMale ? 0.132 : 0.120), shY + 0.035, fZ * 0.48 + sZ * 0.52]
-      : [sign * (isMale ? 0.110 : 0.102), shY + 0.033, fZ * 0.52 + sZ * 0.48];
+      ? [sign * (isMale ? 0.164 : 0.150), shY + 0.041, fZ * 0.45 + sZ * 0.55]
+      : [sign * (isMale ? 0.110 : 0.102), shY + 0.038, fZ * 0.52 + sZ * 0.48];
     const p2 = wideStraps
-      ? [sign * (isMale ? 0.142 : 0.128), shY + 0.028, sZ * 0.48 + bZ * 0.52]
-      : [sign * (isMale ? 0.122 : 0.112), shY + 0.027, sZ * 0.52 + bZ * 0.48];
+      ? [sign * (isMale ? 0.170 : 0.156), shY + 0.037, sZ * 0.45 + bZ * 0.55]
+      : [sign * (isMale ? 0.122 : 0.112), shY + 0.034, sZ * 0.52 + bZ * 0.48];
     const p3 = wideStraps
-      ? [sign * (isMale ? 0.124 : 0.114), yBackAnchor - 0.006, bZ]
+      ? [sign * (isMale ? 0.136 : 0.126), yBackAnchor - 0.010, bZ]
       : [sign * (isMale ? 0.114 : 0.106), yBackAnchor - 0.006, bZ];
 
     const [uCapMin, uCapMax] = shoulderUvMask
@@ -1652,6 +1654,7 @@ function appendDressShoulderStraps({
           clamp(uCenter + (sign < 0 ? -0.10 : 0.18), 0.06, 0.96),
         ];
 
+    const cols = wideStraps ? 5 : 2;
     const baseIdx = verts.length / 3;
     for (let i = 0; i <= nSeg; i++) {
       const t = i / nSeg;
@@ -1671,22 +1674,28 @@ function appendDressShoulderStraps({
       const oz = nz * outSign * thick;
 
       const crestW = Math.sin(t * Math.PI);
-      const effHalfW = wideStraps ? baseHalfW * (1.0 + 0.34 * crestW) : baseHalfW;
-      const innerX = cx - sign * (wideStraps ? effHalfW * 0.72 : effHalfW);
-      const outerX = cx + sign * (wideStraps ? effHalfW * 1.28 : effHalfW);
-      // Outer edge of wide embellished cap straps drapes downward onto the shoulder cap
-      const outerCapDrop = wideStraps ? -0.006 * crestW : 0;
-
-      verts.push(innerX + ox, cy + oy, cz + oz);
-      verts.push(outerX + ox, cy + oy + outerCapDrop, cz + oz);
-
       if (wideStraps) {
+        const widthScale = 0.72 + 0.28 * crestW;
+        const innerX = cx - sign * (0.028 * widthScale);
+        const outerX = cx + sign * (0.044 * widthScale);
         const uInner = clamp(sign < 0 ? uCapMax : uCapMin, 0.04, 0.96);
         const uOuter = clamp(sign < 0 ? uCapMin : uCapMax, 0.04, 0.96);
         const vRow = clamp(vStrapTop * (1 - t * 0.75) + vStrapBot * (t * 0.75), 0.12, 0.96);
-        uvs.push(uInner, vRow);
-        uvs.push(uOuter, vRow);
+        const maxCapDrop = isMale ? 0.044 : 0.040;
+        for (let k = 0; k < cols; k++) {
+          const wFrac = k / (cols - 1);
+          const vx = innerX + (outerX - innerX) * wFrac;
+          const capDrop = -maxCapDrop * Math.pow(wFrac, 1.55) * crestW;
+          const vy = cy + oy + capDrop;
+          const vz = cz + oz;
+          verts.push(vx + ox, vy, vz);
+          uvs.push(uInner + (uOuter - uInner) * wFrac, vRow);
+        }
       } else {
+        const innerX = cx - sign * baseHalfW;
+        const outerX = cx + sign * baseHalfW;
+        verts.push(innerX + ox, cy + oy, cz + oz);
+        verts.push(outerX + ox, cy + oy, cz + oz);
         const uInner = clamp(uCenter + sign * 0.05, 0.04, 0.96);
         const uOuter = clamp(uCenter + sign * 0.075, 0.04, 0.96);
         uvs.push(uInner, clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96));
@@ -1695,15 +1704,17 @@ function appendDressShoulderStraps({
     }
 
     for (let i = 0; i < nSeg; i++) {
-      const a = baseIdx + i * 2;
-      const b = a + 1;
-      const c = a + 2;
-      const d = a + 3;
       const targetIdx = i < nSeg / 2 ? frontIndices : backIndices;
-      if (sign > 0) {
-        targetIdx.push(a, b, c, b, d, c);
-      } else {
-        targetIdx.push(a, c, b, b, c, d);
+      for (let k = 0; k < cols - 1; k++) {
+        const a = baseIdx + i * cols + k;
+        const b = a + 1;
+        const c = a + cols;
+        const d = c + 1;
+        if (sign > 0) {
+          targetIdx.push(a, b, c, b, d, c);
+        } else {
+          targetIdx.push(a, c, b, b, c, d);
+        }
       }
     }
   }
@@ -1981,7 +1992,46 @@ export function createRealisticDressGeometry({
     topUvLayout?.interiorOpening?.hasInteriorOpening && Number.isFinite(topUvLayout.interiorOpening.vFrontCollarRim)
       ? clamp(topUvLayout.interiorOpening.vFrontCollarRim, 0.66, 0.96)
       : null;
-  const dressVTop = dressInteriorRimV !== null ? Math.min(rawDressVTop, dressInteriorRimV) : rawDressVTop;
+  let dressVTop = dressInteriorRimV !== null ? Math.min(rawDressVTop, dressInteriorRimV) : rawDressVTop;
+  // Preserve the topmost bodice/embroidered lace pixels on sweetheart, off-shoulder & ball gown cuts
+  // when shellMask reveals opaque pixels higher than the computed torso V-top.
+  let bodiceMaskCenterU = 0.5;
+  if (shellMask && Array.isArray(shellMask.runsByRow) && shellMask.runsByRow.length) {
+    const nxM = Math.max(1, shellMask.nx || 40);
+    const nyM = Math.max(1, shellMask.ny || shellMask.runsByRow.length - 1);
+    let firstOpRow = -1;
+    const minSpanPx = Math.max(1, nxM * 0.04);
+    for (let r = 0; r < shellMask.runsByRow.length; r++) {
+      const runs = shellMask.runsByRow[r];
+      if (!runs || !runs.length) continue;
+      let totalSpan = 0;
+      for (const [a, b] of runs) totalSpan += Math.max(0, b - a);
+      if (totalSpan >= minSpanPx) {
+        firstOpRow = r;
+        break;
+      }
+    }
+    if (firstOpRow >= 0 && (!dressInteriorRimV || resolvedNeck === 'sweetheart' || isOffShoulderNeck || shape === 'ballgown')) {
+      const vMaskTop = 1 - (firstOpRow + 0.5) / nyM;
+      dressVTop = Math.max(dressVTop, clamp(vMaskTop - 0.008, 0.88, 0.985));
+    }
+    // Compute upper bodice horizontal center (10%..30% rows) so off-center bodices above
+    // asymmetrical billowing trains align cleanly.
+    const r0 = Math.max(0, Math.floor(nyM * 0.10));
+    const r1 = Math.min(shellMask.runsByRow.length - 1, Math.ceil(nyM * 0.30));
+    const centers = [];
+    for (let r = r0; r <= r1; r++) {
+      const runs = shellMask.runsByRow[r];
+      if (!runs || !runs.length) continue;
+      const mn = runs[0][0];
+      const mx = runs[runs.length - 1][1];
+      if (mx - mn >= minSpanPx) centers.push(0.5 * (mn + mx) / nxM);
+    }
+    if (centers.length) {
+      centers.sort((a, b) => a - b);
+      bodiceMaskCenterU = clamp(centers[Math.floor(centers.length * 0.5)], 0.25, 0.75);
+    }
+  }
   const dressVSpan = dressVTop - dressVBot;
   // When Group 2 wraps the side flanks, keep Group 0/1 safely inset inside the clean trunk interior
   // (avoid double-insetting when extractTopPhotoUvLayout already provides an inset uTorsoHalf).
@@ -2436,27 +2486,28 @@ export function createRealisticDressGeometry({
           !effHasSleeves &&
           uRuns.length === 2 &&
           isFront &&
-          vLookup >= 0.62 &&
-          uRuns[0][1] <= 0.58 &&
-          uRuns[1][0] >= 0.42
+          vLookup >= 0.62
         ) {
-          // Deep V / sweetheart center chest opening: map left & right front cups to their respective halves
-          const leftSeg = uRuns[0];
-          const rightSeg = uRuns[uRuns.length - 1];
-          const seg = sinT < 0 ? leftSeg : rightSeg;
-          const sp = seg[1] - seg[0];
-          const ins = Math.max(0.008, sp * 0.10);
-          if (sp > ins * 2.2) {
-            return { segMin: seg[0] + ins, segMax: seg[1] - ins, isSplitHalf: true };
+          const midU = 0.5 * (uRuns[0][0] + uRuns[1][1]);
+          if (uRuns[0][1] <= midU + 0.08 && uRuns[1][0] >= midU - 0.08) {
+            // Deep V / sweetheart center chest opening: map left & right front cups to their respective halves
+            const leftSeg = uRuns[0];
+            const rightSeg = uRuns[uRuns.length - 1];
+            const seg = sinT < 0 ? leftSeg : rightSeg;
+            const sp = seg[1] - seg[0];
+            const ins = Math.max(0.008, sp * 0.10);
+            if (sp > ins * 2.2) {
+              return { segMin: seg[0] + ins, segMax: seg[1] - ins, isSplitHalf: true };
+            }
           }
         }
         let seg = uRuns[0];
         if (uRuns.length >= 2) {
           let bestDist = Infinity;
           for (const candidate of uRuns) {
-            const d = (candidate[0] <= 0.5 && candidate[1] >= 0.5)
+            const d = (candidate[0] <= bodiceMaskCenterU && candidate[1] >= bodiceMaskCenterU)
               ? 0
-              : Math.min(Math.abs(candidate[0] - 0.5), Math.abs(candidate[1] - 0.5));
+              : Math.min(Math.abs(candidate[0] - bodiceMaskCenterU), Math.abs(candidate[1] - bodiceMaskCenterU));
             if (d < bestDist) { bestDist = d; seg = candidate; }
           }
         }
@@ -2559,7 +2610,7 @@ export function createRealisticDressGeometry({
       wideStraps: isWideEmbellishedStraps,
       shoulderUvMask: shellMask,
       vStrapTop: dressVTop,
-      vStrapBot: clamp(dressVTop - dressVSpan * 0.22, 0.50, 0.92),
+      vStrapBot: clamp(dressVTop - dressVSpan * 0.14, 0.72, 0.95),
       getTorsoSlice,
     });
     hasAppendedStraps = true;

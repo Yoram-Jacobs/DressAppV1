@@ -1103,16 +1103,28 @@ export function extractApparelSilhouetteProfile({
     ? smoothW.slice(0, 4)
     : smoothW.slice(Math.floor(nSamples * 0.28), Math.floor(nSamples * 0.48));
   const waistW = Math.max(1, !isUpperBody ? (topWaistW * cosTilt) : Math.min(...waistBandSlice));
-  const waistIdx = !isUpperBody
-    ? 0
-    : smoothW.indexOf(Math.min(...smoothW.slice(Math.floor(nSamples * 0.24), Math.floor(nSamples * 0.52))));
+  const chestBand = smoothW.slice(Math.floor(nSamples * 0.18), Math.floor(nSamples * 0.36));
+  const chestW = Math.max(1, percentile(chestBand, 0.30));
+  const hemWPreview = median(smoothW.slice(Math.floor(nSamples * 0.84), nSamples - 1));
+  const isFlaredDressWaist = isDress && !isNonMermaidArchetype && hemWPreview > chestW * 1.32;
+  let waistIdx = 0;
+  if (isUpperBody) {
+    const wStart = isFlaredDressWaist ? Math.floor(nSamples * 0.16) : Math.floor(nSamples * 0.24);
+    const wEnd = Math.min(nSamples - 1, Math.floor(nSamples * 0.50));
+    let minVal = Infinity;
+    waistIdx = wStart;
+    for (let idx = wStart; idx <= wEnd; idx++) {
+      if (smoothW[idx] < minVal) {
+        minVal = smoothW[idx];
+        waistIdx = idx;
+      }
+    }
+  }
   const waistRelY = clamp(waistIdx / (nSamples - 1), 0, 0.55);
 
   const hipBand = isSkirt
     ? smoothW.slice(Math.floor(nSamples * 0.08), Math.floor(nSamples * 0.26))
     : smoothW.slice(Math.floor(nSamples * 0.36), Math.floor(nSamples * 0.56));
-  const chestBand = smoothW.slice(Math.floor(nSamples * 0.18), Math.floor(nSamples * 0.36));
-  const chestW = Math.max(1, percentile(chestBand, 0.30));
   const refLowerW = Math.max(1, isSkirt ? Math.max(waistW, percentile(hipBand, 0.70)) : Math.max(waistW, percentile(hipBand, 0.75)));
 
   // Image-first upper-body shoulder reference width (`rel in [0.10..0.34]`, separating outward sleeve wings
@@ -1123,8 +1135,7 @@ export function extractApparelSilhouetteProfile({
   let bodyHeightRows = hRows;
   let hasMergedUpperWings = false;
   if (isUpperBody) {
-    const hemWPreview = median(smoothW.slice(Math.floor(nSamples * 0.84), nSamples - 1));
-    const isFlaredDressProfile = isDress && !isNonMermaidArchetype && hemWPreview > chestW * 1.32;
+    const isFlaredDressProfile = isFlaredDressWaist;
     const uK0 = clamp(Math.floor(hRows * (isFlaredDressProfile ? 0.06 : 0.10)), 0, hRows);
     const uK1 = clamp(Math.ceil(hRows * (isFlaredDressProfile ? 0.28 : 0.34)), uK0, hRows);
     const upperTrunkWs = [];

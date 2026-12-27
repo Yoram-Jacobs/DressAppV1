@@ -646,14 +646,144 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
       };
       const wAboveWaist = spanAtSvgY(gFemale.yWaist - 10);
       const wAtWaist = spanAtSvgY(gFemale.yWaist);
+      const wAtHip = spanAtSvgY(gFemale.yHip);
       const wMidHip = spanAtSvgY(gFemale.yWaist + 22);
       const wCalf = spanAtSvgY(gFemale.yKnees + 10);
       // Waist never spikes wider than the skirt below it and transitions monotonically without cliffs
       expect(wAtWaist).toBeLessThanOrEqual(wCalf + 2);
       expect(wMidHip).toBeGreaterThanOrEqual(wAtWaist - 2);
       expect(wAtWaist).toBeLessThanOrEqual(wAboveWaist + 22);
+      // Hips stay covered by the dress skirt (underwear never pokes out past the skirt sides)
+      expect(wAtHip).toBeGreaterThanOrEqual(2 * gFemale.wHip);
+
+      // Fine ~2px vertical strips prevent discrete slice-boundary sawtooth spikes around the waist
+      const waistRows = rows.filter((r) => r.ySvg >= gFemale.yWaist - 18 && r.ySvg <= gFemale.yHip + 18);
+      expect(waistRows.length).toBeGreaterThan(20);
+      let maxJump = 0;
+      for (let i = 1; i < waistRows.length; i++) {
+        const wPrev = spanAtSvgY(waistRows[i - 1].ySvg);
+        const wCur = spanAtSvgY(waistRows[i].ySvg);
+        const jump = Math.abs(wCur - wPrev);
+        if (jump > maxJump) maxJump = jump;
+      }
+      expect(maxJump).toBeLessThan(3.5);
     } finally {
       HTMLCanvasElement.prototype.getContext = origGetContext;
     }
+  });
+
+  test('3D wide embellished shoulder straps hug the shoulder joint and off-center ball gown preserves embroidered bodice UVs', () => {
+    const { extractTopPhotoUvLayout } = require('../fabricPixelSynth');
+    // Build synthetic 120x160 off-center narrow-bodice + wide billowing skirt RGBA photo
+    const W = 120;
+    const H = 160;
+    const rgba = new Uint8ClampedArray(W * H * 4);
+    const nx = 64;
+    const ny = 96;
+    const runsByRow = [];
+    for (let y = 0; y < H; y++) {
+      const v = y / (H - 1);
+      if (v < 0.03 || v > 0.98) continue;
+      const cx = v < 0.30 ? W * 0.40 : W * (0.40 + 0.12 * ((v - 0.30) / 0.70));
+      let halfW;
+      if (v < 0.10) {
+        halfW = W * 0.14;
+      } else if (v < 0.28) {
+        halfW = W * (0.14 - 0.05 * ((v - 0.10) / 0.18));
+      } else {
+        halfW = W * (0.09 + 0.35 * Math.pow((v - 0.28) / 0.72, 0.85));
+      }
+      const x0 = Math.max(0, Math.round(cx - halfW));
+      const x1 = Math.min(W - 1, Math.round(cx + halfW));
+      for (let x = x0; x <= x1; x++) {
+        const o = (y * W + x) * 4;
+        rgba[o] = v < 0.28 ? 85 : 155;
+        rgba[o + 1] = v < 0.28 ? 12 : 20;
+        rgba[o + 2] = v < 0.28 ? 28 : 48;
+        rgba[o + 3] = 255;
+      }
+    }
+    for (let r = 0; r <= ny; r++) {
+      const v = r / ny;
+      if (v < 0.03 || v > 0.98) {
+        runsByRow.push([]);
+        continue;
+      }
+      const cx = v < 0.30 ? nx * 0.40 : nx * (0.40 + 0.12 * ((v - 0.30) / 0.70));
+      let halfW;
+      if (v < 0.10) {
+        halfW = nx * 0.14;
+      } else if (v < 0.28) {
+        halfW = nx * (0.14 - 0.05 * ((v - 0.10) / 0.18));
+      } else {
+        halfW = nx * (0.09 + 0.35 * Math.pow((v - 0.28) / 0.72, 0.85));
+      }
+      runsByRow.push([[Math.max(0, Math.round(cx - halfW)), Math.min(nx, Math.round(cx + halfW))]]);
+    }
+    const topUvLayout = extractTopPhotoUvLayout(rgba, W, H);
+    expect(topUvLayout).toBeTruthy();
+    expect(topUvLayout.vTorsoTop).toBeGreaterThanOrEqual(0.92);
+
+    const shellMask = { nx, ny, runsByRow };
+    const gown = {
+      title: 'Burgundy Embellished Satin Gown',
+      caption: 'A stunning burgundy ball gown featuring an embellished sweetheart bodice and flowing satin skirt.',
+      sub_category: 'Ball Dresses',
+      item_type: 'Ball Gown',
+      garment_anatomy: {
+        hem_landmark: 'floor',
+        sleeve_length: 'cap',
+        neckline: 'sweetheart',
+        silhouette_shape: 'flared',
+      },
+    };
+    const geo = createRealisticDressGeometry({
+      isMale: false,
+      garmentText: `${gown.title} ${gown.caption}`,
+      garment: gown,
+      shellMask,
+      topUvLayout,
+      aspect: W / H,
+    });
+    expect(geo.userData.hasStraps).toBe(true);
+
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    let maxStrapY = -Infinity;
+    let maxStrapOuterX = 0;
+    let minOuterCapY = Infinity;
+    let minBodiceV = Infinity;
+    let maxBodiceV = -Infinity;
+    let minBodiceU = Infinity;
+    let maxBodiceU = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = Math.abs(pos.getX(i));
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const uVal = uv.getX(i);
+      const vVal = uv.getY(i);
+      if (x >= 0.11 && x <= 0.21 && y > 1.33) {
+        if (y > maxStrapY) maxStrapY = y;
+        if (x > maxStrapOuterX) maxStrapOuterX = x;
+        if (x >= 0.17 && y < minOuterCapY) minOuterCapY = y;
+      }
+      if (z > 0.03 && y >= 1.12 && y <= 1.31) {
+        if (vVal < minBodiceV) minBodiceV = vVal;
+        if (vVal > maxBodiceV) maxBodiceV = vVal;
+        if (uVal < minBodiceU) minBodiceU = uVal;
+        if (uVal > maxBodiceU) maxBodiceU = uVal;
+      }
+    }
+    // Straps sit flush on shoulder joints (no high air gap, wide deltoid coverage, curved cap drop)
+    expect(maxStrapY).toBeGreaterThanOrEqual(1.40);
+    expect(maxStrapY).toBeLessThanOrEqual(1.425);
+    expect(maxStrapOuterX).toBeGreaterThanOrEqual(0.178);
+    expect(minOuterCapY).toBeLessThanOrEqual(1.375);
+
+    // Front bodice maps onto upper embroidered bodice photo pixels centered near bodice X (~0.40)
+    expect(maxBodiceV).toBeGreaterThanOrEqual(0.90);
+    expect(minBodiceV).toBeGreaterThanOrEqual(0.74);
+    expect(minBodiceU).toBeGreaterThanOrEqual(0.24);
+    expect(maxBodiceU).toBeLessThanOrEqual(0.56);
   });
 });

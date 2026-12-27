@@ -2711,12 +2711,15 @@ function warpRealGarmentPhotoToDefaultCanvas(
 
         // Precompute continuous per-slice full canvas widths without discontinuous waist cliffs
         const sliceFullWidths = new Float64Array(SLICES);
+        const sliceRowSpans = new Float64Array(SLICES);
+        const renderedHalfW = new Float64Array(SLICES);
         for (let s = 0; s < SLICES; s++) {
           const t0 = s / SLICES;
           const t1 = (s + 1) / SLICES;
           const tMid = 0.5 * (t0 + t1);
           const ySvgMid = yTop0 + tMid * (yBot0 - yTop0);
-          const rowSpanU = Math.max(0.12, smoothU1[s] - smoothU0[s]);
+          const rowSpanU = Math.max(0.10, smoothU1[s] - smoothU0[s]);
+          sliceRowSpans[s] = rowSpanU;
 
           let wSlice = bodiceFullSvgWidth;
           if (s > sWaist) {
@@ -2724,18 +2727,22 @@ function warpRealGarmentPhotoToDefaultCanvas(
             wSlice = bodiceFullSvgWidth * (1 - uSkirt) + skirtEndFullWidth * uSkirt;
           }
 
-          // Smooth anatomical coverage floor tapering gradually from waist to knees (never snapping off at crotch!)
+          // Anatomical coverage floor across shoulders -> chest -> waist -> hip -> knee so hips stay covered
           let minHalfW = 0;
           if (ySvgMid <= g.yShoulders + 5) {
             minHalfW = g.wShoulders * 0.88;
           } else if (ySvgMid <= g.yChest + 14) {
             minHalfW = g.wChest + 7.5;
-          } else if (ySvgMid <= g.yWaist + 6) {
-            const tCw = (ySvgMid - (g.yChest + 14)) / Math.max(1, (g.yWaist + 6) - (g.yChest + 14));
-            minHalfW = (g.wChest + 7.5) * (1 - tCw) + (g.wWaist + 3.5) * tCw;
+          } else if (ySvgMid <= g.yWaist + 4) {
+            const tCw = smooth01(g.yChest + 14, g.yWaist + 4, ySvgMid);
+            minHalfW = (g.wChest + 7.5) * (1 - tCw) + (g.wWaist + 3.0) * tCw;
+          } else if (ySvgMid <= g.yHip + 6) {
+            const tWh = smooth01(g.yWaist + 4, g.yHip + 6, ySvgMid);
+            minHalfW = (g.wWaist + 3.0) * (1 - tWh) + (g.wHip + 4.0) * tWh;
           } else if (ySvgMid < g.yKnees) {
-            const tWk = smooth01(g.yWaist + 6, g.yKnees, ySvgMid);
-            minHalfW = (g.wWaist + 3.5) * (1 - tWk);
+            const kneeMinHalfW = Math.max(g.wOuterKnee + 4.0, g.wHip + 8.0);
+            const tHk = smooth01(g.yHip + 6, g.yKnees, ySvgMid);
+            minHalfW = (g.wHip + 4.0) * (1 - tHk) + kneeMinHalfW * tHk;
           }
           if (isFloorLengthGown && ySvgMid >= g.yAnkles - 12) {
             minHalfW = Math.max(minHalfW, Math.max(g.wFootTip - g.x0 + 26, 48));
@@ -2745,7 +2752,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
             if (wSlice < minFullW) wSlice = minFullW;
           }
 
-          // Smoothly engage canvas-edge safety cap across the waist transition instead of snapping at sWaist + 3
+          // Smoothly engage canvas-edge safety cap across the waist transition instead of snapping
           const maxSafeW = Math.max(
             minHalfW > 0 ? Math.min(bodiceFullSvgWidth * 1.38, (2 * minHalfW) / rowSpanU) : 0,
             Math.min(leftCapW, rightCapW)
@@ -2755,6 +2762,36 @@ function warpRealGarmentPhotoToDefaultCanvas(
             wSlice = wSlice * (1 - capBlend) + maxSafeW * capBlend;
           }
           sliceFullWidths[s] = wSlice;
+          renderedHalfW[s] = 0.5 * wSlice * rowSpanU;
+        }
+
+        // Enforce monotonic non-decreasing rendered skirt half-width below sWaist and clamp any
+        // waist-bulge overshoot against the smooth envelope from sWaist down to the flared skirt.
+        const maxCanvasCapW = Math.min(leftCapW, rightCapW);
+        const startHalfW = renderedHalfW[sWaist];
+        let endFlareRefS = Math.min(SLICES - 1, sWaist + Math.round(SLICES * 0.35));
+        let endFlareHalfW = startHalfW;
+        for (let s = sWaist + 1; s < SLICES; s++) {
+          if (renderedHalfW[s] >= endFlareHalfW) {
+            endFlareHalfW = renderedHalfW[s];
+            if (s >= endFlareRefS) endFlareRefS = s;
+          }
+        }
+        const safeCapHalf = maxCanvasCapW > 40 ? maxCanvasCapW * 0.5 : 98;
+        const skirtPeakS = Math.max(sWaist + 1, endFlareRefS);
+        for (let s = sWaist + 1; s < SLICES; s++) {
+          const tEnv = smooth01(sWaist, skirtPeakS, s);
+          const envMax = startHalfW + (Math.max(startHalfW, endFlareHalfW) - startHalfW) * tEnv;
+          let targetHalf = Math.min(renderedHalfW[s], Math.max(renderedHalfW[s - 1], envMax));
+          // Never shrink narrower than the slice right above it below the waist
+          targetHalf = Math.max(targetHalf, renderedHalfW[s - 1]);
+          renderedHalfW[s] = targetHalf;
+          let wRebuilt = (2 * targetHalf) / Math.max(0.10, sliceRowSpans[s]);
+          if (sliceRowSpans[s] > 0.32 && maxCanvasCapW > 40 && wRebuilt > maxCanvasCapW) {
+            wRebuilt = maxCanvasCapW;
+            renderedHalfW[s] = Math.max(renderedHalfW[s - 1], Math.min(safeCapHalf, 0.5 * wRebuilt * sliceRowSpans[s]));
+          }
+          sliceFullWidths[s] = wRebuilt;
         }
 
         // Smooth waist-transition widths (5-tap weighted average) so rendered edge curves cleanly without spikes
@@ -2771,9 +2808,23 @@ function warpRealGarmentPhotoToDefaultCanvas(
           smoothedFullWidths[s] = wSum / kSum;
         }
 
-        for (let s = 0; s < SLICES; s++) {
-          const t0 = s / SLICES;
-          const t1 = (s + 1) / SLICES;
+        // Render fine ~2px vertical strips with linearly interpolated full width so slice boundaries
+        // never create visible sawtooth spikes around the waist/hip transition.
+        const renderStrips = Math.max(SLICES, Math.ceil((yBot0 - yTop0) * SCALE / 2));
+        const sampleSmoothWidth = (tMid) => {
+          const pos = Math.max(0, Math.min(SLICES - 1, tMid * (SLICES - 1)));
+          const i0 = Math.floor(pos);
+          const i1 = Math.min(SLICES - 1, i0 + 1);
+          const frac = pos - i0;
+          return smoothedFullWidths[i0] * (1 - frac) + smoothedFullWidths[i1] * frac;
+        };
+        const splitX = midPhotoXDress(bodiceCenterU, cropW);
+        const rightSrcW = Math.max(1, cropW - splitX);
+
+        for (let s = 0; s < renderStrips; s++) {
+          const t0 = s / renderStrips;
+          const t1 = (s + 1) / renderStrips;
+          const tMid = 0.5 * (t0 + t1);
           const v0 = mapSvgFractionToPhotoV(t0);
           const v1 = mapSvgFractionToPhotoV(t1);
           const sy = v0 * cropH;
@@ -2782,16 +2833,16 @@ function warpRealGarmentPhotoToDefaultCanvas(
           const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
           const dy = ySvgTop * SCALE;
           const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
-          const sliceFullW = smoothedFullWidths[s];
+          const sliceFullW = sampleSmoothWidth(tMid);
 
           const leftDestW = bodiceCenterU * sliceFullW * SCALE;
           const rightDestW = (1 - bodiceCenterU) * sliceFullW * SCALE;
-          ctx.drawImage(cropCanvas, 0, sy, midPhotoXDress(bodiceCenterU, cropW), sh, g.x0 * SCALE - leftDestW, dy, leftDestW + 0.5, dh);
+          ctx.drawImage(cropCanvas, 0, sy, splitX, sh, g.x0 * SCALE - leftDestW, dy, leftDestW + 0.5, dh);
           ctx.drawImage(
             cropCanvas,
-            midPhotoXDress(bodiceCenterU, cropW),
+            splitX,
             sy,
-            Math.max(1, cropW - midPhotoXDress(bodiceCenterU, cropW)),
+            rightSrcW,
             sh,
             g.x0 * SCALE,
             dy,

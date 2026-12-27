@@ -3328,6 +3328,19 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     yTorsoTopPx = Math.floor(h * 0.04);
     yTorsoBotPx = Math.floor(h * 0.96);
   }
+  // On wide-skirt dresses/gowns whose bodice sits narrower/offset above a billowing skirt,
+  // avoid cropping off the upper embroidered bodice/straps when the central vertical strip misses them.
+  const minAnyTopSpan = Math.max(4, Math.floor(w * 0.06));
+  let yAnyTopPx = -1;
+  for (let y = 0; y < h; y++) {
+    if (rowMinX[y] >= 0 && (rowMaxX[y] - rowMinX[y] + 1) >= minAnyTopSpan) {
+      yAnyTopPx = y;
+      break;
+    }
+  }
+  if (yAnyTopPx >= 0 && yAnyTopPx < yTorsoTopPx - h * 0.04) {
+    yTorsoTopPx = yAnyTopPx;
+  }
   const vTorsoTop = Math.max(0.75, Math.min(0.98, 1.0 - (yTorsoTopPx + Math.max(1, h * 0.015)) / h));
   const vTorsoBot = Math.max(0.02, Math.min(0.25, 1.0 - (yTorsoBotPx - Math.max(1, h * 0.015)) / h));
 
@@ -4650,6 +4663,16 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
     collarStyle === 'strapless' ||
     collarStyle === 'sweetheart' ||
     collarStyle === 'hood_on'
+  ) {
+    return empty;
+  }
+  // On embellished/embroidered/lace/off-shoulder ball gowns, a dark embroidered bodice above
+  // a lighter satin skirt must never be misclassified as a dark interior collar cavity.
+  if (
+    rawSlot === 'dress' &&
+    /(?:ball[\s_-]*gown|ballgown|off[\s_-]*(?:the[\s_-]*)?shoulder|embellish(?:ed|ment)?|embroider(?:ed|y)?|beaded|sequin(?:ed)?|rhinestone|\blace\b|sweetheart|שמלת\s*נשף|רקמה|תחרה|משובצת)/iu.test(
+      String(options.garmentText || '')
+    )
   ) {
     return empty;
   }
