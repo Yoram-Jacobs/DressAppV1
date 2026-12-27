@@ -5081,6 +5081,88 @@ export function applyInteriorOpeningAlphaMask(canvas, opening, featherPx = 1.5) 
 }
 
 /**
+ * Extracts a slightly shaded rear interior panel canvas for full-height open-front
+ * garments (cardigans, kimonos, open coats) so 2D avatar views can render the back
+ * of the garment BEHIND the avatar and jeans instead of leaving a white gap between legs.
+ */
+export function buildOpenFrontBackPanelCanvas(sourceImgOrCanvas, opening) {
+  if (
+    !sourceImgOrCanvas ||
+    !opening?.isFullHeightOpenFront ||
+    !opening?.cavityMask ||
+    typeof document === 'undefined'
+  ) {
+    return null;
+  }
+  const w = opening.width || sourceImgOrCanvas.naturalWidth || sourceImgOrCanvas.width || 0;
+  const h = opening.height || sourceImgOrCanvas.naturalHeight || sourceImgOrCanvas.height || 0;
+  const mask = opening.cavityMask;
+  if (w < 8 || h < 8 || mask.length !== w * h) return null;
+
+  try {
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = w;
+    outCanvas.height = h;
+    const ctx = outCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(sourceImgOrCanvas, 0, 0, w, h);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const px = imgData.data;
+
+    const yStart = Math.round(h * 0.24);
+    const yFadeStart = Math.round(h * 0.20);
+    const fadeDenom = Math.max(1, yStart - yFadeStart);
+    let kept = 0;
+
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      if (y < yFadeStart) {
+        for (let x = 0; x < w; x++) {
+          px[(row + x) * 4 + 3] = 0;
+        }
+        continue;
+      }
+      const fade = y >= yStart ? 1 : (y - yFadeStart) / fadeDenom;
+      for (let x = 0; x < w; x++) {
+        const idx = row + x;
+        const o = idx * 4;
+        const a = px[o + 3];
+        if (a <= 12) {
+          px[o + 3] = 0;
+          continue;
+        }
+        let nearCavity = mask[idx] === 1;
+        if (!nearCavity) {
+          const xMin = Math.max(0, x - 4);
+          const xMax = Math.min(w - 1, x + 4);
+          for (let nx = xMin; nx <= xMax; nx++) {
+            if (mask[row + nx] === 1) {
+              nearCavity = true;
+              break;
+            }
+          }
+        }
+        if (!nearCavity) {
+          px[o + 3] = 0;
+          continue;
+        }
+        px[o] = Math.round(px[o] * 0.78);
+        px[o + 1] = Math.round(px[o + 1] * 0.78);
+        px[o + 2] = Math.round(px[o + 2] * 0.78);
+        px[o + 3] = Math.round(a * fade);
+        kept++;
+      }
+    }
+
+    if (kept < 20) return null;
+    ctx.putImageData(imgData, 0, 0);
+    return outCanvas;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Inpaints `opening.cavityMask` pixels on a 3D worn-garment RGBA buffer with clean nearest
  * outer front fabric colors (or `fallbackRgb`), preventing dark inner labels or hanger loops
  * from ever bleeding onto the 3D chest, lapels, or collar rim.

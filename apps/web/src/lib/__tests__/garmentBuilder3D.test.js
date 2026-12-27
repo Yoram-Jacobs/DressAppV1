@@ -2785,7 +2785,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
   });
 
   test('armpit bralette SDF stays inside torso bounds and retractCoveredAvatarSkin preserves straight hair under hijab', () => {
-    expect(MODERN_UNDERWEAR_CACHE_KEY).toBe('dressapp-modern-bikini-v4');
+    expect(MODERN_UNDERWEAR_CACHE_KEY).toBe('dressapp-modern-bikini-v5');
     const mockShader = {
       vertexShader: '#include <common>\n#include <begin_vertex>',
       fragmentShader: '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>',

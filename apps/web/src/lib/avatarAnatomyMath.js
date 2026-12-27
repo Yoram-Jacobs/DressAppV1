@@ -454,6 +454,7 @@ export function bakeAvatarMorphTargets(
 
   if (preserveMorphsForPose) {
     bakedGeo = originalGeometry.clone();
+    bakedGeo.setAttribute('aRestPosition', originalGeometry.attributes.position.clone());
     if (typeof transformBase === 'function') {
       transformBase(bakedGeo);
     }
@@ -469,6 +470,7 @@ export function bakeAvatarMorphTargets(
         bakedGeo.setAttribute(key, attr.clone());
       }
     });
+    bakedGeo.setAttribute('aRestPosition', originalGeometry.attributes.position.clone());
     if (originalGeometry.index && typeof originalGeometry.index.clone === 'function') {
       bakedGeo.setIndex(originalGeometry.index.clone());
     }

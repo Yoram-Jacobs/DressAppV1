@@ -34,6 +34,7 @@ import { isSleevelessVestText } from '@/lib/garmentClassifier';
 import {
   detectGarmentInteriorOpening,
   applyInteriorOpeningAlphaMask,
+  buildOpenFrontBackPanelCanvas,
 } from '@/lib/fabricPixelSynth';
 import { labelForRole } from '@/lib/taxonomy';
 
@@ -399,6 +400,7 @@ export function FittedGarmentLayer({
   redrawTick = 0,
 }) {
   const canvasRef = useRef(null);
+  const backCanvasRef = useRef(null);
   const recoveryAttemptedRef = useRef(new Set());
   const effectiveUrl = useMemo(() => resolveEffectiveGarmentUrl(garment), [garment]);
   const [loadedEntry, setLoadedEntry] = useState(() => ({
@@ -516,8 +518,14 @@ export function FittedGarmentLayer({
         collarStyle: collarStyle2d,
         allowGeometricFallback: true,
       });
+      const backCanvas = opening?.isFullHeightOpenFront
+        ? buildOpenFrontBackPanelCanvas(loadedImg, opening)
+        : null;
       if (opening?.hasInteriorOpening && applyInteriorOpeningAlphaMask(c, opening, 1.5)) {
-        return c;
+        return { frontCanvas: c, backCanvas };
+      }
+      if (backCanvas) {
+        return { frontCanvas: loadedImg, backCanvas };
       }
     } catch {
       // Fallback to unmasked loadedImg on CORS/tainted canvas errors
@@ -530,8 +538,12 @@ export function FittedGarmentLayer({
     : dynamicClosetFit?.avatarFit || null;
 
   const activeImageSource = avatarFit?.default_viewbox
-    ? (prefittedMaskedSource || loadedImg)
+    ? (prefittedMaskedSource?.frontCanvas || loadedImg)
     : dynamicClosetFit?.imageSource || loadedImg;
+
+  const activeBackImageSource = avatarFit?.default_viewbox
+    ? (prefittedMaskedSource?.backCanvas || null)
+    : (dynamicClosetFit?.backImageSource || null);
 
   const layerRenderSig = useMemo(
     () => `${roleKey}:${garment?.id || ''}:${effectiveUrl || ''}:${activeAvatarFit?.fit_mode || ''}:${Math.round(liveAnatomy?.wShoulders || 0)}:${Math.round(liveAnatomy?.wWaist || 0)}:${Math.round(liveAnatomy?.wHip || 0)}:${hasOuterwear ? 1 : 0}:${hasSleevedOuterwear ? 1 : 0}`,
@@ -587,6 +599,20 @@ export function FittedGarmentLayer({
 
     const SCALE = 3; // 600 x 1350 supersampled canvas for 200 x 450 SVG viewBox
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const backCanvas = backCanvasRef.current;
+    let backCtx = null;
+    if (backCanvas) {
+      try {
+        backCtx = backCanvas.getContext('2d');
+      } catch {
+        backCtx = null;
+      }
+      if (backCtx) backCtx.clearRect(0, 0, backCanvas.width, backCanvas.height);
+    }
+    const backNatW = activeBackImageSource?.naturalWidth || activeBackImageSource?.width || 0;
+    const backNatH = activeBackImageSource?.naturalHeight || activeBackImageSource?.height || 0;
+    const drawBack = Boolean(backCtx && activeBackImageSource && backNatW > 0 && backNatH > 0);
 
     const vb = activeAvatarFit.default_viewbox;
     const natW = drawableSource.naturalWidth || drawableSource.width || 1;
@@ -655,6 +681,12 @@ export function FittedGarmentLayer({
       const dw = widthLive * SCALE;
       const dh = heightLive * SCALE + 0.85; // sub-pixel overlap prevents slice seams
 
+      if (drawBack) {
+        const bSy = t0 * backNatH;
+        const bSh = Math.max(1, (t1 - t0) * backNatH);
+        backCtx.drawImage(activeBackImageSource, 0, bSy, backNatW, bSh, dx, dy, dw, dh);
+      }
+
       if ((roleKey === 'top' || roleKey === 'mid_layer') && hasSleevedOuterwear && !tightOverLooseConflict && y0Top < defaultAnatomy.yHip) {
         // Clip the inner top slice to the central neck/chest corridor so its cap/short
         // sleeves never stick out past the outerwear shoulders or sleeves.
@@ -716,7 +748,7 @@ export function FittedGarmentLayer({
     } catch {
       // Keep direct sibling <canvas> visible in tainted or JSDOM environments
     }
-  }, [drawableSource, activeAvatarFit, defaultAnatomy, liveAnatomy, layerEaseMultiplier, roleKey, hasOuterwear, hasSleevedOuterwear, tightOverLooseConflict, redrawCounter, effectiveUrl, garment?.id, layerRenderSig]);
+  }, [drawableSource, activeBackImageSource, activeAvatarFit, defaultAnatomy, liveAnatomy, layerEaseMultiplier, roleKey, hasOuterwear, hasSleevedOuterwear, tightOverLooseConflict, redrawCounter, effectiveUrl, garment?.id, layerRenderSig]);
 
   const fallbackBox = useMemo(() => {
     const vb = activeAvatarFit?.default_viewbox || { x: 55, y: 75, width: 90, height: 150 };
@@ -738,7 +770,18 @@ export function FittedGarmentLayer({
   const activeBakedUrl = bakedLayerEntry.sig === layerRenderSig ? bakedLayerEntry.url : null;
 
   return (
-    <motion.div
+    <>
+      {activeBackImageSource && (
+        <canvas
+          ref={backCanvasRef}
+          width={600}
+          height={1350}
+          aria-hidden="true"
+          data-testid={`fitted-garment-back-layer-${roleKey}`}
+          className="absolute inset-0 w-full h-full pointer-events-none block z-[0]"
+        />
+      )}
+      <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.22 }}
@@ -826,6 +869,7 @@ export function FittedGarmentLayer({
         )}
       </svg>
     </motion.div>
+    </>
   );
 }
 

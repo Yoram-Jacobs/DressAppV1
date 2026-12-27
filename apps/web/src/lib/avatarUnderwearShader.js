@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 
-export const MODERN_UNDERWEAR_CACHE_KEY = 'dressapp-modern-bikini-v4';
+export const MODERN_UNDERWEAR_CACHE_KEY = 'dressapp-modern-bikini-v5';
 export const BIKINI_BODY_HEX = '#364152';
 export const BIKINI_TRIM_HEX = '#232B38';
 
 const VERT_COMMON_DECL = /* glsl */ `
+attribute vec3 aRestPosition;
 varying vec3 vAvatarRestPos;
 `;
 
 const VERT_BEGIN_VERTEX = /* glsl */ `
-vAvatarRestPos = position;
+vAvatarRestPos = (dot(aRestPosition, aRestPosition) > 1e-6) ? aRestPosition : position;
 `;
 
 const FRAG_COMMON_DECL = /* glsl */ `

@@ -855,6 +855,9 @@ export function applyAvatarAppearance(scene, {
       }
       const matName = String(mat.name || '').toLowerCase();
       if (matName.includes('skin')) {
+        if (node.geometry?.attributes?.position && !node.geometry.attributes.aRestPosition) {
+          node.geometry.setAttribute('aRestPosition', node.geometry.attributes.position);
+        }
         mat.color.copy(skinThreeColor);
         mat.roughness = 0.52;
         mat.metalness = 0.04;
@@ -866,6 +869,9 @@ export function applyAvatarAppearance(scene, {
         mat.metalness = 0.05;
         mat.needsUpdate = true;
       } else if (matName.includes('generic')) {
+        if (node.geometry?.attributes?.position && !node.geometry.attributes.aRestPosition) {
+          node.geometry.setAttribute('aRestPosition', node.geometry.attributes.position);
+        }
         // Match avatar skin base so MBLab's bat-wing mesh seam vanishes, while the GPU
         // fragment pass renders modern bikini briefs (and female bikini top) smoothly across skin+generic.
         mat.color.copy(skinThreeColor);

@@ -34,6 +34,7 @@ import {
 import {
   detectGarmentInteriorOpening,
   applyInteriorOpeningAlphaMask,
+  buildOpenFrontBackPanelCanvas,
 } from './fabricPixelSynth';
 
 const SVG_W = 200;
@@ -3991,13 +3992,15 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v21::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v22::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
 
   let fitMode = 'bezier_reconstructed';
   let fullCanvas400x900 = null;
+  let backPanelCropCanvas = null;
+  let backFullCanvas400x900 = null;
 
   if (hasLoadedImg) {
     try {
@@ -4105,6 +4108,9 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
                   shoeBoxes,
                   allowGeometricFallback: !hoodStripped && slotForOpening !== 'shoes' && slotForOpening !== 'bottom',
                 });
+                if (opening?.isFullHeightOpenFront) {
+                  backPanelCropCanvas = buildOpenFrontBackPanelCanvas(maskCanvas, opening);
+                }
                 if (opening?.hasInteriorOpening && applyInteriorOpeningAlphaMask(maskCanvas, opening, 1.5)) {
                   const updatedData = maskCtx.getImageData(0, 0, activeCropW, activeCropH).data;
                   const updatedAlpha = new Uint8ClampedArray(activeCropW * activeCropH);
@@ -4136,6 +4142,21 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
                 cropRgba: maskedCropRgba || (activeCropCanvas === cropCanvas ? cropData : null),
               }
             );
+            if (fullCanvas400x900 && backPanelCropCanvas) {
+              backFullCanvas400x900 = warpRealGarmentPhotoToDefaultCanvas(
+                backPanelCropCanvas,
+                activeCroppedAlpha,
+                activeCropW,
+                activeCropH,
+                garment,
+                roleKey,
+                sex,
+                {
+                  hoodStripped,
+                  cropRgba: maskedCropRgba || (activeCropCanvas === cropCanvas ? cropData : null),
+                }
+              );
+            }
             if (fullCanvas400x900) {
               fitMode = 'photo_contour';
             }
@@ -4154,6 +4175,9 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
   }
 
   const finalized = finalizeDefaultCanvasFit(fullCanvas400x900, sex, roleKey);
+  const backFinalized = backFullCanvas400x900
+    ? finalizeDefaultCanvasFit(backFullCanvas400x900, sex, roleKey)
+    : null;
   if (!finalized) {
     // Fallback metadata when running in headless test environments without 2D canvas pixel readback
     const env = getGarmentAnatomicalEnvelope(garment, roleKey, sex);
@@ -4181,6 +4205,8 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
   const result = {
     imageSource: finalized.croppedCanvas,
     dataUrl: finalized.dataUrl || null,
+    backImageSource: backFinalized?.croppedCanvas || null,
+    backDataUrl: backFinalized?.dataUrl || null,
     avatarFit: {
       fitted_to_default_avatar: true,
       default_sex: sex,

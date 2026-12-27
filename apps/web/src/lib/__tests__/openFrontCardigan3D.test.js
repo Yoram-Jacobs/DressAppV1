@@ -1,7 +1,9 @@
+import * as THREE from 'three';
 import { createRealisticTopGeometry, createRealisticDressGeometry } from '../garmentBuilder3D';
 import { classifyInteriorAlphaHoles } from '../garmentTextureLoader';
-import { detectGarmentInteriorOpening } from '../fabricPixelSynth';
-import { DEFAULT_TORSO_FEMALE } from '../avatarAnatomyMath';
+import { detectGarmentInteriorOpening, buildOpenFrontBackPanelCanvas } from '../fabricPixelSynth';
+import { DEFAULT_TORSO_FEMALE, bakeAvatarMorphTargets } from '../avatarAnatomyMath';
+import { patchModernUnderwearShaderSource, MODERN_UNDERWEAR_CACHE_KEY } from '../avatarUnderwearShader';
 import { ONBOARDING_STATIC_DATASET } from '../onboardingDataset';
 
 function sampleFemaleTorso(y) {
@@ -134,22 +136,33 @@ describe('Longline open-front cardigan 3D & 2D rendering + starter capsule integ
       });
       expect(blockingTris).toBe(0);
 
-      // 2. Natural shoulders (no elevated shoulder-pad hunchback)
+      // 2. Seamless fitted round collar hugging the neck base 360° (zero shoulder holes / hunchback)
+      const neckCz = 0.019;
       let rearCollarMaxY = -Infinity;
-      let innerNeckMaxY = -Infinity;
-      let outerShoulderMaxY = -Infinity;
+      let maxTopRingAbsX = 0;
+      let maxTopRingRadius = 0;
+      let maxShoulderSlopeY = -Infinity;
       for (let j = 0; j <= nx; j++) {
         const x = pos.getX(j);
         const absX = Math.abs(x);
         const y = pos.getY(j);
         const z = pos.getZ(j);
         if (z < 0 && absX < 0.08 && y > rearCollarMaxY) rearCollarMaxY = y;
-        if (absX < 0.10 && y > innerNeckMaxY) innerNeckMaxY = y;
-        if (absX >= 0.145 && absX <= 0.195 && y > outerShoulderMaxY) outerShoulderMaxY = y;
+        maxTopRingAbsX = Math.max(maxTopRingAbsX, absX);
+        maxTopRingRadius = Math.max(maxTopRingRadius, Math.hypot(x, z - neckCz));
       }
-      expect(rearCollarMaxY).toBeLessThanOrEqual(1.442);
-      expect(outerShoulderMaxY).toBeLessThanOrEqual(1.408);
-      expect(innerNeckMaxY - outerShoulderMaxY).toBeGreaterThanOrEqual(0.022);
+      const torsoCount = geo.userData.armscyeMeta?.torsoVertCount || pos.count;
+      for (let i = 0; i < torsoCount; i++) {
+        const absX = Math.abs(pos.getX(i));
+        if (absX >= 0.145 && absX <= 0.195) {
+          maxShoulderSlopeY = Math.max(maxShoulderSlopeY, pos.getY(i));
+        }
+      }
+      expect(rearCollarMaxY).toBeLessThanOrEqual(1.445);
+      expect(maxTopRingAbsX).toBeLessThanOrEqual(0.105);
+      expect(maxTopRingRadius).toBeLessThanOrEqual(0.115);
+      expect(maxShoulderSlopeY).toBeLessThanOrEqual(1.415);
+      expect(rearCollarMaxY - maxShoulderSlopeY).toBeGreaterThanOrEqual(0.022);
 
       // 3. Zero pointed collar-to-front corner flap along unbroken top rim
       let maxTopStepY = 0;
@@ -333,5 +346,91 @@ describe('Longline open-front cardigan 3D & 2D rendering + starter capsule integ
         expect(geo.userData.isOpenFront).toBe(true);
       }
     }
+  });
+
+  test('buildOpenFrontBackPanelCanvas extracts shaded interior back panel below 0.24*h only', () => {
+    const W = 40;
+    const H = 60;
+    const rgba = new Uint8ClampedArray(W * H * 4);
+    const cavityMask = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const o = (y * W + x) * 4;
+        rgba[o] = 100;
+        rgba[o + 1] = 100;
+        rgba[o + 2] = 100;
+        rgba[o + 3] = 255;
+        if (x >= 14 && x <= 25) {
+          cavityMask[y * W + x] = 1;
+        }
+      }
+    }
+
+    const origCreateElement = document.createElement.bind(document);
+    let writtenPx = null;
+    const spy = jest.spyOn(document, 'createElement').mockImplementation((tag) => {
+      if (tag === 'canvas') {
+        return {
+          width: W,
+          height: H,
+          getContext: () => ({
+            drawImage: () => {},
+            getImageData: () => ({ data: new Uint8ClampedArray(rgba) }),
+            putImageData: (imgData) => {
+              writtenPx = new Uint8ClampedArray(imgData.data);
+            },
+          }),
+        };
+      }
+      return origCreateElement(tag);
+    });
+
+    try {
+      const res = buildOpenFrontBackPanelCanvas(
+        { width: W, height: H },
+        { isFullHeightOpenFront: true, cavityMask, width: W, height: H }
+      );
+      expect(res).not.toBeNull();
+      expect(writtenPx).not.toBeNull();
+      // Above 0.20*H is cleared so nothing peeks above collar/neck
+      const topIdx = (Math.floor(H * 0.15) * W + 20) * 4;
+      expect(writtenPx[topIdx + 3]).toBe(0);
+      // Outside center channel (far left sleeve/panel) is cleared
+      const sideIdx = (Math.floor(H * 0.65) * W + 2) * 4;
+      expect(writtenPx[sideIdx + 3]).toBe(0);
+      // Inside center channel below 0.24*H is kept opaque and slightly darkened
+      const midIdx = (Math.floor(H * 0.65) * W + 20) * 4;
+      expect(writtenPx[midIdx + 3]).toBe(255);
+      expect(writtenPx[midIdx]).toBeLessThanOrEqual(85);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('bakeAvatarMorphTargets preserves unmorphed aRestPosition so bra stays glued to breasts', () => {
+    const baseGeo = new THREE.BufferGeometry();
+    baseGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array([0.05, 1.24, 0.11, -0.05, 1.24, 0.11]), 3)
+    );
+    const tallDelta = new THREE.BufferAttribute(new Float32Array([0.0, 0.35, 0.0, 0.0, 0.35, 0.0]), 3);
+    baseGeo.morphAttributes = { position: [tallDelta] };
+    baseGeo.morphTargetsRelative = true;
+
+    const baked = bakeAvatarMorphTargets(baseGeo, { tall: 0 }, { tall: 1.0 });
+    expect(baked).not.toBeNull();
+    expect(baked.attributes.position.getY(0)).toBeCloseTo(1.59, 5);
+    expect(baked.attributes.aRestPosition).toBeDefined();
+    expect(baked.attributes.aRestPosition.getY(0)).toBeCloseTo(1.24, 5);
+    expect(baked.attributes.aRestPosition.getY(1)).toBeCloseTo(1.24, 5);
+
+    const mockShader = {
+      vertexShader: '#include <common>\nvoid main() {\n#include <begin_vertex>\n}',
+      fragmentShader: '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>',
+    };
+    expect(MODERN_UNDERWEAR_CACHE_KEY).toBe('dressapp-modern-bikini-v5');
+    expect(patchModernUnderwearShaderSource(mockShader)).toBe(true);
+    expect(mockShader.vertexShader).toContain('attribute vec3 aRestPosition;');
+    expect(mockShader.vertexShader).toContain('vAvatarRestPos = (dot(aRestPosition, aRestPosition) > 1e-6) ? aRestPosition : position;');
   });
 });
