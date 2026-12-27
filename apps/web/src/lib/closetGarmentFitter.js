@@ -2594,17 +2594,24 @@ function warpRealGarmentPhotoToDefaultCanvas(
     const dressText = isDressRole
       ? `${garment?.title || ''} ${garment?.name || ''} ${garment?.caption || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.category || ''}`.replace(/\u00a0/g, ' ').toLowerCase()
       : '';
+    const isFittedDressKeyword =
+      isDressRole &&
+      /(?:bodycon|pencil\s*dress|sheath\s*dress|column\s*dress|mermaid|fishtail|trumpet|empire|shirt\s*dress|slip\s*dress|wrap\s*dress|שמלת\s*בודיקון|שמלה\s*ישרה|שמלת\s*בת\s*ים)/iu.test(
+        dressText
+      );
     const isFloorLengthGown =
       isDressRole &&
       (String(garment?.garment_anatomy?.hem_landmark || '').toLowerCase() === 'floor' ||
         /(?:ball\s*gown|ballgown|ball\s*dress(?:es)?|evening\s*(?:gown|dress)|formal\s*gown|wedding\s*dress|bridal\s*gown|mermaid|fishtail|floor[\s-]*length|prom\s*gown|quincea[nñ]era|שמלת\s*נשף|שמלת\s*ערב|שמלת\s*כלה|שמלת\s*בת\s*ים|עד\s*הרצפה)/iu.test(
           dressText
-        ));
+        ) ||
+        (!isFittedDressKeyword && /(?:^|[^\p{L}\p{N}])gown(?=$|[^\p{L}\p{N}])/iu.test(dressText)));
     const isFlaredDressKeyword =
       isDressRole &&
-      /(?:ball\s*gown|ballgown|ball\s*dress(?:es)?|evening\s*gown|a[\s-]*line|skater|fit\s*(?:and|&)\s*flare|mermaid|princess|empire|flared|שמלת\s*נשף|שמלת\s*גזרת\s*a|שמלה\s*מתרחבת)/iu.test(
+      (/(?:ball\s*gown|ballgown|ball\s*dress(?:es)?|evening\s*gown|a[\s-]*line|skater|fit\s*(?:and|&)\s*flare|mermaid|princess|empire|flared|שמלת\s*נשף|שמלת\s*גזרת\s*a|שמלה\s*מתרחבת)/iu.test(
         dressText
-      );
+      ) ||
+        (!isFittedDressKeyword && /(?:^|[^\p{L}\p{N}])gown(?=$|[^\p{L}\p{N}])/iu.test(dressText)));
 
     // ── Dedicated Bodice-vs-Skirt Decoupled Dress Fitter ──
     // On wide-skirt dresses (ball gowns, A-line, skater, fit-and-flare, mermaid),
@@ -2614,6 +2621,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
     // spine (ignoring asymmetrical billowing trains), and sweep smoothly to the floor.
     if (isDressRole) {
       const upperSpans = [];
+      const chestCoreSpans = [];
       const upperCenters = [];
       const sU0 = Math.floor(SLICES * 0.06);
       const sU1 = Math.floor(SLICES * 0.18);
@@ -2624,12 +2632,27 @@ function warpRealGarmentPhotoToDefaultCanvas(
           upperCenters.push(0.5 * (smoothU0[s] + smoothU1[s]));
         }
       }
+      // Exclude flared cap/flutter shoulder sleeves above the ribcage when measuring the fitted bodice core
+      for (let s = Math.floor(SLICES * 0.16); s <= Math.floor(SLICES * 0.30); s++) {
+        const sp = smoothU1[s] - smoothU0[s];
+        if (sp > 0.06) {
+          chestCoreSpans.push(sp);
+        }
+      }
       upperSpans.sort((a, b) => a - b);
+      chestCoreSpans.sort((a, b) => a - b);
       upperCenters.sort((a, b) => a - b);
-      const bodiceSpanU =
+      const topShoulderSpanU =
         upperSpans.length > 0
           ? Math.max(0.08, upperSpans[Math.floor(upperSpans.length * 0.5)])
           : 0.30;
+      const midChestSpanU =
+        chestCoreSpans.length > 0
+          ? Math.max(0.08, chestCoreSpans[Math.floor(chestCoreSpans.length * 0.5)])
+          : topShoulderSpanU;
+      const bodiceSpanU = topShoulderSpanU > midChestSpanU * 1.24
+        ? Math.max(0.14, midChestSpanU * 1.06)
+        : topShoulderSpanU;
       const bodiceCenterU =
         upperCenters.length > 0
           ? Math.max(0.28, Math.min(0.72, upperCenters[Math.floor(upperCenters.length * 0.5)]))
@@ -2679,58 +2702,87 @@ function warpRealGarmentPhotoToDefaultCanvas(
         const waistEndS = Math.min(SLICES - 1, sWaist + Math.round(SLICES * 0.30));
         const maxLeftDist = g.x0 - 1.5;
         const maxRightDist = CANVAS_W / SCALE - 1.5 - g.x0;
+        const leftCapW = maxLeftDist / Math.max(0.15, bodiceCenterU);
+        const rightCapW = maxRightDist / Math.max(0.15, 1 - bodiceCenterU);
+        const smooth01 = (a, b, x) => {
+          const t = Math.max(0, Math.min(1, (x - a) / Math.max(1e-5, b - a)));
+          return t * t * (3 - 2 * t);
+        };
+
+        // Precompute continuous per-slice full canvas widths without discontinuous waist cliffs
+        const sliceFullWidths = new Float64Array(SLICES);
         for (let s = 0; s < SLICES; s++) {
           const t0 = s / SLICES;
           const t1 = (s + 1) / SLICES;
           const tMid = 0.5 * (t0 + t1);
+          const ySvgMid = yTop0 + tMid * (yBot0 - yTop0);
+          const rowSpanU = Math.max(0.12, smoothU1[s] - smoothU0[s]);
+
+          let wSlice = bodiceFullSvgWidth;
+          if (s > sWaist) {
+            const uSkirt = smooth01(sWaist, waistEndS, s);
+            wSlice = bodiceFullSvgWidth * (1 - uSkirt) + skirtEndFullWidth * uSkirt;
+          }
+
+          // Smooth anatomical coverage floor tapering gradually from waist to knees (never snapping off at crotch!)
+          let minHalfW = 0;
+          if (ySvgMid <= g.yShoulders + 5) {
+            minHalfW = g.wShoulders * 0.88;
+          } else if (ySvgMid <= g.yChest + 14) {
+            minHalfW = g.wChest + 7.5;
+          } else if (ySvgMid <= g.yWaist + 6) {
+            const tCw = (ySvgMid - (g.yChest + 14)) / Math.max(1, (g.yWaist + 6) - (g.yChest + 14));
+            minHalfW = (g.wChest + 7.5) * (1 - tCw) + (g.wWaist + 3.5) * tCw;
+          } else if (ySvgMid < g.yKnees) {
+            const tWk = smooth01(g.yWaist + 6, g.yKnees, ySvgMid);
+            minHalfW = (g.wWaist + 3.5) * (1 - tWk);
+          }
+          if (isFloorLengthGown && ySvgMid >= g.yAnkles - 12) {
+            minHalfW = Math.max(minHalfW, Math.max(g.wFootTip - g.x0 + 26, 48));
+          }
+          if (minHalfW > 0) {
+            const minFullW = Math.min(bodiceFullSvgWidth * 1.38, (2 * minHalfW) / rowSpanU);
+            if (wSlice < minFullW) wSlice = minFullW;
+          }
+
+          // Smoothly engage canvas-edge safety cap across the waist transition instead of snapping at sWaist + 3
+          const maxSafeW = Math.max(
+            minHalfW > 0 ? Math.min(bodiceFullSvgWidth * 1.38, (2 * minHalfW) / rowSpanU) : 0,
+            Math.min(leftCapW, rightCapW)
+          );
+          const capBlend = smooth01(Math.max(0, sWaist - 1), sWaist + Math.round(SLICES * 0.12), s);
+          if (capBlend > 0 && maxSafeW > 40 && wSlice > maxSafeW) {
+            wSlice = wSlice * (1 - capBlend) + maxSafeW * capBlend;
+          }
+          sliceFullWidths[s] = wSlice;
+        }
+
+        // Smooth waist-transition widths (5-tap weighted average) so rendered edge curves cleanly without spikes
+        const smoothedFullWidths = new Float64Array(SLICES);
+        for (let s = 0; s < SLICES; s++) {
+          let wSum = 0;
+          let kSum = 0;
+          for (let d = -2; d <= 2; d++) {
+            const idx = Math.max(0, Math.min(SLICES - 1, s + d));
+            const wt = d === 0 ? 0.36 : (Math.abs(d) === 1 ? 0.22 : 0.10);
+            wSum += sliceFullWidths[idx] * wt;
+            kSum += wt;
+          }
+          smoothedFullWidths[s] = wSum / kSum;
+        }
+
+        for (let s = 0; s < SLICES; s++) {
+          const t0 = s / SLICES;
+          const t1 = (s + 1) / SLICES;
           const v0 = mapSvgFractionToPhotoV(t0);
           const v1 = mapSvgFractionToPhotoV(t1);
           const sy = v0 * cropH;
           const sh = Math.max(1, (v1 - v0) * cropH);
           const ySvgTop = yTop0 + t0 * (yBot0 - yTop0);
           const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
-          const ySvgMid = yTop0 + tMid * (yBot0 - yTop0);
           const dy = ySvgTop * SCALE;
           const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
-
-          const rowSpanU = Math.max(0.08, smoothU1[s] - smoothU0[s]);
-          let sliceFullW = bodiceFullSvgWidth;
-          if (s > sWaist) {
-            const rawT = Math.max(0, Math.min(1, (s - sWaist) / Math.max(1, waistEndS - sWaist)));
-            const uSkirt = rawT * rawT * (3 - 2 * rawT);
-            sliceFullW = bodiceFullSvgWidth * (1 - uSkirt) + skirtEndFullWidth * uSkirt;
-          }
-
-          // Guarantee shoulders, bra cups at chest, bikini briefs at hip, and floor shoes are 100% covered
-          let minHalfW = 0;
-          if (ySvgMid <= g.yShoulders + 5) {
-            minHalfW = g.wShoulders * 0.88;
-          } else if (ySvgMid <= g.yChest + 14) {
-            minHalfW = g.wChest + 8.0;
-          } else if (ySvgMid <= g.yWaist + 6) {
-            const tCw = Math.max(0, Math.min(1, (ySvgMid - (g.yChest + 14)) / Math.max(1, (g.yWaist + 6) - (g.yChest + 14))));
-            minHalfW = (g.wChest + 8.0) * (1 - tCw) + (g.wWaist + 4.5) * tCw;
-          } else if (ySvgMid <= g.yCrotch + 18) {
-            const tWh = Math.max(0, Math.min(1, (ySvgMid - (g.yWaist + 6)) / Math.max(1, (g.yCrotch + 18) - (g.yWaist + 6))));
-            minHalfW = (g.wWaist + 4.5) * (1 - tWh) + (g.wHip + 6.0) * tWh;
-          } else if (isFloorLengthGown && ySvgMid >= g.yAnkles - 12) {
-            minHalfW = Math.max(g.wFootTip - g.x0 + 26, 48);
-          }
-          if (minHalfW > 0) {
-            const minFullW = (2 * minHalfW) / rowSpanU;
-            if (sliceFullW < minFullW) sliceFullW = minFullW;
-          }
-
-          // Keep wide billowing edges cleanly inside the 200 SVG canvas without shrinking bodice
-          const leftCapW = maxLeftDist / Math.max(0.15, bodiceCenterU);
-          const rightCapW = maxRightDist / Math.max(0.15, 1 - bodiceCenterU);
-          const maxSafeW = Math.max(
-            minHalfW > 0 ? (2 * minHalfW) / rowSpanU : 0,
-            Math.min(leftCapW, rightCapW)
-          );
-          if (s > sWaist + Math.round(SLICES * 0.06) && sliceFullW > maxSafeW && maxSafeW > 40) {
-            sliceFullW = maxSafeW;
-          }
+          const sliceFullW = smoothedFullWidths[s];
 
           const leftDestW = bodiceCenterU * sliceFullW * SCALE;
           const rightDestW = (1 - bodiceCenterU) * sliceFullW * SCALE;

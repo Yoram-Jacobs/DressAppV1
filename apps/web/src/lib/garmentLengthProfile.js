@@ -663,7 +663,7 @@ export function resolveGarmentLength({
       ga?.hem_landmark === 'floor' ||
       hasUnicodeTerm(cutText, RE_BALLGOWN_CUT) ||
       hasUnicodeTerm(metaText, RE_BALLGOWN_CUT) ||
-      /\b(?:floor[-\s]?length|evening\s+gown|wedding\s+dress|bridal\s+gown|mermaid\s+(?:dress|gown)|formal\s+gown|gala\s+gown)\b|שמלת\s*נשף|שמלת\s*ערב|שמלת\s*כלה|עד\s*הרצפה/iu.test(
+      /\b(?:floor[-\s]?length|evening\s+gown|wedding\s+dress|bridal\s+gown|mermaid\s+(?:dress|gown)|formal\s+gown|gala\s+gown|(?:satin|embellished|beaded|sequin(?:ed)?|tulle|lace|princess)\s+gown)\b|שמלת\s*נשף|שמלת\s*ערב|שמלת\s*כלה|עד\s*הרצפה/iu.test(
         metaText
       );
     if (
@@ -1192,7 +1192,14 @@ export function extractApparelSilhouetteProfile({
 
   const hemToHip = hemW / refLowerW;
   const kneeToHip = kneeW / refLowerW;
+  const hemToWaist = hemW / Math.max(1, waistW);
+  const hemToChest = hemW / Math.max(1, chestW);
   const waistToChest = isSkirt ? waistW / refLowerW : waistW / Math.max(1, chestW);
+  const hasGownBallSilhouette =
+    isDress &&
+    !isNonMermaidArchetype &&
+    /\bgown\b|שמלת\s*נשף|שמלת\s*ערב/iu.test(fullMeta) &&
+    (hemToHip >= 1.32 || (hemToWaist >= 2.20 && hemToChest >= 1.85));
 
   // Classify dominant silhouette archetype (honoring explicit multilingual terms first)
   let skirtShape = 'straight';
@@ -1210,11 +1217,13 @@ export function extractApparelSilhouetteProfile({
     skirtShape = 'shift';
   } else if (hasUnicodeTerm(fullMeta, RE_PENCIL_CUT)) {
     skirtShape = 'pencil';
+  } else if (hasGownBallSilhouette) {
+    skirtShape = 'ballgown';
   } else if (hasUnicodeTerm(fullMeta, RE_ALINE_FLARE_CUT)) {
-    skirtShape = hemToHip >= 1.55 ? 'ballgown' : 'aline';
+    skirtShape = (hemToHip >= 1.55 || (isDress && hemToWaist >= 2.45 && hemToChest >= 2.0)) ? 'ballgown' : 'aline';
   } else if (hemToHip <= 1.04) {
     skirtShape = 'pencil';
-  } else if (hemToHip >= 1.65) {
+  } else if (hemToHip >= 1.65 || (isDress && !isNonMermaidArchetype && hemToWaist >= 2.55 && hemToChest >= 2.10)) {
     skirtShape = 'ballgown';
   } else if (hemToHip >= 1.15) {
     skirtShape = 'aline';

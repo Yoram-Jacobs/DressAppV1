@@ -394,4 +394,266 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     expect(screen.getByTestId('fitted-garment-layer-dress')).toBeTruthy();
     expect(container.querySelector('canvas')).not.toBeNull();
   });
+
+  test('embellished satin ball gown with cap sleeves builds wide flush straps, open V-back, fitted bodice UVs, dome bell skirt & smooth 2D waist', () => {
+    const shellMask = makeWideBallGownMask(64, 96);
+    const gownItem = {
+      title: 'Burgundy Embellished Satin Gown',
+      category: 'Dress',
+      garment_anatomy: {
+        sleeve_length: 'cap',
+        neckline: 'sweetheart',
+      },
+    };
+    const geo = createRealisticDressGeometry({
+      isMale: false,
+      garmentText: 'Burgundy Embellished Satin Gown',
+      garment: gownItem,
+      shellMask,
+      aspect: 0.72,
+    });
+    expect(geo.userData.silhouetteShape).toBe('ballgown');
+    expect(geo.userData.neckline).toBe('sweetheart');
+    expect(geo.userData.hasStraps).toBe(true);
+    expect(geo.userData.yBottom).toBeLessThanOrEqual(0.03);
+
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    // 1. Open V-shaped back dips cleanly below the outer back shoulder strap anchors
+    let backCenterTopY = -Infinity;
+    let backSideTopY = -Infinity;
+    // 2. Wide embellished shoulder straps sit flush on shoulder crest (~1.40..1.425) with wide cap width >= 0.04m
+    let strapMaxY = -Infinity;
+    let strapMinX = Infinity;
+    let strapMaxX = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const absX = Math.abs(x);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (z < -0.02 && y > 1.15 && y < 1.395) {
+        if (absX < 0.02 && y > backCenterTopY) backCenterTopY = y;
+        if (absX >= 0.08 && absX <= 0.14 && y > backSideTopY) backSideTopY = y;
+      }
+      if (y >= 1.385 && x >= 0.08 && x <= 0.19) {
+        if (y > strapMaxY) strapMaxY = y;
+        if (x < strapMinX) strapMinX = x;
+        if (x > strapMaxX) strapMaxX = x;
+      }
+    }
+    expect(backSideTopY - backCenterTopY).toBeGreaterThanOrEqual(0.075);
+    expect(strapMaxY).toBeGreaterThanOrEqual(1.40);
+    expect(strapMaxY).toBeLessThanOrEqual(1.425);
+    expect(strapMaxX - strapMinX).toBeGreaterThanOrEqual(0.04);
+
+    // 3. Fitted upper bodice front UVs stay cleanly inside the photo's narrow bodice mask (never smeared to [0.04..0.96])
+    const torsoN = 35 * 41;
+    let maxChestU = 0;
+    let minChestU = 1;
+    for (let i = 0; i < torsoN; i++) {
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (z > 0.02 && y >= 1.08 && y <= 1.26) {
+        maxChestU = Math.max(maxChestU, uv.getX(i));
+        minChestU = Math.min(minChestU, uv.getX(i));
+      }
+    }
+    expect(minChestU).toBeGreaterThanOrEqual(0.30);
+    expect(maxChestU).toBeLessThanOrEqual(0.70);
+
+    // 4. Dramatic 3D ballgown dome skirt flare in both X and Z from waist down
+    const midThigh = measureRadiusRangeInYBand(geo, 0.56, 0.68);
+    const hem = measureRadiusRangeInYBand(geo, 0.01, 0.10);
+    expect(midThigh.maxX).toBeGreaterThanOrEqual(0.28);
+    expect(hem.maxX).toBeGreaterThanOrEqual(0.47);
+    expect(hem.maxZ).toBeGreaterThanOrEqual(0.38);
+
+    // 5. 2D canvas fitter eliminates waist protrusions on flared-cap-sleeve + narrow-waist + wide-skirt gown
+    const { fitClosetGarmentToDefaultAvatar } = require('../closetGarmentFitter');
+    const W = 120;
+    const H = 180;
+    const srcAlpha = new Uint8ClampedArray(W * H * 4);
+    const spanBySrcRow = new Float64Array(H);
+    for (let y = 0; y < H; y++) {
+      const v = y / (H - 1);
+      let halfW;
+      if (v < 0.15) {
+        halfW = W * 0.28 * (0.65 + 0.35 * (v / 0.15));
+      } else if (v < 0.30) {
+        const t = (v - 0.15) / 0.15;
+        halfW = W * (0.16 - 0.06 * t);
+      } else {
+        const t = (v - 0.30) / 0.70;
+        halfW = W * (0.10 + 0.37 * Math.pow(t, 0.85));
+      }
+      const x0 = Math.max(0, Math.round(W * 0.5 - halfW));
+      const x1 = Math.min(W - 1, Math.round(W * 0.5 + halfW));
+      spanBySrcRow[y] = (x1 - x0 + 1) / W;
+      for (let x = x0; x <= x1; x++) {
+        const idx = (y * W + x) * 4;
+        srcAlpha[idx] = 135;
+        srcAlpha[idx + 1] = 18;
+        srcAlpha[idx + 2] = 44;
+        srcAlpha[idx + 3] = 255;
+      }
+    }
+
+    const drawnSlices = [];
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origCreateEl = document.createElement.bind(document);
+    const makeMockCtx = (c) => ({
+      clearRect: () => {},
+      save: () => {},
+      restore: () => {},
+      beginPath: () => {},
+      closePath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      bezierCurveTo: () => {},
+      quadraticCurveTo: () => {},
+      arc: () => {},
+      rect: () => {},
+      ellipse: () => {},
+      clip: () => {},
+      fill: () => {},
+      stroke: () => {},
+      fillRect: () => {},
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      createImageData: (cw, ch) => ({ width: cw, height: ch, data: new Uint8ClampedArray(cw * ch * 4) }),
+      putImageData: (id, px = 0, py = 0) => {
+        if (!c.__buf || c.__buf.length !== c.width * c.height * 4) {
+          c.__buf = new Uint8ClampedArray(c.width * c.height * 4);
+        }
+        const iw = id.width || c.width;
+        const ih = id.height || c.height;
+        for (let row = 0; row < ih; row++) {
+          const dy = py + row;
+          if (dy < 0 || dy >= c.height) continue;
+          for (let col = 0; col < iw; col++) {
+            const dx = px + col;
+            if (dx < 0 || dx >= c.width) continue;
+            const si = (row * iw + col) * 4;
+            const di = (dy * c.width + dx) * 4;
+            c.__buf[di] = id.data[si];
+            c.__buf[di + 1] = id.data[si + 1];
+            c.__buf[di + 2] = id.data[si + 2];
+            c.__buf[di + 3] = id.data[si + 3];
+          }
+        }
+      },
+      getImageData: (gx = 0, gy = 0, gw, gh) => {
+        const wOut = gw || c.width || W;
+        const hOut = gh || c.height || H;
+        const src = c.__buf || ((c.width === W && c.height === H) ? srcAlpha : null);
+        const out = new Uint8ClampedArray(wOut * hOut * 4);
+        if (src) {
+          const swSrc = c.width || W;
+          for (let row = 0; row < hOut; row++) {
+            const sy = gy + row;
+            if (sy < 0 || sy >= (c.height || H)) continue;
+            for (let col = 0; col < wOut; col++) {
+              const sx = gx + col;
+              if (sx < 0 || sx >= swSrc) continue;
+              const si = (sy * swSrc + sx) * 4;
+              const di = (row * wOut + col) * 4;
+              out[di] = src[si];
+              out[di + 1] = src[si + 1];
+              out[di + 2] = src[si + 2];
+              out[di + 3] = src[si + 3];
+            }
+          }
+        }
+        return { width: wOut, height: hOut, data: out };
+      },
+      drawImage: (srcEl, a1, a2, a3, a4, a5, a6, a7, a8) => {
+        if (a7 !== undefined) {
+          drawnSlices.push({ sx: a1, sy: a2, sw: a3, sh: a4, dx: a5, dy: a6, dw: a7, dh: a8, canvas: c });
+        }
+        const sBuf = srcEl === fakeImg ? srcAlpha : srcEl?.__buf;
+        if (sBuf && c.width > 0 && c.height > 0) {
+          if (!c.__buf || c.__buf.length !== c.width * c.height * 4) {
+            c.__buf = new Uint8ClampedArray(c.width * c.height * 4);
+          }
+          const srcW = srcEl.naturalWidth || srcEl.width || W;
+          const srcH = srcEl.naturalHeight || srcEl.height || H;
+          const sx = a3 !== undefined ? a1 : 0;
+          const sy = a3 !== undefined ? a2 : 0;
+          const sw = a7 !== undefined ? a3 : (a3 !== undefined ? srcW : srcW);
+          const sh = a7 !== undefined ? a4 : (a3 !== undefined ? srcH : srcH);
+          const dx0 = a7 !== undefined ? Math.round(a5) : Math.round(a1 || 0);
+          const dy0 = a7 !== undefined ? Math.round(a6) : Math.round(a2 || 0);
+          const dw = a7 !== undefined ? Math.round(a7) : Math.round(a3 || c.width);
+          const dh = a7 !== undefined ? Math.round(a8) : Math.round(a4 || c.height);
+          for (let row = 0; row < Math.max(1, dh); row++) {
+            const dstY = dy0 + row;
+            if (dstY < 0 || dstY >= c.height) continue;
+            const sY = Math.max(0, Math.min(srcH - 1, Math.floor(sy + (row / Math.max(1, dh)) * sh)));
+            for (let col = 0; col < Math.max(1, dw); col++) {
+              const dstX = dx0 + col;
+              if (dstX < 0 || dstX >= c.width) continue;
+              const sX = Math.max(0, Math.min(srcW - 1, Math.floor(sx + (col / Math.max(1, dw)) * sw)));
+              const si = (sY * srcW + sX) * 4;
+              const di = (dstY * c.width + dstX) * 4;
+              c.__buf[di] = sBuf[si];
+              c.__buf[di + 1] = sBuf[si + 1];
+              c.__buf[di + 2] = sBuf[si + 2];
+              c.__buf[di + 3] = sBuf[si + 3];
+            }
+          }
+        }
+      },
+    });
+    HTMLCanvasElement.prototype.getContext = function getMock2dContext(type) {
+      if (type === '2d') {
+        return makeMockCtx(this);
+      }
+      return origGetContext ? origGetContext.call(this, type) : null;
+    };
+    const fakeImg = origCreateEl('canvas');
+    fakeImg.width = W;
+    fakeImg.height = H;
+    fakeImg.naturalWidth = W;
+    fakeImg.naturalHeight = H;
+
+    try {
+      const res2d = fitClosetGarmentToDefaultAvatar(
+        { ...gownItem, id: 'gown-waist-test' },
+        fakeImg,
+        'dress',
+        'female'
+      );
+      expect(res2d?.imageSource).toBeTruthy();
+      const outSlices = drawnSlices.filter((d) => d.dh > 0 && d.sh > 0 && d.sh < H * 0.25);
+      expect(outSlices.length).toBeGreaterThan(20);
+      const gFemale = getDefaultAvatarAnatomy('female');
+      // Group left+right half-draws per slice Y and compute true rendered opaque span in SVG units
+      const byRow = new Map();
+      for (const s of outSlices) {
+        const ySvg = s.dy / 3;
+        const key = Math.round(ySvg * 2);
+        const cur = byRow.get(key) || { ySvg, fullW: 0, sy: s.sy };
+        cur.fullW += s.dw / 3;
+        byRow.set(key, cur);
+      }
+      const rows = Array.from(byRow.values()).sort((a, b) => a.ySvg - b.ySvg);
+      const spanAtSvgY = (targetY) => {
+        let best = rows[0];
+        for (const r of rows) {
+          if (Math.abs(r.ySvg - targetY) < Math.abs(best.ySvg - targetY)) best = r;
+        }
+        const srcRow = Math.max(0, Math.min(H - 1, Math.round(best.sy)));
+        return best.fullW * spanBySrcRow[srcRow];
+      };
+      const wAboveWaist = spanAtSvgY(gFemale.yWaist - 10);
+      const wAtWaist = spanAtSvgY(gFemale.yWaist);
+      const wMidHip = spanAtSvgY(gFemale.yWaist + 22);
+      const wCalf = spanAtSvgY(gFemale.yKnees + 10);
+      // Waist never spikes wider than the skirt below it and transitions monotonically without cliffs
+      expect(wAtWaist).toBeLessThanOrEqual(wCalf + 2);
+      expect(wMidHip).toBeGreaterThanOrEqual(wAtWaist - 2);
+      expect(wAtWaist).toBeLessThanOrEqual(wAboveWaist + 22);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+    }
+  });
 });
