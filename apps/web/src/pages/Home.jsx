@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { motion, AnimatePresence } from "framer-motion";
@@ -36,9 +36,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
 import { useTierLimits } from "@/hooks/useTierLimits";
 import { useClosetStore } from "@/lib/useClosetStore";
-import { useDailySuggestionsStore } from "@/lib/dailySuggestionsStore";
+import { useDailySuggestionsStore, prewarmDailySuggestions } from "@/lib/dailySuggestionsStore";
 import { useLocation as useAppLocation } from "@/lib/location";
-import { useTrendScoutStore } from "@/lib/trendScoutStore";
+import { useTrendScoutStore, prewarmTrendScout } from "@/lib/trendScoutStore";
 import { api } from "@/lib/api";
 import { bestImageUrl, resolveMediaUrl } from "@/lib/itemImage";
 import { AdTicker } from "@/components/AdTicker";
@@ -148,6 +148,95 @@ const translateSeasonList = (value, t) => {
     .join(", ");
 };
 
+const STYLIST_PREVIEW_RECOMMENDATIONS = [
+  {
+    id: "blazer",
+    image: stylistNavyBlazer,
+    categoryKey: "home.stylistPreview.recs.blazer.category",
+    categoryDefault: "Outerwear",
+    titleKey: "home.stylistPreview.recs.blazer.title",
+    titleDefault: "Navy Tech Blazer (Waterproof)",
+    descriptionKey: "home.stylistPreview.recs.blazer.description",
+    descriptionDefault: "Matches formal meetings, repels light drizzle.",
+  },
+  {
+    id: "shirt",
+    image: stylistWhiteShirt,
+    categoryKey: "home.stylistPreview.recs.shirt.category",
+    categoryDefault: "Top Layer",
+    titleKey: "home.stylistPreview.recs.shirt.title",
+    titleDefault: "Organic Cotton White Dress Shirt",
+    descriptionKey: "home.stylistPreview.recs.shirt.description",
+    descriptionDefault: "Crisp, clean, professional base styling.",
+  },
+  {
+    id: "trousers",
+    image: stylistCharcoalTrousers,
+    categoryKey: "home.stylistPreview.recs.trousers.category",
+    categoryDefault: "Bottom Layer",
+    titleKey: "home.stylistPreview.recs.trousers.title",
+    titleDefault: "Charcoal Tailored Trousers",
+    descriptionKey: "home.stylistPreview.recs.trousers.description",
+    descriptionDefault: "Sharp tapered fit, pairs cleanly with the blazer.",
+  },
+  {
+    id: "shoes",
+    image: stylistOxfordShoes,
+    categoryKey: "home.stylistPreview.recs.shoes.category",
+    categoryDefault: "Shoes",
+    titleKey: "home.stylistPreview.recs.shoes.title",
+    titleDefault: "Black Leather Oxford Shoes",
+    descriptionKey: "home.stylistPreview.recs.shoes.description",
+    descriptionDefault: "Polished finish, business-meeting appropriate.",
+  },
+];
+
+const CLOSET_GARMENTS = [
+  {
+    id: "blazer",
+    image: closet1,
+    altKey: "home.closet.garments.blazer.alt",
+    altDefault: "Navy blazer",
+    categoryKey: "home.closet.garments.blazer.category",
+    categoryDefault: "Outerwear",
+    nameKey: "home.closet.garments.blazer.name",
+    nameDefault: "Navy Tech Blazer",
+    metaKey: "home.closet.garments.blazer.meta",
+    metaDefault: "No. 014 — Waterproof",
+  },
+  {
+    id: "sweater",
+    image: closet2,
+    altKey: "home.closet.garments.sweater.alt",
+    altDefault: "Grey knit sweater",
+    categoryKey: "home.closet.garments.sweater.category",
+    categoryDefault: "Knitwear",
+    nameKey: "home.closet.garments.sweater.name",
+    nameDefault: "Merino Crewneck",
+    metaKey: "home.closet.garments.sweater.meta",
+    metaDefault: "No. 027 — Ash Grey",
+  },
+  {
+    id: "shirt",
+    image: closet3,
+    altKey: "home.closet.garments.shirt.alt",
+    altDefault: "White dress shirt",
+    categoryKey: "home.closet.garments.shirt.category",
+    categoryDefault: "Top Layer",
+    nameKey: "home.closet.garments.shirt.name",
+    nameDefault: "Cotton Dress Shirt",
+    metaKey: "home.closet.garments.shirt.meta",
+    metaDefault: "No. 041 — Chalk White",
+  },
+];
+
+const RECENTLY_ADDED_THUMBS = [
+  { id: "sneakers", image: added1, altKey: "home.closet.recent.sneakers", altDefault: "Sneakers" },
+  { id: "jeans", image: added2, altKey: "home.closet.recent.jeans", altDefault: "Denim jeans" },
+  { id: "bag", image: added3, altKey: "home.closet.recent.bag", altDefault: "Leather bag" },
+  { id: "scarf", image: added4, altKey: "home.closet.recent.scarf", altDefault: "Scarf" },
+];
+
 export default function Home() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
@@ -206,14 +295,14 @@ export default function Home() {
       : (trendStore.cards || []).slice(0, 4);
   const trendDate = trendStore.cards?.[0]?.date || null;
 
-  const fetchTrends = async (force = false) => {
+  const fetchTrends = useCallback(async (force = false) => {
     if (!canAccessTrendScout) return;
     try {
-      await trendStore.prewarm({ language, country, force });
+      await prewarmTrendScout({ language, country, force });
     } catch {
       // Handled in store, keep safe fallback
     }
-  };
+  }, [canAccessTrendScout, language, country]);
 
   // Admin-only handler. We fire ``trendsRefreshAdmin({ force: true })``
   // so today's cards are regenerated even if they already exist
@@ -251,12 +340,12 @@ export default function Home() {
         const market = await api.listListings({ limit: 10, status: "active" });
         const list = market?.items || market?.listings || (Array.isArray(market) ? market : []);
         setLiveListings(list);
-        setCounts({
-          closet: closet.total || (closet.items?.length ?? 0),
+        setCounts((prev) => ({
+          closet: prev?.closet ?? 0,
           market: market.total || list.length || 0,
-        });
+        }));
       } catch {
-        setCounts({ closet: closet.total || 0, market: 0 });
+        setCounts((prev) => ({ closet: prev?.closet ?? 0, market: 0 }));
       }
     })();
   }, []);
@@ -281,11 +370,13 @@ export default function Home() {
     };
   }, []);
 
+  const userId = user?.id;
+
   useEffect(() => {
-    if (user && canAccessTrendScout) {
+    if (userId && canAccessTrendScout) {
       fetchTrends();
     }
-  }, [user?.id, canAccessTrendScout, language, country]);
+  }, [userId, canAccessTrendScout, fetchTrends]);
 
   useEffect(() => {
     setCounts((prev) => {
@@ -300,10 +391,10 @@ export default function Home() {
   const [, setWeatherLoading] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      dailyStore.prewarm().catch(() => { });
+    if (userId) {
+      prewarmDailySuggestions().catch(() => { });
     }
-  }, [user?.id]);
+  }, [userId]);
 
   const userLat = loc?.coords?.lat ?? loc?.coords?.latitude ?? (user?.home_location?.lat || user?.home_location?.latitude || user?.address?.lat || null);
   const userLng = loc?.coords?.lng ?? loc?.coords?.longitude ?? (user?.home_location?.lng || user?.home_location?.lon || user?.home_location?.longitude || user?.address?.lng || user?.address?.lon || null);
@@ -396,7 +487,7 @@ export default function Home() {
   const trendPrevRef = useRef(null);
   const trendNextRef = useRef(null);
 
-  const DEFAULT_MARKETPLACE_ITEMS = [
+  const DEFAULT_MARKETPLACE_ITEMS = useMemo(() => [
     {
       id: "demo-1",
       badge: t("market.sellOnly", { defaultValue: "Sell Only" }),
@@ -447,7 +538,7 @@ export default function Home() {
       image: closet1,
       link: "/market",
     },
-  ];
+  ], [t]);
 
   const displayMarketplaceItems = useMemo(() => {
     if (!liveListings || liveListings.length === 0) return DEFAULT_MARKETPLACE_ITEMS;
@@ -493,54 +584,11 @@ export default function Home() {
         link: `/market`,
       };
     });
-  }, [liveListings, t]);
+  }, [liveListings, t, DEFAULT_MARKETPLACE_ITEMS]);
   const STYLIST_PREVIEW_TABS = [
     { id: "chat", labelKey: "home.stylistPreview.tabs.chat", labelDefault: "Chat" },
     { id: "planner", labelKey: "home.stylistPreview.tabs.outfitPlanner", labelDefault: "Outfit Planner" },
     { id: "daily", labelKey: "home.stylistPreview.tabs.dailySuggestion", labelDefault: "Daily Suggestion" },
-  ];
-
-  const STYLIST_PREVIEW_RECOMMENDATIONS = [
-    {
-      id: "blazer",
-      image: stylistNavyBlazer,
-      categoryKey: "home.stylistPreview.recs.blazer.category",
-      categoryDefault: "Outerwear",
-      titleKey: "home.stylistPreview.recs.blazer.title",
-      titleDefault: "Navy Tech Blazer (Waterproof)",
-      descriptionKey: "home.stylistPreview.recs.blazer.description",
-      descriptionDefault: "Matches formal meetings, repels light drizzle.",
-    },
-    {
-      id: "shirt",
-      image: stylistWhiteShirt,
-      categoryKey: "home.stylistPreview.recs.shirt.category",
-      categoryDefault: "Top Layer",
-      titleKey: "home.stylistPreview.recs.shirt.title",
-      titleDefault: "Organic Cotton White Dress Shirt",
-      descriptionKey: "home.stylistPreview.recs.shirt.description",
-      descriptionDefault: "Crisp, clean, professional base styling.",
-    },
-    {
-      id: "trousers",
-      image: stylistCharcoalTrousers,
-      categoryKey: "home.stylistPreview.recs.trousers.category",
-      categoryDefault: "Bottom Layer",
-      titleKey: "home.stylistPreview.recs.trousers.title",
-      titleDefault: "Charcoal Tailored Trousers",
-      descriptionKey: "home.stylistPreview.recs.trousers.description",
-      descriptionDefault: "Sharp tapered fit, pairs cleanly with the blazer.",
-    },
-    {
-      id: "shoes",
-      image: stylistOxfordShoes,
-      categoryKey: "home.stylistPreview.recs.shoes.category",
-      categoryDefault: "Shoes",
-      titleKey: "home.stylistPreview.recs.shoes.title",
-      titleDefault: "Black Leather Oxford Shoes",
-      descriptionKey: "home.stylistPreview.recs.shoes.description",
-      descriptionDefault: "Polished finish, business-meeting appropriate.",
-    },
   ];
 
   const STYLIST_PREVIEW_CHIPS = [
@@ -666,51 +714,6 @@ export default function Home() {
       descriptionDefault:
         "Receive daily styled outfits contextualized to your precise geolocation weather and calendar meetings.",
     },
-  ];
-  const CLOSET_GARMENTS = [
-    {
-      id: "blazer",
-      image: closet1,
-      altKey: "home.closet.garments.blazer.alt",
-      altDefault: "Navy blazer",
-      categoryKey: "home.closet.garments.blazer.category",
-      categoryDefault: "Outerwear",
-      nameKey: "home.closet.garments.blazer.name",
-      nameDefault: "Navy Tech Blazer",
-      metaKey: "home.closet.garments.blazer.meta",
-      metaDefault: "No. 014 — Waterproof",
-    },
-    {
-      id: "sweater",
-      image: closet2,
-      altKey: "home.closet.garments.sweater.alt",
-      altDefault: "Grey knit sweater",
-      categoryKey: "home.closet.garments.sweater.category",
-      categoryDefault: "Knitwear",
-      nameKey: "home.closet.garments.sweater.name",
-      nameDefault: "Merino Crewneck",
-      metaKey: "home.closet.garments.sweater.meta",
-      metaDefault: "No. 027 — Ash Grey",
-    },
-    {
-      id: "shirt",
-      image: closet3,
-      altKey: "home.closet.garments.shirt.alt",
-      altDefault: "White dress shirt",
-      categoryKey: "home.closet.garments.shirt.category",
-      categoryDefault: "Top Layer",
-      nameKey: "home.closet.garments.shirt.name",
-      nameDefault: "Cotton Dress Shirt",
-      metaKey: "home.closet.garments.shirt.meta",
-      metaDefault: "No. 041 — Chalk White",
-    },
-  ];
-
-  const RECENTLY_ADDED_THUMBS = [
-    { id: "sneakers", image: added1, altKey: "home.closet.recent.sneakers", altDefault: "Sneakers" },
-    { id: "jeans", image: added2, altKey: "home.closet.recent.jeans", altDefault: "Denim jeans" },
-    { id: "bag", image: added3, altKey: "home.closet.recent.bag", altDefault: "Leather bag" },
-    { id: "scarf", image: added4, altKey: "home.closet.recent.scarf", altDefault: "Scarf" },
   ];
   const STORE_REQUEST_EMAIL = "dev@dressapp.co";
   const [addStoreOpen, setAddStoreOpen] = useState(false);

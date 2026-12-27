@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -134,6 +134,8 @@ const INITIAL_FORM = {
 
 export default function CreateCampaign() {
   const { t } = useTranslation();
+  const tRef = useRef(t);
+  tRef.current = t;
   const nav = useNavigate();
   const navigate = nav;
   const { user } = useAuth();
@@ -206,7 +208,7 @@ export default function CreateCampaign() {
           });
         })
         .catch(() => {
-          toast.error(t('campaigns.create.loadDetailsFailed', { defaultValue: 'Failed to load campaign details.' }));
+          toast.error(tRef.current('campaigns.create.loadDetailsFailed', { defaultValue: 'Failed to load campaign details.' }));
         });
     }
   }, [editId]);
@@ -241,7 +243,7 @@ export default function CreateCampaign() {
         },
       }));
     }
-  }, [user]);
+  }, [user, editId]);
 
   const calcFee = (startDate, endDate) => {
     if (!startDate || !endDate) return { days: 1, feeDollars: "1.00" };

@@ -269,16 +269,18 @@ export default function Stylist() {
     // DressApp Stylist runs on managed Google Gemini across all tiers.
     return true;
   };
+  const setActiveTabRef = useRef(setActiveTab);
+  setActiveTabRef.current = setActiveTab;
   useEffect(() => {
     if (location.state?.tab) {
-      setActiveTab(location.state.tab);
+      setActiveTabRef.current(location.state.tab);
     } else {
       const params = new URLSearchParams(location.search);
       const tabParam = params.get('tab');
       if (tabParam) {
-        setActiveTab(tabParam);
+        setActiveTabRef.current(tabParam);
       } else if (params.get('onboarded') === '1' || params.get('tour') === '1') {
-        setActiveTab('shuffle');
+        setActiveTabRef.current('shuffle');
       }
     }
   }, [location]);
@@ -297,8 +299,10 @@ export default function Stylist() {
   const lastAssistantRef = useRef(null);
   // Outfits, Notifications, and Calendar states
   const { items: outfits, loading: outfitsLoading, incrementalSync, upsert, remove } = useOutfitStore({ prewarm: true });
+  const hasOutfitsRef = useRef(Boolean(outfits?.length));
+  hasOutfitsRef.current = Boolean(outfits?.length);
   useEffect(() => {
-    if (user && (!outfits || outfits.length === 0)) {
+    if (user && !hasOutfitsRef.current) {
       prewarmOutfits({ force: true }).catch(() => {});
     }
   }, [user]);
@@ -1282,7 +1286,7 @@ export default function Stylist() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [setActiveSessionId, setCalendarConnected, setMessages, setSessions]);
 
   const loadMessagesFor = useCallback(async (sessionId) => {
     if (!sessionId) return;

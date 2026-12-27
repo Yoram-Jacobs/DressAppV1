@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
@@ -575,13 +575,7 @@ function Suitcase() {
     [selectedArchive]
   );
 
-  // Load active suitcase
-  useEffect(() => {
-    fetchActiveSuitcase();
-    fetchArchives();
-  }, []);
-
-  const fetchActiveSuitcase = async () => {
+  const fetchActiveSuitcase = useCallback(async () => {
     try {
       await prewarm({ force: true });
     } catch (e) {
@@ -589,9 +583,9 @@ function Suitcase() {
     } finally {
       setLoadingInitial(false);
     }
-  };
+  }, [prewarm]);
 
-  const fetchArchives = async () => {
+  const fetchArchives = useCallback(async () => {
     setArchiveLoading(true);
     try {
       const res = await api.getSuitcaseArchive();
@@ -601,7 +595,13 @@ function Suitcase() {
     } finally {
       setArchiveLoading(false);
     }
-  };
+  }, [setArchiveLoading, setArchives]);
+
+  // Load active suitcase
+  useEffect(() => {
+    fetchActiveSuitcase();
+    fetchArchives();
+  }, [fetchActiveSuitcase, fetchArchives]);
 
   // Debounced auto-save planning state handler
   const saveStateRef = useRef({
@@ -643,7 +643,7 @@ function Suitcase() {
     activeSuitcase,
   ]);
 
-  const autoSavePlanningState = async () => {
+  const autoSavePlanningState = useCallback(async () => {
     if (ignoreAutoSaveRef.current) return;
     const state = saveStateRef.current;
     if (state.viewState === "active") return;
@@ -710,7 +710,7 @@ function Suitcase() {
     } catch (e) {
       console.error("Planning state auto-save failed", e);
     }
-  };
+  }, [setActiveSuitcase]);
 
   // Debounced effect trigger
   useEffect(() => {
@@ -736,6 +736,7 @@ function Suitcase() {
     messages,
     packingData,
     loadingInitial,
+    autoSavePlanningState,
   ]);
 
   // Page hide / unmount / visibilitychange auto-save
@@ -754,7 +755,7 @@ function Suitcase() {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pagehide", autoSavePlanningState);
     };
-  }, []);
+  }, [autoSavePlanningState]);
 
   // Submit chat message to assistant
   const handleSendMessage = async (e) => {

@@ -129,7 +129,7 @@ export default function TrendScout() {
   const { canAccessTrendScout } = useTierLimits();
   const isBlocked = !canAccessTrendScout;
   // Resolve trends from global store
-  const allCards = trendStore.cards || [];
+  const allCards = useMemo(() => trendStore.cards || [], [trendStore.cards]);
   useEffect(() => {
     if (isBlocked) return;
     prewarmTrendScout({ language, country, gender: selectedGender });
