@@ -648,7 +648,7 @@ function appendSideFlankTileStrip({
     for (let k = 0; k < nColVerts; k++) {
       const j = jMin + k;
       let acc = 0;
-      for (let i = 0; i <= ny; i++) {
+  for (let i = 0; i <= ny; i++) {
         const origIdx = i * (nx + 1) + j;
         if (i > 0) {
           const prevOrig = (i - 1) * (nx + 1) + j;
@@ -662,7 +662,7 @@ function appendSideFlankTileStrip({
       }
     }
 
-    for (let i = 0; i <= ny; i++) {
+  for (let i = 0; i <= ny; i++) {
       let sArc = 0;
       let prevX = 0;
       let prevZ = 0;
@@ -762,7 +762,7 @@ function computeTorsoMetricGrid(verts, ny, nx, startVertIdx = 0) {
   // Vertical meridian 3D distance in metres (`0 -> total drop`), plus normalized `[0..1]` per column
   for (let j = 0; j <= nx; j++) {
     let vAcc = 0;
-    for (let i = 0; i <= ny; i++) {
+  for (let i = 0; i <= ny; i++) {
       const localIdx = i * (nx + 1) + j;
       const vIdx = startVertIdx + localIdx;
       if (i > 0) {
@@ -775,7 +775,7 @@ function computeTorsoMetricGrid(verts, ny, nx, startVertIdx = 0) {
       clothArcs[localIdx * 2 + 1] = vAcc;
     }
     const totalCol = Math.max(1e-5, clothArcs[(ny * (nx + 1) + j) * 2 + 1]);
-    for (let i = 0; i <= ny; i++) {
+  for (let i = 0; i <= ny; i++) {
       const localIdx = i * (nx + 1) + j;
       vArcFracs[localIdx] = clothArcs[localIdx * 2 + 1] / totalCol;
     }
@@ -1104,7 +1104,13 @@ function appendArmSleevesToGeometry({
       ];
   const armR = isMale
     ? [0.094, 0.088, 0.072, 0.058, 0.045]
-    : [0.086, 0.073, 0.056, 0.043, 0.036];
+    : [0.072, 0.060, 0.050, 0.041, 0.035];
+  const isShortFittedSleeve =
+    effSleeveFactor <= 0.55 &&
+    cutStyle !== 'puff' &&
+    cutStyle !== 'bell' &&
+    cutStyle !== 'cap' &&
+    (!Number.isFinite(_effLayerOffset) || _effLayerOffset < 0.012);
 
   const sampleArmAt = (side, t) => {
     const segs = armPts.length - 1;
@@ -1317,6 +1323,11 @@ function appendArmSleevesToGeometry({
           vx = pos[0] + effRFwd * puffBoost * cosT * nFwd[0] + effRLat * puffBoost * sinT * nLatRaw[0];
           vy = pos[1] + raglanLiftY + effRFwd * puffBoost * cosT * nFwd[1] + effRLat * puffBoost * sinT * nLatRaw[1];
           vz = pos[2] + effRFwd * puffBoost * cosT * nFwd[2] + effRLat * puffBoost * sinT * nLatRaw[2];
+          if (isShortFittedSleeve && t <= 0.40 && sinT * side < -0.15) {
+            const underArmW = smoothstep(-0.15, -0.85, sinT * side) * (1 - smoothstep(0.18, 0.40, t));
+            vy += 0.007 * underArmW;
+            vx -= side * 0.004 * underArmW;
+          }
         }
         if (cutStyle === 'cap') {
           const absVx = Math.abs(vx);
@@ -2731,7 +2742,7 @@ export function createRealisticBottomGeometry({
     const rzFrontWaist = (waistSlice.rzFront || waistSlice.rz) + waistOff;
     const rzBackWaist = (waistSlice.rzBack || waistSlice.rz) + waistOff;
 
-    for (let i = 0; i <= ny; i++) {
+  for (let i = 0; i <= ny; i++) {
       const vNorm = i / ny;
       const yBase = effYTop - vNorm * (effYTop - effYHem);
       const minEnv = sampleMinLowerEnvelope(yBase, isMale, layerOffset, getTorsoSlice, getLegSlice);
@@ -3559,21 +3570,21 @@ export function createRealisticTopGeometry({
       ? (isMale ? 1.540 : 1.454)
       : isOpenCutRoundNeck
         ? (isMale ? 1.523 : 1.440)
-        : (isMale ? (innerUnderOuter ? 1.506 : 1.533) : (innerUnderOuter ? 1.419 : 1.446));
+        : (isMale ? (innerUnderOuter ? 1.529 : 1.533) : (innerUnderOuter ? 1.442 : 1.446));
   const crewNeckSideY = effectiveHoodOn
     ? (isMale ? 1.531 : 1.444)
     : resolvedNeckFinal === 'high_neck'
       ? (isMale ? 1.536 : 1.450)
       : isOpenCutRoundNeck
         ? (isMale ? 1.520 : 1.437)
-        : (isMale ? (innerUnderOuter ? 1.502 : 1.530) : (innerUnderOuter ? 1.416 : 1.443));
+        : (isMale ? 1.530 : 1.443);
   const crewNeckFrontY = effectiveHoodOn
     ? (isMale ? 1.488 : 1.421)
     : resolvedNeckFinal === 'high_neck'
       ? (isMale ? 1.518 : 1.434)
       : resolvedNeckFinal === 'boat_neck'
         ? (isMale ? 1.498 : 1.426)
-        : (isMale ? (innerUnderOuter ? 1.460 : 1.480) : (innerUnderOuter ? 1.396 : 1.415));
+        : (isMale ? 1.480 : 1.415);
   const crewNeckRimY = (cosT) => {
     if (cosT <= 0) {
       const tBack = smoothstep(-1.0, 0.0, cosT);
@@ -3599,8 +3610,8 @@ export function createRealisticTopGeometry({
         : (isMale ? 0.022 : 0.019)) * (hasOuterwear ? 0.90 : 1.0)
     : 0;
   const collarBaseLineY = (cosT) => {
-    const yBack = isMale ? (hasOuterwear ? 1.512 : 1.526) : (hasOuterwear ? 1.428 : 1.440);
-    const ySide = isMale ? (hasOuterwear ? 1.504 : 1.521) : (hasOuterwear ? 1.422 : 1.434);
+    const yBack = isMale ? (hasOuterwear ? 1.521 : 1.526) : (hasOuterwear ? 1.435 : 1.440);
+    const ySide = isMale ? (hasOuterwear ? 1.517 : 1.521) : (hasOuterwear ? 1.430 : 1.434);
     const yFront = isMale ? (effectiveCollarOpen ? 1.490 : 1.495) : (effectiveCollarOpen ? 1.416 : 1.421);
     if (cosT < 0) {
       const tBack = smoothstep(-1.0, 0.0, cosT);
@@ -3627,7 +3638,7 @@ export function createRealisticTopGeometry({
   const hipSliceTop = torsoAt(yHipTop, isMale);
   const hipRefRxTop = hipSliceTop.rx + effLayerOffset + fitEase;
   const hipBackZTop = hipSliceTop.cz - (hipSliceTop.rzBack || hipSliceTop.rz) - effLayerOffset - 0.010;
-  const chestRefRxTop = torsoAt(isMale ? 1.30 : 1.24, isMale).rx + effLayerOffset + fitEase;
+  const chestRefRxTop = torsoAt(isMale ? 1.30 : 1.26, isMale).rx + effLayerOffset + fitEase;
   const tileScale = useFabricTile
     ? computeFabricTileWorldScale({
         fabricTileInfo,
@@ -3650,7 +3661,7 @@ export function createRealisticTopGeometry({
     const envBelowHip = y < (isMale ? 0.86 : 0.82) ? sampleMinLowerEnvelope(y, isMale, effLayerOffset, torsoAt, legAt) : null;
     const uTuck = lowerTuckFlag ? (1 - smoothstep(yWaist + 0.002, yWaist + 0.034, y)) : 0;
     const untuckHemClear = (!isTucked && hasBottom) ? (1 - smoothstep(yWaist - 0.02, yWaist + 0.06, y)) * 0.008 : 0;
-    const localOff = (lowerTuckFlag ? (effLayerOffset * (1 - uTuck) + 0.004 * uTuck) : effLayerOffset) + untuckHemClear;
+    const localOff = (lowerTuckFlag ? (effLayerOffset * (1 - uTuck) - 0.004 * uTuck) : effLayerOffset) + untuckHemClear;
 
     let baseRx = torso.rx;
     if (isStraplessTop && y >= (isMale ? 1.20 : 1.16)) {
@@ -3674,7 +3685,7 @@ export function createRealisticTopGeometry({
       targetRx = Math.min(targetRx, torso.rx + Math.max(0.001, localOff - 0.002));
     } else if (!isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04) {
       const tGrav = 1 - smoothstep(yBust - 0.12, yBust + 0.04, y);
-      const minDrapeRatio = isOuterwear ? 0.99 : ((isSlimFitCut || isCrewTeeText) ? 0.93 : 0.94);
+      const minDrapeRatio = isOuterwear ? 0.98 : (isSlimFitCut ? 0.84 : (isCrewTeeText ? 0.90 : 0.94));
       const chestAnchorRx = chestRefRxTop;
       const gravityFloorRx = chestAnchorRx * minDrapeRatio;
       targetRx = Math.max(targetRx, targetRx * (1 - tGrav) + Math.max(targetRx, gravityFloorRx) * tGrav);
@@ -3776,7 +3787,7 @@ export function createRealisticTopGeometry({
       } else {
         const chestBaseRx = torso.rx + localOff + fitEase * 0.45;
         const ribRx = effHasSleeves
-          ? Math.max(chestBaseRx, (isMale ? 0.168 : 0.154) + localOff)
+          ? (isSlimFitCut ? chestBaseRx : Math.max(chestBaseRx, (isMale ? 0.158 : 0.142) + localOff))
           : ((isMale ? 0.158 : 0.146) + localOff);
         const tSh = smoothstep(yBust, yShoulder, y);
         const chestMidRx = Math.max(torso.rx + localOff, chestBaseRx * 0.55 + ribRx * 0.45);
@@ -3831,7 +3842,7 @@ export function createRealisticTopGeometry({
       ? 0.007 * underOuterDepthScale * scapZoneW * Math.exp(-Math.pow((absSin - 0.42) / 0.38, 2))
       : 0;
 
-    const backEase = (lowerTuckFlag ? (0.010 * (1 - uTuck)) : (isOuterwear ? 0.010 : 0.006 * underOuterDepthScale)) * (0.25 + 0.75 * collarDepthFade);
+    const backEase = (lowerTuckFlag ? (0.006 * Math.pow(1 - uTuck, 2)) : (isOuterwear ? 0.010 : 0.006 * underOuterDepthScale)) * (0.25 + 0.75 * collarDepthFade);
     const tUpperExp = smoothstep(yWaist - 0.06, yWaist + 0.08, y);
     const baseFrontExp = isStraplessTop ? 0.56 : (0.58 * (1 - tUpperExp) + 0.55 * tUpperExp);
     const baseBackExp = isStraplessTop ? 0.62 : (0.60 * (1 - tUpperExp) + 0.58 * tUpperExp);
@@ -3847,8 +3858,10 @@ export function createRealisticTopGeometry({
       absSin < 0.07
         ? 0.0024 * (1 - absSin / 0.07)
         : 0;
-    const bodyRzF = Math.max(rawRzF + bustBump + frontPecAdd + fitEaseDepth + topPlacketBump, isMale ? 0.068 : 0.062);
-    const bodyRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0), isMale ? 0.064 : 0.058);
+    const tuckPullF = lowerTuckFlag ? 0.003 * uTuck : 0;
+    const tuckPullB = lowerTuckFlag ? 0.005 * uTuck : 0;
+    const bodyRzF = Math.max(rawRzF + bustBump + frontPecAdd + fitEaseDepth + topPlacketBump - tuckPullF, isMale ? 0.068 : 0.062);
+    const bodyRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0) - tuckPullB, isMale ? 0.064 : 0.058);
     const bodyZ = isFront ? czBase + bodyRzF * frontCos : czBase - bodyRzB * backCos;
     const zTrapPad = ((neckSample || roundCollarZ !== null) && !isFront)
       ? -Math.sin(neckBlend * Math.PI) * (isMale ? 0.008 : 0.005)
@@ -3864,6 +3877,16 @@ export function createRealisticTopGeometry({
       : 0;
 
     return { x, y: y + yTrapLift, z, rx: targetRx, cz: neckSample ? (czBase * (1 - neckBlend) + neckSample.cz * neckBlend) : czBase };
+  };
+
+  const openFrontHalfXAt = (vN) => (isMale ? 0.066 : 0.060) + 0.008 * smoothstep(0.25, 0.95, vN);
+  const openFrontHalfThetaAt = (vN) => {
+    const yEst = yTop - vN * (yTop - yBottom);
+    const tNeck = smoothstep(yShoulder - 0.02, Math.max(yShoulder + 0.01, yTop), yEst);
+    const rxNeck = isMale ? 0.072 : 0.062;
+    const rxChest = torsoAt(Math.max(0.65, Math.min(yShoulder, yEst)), isMale).rx + effLayerOffset + fitEase;
+    const rxEff = rxChest * (1 - tNeck) + rxNeck * tNeck;
+    return Math.asin(clamp(openFrontHalfXAt(vN) / Math.max(0.05, rxEff), 0.18, 1.0));
   };
 
   for (let i = 0; i <= ny; i++) {
@@ -4066,7 +4089,7 @@ export function createRealisticTopGeometry({
           if (isExplicitOpenFront && isFront) {
             // Skip the dark center back-interior strip in open-front flat-lay photos so the
             // left/right front garment edges map directly onto the crisp vertical placket strips.
-            const openHalfUV = 0.24 + 0.10 * smoothstep(0.0, 0.85, vNorm);
+            const openHalfUV = Math.min(Math.PI * 0.46, openFrontHalfThetaAt(vNorm));
             const uPlacketStart = Math.max(0.075, uHalfRing * 0.28);
             const sSign = theta >= 0 ? 1 : -1;
             const panelFrac = clamp((Math.abs(theta) - openHalfUV) / Math.max(0.25, Math.PI * 0.5 - openHalfUV), 0, 1);
@@ -4096,7 +4119,7 @@ export function createRealisticTopGeometry({
     for (let j = 0; j <= nx; j++) {
       const colTopV = uvs[j * 2 + 1];
       const colSpanV = Math.max(0.05, colTopV - topVBot);
-      for (let i = 0; i <= ny; i++) {
+  for (let i = 0; i <= ny; i++) {
         const idx = i * (nx + 1) + j;
         const arcV = clamp(colTopV - vArcFracs[idx] * colSpanV, 0.02, colTopV);
         const origV = uvs[idx * 2 + 1];
@@ -4112,7 +4135,6 @@ export function createRealisticTopGeometry({
     isMale,
   });
 
-  const openFrontHalfThetaAt = (vN) => 0.24 + 0.10 * smoothstep(0.0, 0.85, vN);
   const isQuadInOpenFront = (vN, thetaMid, cosMid) =>
     Boolean(isExplicitOpenFront && cosMid > 0 && Math.abs(thetaMid) < openFrontHalfThetaAt(vN));
 
@@ -4149,7 +4171,7 @@ export function createRealisticTopGeometry({
     const halfNx = Math.floor(nx / 2);
     const leftEdgeVerts = new Int32Array(ny + 1);
     const rightEdgeVerts = new Int32Array(ny + 1);
-    for (let i = 0; i <= ny; i++) {
+  for (let i = 0; i <= ny; i++) {
       const vClamped = i < ny ? (i + 0.5) / ny : (ny - 0.5) / ny;
       let jL = halfNx - 1;
       while (jL > 0) {
@@ -4170,7 +4192,7 @@ export function createRealisticTopGeometry({
       const base = verts.length / 3;
       const returnIn = 0.0045;
       const returnLat = 0.0030;
-      for (let i = 0; i <= ny; i++) {
+  for (let i = 0; i <= ny; i++) {
         const vi = edgeArr[i];
         const px = verts[vi * 3];
         const py = verts[vi * 3 + 1];
@@ -6068,7 +6090,7 @@ export function createRealisticCapeGeometry({
   for (let wall = 0; wall <= 1; wall++) {
     const isInner = wall === 1;
     const thicknessShift = isInner ? -clothThick : 0;
-    for (let i = 0; i <= ny; i++) {
+  for (let i = 0; i <= ny; i++) {
       const vNorm = i / ny; // 0 = neck/shoulder, 1 = hem
       const yBase = yTop - vNorm * (yTop - yBottom);
       const torso = getTorsoSlice(Math.max(0.65, yBase), isMale);
@@ -6752,7 +6774,7 @@ export function createRealisticGarterGeometry({
     const yTop = isMale ? 0.745 : 0.725;
     const ny = 4;
     const nx = 28;
-    for (let i = 0; i <= ny; i++) {
+  for (let i = 0; i <= ny; i++) {
       const t = i / ny;
       const y = yBot + t * (yTop - yBot);
       const sl = getLegSlice(y, isMale);

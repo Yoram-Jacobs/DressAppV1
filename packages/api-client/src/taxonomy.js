@@ -366,17 +366,18 @@ const _RE_OUTER_SHELL = /(?:^|[^\p{L}\p{N}])(?:coats?|overcoats?|trench(?:\s*coa
 
 const _RE_BOTTOM_EXCL = /sweatpants?|joggers?|track\s*pants?|טרנינג|מכנס|שורט/iu;
 
-const _garmentMetaBlob = (item) =>
-  [
+const _garmentMetaBlob = (item) => {
+  const identity = [
     item?.sub_category,
     item?.subcategory,
     item?.item_type,
     item?.title,
     item?.name,
-    item?.caption,
   ]
     .filter(Boolean)
     .join(' ');
+  return identity || String(item?.caption || '');
+};
 
 export const isMidLayerGarment = (item) => {
   if (!item || typeof item !== 'object') return false;

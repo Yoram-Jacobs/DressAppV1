@@ -243,6 +243,11 @@ export function resolveStageGarmentSlot(roleName, itemObj, dbItem = null) {
     }
   }
 
+  // Heal misclassified base-layer tops stored as role='outerwear' (e.g. from older caption-based drafts)
+  if (s === 'outerwear' && isTopByName && !isOuterwearByName && !isOuterMidLayerDoc({ ...(dbItem || {}), ...(itemObj || {}) })) {
+    s = 'top';
+  }
+
   return s;
 }
 
@@ -395,7 +400,16 @@ export function normalizeAvatarViewerGarments(outfitItems, allClosetItems = []) 
       material: item.material || closetItem?.material || '',
       avatar_fit: item.avatar_fit || closetItem?.avatar_fit || null,
     };
-    if (!res[slot2d] || (slot2d === 'outerwear' && isOuterMidLayerDoc(res[slot2d]) && !isOuterMidLayerDoc(builtEntry))) {
+    if (slot2d === 'outerwear' && res.outerwear) {
+      const existingIsMid = isOuterMidLayerDoc(res.outerwear);
+      const nextIsMid = isOuterMidLayerDoc(builtEntry);
+      if (existingIsMid && !nextIsMid) {
+        if (!res.mid_layer) res.mid_layer = res.outerwear;
+        res.outerwear = builtEntry;
+      } else if (!existingIsMid && nextIsMid && !res.mid_layer) {
+        res.mid_layer = builtEntry;
+      }
+    } else if (!res[slot2d]) {
       res[slot2d] = builtEntry;
     }
     const key3d = !res3d[slot] ? slot : `${slot}_${rawIdx}`;

@@ -5,6 +5,8 @@ import { detectGarmentInteriorOpening, buildOpenFrontBackPanelCanvas } from '../
 import { DEFAULT_TORSO_FEMALE, bakeAvatarMorphTargets } from '../avatarAnatomyMath';
 import { patchModernUnderwearShaderSource, MODERN_UNDERWEAR_CACHE_KEY } from '../avatarUnderwearShader';
 import { ONBOARDING_STATIC_DATASET } from '../onboardingDataset';
+import { resolveEffectiveCategoryKey } from '@dressapp/api-client';
+import { normalizeAvatarViewerGarments } from '../garmentStageNormalizer';
 
 function sampleFemaleTorso(y) {
   if (y >= DEFAULT_TORSO_FEMALE[0].y) return { ...DEFAULT_TORSO_FEMALE[0] };
@@ -432,5 +434,153 @@ describe('Longline open-front cardigan 3D & 2D rendering + starter capsule integ
     expect(patchModernUnderwearShaderSource(mockShader)).toBe(true);
     expect(mockShader.vertexShader).toContain('attribute vec3 aRestPosition;');
     expect(mockShader.vertexShader).toContain('vAvatarRestPos = (dot(aRestPosition, aRestPosition) > 1e-6) ? aRestPosition : position;');
+  });
+
+  test('taxonomy ignores styling captions so tees stay base_layer and 2D normalizer preserves mid_layer + outerwear', () => {
+    const blackTee = {
+      id: 'w_tee_black',
+      title: 'Essential Black Fitted Cotton T-Shirt',
+      name: 'Essential Black Fitted Cotton T-Shirt',
+      category: 'Top',
+      sub_category: 'T-Shirt',
+      item_type: 'Fitted Crew-Neck T-Shirt',
+      caption: 'Sleek black fitted short-sleeve cotton t-shirt that pairs cleanly with jeans, skirts, or blazers.',
+      image_url: 'https://example.com/tee.png',
+    };
+    const cardigan = {
+      id: 'w_cardigan_long_black',
+      title: 'Longline Open-Front Modest Cardigan',
+      name: 'Longline Open-Front Modest Cardigan',
+      category: 'Outerwear',
+      sub_category: 'Cardigan',
+      item_type: 'Longline Open-Front Cardigan',
+      image_url: 'https://example.com/cardigan.png',
+    };
+    const trenchCoat = {
+      id: 'w_coat_beige',
+      title: 'Classic Beige Trench Coat',
+      name: 'Classic Beige Trench Coat',
+      category: 'Outerwear',
+      sub_category: 'Coat',
+      item_type: 'Trench Coat',
+      image_url: 'https://example.com/coat.png',
+    };
+
+    expect(resolveEffectiveCategoryKey(blackTee)).toBe('base_layer');
+    expect(resolveEffectiveCategoryKey(cardigan)).toBe('mid_layer');
+
+    // Even a legacy draft storing the tee with role='outerwear' heals to 'top' and keeps the cardigan
+    const healed = normalizeAvatarViewerGarments(
+      [
+        { ...blackTee, role: 'outerwear' },
+        { ...cardigan, role: 'outerwear' },
+      ],
+      [blackTee, cardigan]
+    );
+    expect(healed.garments.top?.id).toBe('w_tee_black');
+    expect(healed.garments.outerwear?.id).toBe('w_cardigan_long_black');
+
+    // When both a mid-layer cardigan and an outer-shell coat are worn, neither is dropped
+    const layered = normalizeAvatarViewerGarments(
+      [
+        { ...cardigan, role: 'outerwear' },
+        { ...trenchCoat, role: 'outerwear' },
+      ],
+      [cardigan, trenchCoat]
+    );
+    expect(layered.garments.mid_layer?.id).toBe('w_cardigan_long_black');
+    expect(layered.garments.outerwear?.id).toBe('w_coat_beige');
+  });
+
+  test('3D open-front placket stays straight up to the neck sides, inner tee collar stays unchanged under outerwear, and fitted tee shows clean waist/tuck silhouette', () => {
+    const cardigan = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      garmentText: 'Longline Open-Front Modest Cardigan',
+      closureStyle: 'open_front',
+    });
+    // At collar/upper-chest height, the front center opening stays unobstructed across ±0.045m
+    expect(
+      countFrontCenterTriangles(cardigan, {
+        yMin: 1.38,
+        yMax: 1.44,
+        halfX: 0.045,
+        minZ: 0.02,
+      })
+    ).toBe(0);
+
+    // Inner T-shirt collar shape is preserved under outerwear (front/side Y within 0.005m)
+    const teeStandalone = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: false,
+      hasOuterwear: false,
+      hasSleeves: true,
+      sleeveFactor: 0.25,
+      garmentText: 'Essential Black Fitted Cotton T-Shirt',
+      fit: 'slim',
+    });
+    const teeUnderOuter = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: false,
+      hasOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 0.25,
+      garmentText: 'Essential Black Fitted Cotton T-Shirt',
+      fit: 'slim',
+    });
+    const sampleCollar = (geo) => {
+      const pos = geo.attributes.position;
+      let frontY = -Infinity;
+      let sideY = -Infinity;
+      for (let j = 0; j <= 44; j++) {
+        const x = pos.getX(j);
+        const y = pos.getY(j);
+        const z = pos.getZ(j);
+        if (z > 0.04 && Math.abs(x) < 0.02) frontY = Math.max(frontY, y);
+        if (Math.abs(x) > 0.045 && Math.abs(z - 0.019) < 0.02) sideY = Math.max(sideY, y);
+      }
+      return { frontY, sideY };
+    };
+    const cStandalone = sampleCollar(teeStandalone);
+    const cUnderOuter = sampleCollar(teeUnderOuter);
+    expect(Math.abs(cStandalone.frontY - cUnderOuter.frontY)).toBeLessThanOrEqual(0.005);
+    expect(Math.abs(cStandalone.sideY - cUnderOuter.sideY)).toBeLessThanOrEqual(0.005);
+
+    // Slim fitted tee narrows cleanly at ribcage/waist (y = 1.15..1.20) for armpit air gap
+    const sPos = teeStandalone.attributes.position;
+    const sTorsoCount = teeStandalone.userData.armscyeMeta?.torsoVertCount || sPos.count;
+    let maxRibX = 0;
+    for (let i = 0; i < sTorsoCount; i++) {
+      const y = sPos.getY(i);
+      if (y >= 1.15 && y <= 1.20) {
+        maxRibX = Math.max(maxRibX, Math.abs(sPos.getX(i)));
+      }
+    }
+    expect(maxRibX).toBeLessThanOrEqual(0.152);
+
+    // Tucked tee lower hem stays tucked radially inside jeans waistband at y <= 1.03
+    const teeTucked = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: false,
+      hasBottom: true,
+      isTucked: true,
+      hasSleeves: true,
+      sleeveFactor: 0.25,
+      garmentText: 'Essential Black Fitted Cotton T-Shirt',
+      fit: 'slim',
+    });
+    const tPos = teeTucked.attributes.position;
+    const tTorsoCount = teeTucked.userData.armscyeMeta?.torsoVertCount || tPos.count;
+    for (let i = 0; i < tTorsoCount; i++) {
+      const y = tPos.getY(i);
+      const x = tPos.getX(i);
+      const z = tPos.getZ(i);
+      if (y <= 1.03 && Math.abs(x) < 0.06 && z < 0) {
+        const torso = sampleFemaleTorso(y);
+        expect(torso.cz - z).toBeLessThanOrEqual(torso.rzBack + 0.002);
+      }
+    }
   });
 });
