@@ -288,4 +288,100 @@ describe('3D neckline, cleavage & cap-sleeve photo fidelity', () => {
     expect(tubeTop.userData.hasSleeves).toBe(false);
     expect(measureFrontCenterTopY(tubeTop).y).toBeLessThan(1.32);
   });
+
+  test('tailored black boat-neck cap-sleeve sheath dress has flush sloped straps, smooth rim, tailored underarms & clean cap sleeves', () => {
+    const shellMask = makeSheathBoatCapSleeveMask(64, 96);
+    const garmentText = 'Tailored Black Sheath Dress Structured knee-length black sheath dress with a wide boat neckline and cap sleeves.';
+    const garment = {
+      title: 'Tailored Black Sheath Dress',
+      caption: 'Structured knee-length black sheath dress with a wide boat neckline and cap sleeves.',
+      sub_category: 'Sheath Dresses',
+      item_type: 'Sheath Dress',
+      colors: [{ name: 'Black', pct: 100 }],
+    };
+    const profile = extractApparelSilhouetteProfile({
+      shellMask,
+      aspect: 0.65,
+      rawSlot: 'dress',
+      isSkirt: false,
+      garment,
+      garmentText,
+    });
+    const geo = createRealisticDressGeometry({
+      isMale: false,
+      hasSleeves: true,
+      sleeveFactor: 0.20,
+      garmentText,
+      garment,
+      shellMask,
+      aspect: 0.65,
+      silhouetteProfile: profile,
+      necklineStyle: detectExplicitNecklineStyle({ garmentText, garment }),
+    });
+
+    const pos = geo.attributes.position;
+    const torsoVertCount = geo.userData.armscyeMeta?.torsoVertCount || pos.count;
+    const nx = 40;
+
+    // 1. Flush downward-sloping shoulder straps (no floating horn-ears)
+    let innerStrapMaxY = -Infinity;
+    let outerShoulderMaxY = -Infinity;
+    for (let j = 0; j <= nx; j++) {
+      const absX = Math.abs(pos.getX(j));
+      const y = pos.getY(j);
+      if (absX >= 0.08 && absX <= 0.11 && y > innerStrapMaxY) innerStrapMaxY = y;
+      if (absX >= 0.145 && absX <= 0.175 && y > outerShoulderMaxY) outerShoulderMaxY = y;
+    }
+    expect(innerStrapMaxY).toBeGreaterThanOrEqual(1.402);
+    expect(innerStrapMaxY).toBeLessThanOrEqual(1.428);
+    expect(outerShoulderMaxY).toBeLessThanOrEqual(1.392);
+    expect(innerStrapMaxY - outerShoulderMaxY).toBeGreaterThanOrEqual(0.018);
+
+    // 2. C1-smooth top neckline rim (no front/back step-notches across shoulder crest)
+    let maxTopRingStepY = 0;
+    let maxShoulderCrestStepY = 0;
+    for (let j = 0; j < nx; j++) {
+      const dy = Math.abs(pos.getY(j + 1) - pos.getY(j));
+      if (dy > maxTopRingStepY) maxTopRingStepY = dy;
+      const thetaMid = -Math.PI + ((j + 0.5) / nx) * 2 * Math.PI;
+      if (Math.abs(Math.cos(thetaMid)) <= 0.50 && dy > maxShoulderCrestStepY) {
+        maxShoulderCrestStepY = dy;
+      }
+    }
+    expect(maxTopRingStepY).toBeLessThanOrEqual(0.032);
+    expect(maxShoulderCrestStepY).toBeLessThanOrEqual(0.015);
+
+    // 3. No bulging underarm pouches in lower-bust/underarm band y in [1.14, 1.24]
+    let maxUnderarmAbsX = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (y >= 1.14 && y <= 1.24) {
+        const absX = Math.abs(pos.getX(i));
+        if (absX > maxUnderarmAbsX) maxUnderarmAbsX = absX;
+      }
+    }
+    expect(maxUnderarmAbsX).toBeLessThanOrEqual(0.195);
+
+    // 4. Smooth non-jagged cap sleeve rings (no torn spikes)
+    expect(geo.userData.sleeveCutStyle).toBe('cap');
+    const sleeveEnd = geo.userData.armscyeMeta?.sleeveEndVertCount || pos.count;
+    const sleeveVerts = sleeveEnd - torsoVertCount;
+    expect(sleeveVerts).toBeGreaterThan(0);
+    const nxSleeve = 20;
+    const stride = nxSleeve + 1;
+    let maxSleeveStepY = 0;
+    let maxSleeveSpikeY = 0;
+    for (let base = torsoVertCount; base + stride <= sleeveEnd; base += stride) {
+      for (let j = 0; j < nxSleeve; j++) {
+        const dy = Math.abs(pos.getY(base + j + 1) - pos.getY(base + j));
+        if (dy > maxSleeveStepY) maxSleeveStepY = dy;
+      }
+      for (let j = 1; j < nxSleeve; j++) {
+        const d2y = Math.abs(pos.getY(base + j + 1) - 2 * pos.getY(base + j) + pos.getY(base + j - 1));
+        if (d2y > maxSleeveSpikeY) maxSleeveSpikeY = d2y;
+      }
+    }
+    expect(maxSleeveStepY).toBeLessThanOrEqual(0.032);
+    expect(maxSleeveSpikeY).toBeLessThanOrEqual(0.024);
+  });
 });

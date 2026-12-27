@@ -639,16 +639,28 @@ def calculate_garment_style_score(
     # prevent smart-casual tailored shirts or business pieces from outranking true casual items.
     tokens_list = [t.strip().lower() for t in prompt_lower.replace(";", ",").split(",") if t.strip()]
     has_casual_request = (
-        any(tok in ("casual", "daily", "casual/daily dress", "everyday", "יומיומי", "קז'ואל", "יומיום") for tok in tokens_list)
-        or prompt_lower in ("casual", "daily", "casual/daily dress", "everyday", "יומיומי", "קז'ואל", "יומיום")
+        any(tok in ("casual", "daily", "casual/daily dress", "everyday", "hangout", "daily hangout", "casual hangout", "יומיומי", "קז'ואל", "יומיום") for tok in tokens_list)
+        or prompt_lower in ("casual", "daily", "casual/daily dress", "everyday", "hangout", "daily hangout", "casual hangout", "יומיומי", "קז'ואל", "יומיום")
+        or "hangout" in prompt_lower
     )
     allows_smart_or_formal = any(
         w in prompt_lower
         for w in ("smart casual", "smart-casual", "smart_casual", "business", "formal", "office", "משרד", "אלגנטי", "wedding", "חתונה", "party", "מסיבה")
     )
+    _gala_gown_keywords = (
+        "ball gown", "ballgown", "ball dress", "ball dresses",
+        "evening gown", "evening dress", "wedding dress", "bridal",
+        "prom gown", "prom dress", "tuxedo",
+        "שמלת נשף", "שמלת ערב", "שמלת כלה",
+    )
+    all_text_norm = all_text.replace("\u00a0", " ")
     if has_casual_request and not allows_smart_or_formal:
         dc_norm = dress_code.replace("-", "_").replace(" ", "_")
-        if dc_norm in ("business", "formal", "black_tie", "cocktail", "smart_casual") or "tailored shirts" in sub_cat:
+        if (
+            dc_norm in ("business", "formal", "black_tie", "cocktail", "smart_casual")
+            or "tailored shirts" in sub_cat
+            or any(k in all_text_norm for k in _gala_gown_keywords)
+        ):
             return -100
 
     # If in tags mode, direct tag match + occupation & explicit casual dress-code guardrails apply!
@@ -657,7 +669,7 @@ def calculate_garment_style_score(
             
     # Formality / Occasion analysis (used only for custom/style modes, not raw tag filtering)
     is_formal_or_smart = any(w in prompt_lower for w in (
-        "elegant", "smart casual", "smart-casual", "business", "formal", "party", "birthday", 
+        "elegant", "smart casual", "smart-casual", "business", "formal", "party", "birthday",
         "dinner", "restaurant", "wedding", "cocktail", "celebration", "date night", "asian food",
         "meeting", "meetings", "appointment", "consultation", "interview", "job interview",
         "city hall", "municipality", "council", "court", "courtroom", "hearing", "conference", "embassy", "consulate",
@@ -666,6 +678,10 @@ def calculate_garment_style_score(
         "פגישה", "פגישות", "פגישת", "עירייה", "עיריה", "עיריית", "ראיון", "עבודה",
         "בית משפט", "כנס", "ועידה", "דיון", "שגרירות", "קונסוליה", "משרדי ממשלה"
     ))
+    if not is_formal_or_smart and not allows_smart_or_formal:
+        dc_norm_def = dress_code.replace("-", "_").replace(" ", "_")
+        if any(k in all_text_norm for k in _gala_gown_keywords) or dc_norm_def in ("formal", "black_tie"):
+            return -100
     
     is_swim_beach = bool(re.search(
         r"\b(?:beach|pool|swimming|resort|בריכה|שחייה|חוף|(?:ל|ב|ה|מ)?ים)\b|(?<![a-z])swim(?![a-z])|(?<![a-z])sea(?![a-z])",

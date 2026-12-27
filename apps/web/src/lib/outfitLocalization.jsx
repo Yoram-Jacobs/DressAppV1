@@ -66,22 +66,45 @@ export function generateDescriptiveOutfitTitle(items, translator) {
     colorStr = uniqueColors.slice(0, 2).join(colorConnector);
   }
 
-  const types = items.map(it => (it.item_type || it.title || it.name || '').toLowerCase());
+  const itemTexts = items.map(it =>
+    `${it.item_type || ''} ${it.sub_category || ''} ${it.title || ''} ${it.name || ''} ${it.caption || ''} ${it.dress_code || ''}`
+      .replace(/\u00a0/g, ' ')
+      .toLowerCase()
+  );
   let vibeKey = 'casual';
   let seasonKey = 'daily';
 
-  if (types.some(t => t.includes('hoodie') || t.includes('sweatpants') || t.includes('sneaker') || t.includes('sport'))) {
-    vibeKey = 'sporty';
-  } else if (types.some(t => t.includes('suit') || t.includes('blazer') || t.includes('dress shirt') || t.includes('formal'))) {
+  const isGalaOrBallGown = itemTexts.some(t =>
+    /(?:ball\s*gown|ballgown|ball\s*dress|evening\s*(?:gown|dress)|wedding\s*dress|bridal|prom\s*(?:gown|dress)|tuxedo|black[\s_-]*tie|\bgown\b|שמלת\s*נשף|שמלת\s*ערב|שמלת\s*כלה)/i.test(t)
+  );
+  const isFormalItem = items.some((it, idx) => {
+    const dc = String(it.dress_code || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const t = itemTexts[idx];
+    return (
+      dc === 'formal' ||
+      dc === 'black_tie' ||
+      dc === 'cocktail' ||
+      /\b(?:suit|blazer|dress shirt|formal|cocktail|stiletto|court heels?|pumps?)\b/i.test(t)
+    );
+  });
+
+  if (isGalaOrBallGown) {
     vibeKey = 'formal';
-  } else if (types.some(t => t.includes('jeans') || t.includes('denim') || t.includes('jacket'))) {
+    seasonKey = 'evening';
+  } else if (isFormalItem) {
+    vibeKey = 'formal';
+  } else if (itemTexts.some(t => t.includes('hoodie') || t.includes('sweatpants') || t.includes('sneaker') || t.includes('sport'))) {
+    vibeKey = 'sporty';
+  } else if (itemTexts.some(t => t.includes('jeans') || t.includes('denim') || t.includes('jacket'))) {
     vibeKey = 'classic';
   }
 
-  if (types.some(t => t.includes('shorts') || t.includes('t-shirt') || t.includes('sandal') || t.includes('swim'))) {
-    seasonKey = 'summer';
-  } else if (types.some(t => t.includes('coat') || t.includes('sweater') || t.includes('wool') || t.includes('heavy'))) {
-    seasonKey = 'winter';
+  if (!isGalaOrBallGown) {
+    if (itemTexts.some(t => t.includes('shorts') || t.includes('t-shirt') || t.includes('sandal') || t.includes('swim'))) {
+      seasonKey = 'summer';
+    } else if (itemTexts.some(t => t.includes('coat') || t.includes('sweater') || t.includes('wool') || t.includes('heavy'))) {
+      seasonKey = 'winter';
+    }
   }
 
   const suffixKey = vibeKey === 'sporty'
@@ -133,7 +156,7 @@ export function formatOutfitTitle(name, translator) {
   // Match English / legacy descriptive title:
   // e.g. "Casual שחור & כחול נייבי Daily Hangout", "Casua שחור & כחול נייבי Daily Hangout",
   // "Casual Black & Navy Blue Daily Hangout", "Sporty Black Winter Workout"
-  const descriptiveMatch = localized.match(/^(Casual|Casua|Sporty|Formal|Classic)\s+(.*?)\s*(Daily|Summer|Winter)\s+(Hangout|Workout|Attire)$/i);
+  const descriptiveMatch = localized.match(/^(Casual|Casua|Sporty|Formal|Classic)\s+(.*?)\s*(Daily|Summer|Winter|Evening)\s+(Hangout|Workout|Attire|Gala)$/i);
   if (descriptiveMatch) {
     const rawVibe = descriptiveMatch[1].toLowerCase();
     const vibeKey = rawVibe.startsWith('cas') ? 'casual' : rawVibe;
@@ -174,7 +197,7 @@ export function formatOutfitTitle(name, translator) {
   }
 
   // Handle without colors: e.g. "Casual Daily Hangout"
-  const noColorMatch = localized.match(/^(Casual|Casua|Sporty|Formal|Classic)\s+(Daily|Summer|Winter)\s+(Hangout|Workout|Attire)$/i);
+  const noColorMatch = localized.match(/^(Casual|Casua|Sporty|Formal|Classic)\s+(Daily|Summer|Winter|Evening)\s+(Hangout|Workout|Attire|Gala)$/i);
   if (noColorMatch) {
     const rawVibe = noColorMatch[1].toLowerCase();
     const vibeKey = rawVibe.startsWith('cas') ? 'casual' : rawVibe;

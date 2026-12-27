@@ -187,21 +187,22 @@ function evaluatePhotoNecklineDip({
     return clamp(analyticDip * (1 - weight) + Math.min(photoDip, maxCap) * weight, 0, 0.235);
   };
 
+  const frontW = smoothstep(0.0, 0.72, cosT);
+  const backW = smoothstep(0.0, 0.72, -cosT);
+
   if (resolvedNeck === 'high_neck') {
-    const dipY = isFront ? 0.012 * Math.max(0, cosT) : 0.004 * Math.abs(cosT);
+    const dipY = 0.012 * frontW + 0.004 * backW;
     return { dipY, neckHalfSin: 0.34, rxOpenBoost: 0 };
   }
   if (resolvedNeck === 'boat_neck') {
     const neckHalfSin = photoHalfSin ? Math.max(0.66, photoHalfSin) : 0.76;
     const frontDepth = photoDepthM ? clamp(photoDepthM, 0.068, 0.125) : (isMale ? 0.064 : 0.082);
     const backDepth = isMale ? 0.028 : 0.042;
-    const curveF = absSin < neckHalfSin ? Math.max(0, 1 - Math.pow(absSin / neckHalfSin, 2.5)) : 0;
-    const curveB = absSin < neckHalfSin ? Math.max(0, 1 - Math.pow(absSin / neckHalfSin, 2.4)) : 0;
-    const analytic = isFront
-      ? curveF * frontDepth * Math.max(0.28, cosT)
-      : curveB * backDepth * Math.max(0.25, Math.abs(cosT));
-    const dipY = isFront ? sampleCurveBlend(analytic, frontDepth, 0.35 * Math.max(0.25, cosT)) : analytic;
-    return { dipY, neckHalfSin, rxOpenBoost: isMale ? 0.034 : 0.038 };
+    const uLat = clamp(absSin / neckHalfSin, 0, 1);
+    const bowl = Math.pow(1 - uLat * uLat, 2);
+    const analytic = bowl * (frontDepth * frontW + backDepth * backW);
+    const dipY = frontW > 0 ? sampleCurveBlend(analytic, frontDepth, 0.35 * frontW * (1 - smoothstep(0.75, 1.0, uLat))) : analytic;
+    return { dipY, neckHalfSin, rxOpenBoost: isMale ? 0.028 : 0.030 };
   }
   if (resolvedNeck === 'v_neck') {
     const neckHalfSin = photoHalfSin ? clamp(photoHalfSin, 0.42, 0.72) : 0.56;
@@ -209,48 +210,45 @@ function evaluatePhotoNecklineDip({
       ? clamp(photoDepthM, 0.115, 0.225)
       : (isTailoredBlazer ? (isMale ? 0.175 : 0.168) : (isMale ? 0.145 : 0.158));
     const backDepth = isMale ? 0.020 : 0.028;
-    const analytic = isFront
-      ? (absSin < neckHalfSin ? Math.max(0, 1 - absSin / neckHalfSin) * frontDepth * Math.max(0.18, cosT) : 0)
-      : (absSin < 0.46 ? Math.max(0, 1 - Math.pow(absSin / 0.46, 2)) * backDepth * Math.abs(cosT) : 0);
-    const dipY = isFront ? sampleCurveBlend(analytic, frontDepth, 0.35 * Math.max(0.18, cosT)) : analytic;
-    return { dipY, neckHalfSin, rxOpenBoost: isOuterwear ? 0.012 : 0.020 };
+    const uF = clamp(absSin / neckHalfSin, 0, 1);
+    const uB = clamp(absSin / 0.46, 0, 1);
+    const shapeF = (1 - uF) * (1 - smoothstep(0.72, 1.0, uF));
+    const shapeB = Math.pow(1 - uB * uB, 2);
+    const analytic = shapeF * frontDepth * frontW + shapeB * backDepth * backW;
+    const dipY = frontW > 0 ? sampleCurveBlend(analytic, frontDepth, 0.35 * frontW * (1 - smoothstep(0.72, 1.0, uF))) : analytic;
+    return { dipY, neckHalfSin, rxOpenBoost: isOuterwear ? 0.012 : 0.018 };
   }
   if (resolvedNeck === 'scoop') {
     const neckHalfSin = photoHalfSin ? clamp(photoHalfSin, 0.48, 0.78) : 0.62;
     const frontDepth = photoDepthM ? clamp(photoDepthM, 0.088, 0.175) : (isMale ? 0.100 : 0.115);
     const backDepth = isMale ? 0.024 : 0.036;
-    const analytic = isFront
-      ? (absSin < neckHalfSin ? Math.max(0, 1 - Math.pow(absSin / neckHalfSin, 2.0)) * frontDepth * Math.max(0.24, cosT) : 0)
-      : (absSin < 0.52 ? Math.max(0, 1 - Math.pow(absSin / 0.52, 2.0)) * backDepth * Math.abs(cosT) : 0);
-    const dipY = isFront ? sampleCurveBlend(analytic, frontDepth, 0.35 * Math.max(0.24, cosT)) : analytic;
-    return { dipY, neckHalfSin, rxOpenBoost: 0.024 };
+    const uF = clamp(absSin / neckHalfSin, 0, 1);
+    const uB = clamp(absSin / 0.52, 0, 1);
+    const bowlF = Math.pow(1 - uF * uF, 2);
+    const bowlB = Math.pow(1 - uB * uB, 2);
+    const analytic = bowlF * frontDepth * frontW + bowlB * backDepth * backW;
+    const dipY = frontW > 0 ? sampleCurveBlend(analytic, frontDepth, 0.35 * frontW * (1 - smoothstep(0.75, 1.0, uF))) : analytic;
+    return { dipY, neckHalfSin, rxOpenBoost: 0.020 };
   }
   if (resolvedNeck === 'square') {
     const neckHalfSin = photoHalfSin ? clamp(photoHalfSin, 0.46, 0.70) : 0.56;
     const frontDepth = photoDepthM ? clamp(photoDepthM, 0.085, 0.160) : 0.102;
     const backDepth = 0.034;
     const edge = 1 - smoothstep(neckHalfSin * 0.68, neckHalfSin, absSin);
-    const analytic = isFront
-      ? edge * frontDepth * Math.max(0.24, cosT)
-      : edge * backDepth * Math.abs(cosT);
-    const dipY = isFront ? sampleCurveBlend(analytic, frontDepth, 0.35 * Math.max(0.24, cosT)) : analytic;
-    return { dipY, neckHalfSin, rxOpenBoost: 0.026 };
+    const analytic = edge * (frontDepth * frontW + backDepth * backW);
+    const dipY = frontW > 0 ? sampleCurveBlend(analytic, frontDepth, 0.35 * frontW * edge) : analytic;
+    return { dipY, neckHalfSin, rxOpenBoost: 0.020 };
   }
   if (resolvedNeck === 'sweetheart' || resolvedNeck === 'off_shoulder_sweetheart') {
-    const centerDepth = photoDepthM ? clamp(photoDepthM * 0.55, 0.058, 0.115) : 0.072;
-    if (isFront) {
-      const centerDip = Math.exp(-Math.pow(absSin / 0.24, 2)) * centerDepth;
-      const cupPeak = Math.exp(-Math.pow((absSin - 0.44) / 0.20, 2)) * 0.016;
-      const sideSweep = smoothstep(0.68, 1.0, absSin) * (resolvedNeck === 'off_shoulder_sweetheart' ? 0.024 : 0.010);
-      return {
-        dipY: (centerDip + sideSweep - cupPeak) * Math.max(0.25, cosT),
-        neckHalfSin: 0.62,
-        rxOpenBoost: resolvedNeck === 'off_shoulder_sweetheart' ? 0.036 : 0.018,
-      };
-    }
-    const backDip = Math.exp(-Math.pow(absSin / 0.34, 2)) * 0.032;
+    const centerDepth = photoDepthM ? clamp(photoDepthM * 0.62, 0.068, 0.118) : 0.082;
+    const centerDip = Math.exp(-Math.pow(absSin / 0.25, 2)) * centerDepth;
+    const cupPeak = Math.exp(-Math.pow((absSin - 0.44) / 0.20, 2)) * 0.012;
+    const sideSweep = smoothstep(0.68, 1.0, absSin) * (resolvedNeck === 'off_shoulder_sweetheart' ? 0.048 : 0.055);
+    const frontDip = centerDip + sideSweep - cupPeak;
+    const backDip = 0.038 + Math.exp(-Math.pow(absSin / 0.34, 2)) * 0.014;
+    const fBlend = smoothstep(-0.28, 0.28, cosT);
     return {
-      dipY: backDip * Math.max(0.25, Math.abs(cosT)),
+      dipY: (frontDip * fBlend + backDip * (1 - fBlend)) * Math.max(0.25, Math.abs(cosT)),
       neckHalfSin: 0.62,
       rxOpenBoost: resolvedNeck === 'off_shoulder_sweetheart' ? 0.036 : 0.018,
     };
@@ -268,9 +266,9 @@ function evaluatePhotoNecklineDip({
   const crewFront = isKurta ? 0.022 : (photoDepthM ? clamp(photoDepthM, 0.034, 0.068) : (isMale ? 0.038 : 0.044));
   const crewBack = isKurta ? 0.005 : 0.008;
   const crewHalf = 0.44;
-  const dipY = isFront
-    ? (absSin < crewHalf ? Math.max(0, 1 - Math.pow(absSin / crewHalf, 2)) * crewFront * Math.max(0.2, cosT) : 0)
-    : (absSin < crewHalf ? Math.max(0, 1 - Math.pow(absSin / crewHalf, 2)) * crewBack * Math.abs(cosT) : 0);
+  const uC = clamp(absSin / crewHalf, 0, 1);
+  const bowlC = Math.pow(1 - uC * uC, 2);
+  const dipY = bowlC * (crewFront * frontW + crewBack * backW);
   return { dipY, neckHalfSin: crewHalf, rxOpenBoost: isKurta ? 0 : 0.008 };
 }
 
@@ -1067,18 +1065,22 @@ function appendArmSleevesToGeometry({
   sleeveCutStyle = 'standard',
 }) {
   const cutStyle = VALID_SLEEVE_CUT_STYLES.has(sleeveCutStyle) ? sleeveCutStyle : 'standard';
+  const effSleeveEase = cutStyle === 'cap' ? Math.min(sleeveEase, 0.007) : sleeveEase;
   const sides = [-1, 1];
   const torsoVertCount = verts.length / 3;
   const minRoofYFilter = isMale ? 1.24 : 1.18;
+  const minRoofXFilter = 0.08;
   const torsoRoofPts = [];
   for (let i = 0; i < torsoVertCount; i++) {
     const ty = verts[i * 3 + 1];
     const tx = verts[i * 3];
-    if (ty >= minRoofYFilter && Math.abs(tx) >= 0.08) {
+    if (ty >= minRoofYFilter && Math.abs(tx) >= minRoofXFilter) {
       torsoRoofPts.push([tx, ty, verts[i * 3 + 2]]);
     }
   }
-  const yAcromion = isMale ? 1.478 : 1.418;
+  const yAcromion = cutStyle === 'cap'
+    ? (isMale ? 1.445 : 1.380)
+    : (isMale ? 1.478 : 1.418);
   const yShoulderCapRoof = Math.min(yAcromion, (Number.isFinite(yShoulder) ? yShoulder : yAcromion) + 0.002);
   const nySleeve = Math.max(12, Math.round(24 * Math.min(1.0, effSleeveFactor * 1.35)));
   const nxSleeve = 20;
@@ -1142,7 +1144,7 @@ function appendArmSleevesToGeometry({
   const rawTMax = Math.min(1.0, effSleeveFactor);
   const tStart = cutStyle === 'cold_shoulder' ? Math.min(0.18, Math.max(0.08, rawTMax * 0.36)) : 0.0;
   const tMax = cutStyle === 'cap'
-    ? Math.min(rawTMax, 0.28)
+    ? Math.min(rawTMax, 0.21)
     : cutStyle === 'cold_shoulder'
       ? Math.max(rawTMax, tStart + 0.18)
       : rawTMax;
@@ -1198,7 +1200,7 @@ function appendArmSleevesToGeometry({
       } else if (cutStyle === 'cap') {
         cuffScale *= 1 - 0.08 * smoothstep(0.65, 1.0, frac);
       }
-      rSum += (sample.r + sleeveEase + cutRadiusAdd) * rootTuck * cuffScale;
+      rSum += (sample.r + effSleeveEase + cutRadiusAdd) * rootTuck * cuffScale;
       if (i > 0) {
         const prev = ringSamples[i - 1].pos;
         const cur = sample.pos;
@@ -1282,7 +1284,7 @@ function appendArmSleevesToGeometry({
       } else if (cutStyle === 'raglan') {
         raglanLiftY = 0.020 * (1 - smoothstep(0.0, 0.42, frac));
       }
-      const effR = (r + sleeveEase + cutRadiusAdd) * rootTuck * cuffScale;
+      const effR = (r + effSleeveEase + cutRadiusAdd) * rootTuck * cuffScale;
       const effRFwd = effR * (1 + (cutStyle === 'raglan' ? 0.14 : 0.10) * capBlend);
       const effRLat = effR * (cutStyle === 'raglan' ? (1 + 0.10 * capBlend) : 1.0);
 
@@ -1292,13 +1294,43 @@ function appendArmSleevesToGeometry({
         const puffBoost = cutStyle === 'puff'
           ? 1.0 + 0.12 * Math.sin(clamp(frac / 0.88, 0, 1) * Math.PI) * (sinT * sinT)
           : 1.0;
-        const vx = pos[0] + effRFwd * puffBoost * cosT * nFwd[0] + effRLat * puffBoost * sinT * nLatRaw[0];
-        let vy = pos[1] + raglanLiftY + effRFwd * puffBoost * cosT * nFwd[1] + effRLat * puffBoost * sinT * nLatRaw[1];
-        const vz = pos[2] + effRFwd * puffBoost * cosT * nFwd[2] + effRLat * puffBoost * sinT * nLatRaw[2];
-        if (cutStyle === 'cap' && sinT * side < 0) {
-          vy += 0.018 * frac * Math.abs(sinT);
+        let vx;
+        let vy;
+        let vz;
+        if (cutStyle === 'cap') {
+          // Authentic diagonal cap sleeve: drapes smoothly over the upper deltoid (`topW ≈ 1`)
+          // and curves diagonally inward to tuck flush into the armpit crease (`underW ≈ 1`).
+          const topW = smoothstep(-0.35, 0.65, sinT * side);
+          const underW = 1 - topW;
+          const tEff = tStart + frac * (tMax - tStart) * (0.22 + 0.78 * topW);
+          const capSample = sampleArmAt(side, tEff);
+          const underRadScale = 1 - 0.42 * underW * (0.45 + 0.55 * frac);
+          const capR = (capSample.r + effSleeveEase) * rootTuck * cuffScale * underRadScale;
+          const capRFwd = capR * (1 + 0.08 * capBlend);
+          const capRLat = capR;
+          vx = capSample.pos[0] + capRFwd * cosT * nFwd[0] + capRLat * sinT * nLatRaw[0];
+          vy = capSample.pos[1] + capRFwd * cosT * nFwd[1] + capRLat * sinT * nLatRaw[1];
+          vz = capSample.pos[2] + capRFwd * cosT * nFwd[2] + capRLat * sinT * nLatRaw[2];
+          vy += 0.026 * underW * (0.35 + 0.65 * frac);
+          vx -= side * 0.014 * underW * (0.35 + 0.65 * frac);
+        } else {
+          vx = pos[0] + effRFwd * puffBoost * cosT * nFwd[0] + effRLat * puffBoost * sinT * nLatRaw[0];
+          vy = pos[1] + raglanLiftY + effRFwd * puffBoost * cosT * nFwd[1] + effRLat * puffBoost * sinT * nLatRaw[1];
+          vz = pos[2] + effRFwd * puffBoost * cosT * nFwd[2] + effRLat * puffBoost * sinT * nLatRaw[2];
         }
-        if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.46 && vy > pos[1]) {
+        if (cutStyle === 'cap') {
+          const absVx = Math.abs(vx);
+          const xInnerCap = isMale ? 0.115 : 0.095;
+          const xOuterCap = isMale ? 0.208 : 0.168;
+          const yInnerCap = isMale ? 1.490 : 1.418;
+          const yOuterCap = isMale ? 1.440 : 1.374;
+          const tCapSlope = clamp((absVx - xInnerCap) / Math.max(0.04, xOuterCap - xInnerCap), 0, 1);
+          const dxCapOut = Math.max(0, absVx - xOuterCap);
+          const capCeilingY = (yInnerCap * (1 - tCapSlope) + yOuterCap * tCapSlope) - dxCapOut * 0.85 - dxCapOut * dxCapOut * 3.0;
+          const kCap = 0.018;
+          const hCap = Math.max(0, kCap - Math.abs(vy - capCeilingY)) / kCap;
+          vy = Math.min(vy, capCeilingY) - hCap * hCap * kCap * 0.25;
+        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.46 && vy > pos[1]) {
           let localRoofY = -Infinity;
           for (let ri = 0; ri < torsoRoofPts.length; ri++) {
             const tp = torsoRoofPts[ri];
@@ -1522,6 +1554,95 @@ export function blendSleeveArmscyeNormals(
   normAttr.needsUpdate = true;
 }
 
+/**
+ * Appends two slender anatomical 3D shoulder straps arching smoothly over the avatar's
+ * collarbones/shoulders to anchor sweetheart and camisole dresses cleanly into both front
+ * bust-cup peaks and the upper-back bodice rim.
+ */
+function appendDressShoulderStraps({
+  verts,
+  uvs,
+  frontIndices,
+  backIndices,
+  isMale = false,
+  yFrontAnchor = 1.34,
+  yBackAnchor = 1.30,
+  layerOffset = 0.010,
+  uCenter = 0.5,
+  vStrap = 0.80,
+  getTorsoSlice = defaultGetTorsoSlice,
+} = {}) {
+  const nSeg = 14;
+  const halfW = 0.009; // 18mm delicate dress strap
+  const thick = 0.0035;
+  const shY = isMale ? 1.482 : 1.418;
+  const frontTorso = getTorsoSlice(yFrontAnchor, isMale);
+  const backTorso = getTorsoSlice(yBackAnchor, isMale);
+  const shTorso = getTorsoSlice(Math.min(1.42, shY - 0.01), isMale);
+
+  const fZ = frontTorso.cz + (frontTorso.rzFront || frontTorso.rz) + layerOffset + 0.005;
+  const bZ = backTorso.cz - (backTorso.rzBack || backTorso.rz) - layerOffset - 0.005;
+  const sZ = shTorso.cz + 0.005;
+
+  const evalBezier = (p0, p1, p2, p3, t) => {
+    const u = 1 - t;
+    return [
+      u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+      u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+      u * u * u * p0[2] + 3 * u * u * t * p1[2] + 3 * u * t * t * p2[2] + t * t * t * p3[2],
+    ];
+  };
+
+  for (const sign of [-1, 1]) {
+    const p0 = [sign * (isMale ? 0.106 : 0.098), yFrontAnchor - 0.008, fZ];
+    const p1 = [sign * (isMale ? 0.118 : 0.110), shY + 0.008, fZ * 0.62 + sZ * 0.38];
+    const p2 = [sign * (isMale ? 0.136 : 0.128), shY + 0.012, sZ * 0.55 + bZ * 0.45];
+    const p3 = [sign * (isMale ? 0.120 : 0.112), yBackAnchor - 0.008, bZ];
+
+    const baseIdx = verts.length / 3;
+    for (let i = 0; i <= nSeg; i++) {
+      const t = i / nSeg;
+      const [cx, cy, cz] = evalBezier(p0, p1, p2, p3, t);
+      const tNext = Math.min(1, t + 0.02);
+      const tPrev = Math.max(0, t - 0.02);
+      const pN = evalBezier(p0, p1, p2, p3, tNext);
+      const pP = evalBezier(p0, p1, p2, p3, tPrev);
+      const ty = pN[1] - pP[1];
+      const tz = pN[2] - pP[2];
+      const tl = Math.hypot(ty, tz) || 1;
+      // Outward normal in YZ plane
+      const ny = tz / tl;
+      const nz = -ty / tl;
+      const outSign = (ny * (cy - (yFrontAnchor + yBackAnchor) * 0.5) + nz * (cz - sZ)) >= 0 ? 1 : -1;
+      const ox = 0;
+      const oy = ny * outSign * thick;
+      const oz = nz * outSign * thick;
+
+      const innerX = cx - sign * halfW;
+      const outerX = cx + sign * halfW;
+      verts.push(innerX + ox, cy + oy, cz + oz);
+      verts.push(outerX + ox, cy + oy, cz + oz);
+      const uInner = clamp(uCenter + sign * 0.04, 0.04, 0.96);
+      const uOuter = clamp(uCenter + sign * 0.06, 0.04, 0.96);
+      uvs.push(uInner, clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96));
+      uvs.push(uOuter, clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96));
+    }
+
+    for (let i = 0; i < nSeg; i++) {
+      const a = baseIdx + i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      const targetIdx = i < nSeg / 2 ? frontIndices : backIndices;
+      if (sign > 0) {
+        targetIdx.push(a, b, c, b, d, c);
+      } else {
+        targetIdx.push(a, c, b, b, c, d);
+      }
+    }
+  }
+}
+
 export function createRealisticDressGeometry({
   isMale = false,
   hasSleeves = false,
@@ -1563,7 +1684,7 @@ export function createRealisticDressGeometry({
       garmentText,
     });
 
-  const lowerText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.caption || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.neckline || ''} ${garment?.cut || ''} ${garment?.fit || ''}`.toLowerCase();
+  const lowerText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.caption || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.neckline || ''} ${garment?.cut || ''} ${garment?.fit || ''}`.replace(/\u00a0/g, ' ').toLowerCase();
 
   const ga = garment?.garment_anatomy || garment?.rawItem?.garment_anatomy || null;
   const isKurta = hasUnicodeTerm(lowerText, RE_KURTA_ARCHETYPE);
@@ -1643,12 +1764,14 @@ export function createRealisticDressGeometry({
   const yShoulderBase = isMale ? 1.49 : 1.422;
   const minMandarinTop = isMale ? 1.522 : 1.462;
   let effYTop = Number.isFinite(yTop)
-    ? (isStrapless ? Math.min(yTop, isMale ? 1.33 : 1.29) : isOffShoulderNeck ? Math.min(yTop, isMale ? 1.405 : 1.355) : yTop)
+    ? (isStrapless ? Math.min(yTop, isMale ? 1.33 : 1.29) : isOffShoulderNeck ? Math.min(yTop, isMale ? 1.405 : 1.355) : (resolvedNeck === 'sweetheart' ? Math.min(yTop, isMale ? 1.385 : 1.345) : yTop))
     : (isStrapless
         ? (isMale ? 1.33 : 1.29)
         : isOffShoulderNeck
           ? (isMale ? 1.405 : 1.355)
-          : (isHighNeck ? yShoulderBase + 0.034 : yShoulderBase + 0.008));
+          : resolvedNeck === 'sweetheart'
+            ? (isMale ? 1.385 : 1.345)
+            : (isHighNeck ? yShoulderBase + 0.034 : yShoulderBase + 0.006));
   if (!isStrapless && isKurta && (resolvedNeck === 'crew_neck' || resolvedNeck === 'high_neck')) {
     effYTop = Math.max(effYTop, minMandarinTop);
   }
@@ -1657,9 +1780,12 @@ export function createRealisticDressGeometry({
   // Determine lower skirt archetype from explicit prop / keywords / photo / anatomy + fitProfile
   const explicitDressShape = silhouetteShape ? resolveAnatomySilhouetteShape(garment, silhouetteShape, { isBottom: false }) : null;
   const anatomyDressShape = resolveAnatomySilhouetteShape(garment, null, { isBottom: false });
+  const isBallGownText = hasUnicodeTerm(lowerText, RE_BALLGOWN_CUT);
   let shape = explicitDressShape || profile?.skirtShape || 'straight';
-  if (!explicitDressShape) {
-    if (hasUnicodeTerm(lowerText, RE_BALLGOWN_CUT)) shape = 'ballgown';
+  if (isBallGownText && (!explicitDressShape || explicitDressShape === 'aline' || explicitDressShape === 'flared' || explicitDressShape === 'straight')) {
+    shape = 'ballgown';
+  } else if (!explicitDressShape) {
+    if (isBallGownText) shape = 'ballgown';
     else if (hasUnicodeTerm(lowerText, RE_MERMAID_CUT)) shape = 'mermaid';
     else if (hasUnicodeTerm(lowerText, RE_EMPIRE_CUT)) shape = 'empire';
     else if (hasUnicodeTerm(lowerText, RE_FIT_AND_FLARE_CUT)) shape = 'fit_and_flare';
@@ -1701,12 +1827,26 @@ export function createRealisticDressGeometry({
       sleeveCuffScale = profile.sleeveFromMask.cuffScale || 1.0;
     }
   }
-  // Preserve embellished cap sleeves on off-the-shoulder / sweetheart ball gowns when photo/metadata implies shoulder coverage
-  if ((isOffShoulderNeck || (resolvedNeck === 'sweetheart' && !isStrapless)) && effSleeveFactor <= 0.05 && (profile?.sleeveFromMask || isOffShoulderNeck || shape === 'ballgown')) {
+  const needsSweetheartStraps = resolvedNeck === 'sweetheart' && !isStrapless;
+  // Suppress bulky horizontal arm-tube cap sleeves on sweetheart strapped dresses unless the garment
+  // genuinely has short/3-4/long sleeves (>= 0.35) or is off-the-shoulder.
+  if (needsSweetheartStraps && effSleeveFactor < 0.35) {
+    effSleeveFactor = 0;
+  }
+  if (isOffShoulderNeck && effSleeveFactor <= 0.05) {
     effSleeveFactor = 0.22;
     effSleeveCutStyle = 'cap';
   }
-  if (profile?.sleeveFromMask?.type === 'cap' && !sleeveCutStyle && effSleeveFactor > 0.05 && effSleeveFactor <= 0.28) {
+  const isExplicitCapText =
+    /\bcap\s*sleeves?\b|שרוול(?:י|ים)?\s*כובע|שרוול(?:י|ים)?\s*קאפ/iu.test(lowerText) ||
+    ga?.sleeve_length === 'cap';
+  if (
+    (!effSleeveCutStyle || effSleeveCutStyle === 'standard') &&
+    !needsSweetheartStraps &&
+    effSleeveFactor > 0.05 &&
+    effSleeveFactor <= 0.28 &&
+    (profile?.sleeveFromMask?.type === 'cap' || isExplicitCapText || effSleeveFactor <= 0.22)
+  ) {
     effSleeveCutStyle = 'cap';
   }
   const effHasSleeves = !isStrapless && resolvedNeck !== 'halter' && effSleeveFactor > 0.05;
@@ -1727,7 +1867,7 @@ export function createRealisticDressGeometry({
   const hipBackZ = hipTorso.cz - (hipTorso.rzBack || hipTorso.rz) - layerOffset - 0.010;
   const hipFrontZ = hipTorso.cz + (hipTorso.rzFront || hipTorso.rz) + layerOffset;
 
-  const yDressShoulder = isMale ? 1.475 : 1.415;
+  const yDressShoulder = isMale ? 1.460 : 1.395;
   const shoulderRef = getTorsoSlice(yDressShoulder, isMale).rx + layerOffset;
 
   const { uCenter: trunkUCenter, uHalf: trunkUHalf } = resolveTorsoFrontUvSpan({
@@ -1789,16 +1929,17 @@ export function createRealisticDressGeometry({
     const cz = minEnv.cz;
 
     if (shape === 'ballgown' && yBase < yWaist) {
-      // Dramatic billowing crinoline dome starting directly at the cinched natural waist
+      // Sweeping wide A-line floor skirt starting directly at the cinched natural waist
+      // (convex-to-linear flare so the silhouette is widest RIGHT AT THE FLOOR, never bottle-shaped)
       const tSkirt = clamp((yWaist - yBase) / Math.max(0.12, yWaist - effYBottom), 0, 1);
-      const photoHemMult = profile ? clamp(profile.hemToHip, 2.15, 2.70) : 2.40;
-      const bellT = Math.pow(tSkirt, 0.72);
+      const photoHemMult = profile ? clamp(profile.hemToHip, 2.35, 2.85) : 2.55;
+      const flareT = Math.pow(tSkirt, 1.06);
       const maxSkirtRx = hipRefRx * photoHemMult;
-      targetRx = Math.max(minEnv.rx, waistRefRx + (maxSkirtRx - waistRefRx) * bellT);
+      targetRx = Math.max(minEnv.rx, waistRefRx + (maxSkirtRx - waistRefRx) * flareT);
       const radialExcess = Math.max(0, targetRx - waistRefRx);
-      // Balanced 3D dome depth in Z (front & back train fullness) so side view reads as a true ball gown
-      targetRzF = Math.max(minEnv.rzFront, waistRefRzF + radialExcess * 0.82);
-      targetRzB = Math.max(minEnv.rzBack, waistRefRzB + radialExcess * 0.88);
+      // Balanced 3D fullness in Z (front & back sweep) so side view reads as a true sweeping floor gown
+      targetRzF = Math.max(minEnv.rzFront, waistRefRzF + radialExcess * 0.78);
+      targetRzB = Math.max(minEnv.rzBack, waistRefRzB + radialExcess * 0.86);
     } else if ((shape === 'aline' || shape === 'fit_and_flare') && yBase < yWaist) {
       const tSkirt = clamp((yWaist - yBase) / Math.max(0.12, yWaist - effYBottom), 0, 1);
       const isFitFlare = shape === 'fit_and_flare';
@@ -1875,14 +2016,23 @@ export function createRealisticDressGeometry({
         }
       }
     } else if (yBase >= yWaist) {
-      const yNeckLine = effHasSleeves ? yDressShoulder : (isMale ? 1.48 : 1.42);
+      const yNeckLine = effHasSleeves ? yDressShoulder : (isMale ? 1.465 : 1.402);
       const yBustSmooth = isMale ? 1.26 : 1.21;
       const tChestBlend = smoothstep(yWaist, yBustSmooth, yBase);
+      const isFittedBodice =
+        shape === 'pencil' ||
+        shape === 'bodycon' ||
+        shape === 'ballgown' ||
+        shape === 'fit_and_flare' ||
+        shape === 'mermaid' ||
+        shape === 'aline' ||
+        fitProfile?.fit === 'slim' ||
+        effSleeveCutStyle === 'cap';
       const straightWaistFloor = isRelaxedStraightDrape
         ? Math.max(torso.rx + layerOffset + 0.012, Math.min(chestRefRx, hipRefRx) * 0.91)
         : shape === 'shift'
           ? Math.max(torso.rx + layerOffset + 0.016, chestRefRx * 0.96)
-          : (torso.rx + ((shape === 'pencil' || shape === 'bodycon' || fitProfile?.fit === 'slim') ? Math.max(0.008, layerOffset) : layerOffset));
+          : (torso.rx + (isFittedBodice ? Math.max(0.008, layerOffset) : layerOffset));
       const waistRx = isRelaxedStraightDrape
         ? Math.max(minEnv.rx, straightWaistFloor)
         : Math.min(targetRx, straightWaistFloor);
@@ -1897,25 +2047,24 @@ export function createRealisticDressGeometry({
         const shoulderEdge = effHasSleeves ? shoulderRef : ((isMale ? 0.170 : 0.154) + layerOffset);
         const isClosedKurtaCollar = isKurta && (resolvedNeck === 'crew_neck' || resolvedNeck === 'high_neck');
         const dressNeckRxBoost = resolvedNeck === 'boat_neck'
-          ? (isMale ? 0.034 : 0.038)
+          ? (isMale ? 0.028 : 0.030)
           : resolvedNeck === 'scoop' || resolvedNeck === 'square'
-            ? 0.024
+            ? 0.020
             : resolvedNeck === 'v_neck'
-              ? 0.020
-              : (profile?.neckCutout?.hasOpenCutout ? clamp((profile.neckCutout.widthOverShoulder - 0.38) * 0.09, 0, 0.038) : 0);
+              ? 0.018
+              : (profile?.neckCutout?.hasOpenCutout ? clamp((profile.neckCutout.widthOverShoulder - 0.38) * 0.08, 0, 0.030) : 0);
         const neckRx = (resolvedNeck === 'halter'
           ? (isMale ? 0.075 : 0.065)
-          : (isClosedKurtaCollar ? (isMale ? 0.082 : 0.070) : (isMale ? 0.106 : 0.088) + dressNeckRxBoost)) + layerOffset;
+          : (isClosedKurtaCollar ? (isMale ? 0.082 : 0.070) : (isMale ? 0.102 : 0.086) + dressNeckRxBoost)) + layerOffset;
         const slopePow = effHasSleeves ? Math.pow(tCollar, 1.35) : tCollar;
         targetRx = shoulderEdge * (1 - slopePow) + neckRx * slopePow;
       } else {
         const chestBaseRx = torso.rx + layerOffset;
-        const ribRx = effHasSleeves ? Math.max(chestBaseRx, (isMale ? 0.178 : 0.162) + layerOffset) : ((isMale ? 0.168 : 0.154) + layerOffset);
         const tShoulder = smoothstep(yBustSmooth, yNeckLine, yBase);
         const shoulderEdge = effHasSleeves ? shoulderRef : ((isMale ? 0.170 : 0.154) + layerOffset);
-        const chestShoulderRx = effHasSleeves
-          ? (chestBaseRx * 0.55 + (ribRx * (1 - tShoulder) + shoulderEdge * tShoulder) * 0.45)
-          : (ribRx * (1 - tShoulder) + shoulderEdge * tShoulder);
+        const relaxedEase = isFittedBodice ? 0 : (isRelaxedStraightDrape ? 0.010 : 0.006);
+        const ribBase = chestBaseRx + relaxedEase;
+        const chestShoulderRx = ribBase * (1 - tShoulder) + shoulderEdge * tShoulder;
         targetRx = waistRx * (1 - tChestBlend) + chestShoulderRx * tChestBlend;
       }
       if (resolvedNeck === 'halter' && !isStrapless) {
@@ -1970,6 +2119,16 @@ export function createRealisticDressGeometry({
         0.22 * rings[i - 1].targetRzB + 0.56 * rings[i].targetRzB + 0.22 * rings[i + 1].targetRzB
       );
       nextCz[i] = 0.22 * rings[i - 1].cz + 0.56 * rings[i].cz + 0.22 * rings[i + 1].cz;
+    }
+    if (shape === 'ballgown') {
+      // Enforce monotonic non-decreasing A-line flare below yWaist so the hem never curves inward ("bottle")
+      for (let i = 1; i <= ny; i++) {
+        if (rings[i].yBase < yWaist && rings[i - 1].yBase < yWaist) {
+          nextRx[i] = Math.max(nextRx[i], nextRx[i - 1]);
+          nextRzF[i] = Math.max(nextRzF[i], nextRzF[i - 1]);
+          nextRzB[i] = Math.max(nextRzB[i], nextRzB[i - 1]);
+        }
+      }
     }
     for (let i = 1; i < ny; i++) {
       rings[i].targetRx = nextRx[i];
@@ -2029,9 +2188,8 @@ export function createRealisticDressGeometry({
       const pleatWave = effPleated && yBase < yWaist
         ? Math.sin(theta * 14) * 0.016 * smoothstep(yWaist, yHip - 0.06, yBase)
         : shape === 'ballgown' && yBase < yWaist
-          ? (Math.sin(theta * 10) * Math.min(0.024, flareAmt * 0.14) +
-              Math.sin(theta * 5 + 0.7) * Math.min(0.012, flareAmt * 0.07)) *
-            smoothstep(yWaist, effYBottom, yBase)
+          ? (Math.sin(theta * 12) * 0.022 + Math.sin(theta * 6 + 0.5) * 0.011) *
+            Math.pow(smoothstep(yWaist, effYBottom, yBase), 1.1)
           : (flareAmt > 0.025
               ? Math.sin(theta * 8) * Math.min(0.016, flareAmt * 0.14) * smoothstep(yWaist, effYBottom, yBase)
               : 0);
@@ -2040,14 +2198,25 @@ export function createRealisticDressGeometry({
         ? 0.0025 * (1 - Math.abs(sinT) / 0.07)
         : 0;
 
-      // Neckline contour carving near upper bodice (first 28% of bodice rings) via photo-calibrated helper
+      // Neckline contour & anatomical downward shoulder slope near upper bodice
+      // Uses monotonic linear interpolation to yAnchor (strictly above waist) so deep V/boat dips
+      // and sloped straps never invert rings or float like hollow horn-ears above the shoulders.
       let y = yBase;
       let effRingRx = targetRx;
       let effRingRzF = targetRzF;
       let effRingRzB = targetRzB;
       let effRingCz = cz;
-      if (vNorm < 0.28 && !isStrapless) {
-        const collarFade = 1 - smoothstep(0.0, 0.28, vNorm);
+      const absSin = Math.abs(sinT);
+      const applyShoulderSlope =
+        !isStrapless &&
+        !isOffShoulderNeck &&
+        resolvedNeck !== 'sweetheart' &&
+        resolvedNeck !== 'halter' &&
+        !(isKurta && (resolvedNeck === 'crew_neck' || resolvedNeck === 'high_neck'));
+      const upperVLimit = clamp((effYTop - (yWaist + 0.02)) / Math.max(0.20, effYTop - effYBottom), 0.18, 0.44);
+      const yAnchor = effYTop - upperVLimit * (effYTop - effYBottom);
+      let shoulderCrestFade = 1.0;
+      if (vNorm < upperVLimit && !isStrapless) {
         const dipInfo = evaluatePhotoNecklineDip({
           resolvedNeck,
           sinT,
@@ -2057,13 +2226,25 @@ export function createRealisticDressGeometry({
           isOuterwear: false,
           isKurta,
         });
-        const appliedDip = dipInfo.dipY * collarFade;
-        y = yBase - appliedDip;
-        // Re-evaluate chest/sternum radii at the carved height `y` so deep V/scoop/cleavage cuts
-        // hug the real torso surface instead of caving inward into the avatar's chest.
-        if (yBase >= yWaist && appliedDip > 0.004) {
+        let shoulderSlopeDrop = 0;
+        if (applyShoulderSlope) {
+          const xNeckInner = isMale ? 0.118 : 0.102;
+          const xAcromionOuter = isMale ? 0.208 : 0.168;
+          const maxShoulderDrop = isMale ? 0.058 : 0.052;
+          const xTopRef = Math.abs(Math.max(rings[0].targetRx, shoulderRef * 0.96) * sinT);
+          const tSlope = clamp((xTopRef - xNeckInner) / Math.max(0.04, xAcromionOuter - xNeckInner), 0, 1.15);
+          shoulderSlopeDrop = (isHighNeck && absSin < 0.45) ? 0 : maxShoulderDrop * Math.pow(tSlope, 1.10);
+        }
+        const yLocalTop = effYTop - shoulderSlopeDrop - dipInfo.dipY;
+        const tUpper = clamp(vNorm / upperVLimit, 0, 1);
+        y = yLocalTop * (1 - tUpper) + yAnchor * tUpper;
+        shoulderCrestFade = smoothstep(0.0, 0.14, vNorm);
+        // Re-evaluate chest/shoulder radii at the actual vertex height `y` so sloped straps
+        // and deep V/scoop/boat cuts hug the real torso surface instead of floating or clipping.
+        const appliedDrop = Math.max(0, (effYTop - yBase) + (yBase - y));
+        if (yBase >= yWaist && appliedDrop > 0.004) {
           const carvedTorso = getTorsoSlice(Math.max(0.65, y), isMale);
-          const reEvalBlend = smoothstep(0.004, 0.035, appliedDip);
+          const reEvalBlend = smoothstep(0.004, 0.035, appliedDrop);
           const carvedRx = Math.max(targetRx, carvedTorso.rx + layerOffset);
           const carvedRzF = Math.max(targetRzF, (carvedTorso.rzFront || carvedTorso.rz) + layerOffset);
           const carvedRzB = Math.max(targetRzB, (carvedTorso.rzBack || carvedTorso.rz) + layerOffset);
@@ -2086,14 +2267,17 @@ export function createRealisticDressGeometry({
 
       const bustFactor = Math.max(0, Math.cos(theta * 1.3));
       const bustBulge = y >= 1.12 && y <= 1.34 && !isMale ? 0.025 * bustFactor : 0;
-      const frontCos = Math.pow(Math.max(0, cosT), frontExp);
-      const backCos = Math.pow(Math.abs(cosT), backExp);
-      // Continuous back ease (no hard 1.2cm shelf at y = yHip!)
-      const backEase = isStraightColumn
+      const shoulderEllipseW = !isStrapless ? (1 - shoulderCrestFade) * smoothstep(0.45, 0.85, absSin) : 0;
+      const effFrontExp = frontExp * (1 - shoulderEllipseW) + 0.95 * shoulderEllipseW;
+      const effBackExp = backExp * (1 - shoulderEllipseW) + 0.95 * shoulderEllipseW;
+      const frontCos = Math.pow(Math.max(0, cosT), effFrontExp);
+      const backCos = Math.pow(Math.abs(cosT), effBackExp);
+      // Continuous back ease (no hard 1.2cm shelf at y = yHip!) faded to 0 at shoulder crest
+      const backEase = (isStraightColumn
         ? 0.010
-        : 0.011 * smoothstep(yHip - 0.14, yHip + 0.08, y);
+        : 0.011 * smoothstep(yHip - 0.14, yHip + 0.08, y)) * shoulderCrestFade;
       const backScapulaAdd = !isFront && !isStrapless
-        ? (isMale ? 0.010 : 0.007) * smoothstep(isMale ? 1.20 : 1.18, isMale ? 1.32 : 1.28, y)
+        ? (isMale ? 0.010 : 0.007) * smoothstep(isMale ? 1.20 : 1.18, isMale ? 1.32 : 1.28, y) * shoulderCrestFade
         : 0;
       const z = isFront
         ? effRingCz + (effRingRzF + bustBulge + pleatWave + placketBump) * frontCos
@@ -2164,7 +2348,24 @@ export function createRealisticDressGeometry({
   // Optional 3D articulated sleeve tubes matching sleeve length & cuff flare
   const torsoVertCount = verts.length / 3;
   const hasAppendedSleeves = effHasSleeves && effSleeveFactor > 0.05;
-  let sleeveEndVertCount = torsoVertCount;
+  let hasAppendedStraps = false;
+  if (needsSweetheartStraps) {
+    appendDressShoulderStraps({
+      verts,
+      uvs,
+      frontIndices,
+      backIndices,
+      isMale,
+      yFrontAnchor: effYTop,
+      yBackAnchor: effYTop - 0.048,
+      layerOffset,
+      uCenter: trunkUCenter,
+      vStrap: clamp(dressVTop - dressVSpan * 0.14, 0.15, 0.90),
+      getTorsoSlice,
+    });
+    hasAppendedStraps = true;
+  }
+  let sleeveEndVertCount = verts.length / 3;
   let hasMappedSleeveUvs = false;
   if (hasAppendedSleeves) {
     const sleeveRes = appendArmSleevesToGeometry({
@@ -2253,6 +2454,7 @@ export function createRealisticDressGeometry({
     yTop: effYTop,
     yBottom: effYBottom,
     hasSleeves: hasAppendedSleeves,
+    hasStraps: hasAppendedStraps,
     sleeveCutStyle: effSleeveCutStyle,
     sideSlits: effSideSlits,
     ySlitTop,

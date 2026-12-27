@@ -133,3 +133,35 @@ def test_safe_analysis_ball_gown_defaults_correctly():
     assert out["item_type"] == "Ball Gown"
     assert out["garment_anatomy"]["neckline"] == "sweetheart"
     assert out["garment_anatomy"]["silhouette_shape"] == "ballgown"
+
+
+def test_ball_gown_disqualified_for_casual_daily_hangout():
+    from app.services.garment_scoring import calculate_garment_style_score
+
+    gown = {
+        "title": "Burgundy Embellished Satin Gown",
+        "caption": "A stunning burgundy ball gown featuring an embellished sweetheart bodice and flowing satin skirt.",
+        "category": "Full Body",
+        "sub_category": "Ball\u00a0Dresses",
+        "item_type": "Ball Gown",
+        "dress_code": "formal",
+        "gender": "women",
+    }
+    for prompt in ("casual", "daily", "Daily Hangout"):
+        assert calculate_garment_style_score(gown, prompt, is_tags_mode=False, user_gender="female") == -100
+        assert calculate_garment_style_score(gown, prompt, is_tags_mode=True, user_gender="female") == -100
+    assert calculate_garment_style_score(gown, "formal evening gala", is_tags_mode=False, user_gender="female") >= 0
+
+
+def test_vision_prompts_reject_white_background_through_open_necklines():
+    from app.services.keyed_prompts import PROMPT_GARMENT_VISION
+    from app.services.vision.llm import GEMINI_VISION_SYSTEM_PROMPT
+
+    for prompt in (GEMINI_VISION_SYSTEM_PROMPT, PROMPT_GARMENT_VISION):
+        low = prompt.lower()
+        assert "white contrast neckline trim" in low
+        assert "boat neck" in low
+        assert "studio background" in low
+
+    assert "'boat_neck'" in GEMINI_VISION_SYSTEM_PROMPT
+    assert "'off_shoulder'" in GEMINI_VISION_SYSTEM_PROMPT

@@ -1046,7 +1046,7 @@ export function GarmentMeshCore({
           sleeveFromMask: apparelSilhouette?.sleeveFromMask,
           suppress: isExplicitSleevelessDress,
         }),
-        yTop: shellFit?.yTop,
+        yTop: undefined,
         yBottom: shellFit?.yBottom,
         layerOffset: (isConflictingDress ? Math.max(LAYER_COLLISION_OFFSETS.mid_layer, 0.017) : LAYER_COLLISION_OFFSETS.mid_layer) + rxShift,
         garmentText,

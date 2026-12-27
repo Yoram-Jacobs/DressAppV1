@@ -209,7 +209,7 @@ export const RE_SWEETHEART_CUT = buildUnicodeTermRegex([
 ]);
 
 export const RE_BALLGOWN_CUT = buildUnicodeTermRegex([
-  'ball gown', 'ballgown', 'ball-gown', 'princess dress', 'princess gown', 'quinceanera', 'quinceañera',
+  'ball gown', 'ballgown', 'ball-gown', 'ball dress', 'ball dresses', 'princess dress', 'princess gown', 'quinceanera', 'quinceañera',
   'prom gown', 'prom dress', 'שמלת נשף', 'שמלות נשף', 'бальное платье', '蓬蓬裙', 'プリンセスライン',
 ]);
 
@@ -594,6 +594,7 @@ export function resolveGarmentLength({
   ]
     .filter(Boolean)
     .join(' ')
+    .replace(/\u00a0/g, ' ')
     .toLowerCase();
   const metaText = [
     idOnlyText,
@@ -606,6 +607,7 @@ export function resolveGarmentLength({
   ]
     .filter(Boolean)
     .join(' ')
+    .replace(/\u00a0/g, ' ')
     .toLowerCase();
   const cutText = idOnlyText.trim() ? idOnlyText : metaText;
 
@@ -658,9 +660,11 @@ export function resolveGarmentLength({
 
   if (isDressSlot) {
     const isFloorLength =
+      ga?.hem_landmark === 'floor' ||
       hasUnicodeTerm(cutText, RE_BALLGOWN_CUT) ||
+      hasUnicodeTerm(metaText, RE_BALLGOWN_CUT) ||
       /\b(?:floor[-\s]?length|evening\s+gown|wedding\s+dress|bridal\s+gown|mermaid\s+(?:dress|gown)|formal\s+gown|gala\s+gown)\b|שמלת\s*נשף|שמלת\s*ערב|שמלת\s*כלה|עד\s*הרצפה/iu.test(
-        cutText
+        metaText
       );
     if (
       !isFloorLength &&
@@ -679,12 +683,12 @@ export function resolveGarmentLength({
     const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'dress', isSkirt: false, garment, garmentText }) : null);
     const dressRatio = Number.isFinite(prof?.heightToShoulderRatio) ? prof.heightToShoulderRatio : prof?.heightToTorsoRatio;
     if (prof && Number.isFinite(dressRatio) && dressRatio > 0.45) {
-      const minSlotY = isFloorLength ? (isMale ? 0.08 : 0.065) : (isMale ? 0.14 : 0.12);
+      const minSlotY = isFloorLength ? (isMale ? 0.02 : 0.015) : (isMale ? 0.14 : 0.12);
       const maxSlotY = isMale ? 0.82 : 0.78;
       const estDropM = dressRatio * refShoulderM;
       let yPhoto = clamp(yShoulder - estDropM, minSlotY, maxSlotY);
       const explicitLandmarkY = isFloorLength
-        ? (isMale ? 0.09 : 0.075)
+        ? (isMale ? 0.025 : 0.018)
         : (anatomyY != null && anatomyY <= (isMale ? 0.86 : 0.82))
           ? anatomyY
           : isMini ? (isMale ? 0.78 : 0.74)
@@ -695,7 +699,7 @@ export function resolveGarmentLength({
                     : isMidi ? (isMale ? 0.44 : 0.38)
                       : null;
       if (explicitLandmarkY != null) {
-        yPhoto = clampPhotoWithLandmark(yPhoto, explicitLandmarkY, minSlotY, maxSlotY, isFloorLength ? 0.055 : 0.16);
+        yPhoto = clampPhotoWithLandmark(yPhoto, explicitLandmarkY, minSlotY, maxSlotY, isFloorLength ? 0.025 : 0.16);
       }
       const lengthType = isFloorLength
         ? 'maxi_dress'
@@ -712,7 +716,7 @@ export function resolveGarmentLength({
     }
 
     // 2. Text / anatomy / archetype / aspect fallback when no valid cutout exists
-    if (isFloorLength) return { lengthType: 'maxi_dress', yBottom: isMale ? 0.09 : 0.075, source: 'keyword' };
+    if (isFloorLength) return { lengthType: 'maxi_dress', yBottom: isMale ? 0.025 : 0.018, source: 'keyword' };
     if (isMini) return { lengthType: 'mini_dress', yBottom: isMale ? 0.78 : 0.74, source: 'keyword' };
     if (isMaxi) return { lengthType: 'maxi_dress', yBottom: isMale ? 0.16 : 0.12, source: 'keyword' };
     if (isBelowKnee) return { lengthType: 'below_knee_dress', yBottom: isMale ? 0.42 : 0.38, source: 'keyword' };
@@ -867,7 +871,7 @@ export function extractApparelSilhouetteProfile({
   const colMid = nx * 0.5;
   const isDress = rawSlot === 'dress';
   const isUpperBody = rawSlot === 'dress' || rawSlot === 'top' || rawSlot === 'outerwear';
-  const fullMeta = `${garmentText} ${garment?.fit || ''} ${garment?.cut || ''} ${garment?.title || ''} ${garment?.name || ''}`.toLowerCase();
+  const fullMeta = `${garmentText} ${garment?.fit || ''} ${garment?.cut || ''} ${garment?.title || ''} ${garment?.name || ''}`.replace(/\u00a0/g, ' ').toLowerCase();
   const isNonMermaidArchetype =
     hasUnicodeTerm(fullMeta, RE_KURTA_ARCHETYPE) ||
     hasUnicodeTerm(fullMeta, RE_ROBE_ARCHETYPE) ||

@@ -67,6 +67,12 @@ function buildCanvasOutfitItemsMap(slots, candidatesById) {
       color: localItem?.color || cand.color || '',
       pattern: localItem?.pattern || cand.pattern || '',
       name: localItem?.title || localItem?.name || cand.title || slot.role,
+      title: localItem?.title || cand.title || '',
+      caption: localItem?.caption || cand.caption || '',
+      fit: localItem?.fit || cand.fit || '',
+      dress_code: localItem?.dress_code || cand.dress_code || '',
+      garment_anatomy: localItem?.garment_anatomy || cand.garment_anatomy || null,
+      rawItem: localItem || null,
     };
   });
   return map;

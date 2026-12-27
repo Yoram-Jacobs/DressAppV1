@@ -1026,7 +1026,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       [null, 'below_knee', 0.36],
       [null, 'mid_calf', 0.28],
       [null, 'ankle', 0.12],
-      [null, 'floor', 0.04],
+      [null, 'floor', 0.018],
     ];
     for (const [kw, landmark, expectedY] of lengths) {
       const res = resolveGarmentLength({

@@ -16,6 +16,8 @@ import {
   resolveGarmentLength,
 } from '../garmentLengthProfile';
 import { createRealisticDressGeometry } from '../garmentBuilder3D';
+import { resolveShellFit } from '../anatomicalGarmentGeometry';
+import { generateDescriptiveOutfitTitle } from '../outfitLocalization';
 import {
   canonicalSubCategoryKey,
   canonicalCategoryForSubCategory,
@@ -258,6 +260,88 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
       }
     }
     expect(peakTopY).toBeGreaterThan(centerTopY + 0.025);
+  });
+
+  test('exact production Burgundy Embellished Satin Gown: non-strapless, thin straps, sweetheart cleavage, monotonic floor A-line & formal evening title', () => {
+    const prodGown = {
+      title: 'Burgundy Embellished Satin Gown',
+      caption: 'A stunning burgundy ball gown featuring an embellished sweetheart bodice and flowing satin skirt.',
+      category: 'Full Body',
+      sub_category: 'Ball\u00a0Dresses',
+      item_type: 'Ball Gown',
+      dress_code: 'formal',
+      color: 'Burgundy',
+      fit: 'flared',
+      garment_anatomy: {
+        hem_landmark: 'floor',
+        sleeve_length: 'cap',
+        neckline: 'sweetheart',
+        silhouette_shape: 'flared',
+        has_front_opening: false,
+        side_slits: 'none',
+      },
+    };
+    const garmentText = `${prodGown.title} ${prodGown.caption} ${prodGown.sub_category} ${prodGown.item_type}`;
+    const shellMask = makeWideBallGownMask(64, 96);
+
+    const shellFit = resolveShellFit({
+      rawSlot: 'dress',
+      garmentText,
+      isMale: false,
+      garment: prodGown,
+      aspect: 0.72,
+      shellMask,
+    });
+    expect(shellFit.isStrapless).toBe(false);
+    expect(shellFit.yTop).toBeGreaterThan(1.40);
+
+    const geo = createRealisticDressGeometry({
+      isMale: false,
+      garmentText,
+      garment: prodGown,
+      shellMask,
+      aspect: 0.72,
+      yBottom: shellFit.yBottom,
+    });
+    expect(geo.userData.silhouetteShape).toBe('ballgown');
+    expect(geo.userData.neckline).toBe('sweetheart');
+    expect(geo.userData.hasStraps).toBe(true);
+    expect(geo.userData.yBottom).toBeLessThanOrEqual(0.03);
+
+    // Sweeping monotonic wide A-line below waist (NO bottle curve-in!)
+    const bgHip = measureRadiusRangeInYBand(geo, 0.78, 0.90);
+    const bgCalf = measureRadiusRangeInYBand(geo, 0.30, 0.42);
+    const bgHem = measureRadiusRangeInYBand(geo, 0.01, 0.10);
+    expect(bgHem.maxX).toBeGreaterThanOrEqual(0.44);
+    expect(bgCalf.maxX).toBeGreaterThanOrEqual(bgHip.maxX);
+    expect(bgHem.maxX).toBeGreaterThanOrEqual(bgCalf.maxX);
+
+    // Sweetheart cleavage dip & shoulder straps reaching >= 1.40
+    const pos = geo.attributes.position;
+    let centerTopY = -Infinity;
+    let peakTopY = -Infinity;
+    let maxStrapY = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = Math.abs(pos.getX(i));
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (z > 0.02 && y > 1.18 && y < 1.38) {
+        if (x < 0.025 && y > centerTopY) centerTopY = y;
+        if (x >= 0.05 && x <= 0.11 && y > peakTopY) peakTopY = y;
+      }
+      if (x >= 0.08 && x <= 0.15 && y > maxStrapY) maxStrapY = y;
+    }
+    expect(peakTopY).toBeGreaterThan(centerTopY + 0.055);
+    expect(maxStrapY).toBeGreaterThanOrEqual(1.40);
+
+    // Outfit title must be Formal Evening, NEVER Casual / Daily Hangout
+    const title = generateDescriptiveOutfitTitle(
+      [prodGown, { title: 'Classic Black Closed-Toe Court Heels', item_type: 'Court Heels', color: 'Black' }],
+      (_k, opts) => opts?.defaultValue || _k
+    );
+    expect(title).toMatch(/Formal/i);
+    expect(title).toMatch(/Evening/i);
+    expect(title).not.toMatch(/Casual|Hangout/i);
   });
 
   test('FittedGarmentLayer renders direct sibling canvas (no foreignObject) and reacts to redrawTick', () => {

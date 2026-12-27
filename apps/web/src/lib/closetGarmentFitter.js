@@ -335,7 +335,7 @@ export function getGarmentAnatomicalEnvelope(
   customAnatomy = null
 ) {
   const g = getDefaultAvatarFitterGeometry(sex, customAnatomy);
-  const text = `${garment.name || ''} ${garment.title || ''} ${garment.caption || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.neckline || ''}`.toLowerCase();
+  const text = `${garment.name || ''} ${garment.title || ''} ${garment.caption || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.neckline || ''}`.replace(/\u00a0/g, ' ').toLowerCase();
   const isOffShoulder = /(?:^|[^\p{L}\p{N}])(?:off[\s_-]*(?:the[\s_-]*)?shoulder|bardot|cold[\s_-]*shoulder|כתפיים\s*חשופות|أكتاف\s*مكشوفة|schulterfrei|hombros\s*descubiertos|épaules\s*dénudées|spalle\s*scoperte|オフショルダー|오프숄더|открытые\s*плечи|露肩)(?=$|[^\p{L}\p{N}])/iu.test(text);
   const isSweetheart = /(?:^|[^\p{L}\p{N}])(?:sweetheart|מחשוף\s*לב|herzausschnitt|escote\s*corazón|col\s*cœur|scollo\s*a\s*cuore|ハートネック|하트넥|вырез\s*сердечком|桃心领)(?=$|[^\p{L}\p{N}])/iu.test(text);
   const isStrapless =
@@ -351,7 +351,7 @@ export function getGarmentAnatomicalEnvelope(
 
   if (roleKey === 'dress' || roleKey === 'full_body') {
     yTop0 = isStrapless ? g.yChest - 7.5 : isOffShoulder ? g.yShoulders + 1.5 : g.yChin - 0.6;
-    const isBallGown = /(?:ball\s*gown|ballgown|princess\s*(?:dress|gown)|quincea[nñ]era|prom\s*(?:dress|gown)|שמלת\s*נשף|бальное\s*платье)/iu.test(text);
+    const isBallGown = /(?:ball\s*gown|ballgown|ball\s*dress(?:es)?|princess\s*(?:dress|gown)|quincea[nñ]era|prom\s*(?:dress|gown)|שמלת\s*נשף|бальное\s*платье)/iu.test(text);
     const isMermaid = /(?:mermaid|fishtail|trumpet\s*(?:dress|gown)|שמלת\s*בת\s*ים)/iu.test(text);
     const isEveningGown = /(?:evening\s*(?:gown|dress)|formal\s*gown|wedding\s*dress|bridal\s*gown|floor[\s-]*length|שמלת\s*ערב|שמלת\s*כלה|עד\s*הרצפה)/iu.test(text);
     const isBodyconOrPencil = /(?:bodycon|pencil\s*dress|sheath\s*dress|column\s*dress|שמלת\s*בודיקון|שמלה\s*ישרה)/iu.test(text);
@@ -363,14 +363,14 @@ export function getGarmentAnatomicalEnvelope(
       yBot0 = g.yCrotch + 3.0;
       easeMult = 1.01;
     } else if (isBallGown) {
-      yBot0 = g.yFeet - 1.5;
-      flareExtra = 26.0;
+      yBot0 = g.yFeet + 4.5;
+      flareExtra = 32.0;
     } else if (isMermaid) {
-      yBot0 = g.yFeet - 1.5;
-      flareExtra = 18.0;
+      yBot0 = g.yFeet + 4.0;
+      flareExtra = 22.0;
     } else if (isEveningGown) {
-      yBot0 = g.yFeet - 1.5;
-      flareExtra = 16.0;
+      yBot0 = g.yFeet + 4.5;
+      flareExtra = 20.0;
     } else if (isMini) {
       yBot0 = g.yCrotch + (g.yKnees - g.yCrotch) * 0.55;
       flareExtra = isFitFlareOrAline ? 12.0 : 4.0;
@@ -2591,16 +2591,17 @@ function warpRealGarmentPhotoToDefaultCanvas(
   ) {
     const isDressRole = roleKey === 'dress' || roleKey === 'full_body';
     const dressText = isDressRole
-      ? `${garment?.title || ''} ${garment?.name || ''} ${garment?.caption || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.category || ''}`.toLowerCase()
+      ? `${garment?.title || ''} ${garment?.name || ''} ${garment?.caption || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.category || ''}`.replace(/\u00a0/g, ' ').toLowerCase()
       : '';
     const isFloorLengthGown =
       isDressRole &&
-      /(?:ball\s*gown|ballgown|evening\s*(?:gown|dress)|formal\s*gown|wedding\s*dress|bridal\s*gown|mermaid|fishtail|floor[\s-]*length|שמלת\s*נשף|שמלת\s*ערב|שמלת\s*כלה|שמלת\s*בת\s*ים|עד\s*הרצפה)/iu.test(
-        dressText
-      );
+      (String(garment?.garment_anatomy?.hem_landmark || '').toLowerCase() === 'floor' ||
+        /(?:ball\s*gown|ballgown|ball\s*dress(?:es)?|evening\s*(?:gown|dress)|formal\s*gown|wedding\s*dress|bridal\s*gown|mermaid|fishtail|floor[\s-]*length|prom\s*gown|quincea[nñ]era|שמלת\s*נשף|שמלת\s*ערב|שמלת\s*כלה|שמלת\s*בת\s*ים|עד\s*הרצפה)/iu.test(
+          dressText
+        ));
     const isFlaredDressKeyword =
       isDressRole &&
-      /(?:ball\s*gown|ballgown|evening\s*gown|a[\s-]*line|skater|fit\s*(?:and|&)\s*flare|mermaid|princess|empire|flared|שמלת\s*נשף|שמלת\s*גזרת\s*a|שמלה\s*מתרחבת)/iu.test(
+      /(?:ball\s*gown|ballgown|ball\s*dress(?:es)?|evening\s*gown|a[\s-]*line|skater|fit\s*(?:and|&)\s*flare|mermaid|princess|empire|flared|שמלת\s*נשף|שמלת\s*גזרת\s*a|שמלה\s*מתרחבת)/iu.test(
         dressText
       );
 
@@ -2608,13 +2609,13 @@ function warpRealGarmentPhotoToDefaultCanvas(
     // On wide-skirt dresses (ball gowns, A-line, skater, fit-and-flare, mermaid),
     // scaling the whole photo by a single factor clamped to canvas width crushes
     // the bodice so the avatar's bra cups and bikini briefs stick out past the dress.
-    // Measure the upper bodice independently, center on the bodice spine (ignoring
-    // asymmetrical billowing trains), and smoothly transition to the wide skirt below.
+    // Measure the upper bust bodice independently (0.06..0.18), center on the bodice
+    // spine (ignoring asymmetrical billowing trains), and sweep smoothly to the floor.
     if (isDressRole) {
       const upperSpans = [];
       const upperCenters = [];
-      const sU0 = Math.floor(SLICES * 0.04);
-      const sU1 = Math.floor(SLICES * 0.28);
+      const sU0 = Math.floor(SLICES * 0.06);
+      const sU1 = Math.floor(SLICES * 0.18);
       for (let s = sU0; s <= sU1; s++) {
         const sp = smoothU1[s] - smoothU0[s];
         if (sp > 0.05) {
@@ -2626,8 +2627,8 @@ function warpRealGarmentPhotoToDefaultCanvas(
       upperCenters.sort((a, b) => a - b);
       const bodiceSpanU =
         upperSpans.length > 0
-          ? Math.max(0.10, upperSpans[Math.floor(upperSpans.length * 0.72)])
-          : 0.36;
+          ? Math.max(0.08, upperSpans[Math.floor(upperSpans.length * 0.5)])
+          : 0.30;
       const bodiceCenterU =
         upperCenters.length > 0
           ? Math.max(0.28, Math.min(0.72, upperCenters[Math.floor(upperCenters.length * 0.5)]))
@@ -2649,7 +2650,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
         if (sp > skirtMaxSpanU) skirtMaxSpanU = sp;
       }
 
-      const isWideSkirtDress = skirtMaxSpanU > bodiceSpanU * 1.32 || isFlaredDressKeyword;
+      const isWideSkirtDress = skirtMaxSpanU > bodiceSpanU * 1.32 || isFlaredDressKeyword || isFloorLengthGown;
 
       // Use true bodice width (NOT inflated billowing skirt width) to estimate length
       const dressYBotPhoto = computeUpperGarmentPhotoYBot({
@@ -2660,26 +2661,23 @@ function warpRealGarmentPhotoToDefaultCanvas(
         easeMult: env.easeMult,
       });
       if (isFloorLengthGown) {
-        yBot0 = Math.max(g.yAnkles + 2.0, g.yFeet - 1.5);
+        yBot0 = g.yFeet + 4.5;
       } else if (Number.isFinite(dressYBotPhoto)) {
         yBot0 = Math.max(yBot0, dressYBotPhoto);
       }
 
       const bodiceTargetHalfW =
-        (env.isStrapless
-          ? g.wChest + 5.0
-          : Math.max(g.wShoulders * 0.95, g.wChest + 4.8)) * env.easeMult;
-      const bodiceFullSvgWidth = (2 * bodiceTargetHalfW) / Math.max(0.12, bodiceSpanU);
-      const skirtFullCap = Math.min(194, Math.max(bodiceFullSvgWidth, 182));
+        Math.max(g.wShoulders * 0.96, g.wChest + 8.5) * env.easeMult;
+      const bodiceFullSvgWidth = (2 * bodiceTargetHalfW) / Math.max(0.10, bodiceSpanU);
       const skirtEndFullWidth = Math.min(
         bodiceFullSvgWidth,
-        skirtFullCap / Math.max(0.45, skirtMaxSpanU)
+        196 / Math.max(0.45, skirtMaxSpanU)
       );
 
-      if (isWideSkirtDress && bodiceFullSvgWidth > skirtEndFullWidth * 1.04) {
+      if (isWideSkirtDress) {
         const waistEndS = Math.min(SLICES - 1, sWaist + Math.round(SLICES * 0.30));
-        const maxLeftDist = g.x0 - 2.0;
-        const maxRightDist = CANVAS_W / SCALE - 2.0 - g.x0;
+        const maxLeftDist = g.x0 - 1.5;
+        const maxRightDist = CANVAS_W / SCALE - 1.5 - g.x0;
         for (let s = 0; s < SLICES; s++) {
           const t0 = s / SLICES;
           const t1 = (s + 1) / SLICES;
@@ -2702,14 +2700,20 @@ function warpRealGarmentPhotoToDefaultCanvas(
             sliceFullW = bodiceFullSvgWidth * (1 - uSkirt) + skirtEndFullWidth * uSkirt;
           }
 
-          // Guarantee underwear (bra cups at chest, bikini briefs at hip) are 100% covered
+          // Guarantee shoulders, bra cups at chest, bikini briefs at hip, and floor shoes are 100% covered
           let minHalfW = 0;
-          if (ySvgMid >= g.yShoulders && ySvgMid <= g.yWaist) {
-            const tChest = Math.max(0, Math.min(1, (ySvgMid - g.yChest) / Math.max(1, g.yWaist - g.yChest)));
-            minHalfW = (g.wChest + 4.5) * (1 - tChest) + (g.wWaist + 2.5) * tChest;
-          } else if (ySvgMid > g.yWaist && ySvgMid <= g.yCrotch + 16) {
-            const tHip = Math.max(0, Math.min(1, (ySvgMid - g.yWaist) / Math.max(1, g.yHip - g.yWaist)));
-            minHalfW = (g.wWaist + 2.5) * (1 - tHip) + (g.wHip + 3.5) * tHip;
+          if (ySvgMid <= g.yShoulders + 5) {
+            minHalfW = g.wShoulders * 0.88;
+          } else if (ySvgMid <= g.yChest + 14) {
+            minHalfW = g.wChest + 8.0;
+          } else if (ySvgMid <= g.yWaist + 6) {
+            const tCw = Math.max(0, Math.min(1, (ySvgMid - (g.yChest + 14)) / Math.max(1, (g.yWaist + 6) - (g.yChest + 14))));
+            minHalfW = (g.wChest + 8.0) * (1 - tCw) + (g.wWaist + 4.5) * tCw;
+          } else if (ySvgMid <= g.yCrotch + 18) {
+            const tWh = Math.max(0, Math.min(1, (ySvgMid - (g.yWaist + 6)) / Math.max(1, (g.yCrotch + 18) - (g.yWaist + 6))));
+            minHalfW = (g.wWaist + 4.5) * (1 - tWh) + (g.wHip + 6.0) * tWh;
+          } else if (isFloorLengthGown && ySvgMid >= g.yAnkles - 12) {
+            minHalfW = Math.max(g.wFootTip - g.x0 + 26, 48);
           }
           if (minHalfW > 0) {
             const minFullW = (2 * minHalfW) / rowSpanU;
@@ -2912,7 +2916,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
       easeMult: env.easeMult,
     });
     if (isFloorLengthGown) {
-      yBot0 = Math.max(g.yAnkles + 2.0, g.yFeet - 1.5);
+      yBot0 = g.yFeet + 4.5;
     } else if (Number.isFinite(yBotPhoto)) {
       yBot0 = yBotPhoto;
     }
@@ -3987,7 +3991,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v19::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v20::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }

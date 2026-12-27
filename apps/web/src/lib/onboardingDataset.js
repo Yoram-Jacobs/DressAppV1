@@ -2895,9 +2895,9 @@ export const ONBOARDING_STATIC_DATASET = [
     "sex": "female",
     "gender": "women",
     "silhouette_group": "full_body",
-    "name": "Tailored Black & White Sheath Dress",
-    "title": "Tailored Black & White Sheath Dress",
-    "caption": "Structured knee-length sheath dress with contrast white neckline trim.",
+    "name": "Tailored Black Sheath Dress",
+    "title": "Tailored Black Sheath Dress",
+    "caption": "Structured knee-length black sheath dress with a wide boat neckline and cap sleeves.",
     "category": "Full Body",
     "sub_category": "Dress",
     "item_type": "Sheath Dress",
@@ -2914,11 +2914,7 @@ export const ONBOARDING_STATIC_DATASET = [
     "colors": [
       {
         "name": "Black",
-        "pct": 85
-      },
-      {
-        "name": "White",
-        "pct": 15
+        "pct": 100
       }
     ],
     "material": "Polyester Blend",
@@ -2943,7 +2939,7 @@ export const ONBOARDING_STATIC_DATASET = [
       "smart_casual",
       "dress",
       "elegant",
-      "sleeveless"
+      "cap sleeves"
     ],
     "image_url": "/assets/onboarding/w_dress_sheath_black_cutout.png",
     "avatar_overlay_url": "/assets/onboarding/w_dress_sheath_black.png?v=nb1",
