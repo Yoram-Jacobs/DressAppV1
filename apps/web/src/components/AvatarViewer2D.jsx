@@ -31,6 +31,10 @@ import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import { normalizeAvatarViewerGarments } from '@/lib/garmentStageNormalizer';
 import { isSleevelessVestText } from '@/lib/garmentClassifier';
+import {
+  detectGarmentInteriorOpening,
+  applyInteriorOpeningAlphaMask,
+} from '@/lib/fabricPixelSynth';
 import { labelForRole } from '@/lib/taxonomy';
 
 import {
@@ -486,12 +490,47 @@ export function FittedGarmentLayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [avatarFit, garment, loadedImg, imgDone, roleKey, defaultSex, redrawCounter]);
 
+  const prefittedMaskedSource = useMemo(() => {
+    if (!avatarFit?.default_viewbox || !loadedImg || typeof document === 'undefined') return null;
+    if (!['top', 'mid_layer', 'outerwear', 'dress', 'full_body'].includes(roleKey)) return null;
+    const nw = loadedImg.naturalWidth || loadedImg.width || 0;
+    const nh = loadedImg.naturalHeight || loadedImg.height || 0;
+    if (nw < 24 || nh < 24) return null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = nw;
+      c.height = nh;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(loadedImg, 0, 0, nw, nh);
+      const imgData = ctx.getImageData(0, 0, nw, nh);
+      const slotForOpening = roleKey === 'full_body' ? 'dress' : roleKey === 'mid_layer' ? 'outerwear' : roleKey;
+      const garmentText2d = `${garment?.title || ''} ${garment?.name || ''} ${garment?.caption || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.category || ''} ${garment?.neckline || ''}`;
+      const collarStyle2d =
+        garment?.garment_anatomy?.closure_style === 'open_front'
+          ? 'open_front'
+          : (garment?.neckline || garment?.garment_anatomy?.neckline);
+      const opening = detectGarmentInteriorOpening(imgData.data, nw, nh, {
+        rawSlot: slotForOpening,
+        garmentText: garmentText2d,
+        collarStyle: collarStyle2d,
+        allowGeometricFallback: true,
+      });
+      if (opening?.hasInteriorOpening && applyInteriorOpeningAlphaMask(c, opening, 1.5)) {
+        return c;
+      }
+    } catch {
+      // Fallback to unmasked loadedImg on CORS/tainted canvas errors
+    }
+    return null;
+  }, [avatarFit?.default_viewbox, loadedImg, roleKey, garment]);
+
   const activeAvatarFit = avatarFit?.default_viewbox
     ? avatarFit
     : dynamicClosetFit?.avatarFit || null;
 
   const activeImageSource = avatarFit?.default_viewbox
-    ? loadedImg
+    ? (prefittedMaskedSource || loadedImg)
     : dynamicClosetFit?.imageSource || loadedImg;
 
   const layerRenderSig = useMemo(

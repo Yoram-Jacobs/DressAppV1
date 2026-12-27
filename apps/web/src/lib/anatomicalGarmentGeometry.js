@@ -700,7 +700,7 @@ export function resolveShellFit({
       : (hasOverCoat ? LAYER_COLLISION_OFFSETS.mid_layer + 0.003 : LAYER_COLLISION_OFFSETS.outerwear);
     // Layer 7 (+0.016m, or +0.025m over mid-layer coat): worn strictly outside bottoms and mid-layers
     return {
-      yTop: isMale ? 1.520 : 1.460,
+      yTop: isMale ? 1.514 : 1.442,
       yBottom,
       layerOffset,
       fabricThickness,

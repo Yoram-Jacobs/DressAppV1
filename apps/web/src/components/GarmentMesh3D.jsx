@@ -79,6 +79,7 @@ import {
   resolveMaterialPBRProps,
   resolveGarmentRenderOrder,
   isHoodedGarment,
+  isOuterwearMidLayer,
 } from '@/lib/garmentClassifier';
 import { resolveFabricTileInfo } from '@/lib/fabricPixelSynth';
 import {
@@ -917,7 +918,7 @@ export function GarmentMeshCore({
         outerLayerClearance,
         hasNecktie,
         collarMode,
-        yTop: shellFit?.yTop,
+        yTop: undefined,
         yBottom: shellFit?.yBottom,
         layerOffset,
         garmentText,
@@ -991,7 +992,7 @@ export function GarmentMeshCore({
         outerLayerClearance,
         hasNecktie,
         collarMode,
-        yTop: shellFit?.yTop,
+        yTop: undefined,
         yBottom: shellFit?.yBottom,
         layerOffset,
         garmentText,
@@ -1230,7 +1231,7 @@ export function GarmentMeshCore({
             isGarterArchetype ||
             isJumpsuitArchetype ||
             (rawSlot === 'bottom' && !shellFit?.isSkirt),
-          minClearance: rawSlot === 'outerwear' ? (isOverCoat ? 0.029 : (hasOverCoat ? 0.015 : 0.022)) : undefined,
+          minClearance: rawSlot === 'outerwear' ? (isOverCoat ? 0.029 : (hasOverCoat ? 0.013 : (isOuterwearMidLayer(garmentText) ? 0.014 : 0.022))) : undefined,
         });
     // Footwear follows the heeled foot pose applied to the avatar
     return rawSlot === 'shoes' ? poseGeometry(morphed, footPose) : morphed;

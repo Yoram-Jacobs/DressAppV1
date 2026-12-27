@@ -1198,7 +1198,15 @@ export function classifyInteriorAlphaHoles(imageData, options = {}) {
       cutoutReason = 'too_large_cutout';
     } else if (rawSlot === 'bottom' && y1 >= height * 0.85 && areaRatio >= 0.003) {
       cutoutReason = 'bottom_leg_gap';
-    } else if ((nx < 0.24 || nx > 0.76) && bh / Math.max(1, bw) > 1.8 && areaRatio > 0.008) {
+    } else if (
+      !isNonApparelSlot &&
+      rawSlot !== 'bottom' &&
+      (nx < 0.27 || nx > 0.73) &&
+      ny >= 0.14 &&
+      ny <= 0.76 &&
+      areaRatio >= 0.0012 &&
+      (bh / Math.max(1, bw) > 1.25 || brightFringeCount < Math.max(3, borderCount * 0.12))
+    ) {
       cutoutReason = 'lateral_sleeve_gap';
     } else if (borderCount < Math.max(3, Math.floor(Math.sqrt(area) * 0.5))) {
       cutoutReason = 'unbounded_cutout';
@@ -2476,7 +2484,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
   // cleanly so dark inner labels never bleed onto the avatar's chest or collar rim).
   // Standalone ("Garment Only") mode keeps using original `filledTexture` untouched.
   let wornFilledTexture = null;
-  if (interiorOpening?.hasInteriorOpening && fillCanvas) {
+  if (interiorOpening?.hasInteriorOpening && !interiorOpening.isFullHeightOpenFront && fillCanvas) {
     try {
       const wornCanvas = document.createElement('canvas');
       wornCanvas.width = effW;

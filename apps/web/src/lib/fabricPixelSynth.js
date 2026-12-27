@@ -4388,6 +4388,7 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
  */
 function normalizeInteriorCollarStyle(collarStyle, garmentText = '') {
   const s = String(collarStyle || '').toLowerCase().trim();
+  if (s === 'open_front') return 'open_front';
   if (s === 'high_neck' || s === 'turtleneck' || s === 'mock_neck' || s === 'strapless' || s === 'sweetheart' || s === 'hood_on') {
     return s;
   }
@@ -4397,6 +4398,9 @@ function normalizeInteriorCollarStyle(collarStyle, garmentText = '') {
   const t = String(garmentText || '').toLowerCase();
   if (/\b(?:turtleneck|mock\s*neck|roll\s*neck|high\s*neck|halter)\b|גולף|צווארון\s*גבוה/i.test(t)) return 'high_neck';
   if (/\b(?:strapless|tube\s*top|bandeau|corset|bustier|sweetheart)\b|סטרפלס|מחוך/i.test(t)) return 'strapless';
+  if (/\b(?:open[-\s]?front|open\s+cardigan|open\s+kimono|open\s+abaya|open\s+duster|waterfall\s+cardigan|drape\s+front)\b|חזית\s*פתוחה|קרדיגן\s*פתוח|פתוח\s*מלפנים/i.test(t)) {
+    return 'open_front';
+  }
   if (/\b(?:blazer|suit\s*jacket|tuxedo|trench|lapel|overcoat|peacoat)\b|בלייזר|מקטורן|טרנץ/i.test(t)) return 'lapel';
   if (/\b(?:v[-\s]?neck|cardigan|wrap|open[-\s]?front)\b|צווארון\s*וי|קרדיגן/i.test(t)) return 'v_neck';
   if (/\b(?:scoop|u[-\s]?neck)\b/i.test(t)) return 'scoop';
@@ -4733,6 +4737,89 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
     }
   }
   const yCollarCrest = crestYs.length >= 2 ? medOf(crestYs) : Math.floor(h * 0.04);
+
+  // Full-height open-front garments (open-front cardigans, kimonos, dusters, open abayas):
+  // carves the entire vertical center opening from top collar to bottom hem so the interior
+  // back wall never covers the avatar's base tee, waistband, or trousers in 2D worn view.
+  if (collarStyle === 'open_front') {
+    const notchLs = [];
+    const notchRs = [];
+    const minNotchHalf = Math.max(3, Math.round(trunkWPx * 0.05));
+    const maxNotchHalf = Math.round(trunkWPx * 0.24);
+    const panelReach = Math.round(trunkWPx * 0.35);
+    for (let y = Math.floor(h * 0.86); y < h; y++) {
+      const row = y * w;
+      if (rgba[(row + xCenterPx) * 4 + 3] >= 120) continue;
+      let nl = -1;
+      for (let x = xCenterPx; x >= Math.max(0, xCenterPx - panelReach); x--) {
+        if (rgba[(row + x) * 4 + 3] >= 165) {
+          nl = x;
+          break;
+        }
+      }
+      let nr = -1;
+      for (let x = xCenterPx; x <= Math.min(w - 1, xCenterPx + panelReach); x++) {
+        if (rgba[(row + x) * 4 + 3] >= 165) {
+          nr = x;
+          break;
+        }
+      }
+      if (nl >= 0 && nr > nl) {
+        const hw = (nr - nl) * 0.5;
+        if (hw >= minNotchHalf && hw <= maxNotchHalf) {
+          notchLs.push(nl);
+          notchRs.push(nr);
+        }
+      }
+    }
+    const detectedNotch = notchLs.length >= 2;
+    let xLeftPx;
+    let xRightPx;
+    if (detectedNotch) {
+      xLeftPx = Math.max(0, Math.round(medOf(notchLs)) + 1);
+      xRightPx = Math.min(w - 1, Math.round(medOf(notchRs)) - 1);
+    } else {
+      const halfW = Math.max(4, Math.round(trunkWPx * 0.135));
+      xLeftPx = Math.max(0, xCenterPx - halfW);
+      xRightPx = Math.min(w - 1, xCenterPx + halfW);
+    }
+    const baseHalfW = Math.max(2, Math.round((xRightPx - xLeftPx) * 0.5));
+    const topHalfW = Math.max(baseHalfW, Math.round(baseHalfW * 1.05));
+    const yTopFlareEnd = yCollarCrest + Math.round(h * 0.04);
+    const cavityMask = new Uint8Array(w * h);
+    const rimByY = [];
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      const hw = y < yTopFlareEnd ? topHalfW : baseHalfW;
+      const xL = Math.max(0, xCenterPx - hw);
+      const xR = Math.min(w - 1, xCenterPx + hw);
+      let rowL = -1;
+      let rowR = -1;
+      for (let x = xL; x <= xR; x++) {
+        if (rgba[(row + x) * 4 + 3] >= 35) {
+          cavityMask[row + x] = 1;
+          if (rowL < 0) rowL = x;
+          rowR = x;
+        }
+      }
+      if (rowL >= 0 && rowR >= rowL) {
+        rimByY.push({ y, xL: rowL, xR: rowR });
+      }
+    }
+    return {
+      hasInteriorOpening: true,
+      isFullHeightOpenFront: true,
+      source: detectedNotch ? 'detected_open_front_notch' : 'geometric_open_front',
+      openingShape: 'open_front',
+      bounds: { x0: Math.max(0, xCenterPx - topHalfW), y0: 0, x1: Math.min(w - 1, xCenterPx + topHalfW), y1: h - 1 },
+      xCenterPx,
+      vCollarTopRim: 0.96,
+      vFrontCollarRim: null,
+      rimByY,
+      cavityMask,
+    };
+  }
+
   const yScanLimit = Math.min(h - 1, yCollarCrest + Math.round(h * (isLapelOrV ? 0.32 : 0.25)));
   const maxHalfCollarW = Math.max(8, Math.round(trunkWPx * (isLapelOrV ? 0.21 : 0.185)));
   const minHalfCollarW = Math.max(5, Math.round(trunkWPx * 0.075));

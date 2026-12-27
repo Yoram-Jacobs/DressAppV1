@@ -3991,7 +3991,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v20::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v21::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
@@ -4095,10 +4095,13 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
                   shoeBoxes = sa?.isPaired ? [sa.leftBox, sa.rightBox] : [{ x: 0, y: 0, w: activeCropW, h: activeCropH }];
                 }
                 const isHoodedTop = (roleKey === 'top' || roleKey === 'mid_layer' || roleKey === 'outerwear') && isHoodieGarment(garment);
+                const collarStyle2d = garment?.garment_anatomy?.closure_style === 'open_front'
+                  ? 'open_front'
+                  : (garment?.neckline || garment?.garment_anatomy?.neckline || (isHoodedTop && hoodStripped ? 'crew' : undefined));
                 const opening = detectGarmentInteriorOpening(maskImg.data, activeCropW, activeCropH, {
                   rawSlot: slotForOpening,
                   garmentText: garmentText2d,
-                  collarStyle: garment?.neckline || garment?.garment_anatomy?.neckline || (isHoodedTop && hoodStripped ? 'crew' : undefined),
+                  collarStyle: collarStyle2d,
                   shoeBoxes,
                   allowGeometricFallback: !hoodStripped && slotForOpening !== 'shoes' && slotForOpening !== 'bottom',
                 });

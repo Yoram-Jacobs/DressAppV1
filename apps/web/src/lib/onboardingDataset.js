@@ -15064,6 +15064,14 @@ export const ONBOARDING_STATIC_DATASET = [
     "item_type": "Longline Open Cardigan",
     "dress_code": "casual",
     "conservativeness": "high",
+    "fit": "relaxed",
+    "garment_anatomy": {
+      "closure_style": "open_front",
+      "has_front_opening": true,
+      "sleeve_length": "long",
+      "hem_landmark": "above_knee",
+      "silhouette_shape": "straight"
+    },
     "aesthetics": [
       "modest",
       "relaxed",

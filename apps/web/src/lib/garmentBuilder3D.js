@@ -3279,7 +3279,7 @@ export function createRealisticTopGeometry({
   const isCoatOuter = isOuterwear && !isBlazerOrJacket && (hasExplicitLongCoat || hasUnicodeTerm(cutText, RE_COAT_OUTER_CUT));
   const isTailoredBlazer = isOuterwear && isBlazerOrJacket && /\b(blazer|suit\s*jacket|sport\s*coat|tuxedo)\b|בלייזר|מקטורן/i.test(cutText);
   const effClosureStyle = closureStyle || ga?.closure_style || null;
-  const effHasFrontOpening = resolveHasFrontOpening({
+  const effHasFrontOpeningRaw = resolveHasFrontOpening({
     garment,
     closureStyle: effClosureStyle,
     hasFrontOpeningArg: hasFrontOpening,
@@ -3288,11 +3288,30 @@ export function createRealisticTopGeometry({
   });
   const effSideSlits = resolveAnatomySideSlits(garment, sideSlits);
   const effSleeveCutStyle = resolveNormalizedSleeveCutStyle(sleeveCutStyle, garment);
-  const isOpenRobeFront = (isOuterwear || isRobe) && (effHasFrontOpening && (effClosureStyle === 'open_front' || effClosureStyle === 'wrap' || ga?.has_front_opening === true || isRobe));
-  const resolvedNeckFinal = ((isTailoredBlazer || isOpenRobeFront) && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
   const isVest = isSleevelessVestText(fullText);
   const effectiveIsHooded = Boolean(isHooded) || hasUnicodeTerm(fullText, RE_HOODED_ITEM);
   const effectiveHoodOn = effectiveIsHooded && hoodMode === 'on';
+  const isExplicitOpenFront = Boolean(
+    (isOuterwear || isRobe) &&
+    !effectiveHoodOn &&
+    effClosureStyle !== 'zip_up' &&
+    effClosureStyle !== 'button_up' &&
+    effClosureStyle !== 'pullover' &&
+    (
+      effClosureStyle === 'open_front' ||
+      /\b(?:open[-\s]?front|open\s+cardigan|open\s+kimono|open\s+abaya|open\s+duster|waterfall\s+cardigan|drape\s+front)\b|חזית\s*פתוחה|קרדיגן\s*פתוח|פתוח\s*מלפנים/iu.test(fullText) ||
+      ga?.closure_style === 'open_front'
+    )
+  );
+  const isSoftKnitOuter = Boolean(
+    isOuterwear &&
+    !isTailoredBlazer &&
+    !isBlazerOrJacket &&
+    (isExplicitOpenFront || /\b(?:cardigan|kimono|duster|shrug|bolero|sweater|knitwear)\b|קרדיגן|קימונו|סריג/iu.test(fullText))
+  );
+  const effHasFrontOpening = Boolean(effHasFrontOpeningRaw || isExplicitOpenFront);
+  const isOpenRobeFront = (isOuterwear || isRobe) && (effHasFrontOpening && (isExplicitOpenFront || effClosureStyle === 'open_front' || effClosureStyle === 'wrap' || ga?.has_front_opening === true || isRobe));
+  const resolvedNeckFinal = ((isTailoredBlazer || isOpenRobeFront) && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
 
   const isExplicitSleevelessTop =
     /(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|camisole|cami|halter|strapless|tube\s*top|bandeau|[הו]?(?:גופי(?:ה|יה|ית|יות)|סטרפלס|מחוך)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
@@ -3329,9 +3348,14 @@ export function createRealisticTopGeometry({
   const sleeveCuffScale = profile?.sleeveFromMask?.cuffScale || 1.0;
 
   // Vertical bounds calibrated to avatar torso/hips/knees/calves via unified resolveGarmentLength
-  let defaultYTop = resolvedNeck === 'high_neck'
-    ? (isMale ? 1.54 : 1.48)
-    : (isMale ? 1.520 : 1.460);
+  const isHighNeckTop = resolvedNeck === 'high_neck' || resolvedNeckFinal === 'high_neck';
+  let defaultYTop = isHighNeckTop
+    ? (isMale ? 1.535 : 1.468)
+    : (isSoftKnitOuter || isExplicitOpenFront)
+      ? (isMale ? 1.506 : 1.434)
+      : isOuterwear
+        ? (isMale ? 1.518 : 1.452)
+        : (isMale ? 1.520 : 1.460);
   if (isStraplessTop) {
     defaultYTop = isMale ? 1.335 : 1.300;
   }
@@ -3355,7 +3379,7 @@ export function createRealisticTopGeometry({
   const effBottom = isTucked ? Math.max(rawYBottom, isMale ? 1.052 : 1.022) : rawYBottom;
   const yBottom = Math.min(yTop - 0.08, effBottom);
 
-  const yShoulder = isMale ? 1.472 : 1.412;
+  const yShoulder = isSoftKnitOuter ? (isMale ? 1.460 : 1.395) : (isMale ? 1.472 : 1.412);
   const yWaist = isMale ? 1.08 : 1.05;
   const yHipTop = isMale ? 0.90 : 0.88;
   const yBust = isMale ? 1.29 : 1.24;
@@ -3393,15 +3417,17 @@ export function createRealisticTopGeometry({
       effectiveIsHooded ||
       /\b(?:sweatshirt|track\s*jacket|fleece|pullover|sweater|jumper|anorak|windbreaker|bomber|parka)\b|סווטשירט|סווטשרט|קפוצ׳ון/i.test(cutText));
   const rawFitEase =
-    fitProfile?.fit === 'oversized' || isCoatOuter || isBoxyCut
-      ? 0.019
-      : isDrapedCut
-        ? 0.016
-        : isBlazerOrJacket && isSlimFitCut
-          ? 0.011
-          : fitProfile?.fit === 'loose' || fitProfile?.fit === 'relaxed' || isOuterwear
-            ? 0.011
-            : (fitProfile?.fit === 'slim' || isExplicitFittedShape || isSweetheart ? 0.002 : 0.003);
+    isSoftKnitOuter
+      ? (fitProfile?.fit === 'oversized' ? 0.014 : 0.008)
+      : (fitProfile?.fit === 'oversized' || isCoatOuter || isBoxyCut
+          ? 0.019
+          : isDrapedCut
+            ? 0.016
+            : isBlazerOrJacket && isSlimFitCut
+              ? 0.011
+              : fitProfile?.fit === 'loose' || fitProfile?.fit === 'relaxed' || isOuterwear
+                ? 0.011
+                : (fitProfile?.fit === 'slim' || isExplicitFittedShape || isSweetheart ? 0.002 : 0.003));
   const fitEase = !isOuterwear && hasOuterwear
     ? -0.002
     : (isOuterwear && hasOuterwear ? 0.002 : rawFitEase);
@@ -3480,6 +3506,7 @@ export function createRealisticTopGeometry({
   );
   const isLapelOuterwear = Boolean(
     isOuterwear &&
+    !isSoftKnitOuter &&
     !isStraplessTop &&
     !isVest &&
     !effectiveHoodOn &&
@@ -3494,7 +3521,9 @@ export function createRealisticTopGeometry({
     ? topUvLayout.vHoodCollarTop
     : Math.min(topUvLayout?.vCleanYokeTop ?? 0.74, 0.74);
   const interiorRimV =
-    topUvLayout?.interiorOpening?.hasInteriorOpening && Number.isFinite(topUvLayout.interiorOpening.vFrontCollarRim)
+    topUvLayout?.interiorOpening?.hasInteriorOpening &&
+    !topUvLayout.interiorOpening.isFullHeightOpenFront &&
+    Number.isFinite(topUvLayout.interiorOpening.vFrontCollarRim)
       ? clamp(topUvLayout.interiorOpening.vFrontCollarRim, 0.66, 0.94)
       : null;
   let topVTop = effectiveIsHooded
@@ -3655,7 +3684,7 @@ export function createRealisticTopGeometry({
       targetRx = Math.max(targetRx, boxyFloorRx);
     }
     if (envBelowHip) {
-      targetRx = Math.max(targetRx, envBelowHip.rx);
+      targetRx = Math.max(targetRx, envBelowHip.rx + (isOuterwear && y < yWaist ? 0.008 : 0));
     }
 
     let neckBlend = 0;
@@ -3663,7 +3692,7 @@ export function createRealisticTopGeometry({
     let roundCollarZ = null;
     const collarStandBaseClear = isCollaredShirt ? (hasOuterwear ? 0.0026 : 0.0034) : localOff;
     if (!isStraplessTop && y > yBust) {
-      const shoulderEdgeRx = torsoAt(yShoulder, isMale).rx + localOff + (isOuterwear ? 0.004 : 0.002);
+      const shoulderEdgeRx = torsoAt(yShoulder, isMale).rx + localOff + (isOuterwear && !isSoftKnitOuter ? 0.004 : 0.002);
       if (y >= yShoulder) {
         if (isCollaredShirt) {
           const ySeamHere = collarSeamBaseY(cosT, absSin);
@@ -3716,6 +3745,15 @@ export function createRealisticTopGeometry({
           roundCollarZ = cosT >= 0
             ? Math.max(zPureRound, anatAtY.z)
             : Math.min(zPureRound, anatAtY.z);
+        } else if (isSoftKnitOuter || isExplicitOpenFront) {
+          neckBlend = smoothstep(yShoulder, Math.max(yShoulder + 0.015, yTop), y);
+          const neckClearOuter = Math.max(0.004, localOff * 0.55);
+          neckSample = sampleAnatomicalNeckRing(Math.max(yShoulder, y), theta, isMale, neckClearOuter);
+          const shoulderSlope = Math.pow(neckBlend, 1.30);
+          targetRx = Math.max(
+            neckSample.rx,
+            shoulderEdgeRx * (1 - shoulderSlope) + neckSample.rx * shoulderSlope
+          );
         } else {
           const tCollar = smoothstep(yShoulder, yTop, y);
           const neckRx = (resolvedNeck === 'halter' ? (isMale ? 0.075 : 0.065) : (isMale ? 0.104 : 0.088)) + localOff;
@@ -3736,8 +3774,8 @@ export function createRealisticTopGeometry({
 
     const x = targetRx * sinT;
     const czBase = envBelowHip ? envBelowHip.cz : (torso.cz || 0);
-    let rawRzF = envBelowHip ? envBelowHip.rzFront : ((torso.rzFront || torso.rz) + localOff);
-    let rawRzB = envBelowHip ? envBelowHip.rzBack : ((torso.rzBack || torso.rz) + localOff);
+    let rawRzF = envBelowHip ? envBelowHip.rzFront + (isOuterwear && y < yWaist ? 0.008 : 0) : ((torso.rzFront || torso.rz) + localOff);
+    let rawRzB = envBelowHip ? envBelowHip.rzBack + (isOuterwear && y < yWaist ? 0.008 : 0) : ((torso.rzBack || torso.rz) + localOff);
     if (!isOuterwear && hasOuterwear && !isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04 && !envBelowHip) {
       rawRzF = (torso.rzFront || torso.rz) + localOff;
       rawRzB = (torso.rzBack || torso.rz) + localOff;
@@ -3752,6 +3790,9 @@ export function createRealisticTopGeometry({
     }
     if (isLongStraightGarment && y < yHipTop) {
       rawRzB = Math.max(rawRzB, czBase - hipBackZTop);
+    }
+    if (isOuterwear && y < yWaist) {
+      rawRzB = Math.max(rawRzB, (torso.rzBack || torso.rz) + localOff + 0.010);
     }
 
     let bustBump = 0;
@@ -3901,13 +3942,23 @@ export function createRealisticTopGeometry({
         yLocalTop = yEdgeBase - dipInfo.dipY;
       } else if (isRoundNeckTop) {
         yLocalTop = crewNeckRimY(cosT);
-      } else if (isLapelOuterwear && isFront && cosT > 0.05) {
-        // Carve a smooth anatomical front lapel/collar opening dip on jackets/coats/blazers
-        // with rounded shoulder-to-lapel corners so the neck emerges cleanly without notches.
-        const openScale = smoothstep(0.05, 0.92, cosT);
-        const dip = Math.max(0, 1 - smoothstep(0.0, 0.56, absSin));
-        const vDepth = isTailoredBlazer ? (isMale ? 0.165 : 0.158) : (isMale ? 0.095 : 0.088);
-        yLocalTop = yTop - dip * vDepth * openScale;
+      } else if (isExplicitOpenFront || isSoftKnitOuter) {
+        // Soft cardigan / open-front neckline: hugs the back neck base smoothly, slopes
+        // anatomically down toward the outer shoulders, and gently meets the open front
+        // with zero sharp corner flap or elevated shoulder-pad bump.
+        const shoulderDrop = (isMale ? 0.042 : 0.038) * Math.pow(smoothstep(0.32, 1.0, absSin), 1.15);
+        const frontW = smoothstep(-0.15, 0.85, cosT);
+        const backLift = 0.004 * smoothstep(0.0, 1.0, -cosT);
+        const frontNeckEase = 0.014 * frontW * (1 - smoothstep(0.28, 0.72, absSin));
+        yLocalTop = yTop + backLift - shoulderDrop - frontNeckEase;
+      } else if (isLapelOuterwear) {
+        // C1-smooth rounded lapel opening (zero-slope exit eliminates vertical corner flap while
+        // keeping structured blazer/coat outer armscye cleanly above the sleeve root).
+        const frontW = smoothstep(0.05, 0.90, cosT);
+        const uLat = clamp(absSin / 0.56, 0, 1);
+        const dip = Math.pow(1 - uLat * uLat, 2);
+        const vDepth = isTailoredBlazer ? (isMale ? 0.145 : 0.138) : (isMale ? 0.088 : 0.082);
+        yLocalTop = yTop - dip * vDepth * frontW;
       }
 
       // Local bottom hem contour (preserves pointed corset basque tips, cropped/curved shirt hems)
@@ -4004,8 +4055,18 @@ export function createRealisticTopGeometry({
           }
         } else {
           const sWrap = 0.30 * sinT + 0.70 * ((2 / Math.PI) * Math.asin(clamp(sinT, -1, 1)));
-          const uRaw = isStraplessTop ? (0.5 + sWrap * 0.44) : (torsoUStart + sWrap * uHalfRing);
-          finalU = isFront ? uRaw : clamp(torsoUStart - sWrap * uHalfRing * 0.85, 0.04, 0.96);
+          if (isExplicitOpenFront && isFront) {
+            // Skip the dark center back-interior strip in open-front flat-lay photos so the
+            // left/right front garment edges map directly onto the crisp vertical placket strips.
+            const openHalfUV = 0.28 + 0.08 * smoothstep(0.0, 0.85, vNorm);
+            const uPlacketStart = Math.max(0.075, uHalfRing * 0.28);
+            const sSign = theta >= 0 ? 1 : -1;
+            const panelFrac = clamp((Math.abs(theta) - openHalfUV) / Math.max(0.25, Math.PI * 0.5 - openHalfUV), 0, 1);
+            finalU = torsoUStart + sSign * (uPlacketStart + (uHalfRing - uPlacketStart) * panelFrac);
+          } else {
+            const uRaw = isStraplessTop ? (0.5 + sWrap * 0.44) : (torsoUStart + sWrap * uHalfRing);
+            finalU = isFront ? uRaw : clamp(torsoUStart - sWrap * uHalfRing * 0.85, 0.04, 0.96);
+          }
         }
         if (shellMask && !isStraplessTop && effHasSleeves && vLocal < 0.76 && !isSpreadSleeveTop) {
           const [trunkUMin, trunkUMax] = sampleOpaqueUSpan(shellMask, vLocal, 'trunk');
@@ -4043,7 +4104,12 @@ export function createRealisticTopGeometry({
     isMale,
   });
 
+  const openFrontHalfThetaAt = (vN) => 0.28 + 0.08 * smoothstep(0.0, 0.85, vN);
+  const isQuadInOpenFront = (vN, thetaMid, cosMid) =>
+    Boolean(isExplicitOpenFront && cosMid > 0 && Math.abs(thetaMid) < openFrontHalfThetaAt(vN));
+
   for (let i = 0; i < ny; i++) {
+    const vMid = (i + 0.5) / ny;
     for (let j = 0; j < nx; j++) {
       const a = i * (nx + 1) + j;
       const b = a + 1;
@@ -4051,6 +4117,7 @@ export function createRealisticTopGeometry({
       const d = c + 1;
       const thetaMid = -Math.PI + ((j + 0.5) / nx) * 2 * Math.PI;
       const cosMid = Math.cos(thetaMid);
+      if (isQuadInOpenFront(vMid, thetaMid, cosMid)) continue;
       if (Number.isFinite(yTopSlitLimit)) {
         const yQuadMid = 0.25 * (verts[a * 3 + 1] + verts[b * 3 + 1] + verts[c * 3 + 1] + verts[d * 3 + 1]);
         if (Math.abs(cosMid) < SIDE_SLIT_COS_CUT && yQuadMid < yTopSlitLimit) continue;
@@ -4067,6 +4134,72 @@ export function createRealisticTopGeometry({
         backIndices.push(a, c, b, b, c, d);
       }
     }
+  }
+
+  // Vertical turned-under placket thickness strips framing the left & right edges of open-front garments
+  if (isExplicitOpenFront) {
+    const halfNx = Math.floor(nx / 2);
+    const leftEdgeVerts = new Int32Array(ny + 1);
+    const rightEdgeVerts = new Int32Array(ny + 1);
+    for (let i = 0; i <= ny; i++) {
+      const vClamped = i < ny ? (i + 0.5) / ny : (ny - 0.5) / ny;
+      let jL = halfNx - 1;
+      while (jL > 0) {
+        const thMid = -Math.PI + ((jL + 0.5) / nx) * 2 * Math.PI;
+        if (!isQuadInOpenFront(vClamped, thMid, Math.cos(thMid))) break;
+        jL--;
+      }
+      let jR = halfNx;
+      while (jR < nx - 1) {
+        const thMid = -Math.PI + ((jR + 0.5) / nx) * 2 * Math.PI;
+        if (!isQuadInOpenFront(vClamped, thMid, Math.cos(thMid))) break;
+        jR++;
+      }
+      leftEdgeVerts[i] = i * (nx + 1) + (jL + 1);
+      rightEdgeVerts[i] = i * (nx + 1) + jR;
+    }
+    const buildPlacketReturn = (edgeArr, sideSign) => {
+      const base = verts.length / 3;
+      const returnIn = 0.0045;
+      const returnLat = 0.0030;
+      for (let i = 0; i <= ny; i++) {
+        const vi = edgeArr[i];
+        const px = verts[vi * 3];
+        const py = verts[vi * 3 + 1];
+        const pz = verts[vi * 3 + 2];
+        const uE = uvs[vi * 2] ?? 0.5;
+        const vE = uvs[vi * 2 + 1] ?? 0.5;
+        verts.push(px, py, pz);
+        uvs.push(uE, vE);
+        deformWeights.push(1.0);
+        lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
+        clothArcs.push(uE * 0.65, vE * 0.65);
+
+        const czY = torsoAt(Math.max(0.65, py), isMale).cz;
+        const dx = px;
+        const dz = pz - czY;
+        const rLen = Math.hypot(dx, dz) || 1;
+        verts.push(
+          px - (dx / rLen) * returnIn + sideSign * returnLat,
+          py,
+          pz - (dz / rLen) * returnIn
+        );
+        uvs.push(clamp(uE + sideSign * 0.006, 0.02, 0.98), vE);
+        deformWeights.push(1.0);
+        lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
+        clothArcs.push(uE * 0.65, vE * 0.65);
+      }
+      for (let i = 0; i < ny; i++) {
+        const a = base + i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = c + 1;
+        if (sideSign < 0) frontIndices.push(a, c, b, b, c, d);
+        else frontIndices.push(a, b, c, b, d, c);
+      }
+    };
+    buildPlacketReturn(leftEdgeVerts, -1);
+    buildPlacketReturn(rightEdgeVerts, 1);
   }
 
   // Sleeves (anatomical diagonal arm-axis tubes with orthonormal cross-sections embedded cleanly into deltoid root)
@@ -4163,6 +4296,7 @@ export function createRealisticTopGeometry({
       routeQuadIndices: (k, a, c, b, d) => {
         const thetaMid = -Math.PI + ((k + 0.5) / nx) * 2 * Math.PI;
         const cosMid = Math.cos(thetaMid);
+        if (isQuadInOpenFront(1.0, thetaMid, cosMid)) return;
         if (useSideTile) {
           if (cosMid >= SIDE_FLANK_COS_CUT) {
             frontIndices.push(a, c, b, b, c, d);
@@ -5024,6 +5158,9 @@ export function createRealisticTopGeometry({
     sideSlits: effSideSlits,
     ySlitTop: yTopSlitLimit,
     hasFrontOpening: effHasFrontOpening,
+    isOpenFront: isExplicitOpenFront,
+    isSoftKnitOuter,
+    openFrontHalfTheta: isExplicitOpenFront ? 0.28 : 0,
     closureStyle: effClosureStyle,
     graphicPlacement: graphicPlacement || null,
     hasMappedSleeveUvs,
