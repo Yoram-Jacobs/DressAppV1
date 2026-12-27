@@ -1276,7 +1276,7 @@ function appendArmSleevesToGeometry({
       const capBlend = 1 - smoothstep(0.0, 0.30, t);
       const rootTuck = cutStyle === 'cold_shoulder'
         ? 1.0
-        : (0.94 + 0.06 * smoothstep(0.0, 0.24, t));
+        : (0.82 + 0.18 * smoothstep(0.0, 0.26, t));
       let cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
       let cutRadiusAdd = 0;
       let raglanLiftY = 0;
@@ -1320,9 +1320,10 @@ function appendArmSleevesToGeometry({
           vy += 0.026 * underW * (0.35 + 0.65 * frac);
           vx -= side * 0.014 * underW * (0.35 + 0.65 * frac);
         } else {
-          vx = pos[0] + effRFwd * puffBoost * cosT * nFwd[0] + effRLat * puffBoost * sinT * nLatRaw[0];
-          vy = pos[1] + raglanLiftY + effRFwd * puffBoost * cosT * nFwd[1] + effRLat * puffBoost * sinT * nLatRaw[1];
-          vz = pos[2] + effRFwd * puffBoost * cosT * nFwd[2] + effRLat * puffBoost * sinT * nLatRaw[2];
+          const effRFwdHere = cosT < 0 ? effR * (1 - 0.08 * capBlend) : effRFwd;
+          vx = pos[0] + effRFwdHere * puffBoost * cosT * nFwd[0] + effRLat * puffBoost * sinT * nLatRaw[0];
+          vy = pos[1] + raglanLiftY + effRFwdHere * puffBoost * cosT * nFwd[1] + effRLat * puffBoost * sinT * nLatRaw[1];
+          vz = pos[2] + effRFwdHere * puffBoost * cosT * nFwd[2] + effRLat * puffBoost * sinT * nLatRaw[2];
           if (isShortFittedSleeve && t <= 0.40 && sinT * side < -0.15) {
             const underArmW = smoothstep(-0.15, -0.85, sinT * side) * (1 - smoothstep(0.18, 0.40, t));
             vy += 0.007 * underArmW;
@@ -3387,7 +3388,7 @@ export function createRealisticTopGeometry({
     defaultYBottom = isMale ? 0.96 : 0.94;
   }
   const rawYBottom = Number.isFinite(yBottomArg) ? yBottomArg : defaultYBottom;
-  const effBottom = isTucked ? Math.max(rawYBottom, isMale ? 1.052 : 1.022) : rawYBottom;
+  const effBottom = isTucked ? Math.max(rawYBottom, isMale ? 1.062 : 1.038) : rawYBottom;
   const yBottom = Math.min(yTop - 0.08, effBottom);
 
   const yShoulder = isSoftKnitOuter ? (isMale ? 1.460 : 1.395) : (isMale ? 1.472 : 1.412);
@@ -3789,7 +3790,8 @@ export function createRealisticTopGeometry({
         const ribRx = effHasSleeves
           ? (isSlimFitCut ? chestBaseRx : Math.max(chestBaseRx, (isMale ? 0.158 : 0.142) + localOff))
           : ((isMale ? 0.158 : 0.146) + localOff);
-        const tSh = smoothstep(yBust, yShoulder, y);
+        const yArmpit = isMale ? 1.35 : 1.30;
+        const tSh = smoothstep(yArmpit, yShoulder, y);
         const chestMidRx = Math.max(torso.rx + localOff, chestBaseRx * 0.55 + ribRx * 0.45);
         const sleekShoulderRx = chestMidRx * (1 - tSh) + shoulderEdgeRx * tSh;
         targetRx = Math.max(torso.rx + localOff, targetRx * (1 - tSh) + sleekShoulderRx * tSh);
@@ -3879,14 +3881,17 @@ export function createRealisticTopGeometry({
     return { x, y: y + yTrapLift, z, rx: targetRx, cz: neckSample ? (czBase * (1 - neckBlend) + neckSample.cz * neckBlend) : czBase };
   };
 
-  const openFrontHalfXAt = (vN) => (isMale ? 0.066 : 0.060) + 0.008 * smoothstep(0.25, 0.95, vN);
+  const openFrontHalfXAt = (vN) => (isMale ? 0.058 : 0.052) + 0.008 * smoothstep(0.25, 0.95, vN);
+  const openFrontThetaArr = isExplicitOpenFront ? new Float32Array(ny + 1) : null;
   const openFrontHalfThetaAt = (vN) => {
-    const yEst = yTop - vN * (yTop - yBottom);
-    const tNeck = smoothstep(yShoulder - 0.02, Math.max(yShoulder + 0.01, yTop), yEst);
-    const rxNeck = isMale ? 0.072 : 0.062;
-    const rxChest = torsoAt(Math.max(0.65, Math.min(yShoulder, yEst)), isMale).rx + effLayerOffset + fitEase;
-    const rxEff = rxChest * (1 - tNeck) + rxNeck * tNeck;
-    return Math.asin(clamp(openFrontHalfXAt(vN) / Math.max(0.05, rxEff), 0.18, 1.0));
+    const idxF = clamp(vN * ny, 0, ny);
+    if (openFrontThetaArr) {
+      const i0 = Math.floor(idxF);
+      const i1 = Math.min(ny, i0 + 1);
+      const f = idxF - i0;
+      return openFrontThetaArr[i0] * (1 - f) + openFrontThetaArr[i1] * f;
+    }
+    return 0.35;
   };
 
   for (let i = 0; i <= ny; i++) {
@@ -3904,10 +3909,29 @@ export function createRealisticTopGeometry({
       maskWidthScale = profile.widthByV[i0] * (1 - frac) + profile.widthByV[i1] * frac;
     }
 
+    if (isExplicitOpenFront && openFrontThetaArr) {
+      // Solve exact placket angle against the true torso/collar radius at this row
+      // so the vertical front edges stay dead-straight in world X from collar to hem.
+      const yPlacketTop = openFrontCollarRimY(0.75);
+      const yEst = yPlacketTop - vNorm * (yPlacketTop - yBottom);
+      const sampleRx = evalTorsoSurfaceAt(0.65, yEst, {
+        lowerTuckFlag: isLowerTuck,
+        hemMaskWidthScale: maskWidthScale,
+      }).rx;
+      openFrontThetaArr[i] = Math.asin(clamp(openFrontHalfXAt(vNorm) / Math.max(0.055, sampleRx), 0.18, 0.90));
+    }
+
     for (let j = 0; j <= nx; j++) {
       const uFrac = j / nx;
-      const theta = -Math.PI + uFrac * 2 * Math.PI;
-      const sinT = (j === 0 || j === nx) ? 0 : Math.sin(theta);
+      let theta;
+      if (isExplicitOpenFront) {
+        const openT = openFrontThetaArr[i];
+        const thetaRaw = openT + uFrac * (2 * Math.PI - 2 * openT);
+        theta = thetaRaw > Math.PI ? thetaRaw - 2 * Math.PI : thetaRaw;
+      } else {
+        theta = -Math.PI + uFrac * 2 * Math.PI;
+      }
+      const sinT = (!isExplicitOpenFront && (j === 0 || j === nx)) ? 0 : Math.sin(theta);
       const cosT = Math.cos(theta);
       const absSin = Math.abs(sinT);
       const isFront = cosT >= 0;
@@ -4140,14 +4164,21 @@ export function createRealisticTopGeometry({
 
   for (let i = 0; i < ny; i++) {
     const vMid = (i + 0.5) / ny;
+    const openTMid = isExplicitOpenFront ? openFrontHalfThetaAt(vMid) : 0;
     for (let j = 0; j < nx; j++) {
       const a = i * (nx + 1) + j;
       const b = a + 1;
       const c = a + (nx + 1);
       const d = c + 1;
-      const thetaMid = -Math.PI + ((j + 0.5) / nx) * 2 * Math.PI;
+      let thetaMid;
+      if (isExplicitOpenFront) {
+        const thetaRaw = openTMid + ((j + 0.5) / nx) * (2 * Math.PI - 2 * openTMid);
+        thetaMid = thetaRaw > Math.PI ? thetaRaw - 2 * Math.PI : thetaRaw;
+      } else {
+        thetaMid = -Math.PI + ((j + 0.5) / nx) * 2 * Math.PI;
+        if (isQuadInOpenFront(vMid, thetaMid, Math.cos(thetaMid))) continue;
+      }
       const cosMid = Math.cos(thetaMid);
-      if (isQuadInOpenFront(vMid, thetaMid, cosMid)) continue;
       if (Number.isFinite(yTopSlitLimit)) {
         const yQuadMid = 0.25 * (verts[a * 3 + 1] + verts[b * 3 + 1] + verts[c * 3 + 1] + verts[d * 3 + 1]);
         if (Math.abs(cosMid) < SIDE_SLIT_COS_CUT && yQuadMid < yTopSlitLimit) continue;
@@ -4168,25 +4199,12 @@ export function createRealisticTopGeometry({
 
   // Vertical turned-under placket thickness strips framing the left & right edges of open-front garments
   if (isExplicitOpenFront) {
-    const halfNx = Math.floor(nx / 2);
     const leftEdgeVerts = new Int32Array(ny + 1);
     const rightEdgeVerts = new Int32Array(ny + 1);
-  for (let i = 0; i <= ny; i++) {
-      const vClamped = i < ny ? (i + 0.5) / ny : (ny - 0.5) / ny;
-      let jL = halfNx - 1;
-      while (jL > 0) {
-        const thMid = -Math.PI + ((jL + 0.5) / nx) * 2 * Math.PI;
-        if (!isQuadInOpenFront(vClamped, thMid, Math.cos(thMid))) break;
-        jL--;
-      }
-      let jR = halfNx;
-      while (jR < nx - 1) {
-        const thMid = -Math.PI + ((jR + 0.5) / nx) * 2 * Math.PI;
-        if (!isQuadInOpenFront(vClamped, thMid, Math.cos(thMid))) break;
-        jR++;
-      }
-      leftEdgeVerts[i] = i * (nx + 1) + (jL + 1);
-      rightEdgeVerts[i] = i * (nx + 1) + jR;
+    for (let i = 0; i <= ny; i++) {
+      // With continuous open-front parameterization, j=0 is right placket (+openT) and j=nx is left placket (-openT)
+      rightEdgeVerts[i] = i * (nx + 1);
+      leftEdgeVerts[i] = i * (nx + 1) + nx;
     }
     const buildPlacketReturn = (edgeArr, sideSign) => {
       const base = verts.length / 3;
@@ -4324,9 +4342,16 @@ export function createRealisticTopGeometry({
       partKind: -1.0,
       baseFoldT: 0.0,
       routeQuadIndices: (k, a, c, b, d) => {
-        const thetaMid = -Math.PI + ((k + 0.5) / nx) * 2 * Math.PI;
+        let thetaMid;
+        if (isExplicitOpenFront) {
+          const openTBot = openFrontHalfThetaAt(1.0);
+          const thetaRaw = openTBot + ((k + 0.5) / nx) * (2 * Math.PI - 2 * openTBot);
+          thetaMid = thetaRaw > Math.PI ? thetaRaw - 2 * Math.PI : thetaRaw;
+        } else {
+          thetaMid = -Math.PI + ((k + 0.5) / nx) * 2 * Math.PI;
+          if (isQuadInOpenFront(1.0, thetaMid, Math.cos(thetaMid))) return;
+        }
         const cosMid = Math.cos(thetaMid);
-        if (isQuadInOpenFront(1.0, thetaMid, cosMid)) return;
         if (useSideTile) {
           if (cosMid >= SIDE_FLANK_COS_CUT) {
             frontIndices.push(a, c, b, b, c, d);
@@ -5165,6 +5190,7 @@ export function createRealisticTopGeometry({
     isStrapless: isStraplessTop,
     isSweetheart,
     isTucked: Boolean(isTucked),
+    isSlimFit: Boolean(isSlimFitCut),
     isOuterwear: Boolean(isOuterwear),
     isInnerLayer: Boolean(!isOuterwear && hasOuterwear),
     hasStandingCollar: Boolean(isCollaredShirt),

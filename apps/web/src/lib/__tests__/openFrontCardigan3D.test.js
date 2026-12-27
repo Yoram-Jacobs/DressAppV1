@@ -4,6 +4,7 @@ import { classifyInteriorAlphaHoles } from '../garmentTextureLoader';
 import { detectGarmentInteriorOpening, buildOpenFrontBackPanelCanvas } from '../fabricPixelSynth';
 import { DEFAULT_TORSO_FEMALE, bakeAvatarMorphTargets } from '../avatarAnatomyMath';
 import { patchModernUnderwearShaderSource, MODERN_UNDERWEAR_CACHE_KEY } from '../avatarUnderwearShader';
+import { buildAvatarMorphField, applyAvatarMorphsToGeometry } from '../avatarMorphField';
 import { ONBOARDING_STATIC_DATASET } from '../onboardingDataset';
 import { resolveEffectiveCategoryKey } from '@dressapp/api-client';
 import { normalizeAvatarViewerGarments } from '../garmentStageNormalizer';
@@ -580,6 +581,111 @@ describe('Longline open-front cardigan 3D & 2D rendering + starter capsule integ
       if (y <= 1.03 && Math.abs(x) < 0.06 && z < 0) {
         const torso = sampleFemaleTorso(y);
         expect(torso.cz - z).toBeLessThanOrEqual(torso.rzBack + 0.002);
+      }
+    }
+  });
+
+  test('continuous open-front placket has zero stepped midriff notches, and inverted-triangle morphed tee has smooth chest & buried sleeve roots', () => {
+    const nx = 44;
+    const ny = 28;
+    const cardigan = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      garmentText: 'Longline Open-Front Modest Cardigan',
+      closureStyle: 'open_front',
+    });
+    const cPos = cardigan.attributes.position;
+    // j=0 is continuous right placket (x > 0), j=nx is continuous left placket (x < 0)
+    for (let i = 0; i < ny; i++) {
+      const xR0 = cPos.getX(i * (nx + 1));
+      const xR1 = cPos.getX((i + 1) * (nx + 1));
+      const xL0 = cPos.getX(i * (nx + 1) + nx);
+      const xL1 = cPos.getX((i + 1) * (nx + 1) + nx);
+      expect(xR0).toBeGreaterThan(0.03);
+      expect(xL0).toBeLessThan(-0.03);
+      expect(Math.abs(xR1 - xR0)).toBeLessThanOrEqual(0.012);
+      expect(Math.abs(xL1 - xL0)).toBeLessThanOrEqual(0.012);
+    }
+
+    // Build synthetic female body mesh with inverted-triangle morph targets (shoulders_wide, waist_thin, busty)
+    const bodyGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.65, 24, 24);
+    bodyGeo.translate(0, 1.15, 0.025);
+    const bp = bodyGeo.attributes.position;
+    const makeDelta = (fn) => {
+      const arr = new Float32Array(bp.count * 3);
+      for (let i = 0; i < bp.count; i++) {
+        const [dx, dy, dz] = fn(bp.getX(i), bp.getY(i), bp.getZ(i));
+        arr[i * 3] = dx;
+        arr[i * 3 + 1] = dy;
+        arr[i * 3 + 2] = dz;
+      }
+      return new THREE.BufferAttribute(arr, 3);
+    };
+    bodyGeo.morphAttributes = {
+      position: [
+        makeDelta((x, y) => {
+          const w = Math.max(0, Math.min(1, (y - 1.26) / 0.16));
+          return [Math.sign(x) * 0.035 * w, 0, 0];
+        }),
+        makeDelta((x, y, z) => {
+          const w = Math.exp(-Math.pow((y - 1.06) / 0.10, 2));
+          return [-x * 0.18 * w, 0, -(z - 0.025) * 0.15 * w];
+        }),
+        makeDelta((x, y, z) => {
+          const w = Math.exp(-Math.pow((y - 1.24) / 0.07, 2)) * (z > 0.025 ? 1 : 0);
+          return [0, 0, 0.03 * w];
+        }),
+      ],
+    };
+    bodyGeo.morphTargetsRelative = true;
+    const bodyMesh = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ name: 'MBLab_skin3' }));
+    bodyMesh.morphTargetDictionary = { shoulders_wide: 0, waist_thin: 1, busty: 2 };
+    const scene = new THREE.Group();
+    scene.add(bodyMesh);
+    const field = buildAvatarMorphField(scene, { isMale: false });
+
+    const teeBase = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: false,
+      hasBottom: true,
+      isTucked: true,
+      hasSleeves: true,
+      sleeveFactor: 0.25,
+      garmentText: 'Essential Black Fitted Cotton T-Shirt',
+      fit: 'slim',
+    });
+    expect(teeBase.userData.isSlimFit).toBe(true);
+    const morphed = applyAvatarMorphsToGeometry(teeBase, field, {
+      shoulders_wide: 0.8,
+      waist_thin: 0.8,
+      busty: 0.5,
+    });
+    const mPos = morphed.attributes.position;
+    // Front center chest smoothness (no staircase steps introduced by morph transfer)
+    const tbPos = teeBase.attributes.position;
+    let maxBaseStepDz = 0;
+    let maxStepDz = 0;
+    for (let i = 0; i < ny; i++) {
+      const y0 = mPos.getY(i * (nx + 1) + nx / 2);
+      const y1 = mPos.getY((i + 1) * (nx + 1) + nx / 2);
+      if (y0 <= 1.35 && y1 >= 1.08) {
+        const bz0 = tbPos.getZ(i * (nx + 1) + nx / 2);
+        const bz1 = tbPos.getZ((i + 1) * (nx + 1) + nx / 2);
+        const z0 = mPos.getZ(i * (nx + 1) + nx / 2);
+        const z1 = mPos.getZ((i + 1) * (nx + 1) + nx / 2);
+        maxBaseStepDz = Math.max(maxBaseStepDz, Math.abs(bz1 - bz0));
+        maxStepDz = Math.max(maxStepDz, Math.abs(z1 - z0));
+      }
+    }
+    expect(maxStepDz).toBeLessThanOrEqual(maxBaseStepDz + 0.004);
+    // Tucked lower hem stays tucked tightly inside waist skin envelope (<= skinR + 0.002)
+    for (let i = 0; i < (morphed.userData.armscyeMeta?.torsoVertCount || mPos.count); i++) {
+      const y = mPos.getY(i);
+      if (y <= 1.04) {
+        const r = Math.hypot(mPos.getX(i), mPos.getZ(i) - 0.025);
+        expect(r).toBeLessThanOrEqual(0.145);
       }
     }
   });

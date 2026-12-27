@@ -69,6 +69,10 @@ function buildField(scene, isMaleOpt) {
 
   scene.traverse((node) => {
     if (!node.isMesh || !node.geometry?.attributes?.position) return;
+    const matLabel = Array.isArray(node.material)
+      ? node.material.map((m) => m?.name || '').join(' ')
+      : String(node.material?.name || '');
+    if (/hair|eye|lash|teeth|tongue|cornea|iris|pupil/i.test(`${node.name || ''} ${matLabel}`)) return;
     const geo = node.geometry;
     const pos = geo.attributes.position;
     const dict = node.morphTargetDictionary || {};
@@ -154,9 +158,10 @@ function buildField(scene, isMaleOpt) {
           (by > 1.32 && by <= 1.44 && absX > 0.220)
         )
       : (
-          (by >= 0.55 && by <= 1.02 && absX > 0.200) ||
-          (by > 1.02 && by <= 1.22 && absX > (0.155 + Math.max(0, 1.20 - by) * 0.18)) ||
-          (by > 1.22 && by <= 1.38 && absX > 0.195)
+          (by >= 0.55 && by <= 1.02 && absX > 0.195) ||
+          (by > 1.02 && by <= 1.22 && absX > (0.148 + Math.max(0, 1.20 - by) * 0.16)) ||
+          (by > 1.22 && by <= 1.32 && absX > (0.162 + (by - 1.22) * 0.14)) ||
+          (by > 1.32 && by <= 1.38 && absX > 0.188)
         );
     if (isArmVertex) {
       continue;
@@ -294,7 +299,7 @@ function sample1DTable(table, y, step, count) {
   return table[lo] * (1 - t) + table[hi] * t;
 }
 
-function samplePolarGrid(grid, y, theta, yStep, nY, nA, conservativeMax = false) {
+function samplePolarGrid(grid, y, theta, yStep, nY, nA, _conservativeMax = false) {
   const fy = Math.max(0, Math.min(nY - 1.0001, y / yStep - 0.5));
   const y0 = Math.floor(fy);
   const y1 = Math.min(nY - 1, y0 + 1);
@@ -313,9 +318,7 @@ function samplePolarGrid(grid, y, theta, yStep, nY, nA, conservativeMax = false)
   const r0 = r00 * (1 - ta) + r01 * ta;
   const r1 = r10 * (1 - ta) + r11 * ta;
   const bilin = r0 * (1 - ty) + r1 * ty;
-  if (!conservativeMax) return bilin;
-  const m4 = Math.max(r00, r01, r10, r11);
-  return Math.max(bilin, m4 * 0.995);
+  return bilin;
 }
 
 function dilatePolarGrid(rawMaxR) {
@@ -342,7 +345,21 @@ function dilatePolarGrid(rawMaxR) {
       );
     }
   }
-  return dilatedR;
+  const smoothR = new Float32Array(ENV_NY * ENV_NA);
+  for (let yBin = 0; yBin < ENV_NY; yBin++) {
+    const rowOff = yBin * ENV_NA;
+    const prevOff = Math.max(0, yBin - 1) * ENV_NA;
+    const nextOff = Math.min(ENV_NY - 1, yBin + 1) * ENV_NA;
+    for (let a = 0; a < ENV_NA; a++) {
+      const aL = (a - 1 + ENV_NA) % ENV_NA;
+      const aR = (a + 1) % ENV_NA;
+      const blended =
+        dilatedR[rowOff + a] * 0.52 +
+        (dilatedR[rowOff + aL] + dilatedR[rowOff + aR] + dilatedR[prevOff + a] + dilatedR[nextOff + a]) * 0.12;
+      smoothR[rowOff + a] = Math.max(blended, rawMaxR[rowOff + a] * 1.002);
+    }
+  }
+  return smoothR;
 }
 
 /**
@@ -865,8 +882,18 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       let baseClear = geometry.userData?.isNecktieOverlay
         ? (geometry.userData?.isInnerLayer ? 0.011 : 0.024)
         : (my < bodyEnv.yCrotchMorphed ? 0.014 : (geometry.userData?.isInnerLayer ? 0.003 : 0.005));
-      if (isTuckedTop && my <= bodyEnv.yHipCrestMorphed + 0.16) {
-        baseClear = 0.003;
+      if (isTuckedTop) {
+        const yWaistBandTop = bodyEnv.yHipCrestMorphed + 0.145;
+        if (my < yWaistBandTop) {
+          const tuckCapR = skinR + 0.0015;
+          if (r > tuckCapR) {
+            const scale = tuckCapR / r;
+            pos.setXYZ(vi, mx * scale, my, cz + dz * scale);
+          }
+          continue;
+        }
+        const tuckFade = smoothstep(bodyEnv.yHipCrestMorphed + 0.11, bodyEnv.yHipCrestMorphed + 0.18, my);
+        baseClear = 0.003 * tuckFade;
       }
       const collarOverlayBoost = (vi >= collarVertStart && !geometry.userData?.isInnerLayer) ? 0.0052 : 0;
       // Guarantee folded posterior hood vertices always clear the morphed torso/back shell
@@ -968,6 +995,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   const silhouetteShape = geometry.userData?.silhouetteShape || 'straight';
   const isUntuckedTop = Boolean(
     !geometry.userData?.isTucked &&
+    !geometry.userData?.isSlimFit &&
     !geometry.userData?.isStrapless &&
     !geometry.userData?.isSweetheart &&
     baseMinY >= (isMaleField ? 0.84 : 0.80) &&
