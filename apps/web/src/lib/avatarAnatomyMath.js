@@ -7,9 +7,12 @@ export const MALE_GLB_URL = '/models/avatar_male_1.glb?v=mblab4';
 export const FEMALE_GLB_URL = '/models/avatar_female_1.glb?v=mblab4';
 
 export const DEFAULT_TORSO_FEMALE = [
-  { y: 1.46, rx: 0.058, cz: 0.020, rz: 0.056, rzFront: 0.056, rzBack: 0.056 },
-  { y: 1.42, rx: 0.168, cz: 0.012, rz: 0.072, rzFront: 0.074, rzBack: 0.070 },
-  { y: 1.36, rx: 0.175, cz: 0.018, rz: 0.090, rzFront: 0.094, rzBack: 0.086 },
+  { y: 1.46,  rx: 0.054, cz: 0.022, rz: 0.050, rzFront: 0.050, rzBack: 0.050 },
+  { y: 1.435, rx: 0.058, cz: 0.018, rz: 0.050, rzFront: 0.050, rzBack: 0.050 },
+  { y: 1.420, rx: 0.089, cz: 0.012, rz: 0.052, rzFront: 0.052, rzBack: 0.052 },
+  { y: 1.405, rx: 0.149, cz: 0.011, rz: 0.056, rzFront: 0.056, rzBack: 0.056 },
+  { y: 1.390, rx: 0.169, cz: 0.012, rz: 0.062, rzFront: 0.062, rzBack: 0.062 },
+  { y: 1.360, rx: 0.175, cz: 0.015, rz: 0.080, rzFront: 0.082, rzBack: 0.078 },
   { y: 1.32, rx: 0.168, cz: 0.026, rz: 0.096, rzFront: 0.098, rzBack: 0.094 },
   { y: 1.25, rx: 0.160, cz: 0.050, rz: 0.124, rzFront: 0.130, rzBack: 0.110 },
   { y: 1.20, rx: 0.138, cz: 0.052, rz: 0.114, rzFront: 0.122, rzBack: 0.098 },
@@ -21,9 +24,10 @@ export const DEFAULT_TORSO_FEMALE = [
 ];
 
 export const DEFAULT_TORSO_MALE = [
-  { y: 1.52, rx: 0.068, cz: -0.011, rz: 0.065, rzFront: 0.065, rzBack: 0.065 },
-  { y: 1.48, rx: 0.208, cz: -0.003, rz: 0.089, rzFront: 0.089, rzBack: 0.089 },
-  { y: 1.44, rx: 0.214, cz: 0.012, rz: 0.105, rzFront: 0.105, rzBack: 0.105 },
+  { y: 1.52, rx: 0.076, cz: -0.003, rz: 0.069, rzFront: 0.069, rzBack: 0.069 },
+  { y: 1.50, rx: 0.160, cz: -0.006, rz: 0.073, rzFront: 0.073, rzBack: 0.073 },
+  { y: 1.48, rx: 0.195, cz: -0.005, rz: 0.079, rzFront: 0.079, rzBack: 0.079 },
+  { y: 1.44, rx: 0.214, cz: 0.012, rz: 0.102, rzFront: 0.102, rzBack: 0.102 },
   { y: 1.38, rx: 0.184, cz: 0.026, rz: 0.128, rzFront: 0.128, rzBack: 0.129 },
   { y: 1.32, rx: 0.172, cz: 0.034, rz: 0.135, rzFront: 0.135, rzBack: 0.136 },
   { y: 1.26, rx: 0.163, cz: 0.032, rz: 0.126, rzFront: 0.126, rzBack: 0.127 },

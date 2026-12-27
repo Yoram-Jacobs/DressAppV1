@@ -1,5 +1,10 @@
 import * as THREE from 'three';
-import { createRealisticTopGeometry, createRealisticDressGeometry } from '../garmentBuilder3D';
+import {
+  createRealisticTopGeometry,
+  createRealisticDressGeometry,
+  createRealisticJumpsuitGeometry,
+  createRealisticSwimwearGeometry,
+} from '../garmentBuilder3D';
 import { classifyInteriorAlphaHoles } from '../garmentTextureLoader';
 import { detectGarmentInteriorOpening, buildOpenFrontBackPanelCanvas } from '../fabricPixelSynth';
 import { DEFAULT_TORSO_FEMALE, bakeAvatarMorphTargets } from '../avatarAnatomyMath';
@@ -688,5 +693,158 @@ describe('Longline open-front cardigan 3D & 2D rendering + starter capsule integ
         expect(r).toBeLessThanOrEqual(0.145);
       }
     }
+  });
+
+  test('open-front cardigan with fabricTileInfo enabled has zero side slits across torso columns', () => {
+    const cardigan = {
+      id: 'w_cardigan_long_black',
+      title: 'Longline Open-Front Modest Cardigan',
+      name: 'Longline Open-Front Modest Cardigan',
+      category: 'Outerwear',
+      sub_category: 'Cardigan',
+      item_type: 'Longline Open Cardigan',
+      fit: 'relaxed',
+      garment_anatomy: {
+        closure_style: 'open_front',
+        has_front_opening: true,
+        sleeve_length: 'long',
+        hem_landmark: 'above_knee',
+        silhouette_shape: 'straight',
+      },
+    };
+    const geo = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      layerOffset: 0.016,
+      shoulderOffset: 0.004,
+      garmentText: 'Longline Open-Front Modest Cardigan Cotton Knit',
+      garment: cardigan,
+      fabricTileInfo: {
+        enabled: true,
+        applyToSides: true,
+        applyToSleeves: true,
+        tileWidthM: 0.14,
+        tileHeightM: 0.14,
+      },
+    });
+    const ny = 28;
+    const nx = 44;
+    const pos = geo.attributes.position;
+    const idx = geo.index;
+
+    // Count how many times each quad (i, j) in the main torso grid is covered by ANY triangle group.
+    // Every single column j=0..nx-1 must be emitted exactly once (zero skipped side slits, zero double-emitted flaps).
+    const coveredCells = new Set();
+    for (let t = 0; t < idx.count; t += 3) {
+      const a = idx.getX(t);
+      const b = idx.getX(t + 1);
+      const c = idx.getX(t + 2);
+      const minX = Math.min(pos.getX(a), pos.getX(b), pos.getX(c));
+      const maxX = Math.max(pos.getX(a), pos.getX(b), pos.getX(c));
+      const minY = Math.min(pos.getY(a), pos.getY(b), pos.getY(c));
+      const maxY = Math.max(pos.getY(a), pos.getY(b), pos.getY(c));
+      const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
+      const cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
+      const cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+      if (cy >= geo.userData.yBottom + 0.02 && cy <= 1.38 && maxX - minX < 0.06 && maxY - minY < 0.06) {
+        const theta = Math.atan2(cx, cz - 0.02);
+        const aBin = Math.floor(((theta + Math.PI) / (2 * Math.PI)) * 16);
+        const yBin = Math.floor(cy / 0.05);
+        coveredCells.add(`${yBin}:${aBin}`);
+      }
+    }
+    // Check both lateral flanks (x = ±rx, z ≈ cz) at mid-torso and thigh have zero open vertical slit
+    for (const yCheck of [1.15, 1.00, 0.85, 0.72]) {
+      const yBin = Math.floor(yCheck / 0.05);
+      // Side sectors around theta = +pi/2 (aBin ~11..12) and -pi/2 (aBin ~3..4) must be populated
+      const hasRightSide = [11, 12].some((ab) => coveredCells.has(`${yBin}:${ab}`));
+      const hasLeftSide = [3, 4].some((ab) => coveredCells.has(`${yBin}:${ab}`));
+      expect(hasRightSide).toBe(true);
+      expect(hasLeftSide).toBe(true);
+    }
+    // Also verify Group 2 (tileIndices) is actually populated (side flanks + sleeves)
+    expect(geo.groups.length).toBeGreaterThanOrEqual(3);
+    expect(geo.groups[2].count).toBeGreaterThan(ny * 4);
+  });
+
+  test('upper-body garments hug anatomical shoulder curve & gravity layering rule across tees, cardigans, dresses, jumpsuits, and swimwear', () => {
+    // 1. Base Female T-shirt sits snug on real female trapezius/shoulder without robot box or front throat gap
+    const tee = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: false,
+      hasSleeves: true,
+      sleeveFactor: 0.5,
+      layerOffset: 0.003,
+      shoulderOffset: 0.003,
+      garmentText: 'Essential Black Fitted Cotton T-Shirt',
+    });
+    const tPos = tee.attributes.position;
+    const nx = 44;
+    // Row 0..2 side shoulders follow sloped anatomical curve (~1.439 -> ~1.421 -> ~1.402), no high square shelf
+    const xRow1 = Math.abs(tPos.getX(1 * (nx + 1) + Math.round(nx * 0.75)));
+    const yRow1 = tPos.getY(1 * (nx + 1) + Math.round(nx * 0.75));
+    expect(xRow1).toBeLessThan(0.115); // NOT 0.158 robot box
+    expect(yRow1).toBeLessThan(1.425);
+    // Front throat rim stays snug against neck (no +3cm forward chest/neck gap)
+    const zCollarFront = tPos.getZ(nx / 2);
+    expect(zCollarFront).toBeGreaterThanOrEqual(0.065);
+    expect(zCollarFront).toBeLessThanOrEqual(0.080);
+
+    // 2. Gravity layering: solo outerwear sits snugly on skin shoulders; layered outerwear sits directly on base layer
+    const cardiganSolo = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      layerOffset: 0.016,
+      shoulderOffset: 0.004,
+      garmentText: 'Longline Open-Front Modest Cardigan',
+      closureStyle: 'open_front',
+      hasFrontOpening: true,
+    });
+    const cardiganOverTee = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      layerOffset: 0.016,
+      shoulderOffset: 0.0078,
+      garmentText: 'Longline Open-Front Modest Cardigan',
+      closureStyle: 'open_front',
+      hasFrontOpening: true,
+    });
+    const soloPos = cardiganSolo.attributes.position;
+    const overPos = cardiganOverTee.attributes.position;
+    const shoulderIdx = 2 * (nx + 1) + Math.round(nx * 0.75);
+    expect(Math.abs(overPos.getX(shoulderIdx))).toBeGreaterThan(Math.abs(soloPos.getX(shoulderIdx)) + 0.002);
+    expect(Math.abs(soloPos.getX(shoulderIdx))).toBeGreaterThan(Math.abs(tPos.getX(shoulderIdx)));
+
+    // 3. Dress, Jumpsuit & Swimsuit upper bodies use calibrated anatomical female shoulder height (no float)
+    const dress = createRealisticDressGeometry({
+      isMale: false,
+      hasSleeves: true,
+      sleeveFactor: 0.5,
+      layerOffset: 0.004,
+      garmentText: 'Midi Crewneck Fitted Dress',
+    });
+    const jump = createRealisticJumpsuitGeometry({
+      isMale: false,
+      hasSleeves: true,
+      sleeveFactor: 0.5,
+      layerOffset: 0.004,
+      garmentText: 'Fitted Crewneck Jumpsuit',
+    });
+    const swim = createRealisticSwimwearGeometry({
+      isMale: false,
+      hasSleeves: true,
+      sleeveFactor: 0.5,
+      layerOffset: 0.004,
+      garmentText: 'One-Piece Long-Sleeve Surf Swimsuit',
+    });
+    expect(dress.userData.armscyeMeta?.yShoulder ?? dress.userData.yTop).toBeLessThanOrEqual(1.44);
+    expect(jump.userData.yTop).toBeLessThanOrEqual(1.44);
+    expect(swim.userData.yTop).toBeLessThanOrEqual(1.43);
   });
 });

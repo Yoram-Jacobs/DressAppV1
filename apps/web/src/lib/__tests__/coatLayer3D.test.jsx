@@ -160,7 +160,15 @@ describe('Dedicated Coat Layer Mesh in 3D Try-On', () => {
     outerCoatGeo.computeBoundingBox();
 
     expect(outerCoatGeo.boundingBox.max.z).toBeGreaterThan(innerHoodieGeo.boundingBox.max.z);
-    expect(outerCoatGeo.boundingBox.min.z).toBeLessThan(innerHoodieGeo.boundingBox.min.z);
+    // Hoodie's pulled-out hood (verts >= hoodVertStart) drapes outside the coat collar;
+    // the entire hoodie torso below y = 1.28 stays strictly enclosed inside the coat shell.
+    const hPos = innerHoodieGeo.attributes.position;
+    const hEnd = innerHoodieGeo.userData.hoodVertStart ?? hPos.count;
+    let torsoMinZ = Infinity;
+    for (let i = 0; i < hEnd; i++) {
+      if (hPos.getZ(i) < torsoMinZ) torsoMinZ = hPos.getZ(i);
+    }
+    expect(outerCoatGeo.boundingBox.min.z).toBeLessThan(torsoMinZ);
     expect(outerCoatGeo.boundingBox.max.x).toBeGreaterThan(innerHoodieGeo.boundingBox.max.x);
     expect(outerCoatGeo.boundingBox.min.x).toBeLessThan(innerHoodieGeo.boundingBox.min.x);
   });

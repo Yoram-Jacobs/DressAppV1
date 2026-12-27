@@ -2360,7 +2360,8 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       expect(xSideR).toBeLessThan(isMale ? 0.100 : 0.072);
       expect(ySideR).toBeGreaterThan(yFront + (isMale ? 0.040 : 0.024));
       expect(yBack - yFront).toBeGreaterThanOrEqual(isMale ? 0.050 : 0.028);
-      expect(zFront).toBeGreaterThanOrEqual(isMale ? 0.090 : 0.088);
+      expect(zFront).toBeGreaterThanOrEqual(isMale ? 0.072 : 0.065);
+      expect(zFront).toBeLessThanOrEqual(isMale ? 0.090 : 0.082);
 
       // 2. True round/elliptical collar opening at ±45° (j = 16 & j = 28), not a square superellipse
       const czMid = isMale ? 0.0 : 0.019;

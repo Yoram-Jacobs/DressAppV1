@@ -321,7 +321,7 @@ function samplePolarGrid(grid, y, theta, yStep, nY, nA, _conservativeMax = false
   return bilin;
 }
 
-function dilatePolarGrid(rawMaxR) {
+function dilatePolarGrid(rawMaxR, yNoUpwardBin = Infinity) {
   const envMaxR = new Float32Array(ENV_NY * ENV_NA);
   for (let yBin = 0; yBin < ENV_NY; yBin++) {
     const rowOff = yBin * ENV_NA;
@@ -337,10 +337,12 @@ function dilatePolarGrid(rawMaxR) {
     const rowOff = yBin * ENV_NA;
     const prevOff = Math.max(0, yBin - 1) * ENV_NA;
     const nextOff = Math.min(ENV_NY - 1, yBin + 1) * ENV_NA;
+    // Above the acromion, never smear wide shoulder/deltoid radii upward into the sloping trapezius/neck.
+    const allowUpward = yBin < yNoUpwardBin;
     for (let a = 0; a < ENV_NA; a++) {
       dilatedR[rowOff + a] = Math.max(
         envMaxR[rowOff + a],
-        envMaxR[prevOff + a] * 0.985,
+        allowUpward ? envMaxR[prevOff + a] * 0.985 : 0,
         envMaxR[nextOff + a] * 0.985
       );
     }
@@ -350,13 +352,15 @@ function dilatePolarGrid(rawMaxR) {
     const rowOff = yBin * ENV_NA;
     const prevOff = Math.max(0, yBin - 1) * ENV_NA;
     const nextOff = Math.min(ENV_NY - 1, yBin + 1) * ENV_NA;
+    const allowUpward = yBin < yNoUpwardBin;
     for (let a = 0; a < ENV_NA; a++) {
       const aL = (a - 1 + ENV_NA) % ENV_NA;
       const aR = (a + 1) % ENV_NA;
+      const upContrib = allowUpward ? dilatedR[prevOff + a] : dilatedR[rowOff + a];
       const blended =
         dilatedR[rowOff + a] * 0.52 +
-        (dilatedR[rowOff + aL] + dilatedR[rowOff + aR] + dilatedR[prevOff + a] + dilatedR[nextOff + a]) * 0.12;
-      smoothR[rowOff + a] = Math.max(blended, rawMaxR[rowOff + a] * 1.002);
+        (dilatedR[rowOff + aL] + dilatedR[rowOff + aR] + upContrib + dilatedR[nextOff + a]) * 0.12;
+      smoothR[rowOff + a] = Math.max(blended, envMaxR[rowOff + a] * 0.996, rawMaxR[rowOff + a] * 1.008);
     }
   }
   return smoothR;
@@ -424,7 +428,7 @@ function getMorphedBodyEnvelope(field, active) {
   }
   fillAndSmooth1D(legDyTable, hasDy, 0);
 
-  const baseShoulderY = isMale ? 1.44 : 1.38;
+  const baseShoulderY = isMale ? 1.48 : 1.40;
   const baseCrotchY = isMale ? 0.86 : 0.82;
   const baseHipCrestY = isMale ? 0.94 : 0.90;
   const yShoulderMorphed = baseShoulderY + sample1DTable(legDyTable, baseShoulderY, ENV_Y_STEP, ENV_NY);
@@ -505,7 +509,8 @@ function getMorphedBodyEnvelope(field, active) {
     }
   }
 
-  const dilatedR = dilatePolarGrid(rawMaxR);
+  const yNoUpwardBin = Math.floor((yShoulderMorphed + 0.02) / ENV_Y_STEP);
+  const dilatedR = dilatePolarGrid(rawMaxR, yNoUpwardBin);
   const leftLegMaxR = dilatePolarGrid(leftLegRawMaxR);
   const rightLegMaxR = dilatePolarGrid(rightLegRawMaxR);
 
@@ -861,6 +866,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     : -1;
   if (applyTorsoEnvelope) {
     const optClear = Number.isFinite(options?.minClearance) ? options.minClearance : 0;
+    const optShoulderClear = Number.isFinite(options?.minShoulderClearance) ? options.minShoulderClearance : null;
     const cz = bodyEnv.envCzRef;
     for (let vi = 0; vi < pos.count; vi++) {
       if (isArmFlag[vi]) continue;
@@ -868,7 +874,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       const mx = pos.getX(vi);
       const my = pos.getY(vi);
       const mz = pos.getZ(vi);
-      const neckFade = 1 - smoothstep(bodyEnv.yShoulderMorphed - 0.015, bodyEnv.yShoulderMorphed + 0.035, my);
+      const neckFade = 1 - smoothstep(bodyEnv.yShoulderMorphed + 0.025, bodyEnv.yShoulderMorphed + 0.065, my);
       if (neckFade <= 0.01) continue;
 
       const dz = mz - cz;
@@ -879,9 +885,17 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       const skinR = samplePolarGrid(bodyEnv.envMaxR, my, theta, ENV_Y_STEP, ENV_NY, ENV_NA, true);
       if (skinR <= 0.02) continue;
 
+      const shoulderBandW = smoothstep(bodyEnv.yShoulderMorphed - 0.08, bodyEnv.yShoulderMorphed, my);
+      const effOptClear = optShoulderClear !== null
+        ? optClear * (1 - shoulderBandW) + optShoulderClear * shoulderBandW
+        : optClear;
+      const baseShoulderSkinClear = geometry.userData?.isInnerLayer
+        ? 0.0025
+        : (optShoulderClear !== null ? 0.0030 : 0.012);
+
       let baseClear = geometry.userData?.isNecktieOverlay
         ? (geometry.userData?.isInnerLayer ? 0.011 : 0.024)
-        : (my < bodyEnv.yCrotchMorphed ? 0.014 : (geometry.userData?.isInnerLayer ? 0.003 : 0.005));
+        : (my < bodyEnv.yCrotchMorphed ? 0.014 : baseShoulderSkinClear);
       if (isTuckedTop) {
         const yWaistBandTop = bodyEnv.yHipCrestMorphed + 0.145;
         if (my < yWaistBandTop) {
@@ -893,7 +907,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
           continue;
         }
         const tuckFade = smoothstep(bodyEnv.yHipCrestMorphed + 0.11, bodyEnv.yHipCrestMorphed + 0.18, my);
-        baseClear = 0.003 * tuckFade;
+        baseClear = 0.0028 * tuckFade;
       }
       const collarOverlayBoost = (vi >= collarVertStart && !geometry.userData?.isInnerLayer) ? 0.0052 : 0;
       // Guarantee folded posterior hood vertices always clear the morphed torso/back shell
@@ -901,7 +915,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       const foldedHoodBoost = (isFoldedHoodGeo && vi >= hoodVertStart && vi < hoodVertEnd && !geometry.userData?.isInnerLayer)
         ? 0.016
         : 0;
-      const reqR = skinR + Math.max(baseClear, optClear) + collarOverlayBoost + foldedHoodBoost;
+      const reqR = skinR + Math.max(baseClear, effOptClear) + collarOverlayBoost + foldedHoodBoost;
       if (r < reqR) {
         const nextR = r + (reqR - r) * neckFade;
         const scale = nextR / r;

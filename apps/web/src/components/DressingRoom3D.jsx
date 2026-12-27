@@ -1677,6 +1677,8 @@ export default function DressingRoom3D({
                               hasSleevedOuterwear={hasSleevedOuterwear}
                               hasBottom={coveredZones.hasBottom}
                               hasTop={coveredZones.hasTop}
+                              hasDress={coveredZones.hasDress}
+                              hasJumpsuit={coveredZones.hasJumpsuit}
                               hasNecktie={hasNecktie}
                               hasCollaredTop={hasCollaredTop}
                               collarMode={effectiveCollarMode}

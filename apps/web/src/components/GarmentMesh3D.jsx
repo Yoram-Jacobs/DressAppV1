@@ -449,6 +449,8 @@ export function GarmentMeshCore({
   hasSleevedOuterwear = hasOuterwear,
   hasBottom = false,
   hasTop = false,
+  hasDress = false,
+  hasJumpsuit = false,
   hasNecktie = false,
   hasCollaredTop = false,
   collarMode = 'auto',
@@ -899,6 +901,7 @@ export function GarmentMeshCore({
         (sleeveStyle.source === 'anatomy' || sleeveStyle.source === 'explicit');
       const pullHoodOverOuterwear = Boolean(itemIsHooded && hasOuterwear);
       const outerLayerClearance = hasCoatLayer ? 0.036 : 0.026;
+      const topShoulderOffset = (hasOuterwear || isTucked || !hasBottom ? LAYER_COLLISION_OFFSETS.base_top : 0.0032) + Math.max(0, renderOrderOffset) * 0.0035;
       const topGeo = createRealisticTopGeometry({
         isMale,
         isOuterwear: false,
@@ -921,6 +924,7 @@ export function GarmentMeshCore({
         yTop: undefined,
         yBottom: shellFit?.yBottom,
         layerOffset,
+        shoulderOffset: topShoulderOffset,
         garmentText,
         garment,
         shellMask,
@@ -973,6 +977,11 @@ export function GarmentMeshCore({
       const isExplicitSleevelessOw =
         sleeveStyle.type === 'sleeveless' &&
         (sleeveStyle.source === 'anatomy' || sleeveStyle.source === 'explicit');
+      const hasInnerUpper = Boolean(hasTop || hasDress || hasJumpsuit);
+      const owShoulderLayersUnder = (hasInnerUpper ? 1 : 0) + (isOverCoat ? Math.max(1, renderOrderOffset) : Math.max(0, renderOrderOffset));
+      const owShoulderOffset = owShoulderLayersUnder === 0
+        ? (isOuterwearMidLayer(garmentText) ? 0.0040 : 0.0045)
+        : (0.0040 + owShoulderLayersUnder * 0.0038);
       return createRealisticTopGeometry({
         isMale,
         isOuterwear: true,
@@ -995,6 +1004,7 @@ export function GarmentMeshCore({
         yTop: undefined,
         yBottom: shellFit?.yBottom,
         layerOffset,
+        shoulderOffset: owShoulderOffset,
         garmentText,
         garment,
         shellMask,
@@ -1195,7 +1205,7 @@ export function GarmentMeshCore({
       beltLayout,
       subtype: isJewelryNeckwearArchetype ? archetypeSubtype : undefined,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasSleevedOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, topUvLayout, activeTopUvLayout, interiorOpening, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, bandanaStyle, hasHoodOn, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer, archetypeSubtype, isSocksArchetype, isGarterArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasSleevedOuterwear, hasBottom, hasTop, hasDress, hasJumpsuit, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, topUvLayout, activeTopUvLayout, interiorOpening, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, bandanaStyle, hasHoodOn, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, renderOrderOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer, archetypeSubtype, isSocksArchetype, isGarterArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory =
@@ -1210,6 +1220,14 @@ export function GarmentMeshCore({
           Boolean(baseGeometry?.userData?.yTop) &&
           !baseGeometry?.userData?.isStrapless &&
           (Boolean(apparelSilhouette?.sleeveFromMask) || detectSleeveStyle({ garmentText, rawSlot, aspect, garment }).factor > 0.05)));
+    const hasInnerUpper = Boolean(hasTop || hasDress || hasJumpsuit);
+    const owLayersUnder = (hasInnerUpper ? 1 : 0) + (isOverCoat ? Math.max(1, renderOrderOffset) : Math.max(0, renderOrderOffset));
+    const shoulderClearance =
+      rawSlot === 'outerwear'
+        ? (owLayersUnder === 0 ? 0.0035 : (0.0030 + owLayersUnder * 0.0035))
+        : (rawSlot === 'top' || rawSlot === 'dress' || isJumpsuitArchetype || isSwimwearArchetype)
+          ? (0.0025 + Math.max(0, renderOrderOffset) * 0.0035)
+          : undefined;
     const morphed = isStandalone
       ? baseGeometry
       : applyAvatarMorphsToGeometry(baseGeometry, morphField, morphInfluences, {
@@ -1232,10 +1250,11 @@ export function GarmentMeshCore({
             isJumpsuitArchetype ||
             (rawSlot === 'bottom' && !shellFit?.isSkirt),
           minClearance: rawSlot === 'outerwear' ? (isOverCoat ? 0.029 : (hasOverCoat ? 0.013 : (isOuterwearMidLayer(garmentText) ? 0.014 : 0.022))) : undefined,
+          minShoulderClearance: shoulderClearance,
         });
     // Footwear follows the heeled foot pose applied to the avatar
     return rawSlot === 'shoes' ? poseGeometry(morphed, footPose) : morphed;
-  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, garmentText, aspect, garment, isOverCoat, hasOverCoat, archetypeSubtype, isSocksArchetype, isGarterArchetype, isJumpsuitArchetype, isSwimwearArchetype]);
+  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, garmentText, aspect, garment, isOverCoat, hasOverCoat, hasTop, hasDress, hasJumpsuit, renderOrderOffset, archetypeSubtype, isSocksArchetype, isGarterArchetype, isJumpsuitArchetype, isSwimwearArchetype]);
 
   const heelGeometry = useMemo(
     () => (rawSlot === 'shoes' && visible && footwearSpec && footwearSpec.heelHeight >= 0.02

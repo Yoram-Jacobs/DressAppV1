@@ -2275,10 +2275,19 @@ export function buildRealisticHeadwearGeometry({
             const theta = -Math.PI + (j / nxB) * 2 * Math.PI;
             const sinT = Math.sin(theta);
             const cosT = Math.cos(theta);
-            const curRx = rxBase + v * brimRxExtra;
-            const curRz = rzBase + v * brimRzExtra;
+            // Under a raised hood, fold brims flush along the sides/rear while keeping a modest front peak inside the face aperture
+            const effBrimRx = hasHoodOn
+              ? Math.min(brimRxExtra, 0.022) * smoothstep(0.55, 0.90, cosT)
+              : brimRxExtra;
+            const effBrimRz = hasHoodOn
+              ? Math.min(brimRzExtra, 0.022) * smoothstep(0.55, 0.90, cosT)
+              : brimRzExtra;
+            const curRx = rxBase + v * effBrimRx;
+            const curRz = rzBase + v * effBrimRz;
             let brimSlope = 0;
-            if (kind === 'sun_hat') {
+            if (hasHoodOn) {
+              brimSlope = -v * 0.012 * Math.max(0, cosT);
+            } else if (kind === 'sun_hat') {
               brimSlope = -0.018 * v * v + 0.014 * v * Math.sin(theta * 5);
             } else if (kind === 'cloche') {
               brimSlope = -0.032 * v - 0.008 * cosT * v;
@@ -2317,9 +2326,9 @@ export function buildRealisticHeadwearGeometry({
           const theta = -Math.PI + (j / nxB) * 2 * Math.PI;
           const sinT = Math.sin(theta);
           const cosT = Math.cos(theta);
-          // Under a raised hood, side/rear brims fold flush with the crown while keeping a modest front peak
+          // Under a raised hood, side/rear brims fold flush with the crown while keeping a modest front peak inside the face aperture
           const effBrimW = hasHoodOn
-            ? Math.min(brimW, 0.028) * smoothstep(0.22, 0.82, cosT)
+            ? Math.min(brimW, 0.022) * smoothstep(0.55, 0.90, cosT)
             : brimW;
           const curRx = rxBase + v * effBrimW;
           const curRz = rzBase + v * effBrimW * 0.95;
