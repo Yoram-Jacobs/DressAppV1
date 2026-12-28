@@ -15,6 +15,8 @@ from typing import Any
 
 from app.services.garment_scoring import (
     _build_hydrated_item,
+    _canonical_dress_code,
+    _description_forbids_dress_code_mixing,
     _description_mandates_short_sleeve,
     _effective_garment_role,
     _item_has_any_tag,
@@ -353,6 +355,15 @@ def assemble_deterministic_outfit(
     dress_cands = dresses[:dress_pool_limit]
 
     candidate_combos: list[list[dict[str, Any]]] = []
+    seen_combo_keys: set[tuple[str, ...]] = set()
+
+    def _add_combo(combo: list[dict[str, Any]]) -> None:
+        key = tuple(sorted(str(it.get("id") or "") for it in combo))
+        if key in seen_combo_keys:
+            return
+        seen_combo_keys.add(key)
+        candidate_combos.append(combo)
+
     for t in top_cands:
         for b in bot_cands:
             if t.get("id") and t.get("id") == b.get("id"):
@@ -370,7 +381,7 @@ def assemble_deterministic_outfit(
                         combo.append(s)
                     if ow is not None:
                         combo.append(ow)
-                    candidate_combos.append(combo)
+                    _add_combo(combo)
     for d in dress_cands:
         for s in shoe_cands:
             if s and s.get("id") and s.get("id") == d.get("id"):
@@ -383,7 +394,46 @@ def assemble_deterministic_outfit(
                     combo.append(s)
                 if ow is not None:
                     combo.append(ow)
-                candidate_combos.append(combo)
+                _add_combo(combo)
+
+    # When user forbids mixing dress codes (e.g. "don't mix different dress codes") and the
+    # dominant dress code's shoe pool is exhausted/recently worn (e.g. only 1 casual boot),
+    # add cohesive per-dress-code candidate combos so fresh shoes in other valid dress codes
+    # (e.g. athletic joggers + athletic top + fresh athletic sneakers) can rotate freely.
+    if user_description and _description_forbids_dress_code_mixing(user_description) and shoes:
+        fresh_shoe_dcs: list[str] = []
+        for s in shoes:
+            s_dc = _canonical_dress_code(s)
+            if not s_dc or s_dc in fresh_shoe_dcs:
+                continue
+            s_rpen, _ = compute_item_rotation_penalties(s, eff_recent, date_str, past_item_ids=eff_past_ids)
+            if s_rpen < 250 and _style_score(s) > -50:
+                fresh_shoe_dcs.append(s_dc)
+        for dc in fresh_shoe_dcs:
+            dc_tops = [t for t in tops if _canonical_dress_code(t) == dc and _style_score(t) > -50][:3]
+            dc_bots = [b for b in bottoms if _canonical_dress_code(b) == dc and _style_score(b) > -50][:3]
+            dc_shoes = [s for s in shoes if _canonical_dress_code(s) == dc and _style_score(s) > -50][:3]
+            if not dc_tops or not dc_bots or not dc_shoes:
+                continue
+            dc_ows: list[dict[str, Any] | None] = [
+                o for o in ow_pool if _canonical_dress_code(o) == dc and _style_score(o) > -50
+            ][:2]
+            if not dc_ows:
+                dc_ows = [None]
+            for t in dc_tops:
+                for b in dc_bots:
+                    if t.get("id") and t.get("id") == b.get("id"):
+                        continue
+                    for s in dc_shoes:
+                        if s.get("id") in {t.get("id"), b.get("id")}:
+                            continue
+                        for ow in dc_ows:
+                            if ow and ow.get("id") in {t.get("id"), b.get("id"), s.get("id")}:
+                                continue
+                            combo = [t, b, s]
+                            if ow is not None:
+                                combo.append(ow)
+                            _add_combo(combo)
 
     best_combo: list[dict[str, Any]] | None = None
     best_eval: dict[str, Any] | None = None

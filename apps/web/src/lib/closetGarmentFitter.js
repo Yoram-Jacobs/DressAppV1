@@ -3288,6 +3288,117 @@ function warpRealGarmentPhotoToDefaultCanvas(
   }
   const medianPelvisCenterU = medianNumber(pelvisCenters, 0.5);
 
+  // Pre-scan separated trouser legs below the crotch so tilted/uneven-hem pants level
+  // both cuffs cleanly onto the ankles and a single longer leg NEVER falls through to
+  // the full-waist single-slice warp (which produces a rectangular "fin" behind one foot).
+  let separatedLegsInfo = null;
+  if (isPantsOrShorts) {
+    const legScanY0 = Math.max(0, Math.min(cropH - 2, Math.floor((vCrotchPhoto ?? 0.28) * cropH)));
+    const minLegRunW = Math.max(4, Math.floor(cropW * 0.06));
+    const minGapPx = Math.max(4, Math.floor(cropW * 0.03));
+    const scanRowRuns = (y) => {
+      const rowOff = y * cropW;
+      const runs = [];
+      let inRun = false;
+      let r0 = 0;
+      for (let x = 0; x < cropW; x++) {
+        if (croppedAlpha[rowOff + x] > 55) {
+          if (!inRun) {
+            inRun = true;
+            r0 = x;
+          }
+        } else if (inRun) {
+          if (x - r0 >= minLegRunW) runs.push({ start: r0, end: x - 1 });
+          inRun = false;
+        }
+      }
+      if (inRun && cropW - r0 >= minLegRunW) {
+        runs.push({ start: r0, end: cropW - 1 });
+      }
+      return runs;
+    };
+
+    let sepRows = 0;
+    const splitCenters = [];
+    let lastLeftBotY = legScanY0;
+    let lastRightBotY = legScanY0;
+    let lastLeftRun = null;
+    let lastRightRun = null;
+
+    for (let y = legScanY0; y < cropH; y++) {
+      const runs = scanRowRuns(y);
+      if (runs.length >= 2) {
+        const lRun = runs[0];
+        const rRun = runs[runs.length - 1];
+        if (rRun.start - lRun.end >= minGapPx) {
+          sepRows++;
+          splitCenters.push(0.5 * (lRun.end + rRun.start));
+          lastLeftBotY = y;
+          lastRightBotY = y;
+          lastLeftRun = lRun;
+          lastRightRun = rRun;
+          continue;
+        }
+      }
+      // After at least 4 separated rows, track whichever leg continues past the shorter hem
+      if (sepRows >= 4 && runs.length === 1) {
+        const splitX = medianNumber(splitCenters, cropW * 0.5);
+        const r = runs[0];
+        const rCenter = 0.5 * (r.start + r.end);
+        const rSpan = r.end - r.start + 1;
+        const maxSingleLegSpan = lastLeftRun && lastRightRun
+          ? Math.max(lastLeftRun.end - lastLeftRun.start + 1, lastRightRun.end - lastRightRun.start + 1) * 1.45
+          : cropW * 0.55;
+        if (rSpan <= maxSingleLegSpan) {
+          if (rCenter < splitX) {
+            lastLeftBotY = y;
+            lastLeftRun = r;
+          } else {
+            lastRightBotY = y;
+            lastRightRun = r;
+          }
+        }
+      }
+    }
+
+    const totalLegRows = Math.max(1, cropH - legScanY0);
+    if (sepRows >= Math.max(4, Math.floor(totalLegRows * 0.25)) && lastLeftRun && lastRightRun) {
+      const splitX = medianNumber(splitCenters, cropW * 0.5);
+      // Helper: sample the horizontal opaque span of one side (left: [0, splitX], right: [splitX, cropW-1])
+      const sampleSideRun = (yRow, side, fallback) => {
+        const yClamped = Math.max(legScanY0, Math.min(cropH - 1, yRow));
+        const rowOff = yClamped * cropW;
+        const x0 = side === 'left' ? 0 : Math.max(0, Math.floor(splitX));
+        const x1 = side === 'left' ? Math.min(cropW - 1, Math.ceil(splitX)) : cropW - 1;
+        let mn = -1;
+        let mx = -1;
+        for (let x = x0; x <= x1; x++) {
+          if (croppedAlpha[rowOff + x] > 55) {
+            if (mn === -1) mn = x;
+            mx = x;
+          }
+        }
+        if (mn !== -1 && mx - mn + 1 >= minLegRunW) {
+          return { start: mn, end: mx };
+        }
+        return fallback;
+      };
+      const leftSpanY = Math.max(1, lastLeftBotY - legScanY0);
+      const rightSpanY = Math.max(1, lastRightBotY - legScanY0);
+      separatedLegsInfo = {
+        legScanY0,
+        splitX,
+        leftBotY: lastLeftBotY,
+        rightBotY: lastRightBotY,
+        leftSpanY,
+        rightSpanY,
+        fallbackLeft: lastLeftRun,
+        fallbackRight: lastRightRun,
+        sampleSideRun,
+      };
+    }
+  }
+
   for (let s = 0; s < SLICES; s++) {
     const t0 = s / SLICES;
     const t1 = (s + 1) / SLICES;
@@ -3306,9 +3417,47 @@ function warpRealGarmentPhotoToDefaultCanvas(
     const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
 
     // For separated trouser legs below the crotch, warp each leg independently onto the
-    // avatar's left/right anatomical leg envelopes so splayed A-frame flat-lay photos
-    // (e.g. wide-spread dress pants) never leave bare skin exposed down the center.
+    // avatar's left/right anatomical leg envelopes so splayed A-frame or tilted flat-lay
+    // pants never leave bare center skin OR a single-leg rectangular fin at the ankle.
     if (isPantsOrShorts && ySvgMid > yCrotchTarget) {
+      const uLegFromCrotch = Math.max(0, Math.min(1, (ySvgMid - yCrotchTarget) / Math.max(1, yBot0 - yCrotchTarget)));
+      let outerLegHalfW = halfWidthAtY(ySvgMid);
+      if (bottomPhotoProps && bottomPhotoProps.hemFlareScale > 1.02) {
+        const uHem = Math.max(0, Math.min(1, (ySvgMid - g.yHip) / Math.max(1, yBot0 - g.yHip)));
+        const flareFactor = 1.0 + (bottomPhotoProps.hemFlareScale - 1.0) * Math.pow(uHem, 0.85);
+        outerLegHalfW = Math.max(g.wHip * 0.55, outerLegHalfW * flareFactor);
+      }
+      const kneeAnkleInner =
+        ySvgMid <= g.yKnees
+          ? (g.wInnerKnee ?? (g.isMale ? 13.2 : 14.5)) *
+            Math.min(1, Math.max(0, (ySvgMid - yCrotchTarget) / Math.max(1, g.yKnees - yCrotchTarget)))
+          : (g.wInnerKnee ?? (g.isMale ? 13.2 : 14.5)) +
+            ((g.wInnerAnkle ?? (g.isMale ? 16.8 : 21.5)) - (g.wInnerKnee ?? (g.isMale ? 13.2 : 14.5))) *
+              Math.min(1, Math.max(0, (ySvgMid - g.yKnees) / Math.max(1, g.yAnkles - g.yKnees)));
+      const innerLegHalfW = Math.max(0, Math.min(outerLegHalfW - 8, kneeAnkleInner - 2.0 * uLegFromCrotch));
+      const dstLeftX = (g.x0 - outerLegHalfW) * SCALE;
+      const dstLeftW = Math.max(4, (outerLegHalfW - innerLegHalfW) * SCALE);
+      const dstRightX = (g.x0 + innerLegHalfW) * SCALE;
+      const dstRightW = Math.max(4, (outerLegHalfW - innerLegHalfW) * SCALE);
+
+      if (separatedLegsInfo) {
+        const uL0 = Math.max(0, Math.min(1, (ySvgTop - yCrotchTarget) / Math.max(1, yBot0 - yCrotchTarget)));
+        const uL1 = Math.max(uL0, Math.min(1, (ySvgBot - yCrotchTarget) / Math.max(1, yBot0 - yCrotchTarget)));
+        const syL0 = Math.max(0, Math.min(cropH - 1, separatedLegsInfo.legScanY0 + uL0 * separatedLegsInfo.leftSpanY));
+        const syL1 = Math.max(syL0 + 1, Math.min(cropH, separatedLegsInfo.legScanY0 + uL1 * separatedLegsInfo.leftSpanY));
+        const syR0 = Math.max(0, Math.min(cropH - 1, separatedLegsInfo.legScanY0 + uL0 * separatedLegsInfo.rightSpanY));
+        const syR1 = Math.max(syR0 + 1, Math.min(cropH, separatedLegsInfo.legScanY0 + uL1 * separatedLegsInfo.rightSpanY));
+        const leftRun = separatedLegsInfo.sampleSideRun(Math.floor(0.5 * (syL0 + syL1)), 'left', separatedLegsInfo.fallbackLeft);
+        const rightRun = separatedLegsInfo.sampleSideRun(Math.floor(0.5 * (syR0 + syR1)), 'right', separatedLegsInfo.fallbackRight);
+        separatedLegsInfo.fallbackLeft = leftRun;
+        separatedLegsInfo.fallbackRight = rightRun;
+        const leftW = Math.max(1, leftRun.end - leftRun.start + 1);
+        const rightW = Math.max(1, rightRun.end - rightRun.start + 1);
+        ctx.drawImage(cropCanvas, leftRun.start, syL0, leftW, Math.max(1, syL1 - syL0), dstLeftX, dy, dstLeftW, dh);
+        ctx.drawImage(cropCanvas, rightRun.start, syR0, rightW, Math.max(1, syR1 - syR0), dstRightX, dy, dstRightW, dh);
+        continue;
+      }
+
       const sy0Leg = Math.max(0, Math.min(cropH - 1, Math.floor(sy)));
       const sy1Leg = Math.max(sy0Leg + 1, Math.min(cropH, Math.ceil(sy + sh)));
       const yMidLeg = Math.min(cropH - 1, Math.floor(0.5 * (sy0Leg + sy1Leg)));
@@ -3336,27 +3485,8 @@ function warpRealGarmentPhotoToDefaultCanvas(
         const rightRun = legRuns[legRuns.length - 1];
         const gapPx = rightRun.start - leftRun.end;
         if (gapPx >= Math.max(4, Math.floor(cropW * 0.03))) {
-          const uLegFromCrotch = Math.max(0, Math.min(1, (ySvgMid - yCrotchTarget) / Math.max(1, yBot0 - yCrotchTarget)));
-          let outerLegHalfW = halfWidthAtY(ySvgMid);
-          if (bottomPhotoProps && bottomPhotoProps.hemFlareScale > 1.02) {
-            const uHem = Math.max(0, Math.min(1, (ySvgMid - g.yHip) / Math.max(1, yBot0 - g.yHip)));
-            const flareFactor = 1.0 + (bottomPhotoProps.hemFlareScale - 1.0) * Math.pow(uHem, 0.85);
-            outerLegHalfW = Math.max(g.wHip * 0.55, outerLegHalfW * flareFactor);
-          }
-          const kneeAnkleInner =
-            ySvgMid <= g.yKnees
-              ? (g.wInnerKnee ?? (g.isMale ? 13.2 : 14.5)) *
-                Math.min(1, Math.max(0, (ySvgMid - yCrotchTarget) / Math.max(1, g.yKnees - yCrotchTarget)))
-              : (g.wInnerKnee ?? (g.isMale ? 13.2 : 14.5)) +
-                ((g.wInnerAnkle ?? (g.isMale ? 16.8 : 21.5)) - (g.wInnerKnee ?? (g.isMale ? 13.2 : 14.5))) *
-                  Math.min(1, Math.max(0, (ySvgMid - g.yKnees) / Math.max(1, g.yAnkles - g.yKnees)));
-          const innerLegHalfW = Math.max(0, Math.min(outerLegHalfW - 8, kneeAnkleInner - 2.0 * uLegFromCrotch));
           const leftW = Math.max(1, leftRun.end - leftRun.start + 1);
           const rightW = Math.max(1, rightRun.end - rightRun.start + 1);
-          const dstLeftX = (g.x0 - outerLegHalfW) * SCALE;
-          const dstLeftW = Math.max(4, (outerLegHalfW - innerLegHalfW) * SCALE);
-          const dstRightX = (g.x0 + innerLegHalfW) * SCALE;
-          const dstRightW = Math.max(4, (outerLegHalfW - innerLegHalfW) * SCALE);
           ctx.drawImage(cropCanvas, leftRun.start, sy, leftW, sh, dstLeftX, dy, dstLeftW, dh);
           ctx.drawImage(cropCanvas, rightRun.start, sy, rightW, sh, dstRightX, dy, dstRightW, dh);
           continue;

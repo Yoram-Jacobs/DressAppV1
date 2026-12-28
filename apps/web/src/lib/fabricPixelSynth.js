@@ -5022,18 +5022,19 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
         }
       }
     }
-    // Also clear any thin top horizontal back-collar bridge directly above the detected
-    // opening (strictly between the inner collar walls) so no stray horizontal rim line
-    // floats across the avatar's throat in 2D worn view.
-    if (yTopPx > 0 && yTopPx <= Math.round(h * 0.14) && xCueMax > xCueMin) {
-      const bL = Math.max(xLeftPx, xCueMin);
-      const bR = Math.min(xRightPx, xCueMax);
-      for (let y = 0; y < yTopPx; y++) {
-        const row = y * w;
-        for (let x = bL; x <= bR; x++) {
-          if (rgba[(row + x) * 4 + 3] >= 35) {
-            cavityMask[row + x] = 1;
-          }
+  }
+  // Clear any thin top horizontal back-collar bridge directly above the collar opening
+  // (strictly between the inner collar walls) for BOTH detected cavities AND geometric
+  // fallback curves so solid dark stand/crew collars never leave a floating horizontal
+  // ribbon across the avatar's throat in 2D worn view.
+  if (yTopPx > 0 && yTopPx <= Math.round(h * 0.14)) {
+    const bL = hasStrongCue && xCueMax > xCueMin ? Math.max(xLeftPx, xCueMin) : xLeftPx;
+    const bR = hasStrongCue && xCueMax > xCueMin ? Math.min(xRightPx, xCueMax) : xRightPx;
+    for (let y = 0; y < yTopPx; y++) {
+      const row = y * w;
+      for (let x = bL; x <= bR; x++) {
+        if (rgba[(row + x) * 4 + 3] >= 35) {
+          cavityMask[row + x] = 1;
         }
       }
     }

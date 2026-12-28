@@ -333,4 +333,35 @@ describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
     });
     expect(res.hasInteriorOpening).toBe(false);
   });
+
+  test('clears top stand-collar bridge on geometric_fallback dark raincoat so no black ribbon floats across the neck', () => {
+    const W = 180;
+    const H = 120;
+    // Mirrors black cycling raincoat cutout: solid dark collar rising above sloped shoulders,
+    // zero transparent keyhole or bright inner label -> triggers geometric_fallback.
+    const coat = makeRgba(W, H, (x, y) => {
+      const dx = Math.abs(x - W * 0.5);
+      if (y < 2 || y > 116) return [0, 0, 0, 0];
+      if (y < 20 && dx > 10 + y * 1.45) return [0, 0, 0, 0];
+      if (dx > 78) return [0, 0, 0, 0];
+      return [28, 30, 32, 255];
+    });
+    const opening = detectGarmentInteriorOpening(coat, W, H, {
+      rawSlot: 'outerwear',
+      garmentText: 'Black reflective raincoat',
+      collarStyle: 'collar',
+      allowGeometricFallback: true,
+    });
+    expect(opening.hasInteriorOpening).toBe(true);
+    expect(opening.source).toBe('geometric_fallback');
+    expect(opening.bounds.y0).toBeGreaterThan(0);
+    // Every center row from y = 2 down into the opening must be masked (no floating black ribbon!)
+    for (let y = 2; y <= opening.bounds.y0; y++) {
+      expect(opening.cavityMask[y * W + Math.floor(W * 0.5)]).toBe(1);
+    }
+    // Outer chest and shoulders stay untouched
+    expect(opening.cavityMask[60 * W + Math.floor(W * 0.5)]).toBe(0);
+    expect(opening.cavityMask[30 * W + 30]).toBe(0);
+    expect(opening.cavityMask[30 * W + 150]).toBe(0);
+  });
 });

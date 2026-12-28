@@ -552,6 +552,48 @@ async def get_rotation_prioritized_closet(
     for cat_key in buckets:
         buckets[cat_key].sort(key=sort_key_bucket)
 
+    # When user forbids mixing dress codes (e.g. "never mix items with different dress codes")
+    # and the top-ranked dress code's shoes are all recently worn while another dress code has
+    # fresh shoes PLUS matching tops & bottoms, promote a cohesive cohort (tops, bottoms, shoes,
+    # outerwear) from that fresh-shoe dress code so shoe rotation isn't trapped on a single pair.
+    if (
+        description
+        and _description_forbids_dress_code_mixing(description)
+        and buckets["shoes"]
+        and buckets["top"]
+        and buckets["bottom"]
+    ):
+        fresh_dcs: list[str] = []
+        recent_only_dcs: set[str] = set()
+        shoe_dcs_fresh: dict[str, bool] = {}
+        for sh_it in buckets["shoes"]:
+            sh_dc = _canonical_dress_code(sh_it)
+            if not sh_dc:
+                continue
+            sh_rpen, _ = compute_item_rotation_penalties(sh_it, item_recency_map, ref_date)
+            if sh_rpen < 250:
+                shoe_dcs_fresh[sh_dc] = True
+                if sh_dc not in fresh_dcs:
+                    fresh_dcs.append(sh_dc)
+            else:
+                shoe_dcs_fresh.setdefault(sh_dc, False)
+        for dc, is_fresh in shoe_dcs_fresh.items():
+            if not is_fresh:
+                recent_only_dcs.add(dc)
+        dom_top_dc = _canonical_dress_code(buckets["top"][0])
+        if dom_top_dc in recent_only_dcs:
+            for dc in fresh_dcs:
+                dc_tops = [it for it in buckets["top"] if _canonical_dress_code(it) == dc]
+                dc_bots = [it for it in buckets["bottom"] if _canonical_dress_code(it) == dc]
+                if not dc_tops or not dc_bots:
+                    continue
+                for cat_key, promote_n in (("top", 4), ("bottom", 4), ("shoes", 3), ("outerwear", 2)):
+                    promoted = [it for it in buckets[cat_key] if _canonical_dress_code(it) == dc][:promote_n]
+                    if promoted:
+                        p_ids = {it["id"] for it in promoted if it.get("id")}
+                        buckets[cat_key] = promoted + [it for it in buckets[cat_key] if it.get("id") not in p_ids]
+                break
+
     # Ensure weather shells / explicit raincoats are NEVER crowded out of the outerwear bucket by 9+ hoodies
     if buckets["outerwear"] and (needs_layering or is_rain):
         shell_items = [it for it in buckets["outerwear"] if is_weather_shell_outerwear(it)]
