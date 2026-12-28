@@ -3134,6 +3134,12 @@ export function createRealisticDressGeometry({
     ...(geo.userData || {}),
     silhouetteShape: shape,
     neckline: resolvedNeck,
+    ...(isSoftBustierDress
+      ? {
+          isSoftBustierDress: true,
+          maskBodiceStartV: maskStrapInfo?.hasDualStraps ? maskStrapInfo.vBodiceTop : null,
+        }
+      : {}),
     ...(thinStrapVertRanges.length ? { thinStrapVertRanges } : {}),
     yTop: effYTop,
     yBottom: effYBottom,

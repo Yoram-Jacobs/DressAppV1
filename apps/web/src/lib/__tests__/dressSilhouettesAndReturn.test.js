@@ -906,6 +906,27 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     // share identical UV color from the intact strap side, and stay straight after morphing.
     expect(Array.isArray(bustierGeo.userData.thinStrapVertRanges)).toBe(true);
     expect(bustierGeo.userData.thinStrapVertRanges.length).toBe(2);
+    expect(bustierGeo.userData.isSoftBustierDress).toBe(true);
+    expect(bustierGeo.userData.maskBodiceStartV).toBeGreaterThan(0.70);
+    expect(bustierGeo.userData.maskBodiceStartV).toBeLessThanOrEqual(0.86);
+
+    const maleCheckGeo = createRealisticDressGeometry({
+      isMale: true,
+      garmentText: 'Black Floral Maxi Dress with sweetheart neckline',
+      garment: { title: 'Black Floral Maxi Dress', category: 'Dress', garment_anatomy: { neckline: 'sweetheart' } },
+      shellMask: { nx, ny, runsByRow: clippedStrapRuns },
+      aspect: 0.45,
+    });
+    expect(maleCheckGeo.userData.isSoftBustierDress).toBeUndefined();
+
+    const formalGownGeo = createRealisticDressGeometry({
+      isMale: false,
+      garmentText: 'Burgundy Embellished Satin Gown',
+      garment: { title: 'Burgundy Embellished Satin Gown', category: 'Dress', garment_anatomy: { neckline: 'sweetheart', sleeve_length: 'cap' } },
+      shellMask: makeWideBallGownMask(64, 96),
+      aspect: 0.72,
+    });
+    expect(formalGownGeo.userData.isSoftBustierDress).toBeUndefined();
 
     const strapXs = [];
     const strapUs = [];

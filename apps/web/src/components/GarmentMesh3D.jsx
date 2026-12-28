@@ -1380,6 +1380,93 @@ export function GarmentMeshCore({
   const collarLapelConfigRef = useRef(collarLapelConfig);
   collarLapelConfigRef.current = collarLapelConfig;
 
+  const effectiveFilledTexture = (!isStandalone && wornFilledTexture) ? wornFilledTexture : filledTexture;
+  const isSoftBustierDressGeo = Boolean(
+    !isMale && rawSlot === 'dress' && baseGeometry?.userData?.isSoftBustierDress
+  );
+  const bustierMaskBodiceStartV = baseGeometry?.userData?.maskBodiceStartV ?? null;
+
+  // For women's everyday sweetheart/bustier dresses, strip the fake margin-filled band
+  // (floral tile / edge smear / center-dip filler) above the real bra-cup cutout contour
+  // on the front texture only. Lower floral skirt and opaque strap sample rows stay intact.
+  const bustierFrontTexture = useMemo(() => {
+    if (!visible || !isSoftBustierDressGeo || typeof document === 'undefined') return null;
+    const baseImg = effectiveFilledTexture?.image;
+    if (!baseImg || !baseImg.width || !baseImg.height) return null;
+    const hasClean = Boolean(cleanCropImgData && cleanCropImgData.data && cleanCropImgData.width && cleanCropImgData.height);
+    if (!hasClean && (!cropCanvas || !cropCanvas.width || !cropCanvas.height)) return null;
+    try {
+      const effW = baseImg.width;
+      const effH = baseImg.height;
+      let srcData = hasClean ? cleanCropImgData.data : null;
+      let srcW = hasClean ? cleanCropImgData.width : cropCanvas.width;
+      let srcH = hasClean ? cleanCropImgData.height : cropCanvas.height;
+      if (!srcData) {
+        const sctx = cropCanvas.getContext?.('2d', { willReadFrequently: true });
+        if (!sctx) return null;
+        srcData = sctx.getImageData(0, 0, srcW, srcH).data;
+      }
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = effW;
+      outCanvas.height = effH;
+      const octx = outCanvas.getContext?.('2d', { willReadFrequently: true });
+      if (!octx) return null;
+      octx.drawImage(baseImg, 0, 0, effW, effH);
+      const outImg = octx.getImageData(0, 0, effW, effH);
+      const outData = outImg.data;
+
+      const yStart = Number.isFinite(bustierMaskBodiceStartV)
+        ? Math.max(0, Math.min(effH - 1, Math.floor((1 - bustierMaskBodiceStartV) * effH)))
+        : 0;
+      const yMax = Math.min(effH, Math.ceil(effH * 0.30));
+      let clearedCount = 0;
+
+      for (let x = 0; x < effW; x++) {
+        const sx = Math.min(srcW - 1, Math.floor((x * srcW) / effW));
+        let clearedTop = false;
+        for (let y = yStart; y < yMax; y++) {
+          const sy = Math.min(srcH - 1, Math.floor((y * srcH) / effH));
+          const sa = srcData[(sy * srcW + sx) * 4 + 3];
+          if (sa >= 180) break;
+          outData[(y * effW + x) * 4 + 3] = 0;
+          clearedTop = true;
+          clearedCount++;
+        }
+        // Also clear 1 guard pixel immediately above yStart when transparent in the original cutout
+        // so bilinear filtering at v = dressVTop never bleeds margin filler back in (opaque straps stay solid).
+        if (clearedTop && yStart > 0) {
+          const syPrev = Math.min(srcH - 1, Math.floor(((yStart - 1) * srcH) / effH));
+          const saPrev = srcData[(syPrev * srcW + sx) * 4 + 3];
+          if (saPrev < 128) {
+            outData[((yStart - 1) * effW + x) * 4 + 3] = 0;
+          }
+        }
+      }
+
+      if (clearedCount === 0) return null;
+      octx.putImageData(outImg, 0, 0);
+      const tex = new THREE.CanvasTexture(outCanvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    } catch {
+      return null;
+    }
+  }, [visible, isSoftBustierDressGeo, bustierMaskBodiceStartV, effectiveFilledTexture, cleanCropImgData, cropCanvas]);
+
+  useEffect(() => {
+    return () => {
+      bustierFrontTexture?.dispose?.();
+    };
+  }, [bustierFrontTexture]);
+
   const fallbackMaterials = useMemo(() => {
     const fallbackCol = dominantColor && dominantColor !== '#ffffff' && dominantColor !== '#222226' && dominantColor !== '#18181B' ? dominantColor : '#CBD5E1';
     const isCoreClothing =
@@ -1413,7 +1500,6 @@ export function GarmentMeshCore({
       polygonOffsetUnits: totalBias,
       ...conflictEmissiveProps,
     };
-    const effectiveFilledTexture = (!isStandalone && wornFilledTexture) ? wornFilledTexture : filledTexture;
     const isDarkShoe = Boolean(shoeTextures?.isDarkUpper);
     const isPatentShoe = Boolean(footwearSpec?.isPatent);
     const frontMap = (rawSlot === 'shoes'
@@ -1421,7 +1507,7 @@ export function GarmentMeshCore({
       : rawSlot === 'headwear'
         ? ((isHijab && hijabTexture) || headwearAtlasTexture || effectiveFilledTexture || opaqueTexture || texture)
         : (isCoreClothing || isJewelryNeckwearArchetype || ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch', 'gloves', 'accessory'].includes(rawSlot))
-          ? (effectiveFilledTexture || opaqueTexture || texture)
+          ? (bustierFrontTexture || effectiveFilledTexture || opaqueTexture || texture)
           : texture) || null;
     const frontCol = rawSlot === 'shoes'
       ? ((shoeTextures?.upperTexture || opaqueTexture || texture) ? '#FFFFFF' : (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#94A3B8'))
@@ -1433,6 +1519,7 @@ export function GarmentMeshCore({
 
     const frontMat = new THREE.MeshStandardMaterial({
       ...baseProps,
+      ...(bustierFrontTexture ? { transparent: false, alphaTest: 0.35 } : {}),
       ...(rawSlot === 'shoes' && isPatentShoe
         ? { roughness: 0.16, metalness: 0.14, envMapIntensity: 1.38 }
         : {}),
@@ -1643,7 +1730,7 @@ export function GarmentMeshCore({
       }
     }
     return [frontMat, backMat, fabricTileMat, collarMat];
-  }, [filledTexture, wornFilledTexture, isStandalone, opaqueTexture, texture, headwearAtlasTexture, hijabTexture, isHijab, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat, isSocksArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
+  }, [effectiveFilledTexture, bustierFrontTexture, opaqueTexture, texture, headwearAtlasTexture, hijabTexture, isHijab, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat, isSocksArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
 
   useEffect(() => {
     if (!hasActiveCollarShader) return;
