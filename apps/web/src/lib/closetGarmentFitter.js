@@ -2316,6 +2316,150 @@ function midPhotoXDress(centerU, cropW) {
 }
 
 /**
+ * Detects dual (or SegFormer-clipped) narrow shoulder straps above a bodice in 2D cutout pixels
+ * so the 2D dress canvas can replace crooked/clipped raw straps with straight symmetric straps
+ * matched to the intact strap color.
+ */
+export function detectDualThinStraps2D(croppedAlpha, cropCanvas, cropW, cropH) {
+  if (!croppedAlpha || cropW < 24 || cropH < 36) return null;
+  const maxScanRow = Math.min(cropH - 1, Math.floor(cropH * 0.25));
+  const rRef0 = Math.max(0, Math.floor(cropH * 0.16));
+  const rRef1 = Math.min(cropH - 1, Math.ceil(cropH * 0.38));
+  const refSpans = [];
+  const refCenters = [];
+  for (let r = rRef0; r <= rRef1; r++) {
+    const off = r * cropW;
+    let mn = -1;
+    let mx = -1;
+    for (let x = 0; x < cropW; x++) {
+      if (croppedAlpha[off + x] > 100) {
+        if (mn < 0) mn = x;
+        mx = x;
+      }
+    }
+    if (mn >= 0 && mx - mn >= cropW * 0.16) {
+      refSpans.push(mx - mn + 1);
+      refCenters.push(0.5 * (mn + mx));
+    }
+  }
+  if (!refSpans.length) return null;
+  refSpans.sort((a, b) => a - b);
+  refCenters.sort((a, b) => a - b);
+  const bodiceRefSpan = refSpans[Math.floor(refSpans.length * 0.5)];
+  const bodiceCenterPx = refCenters[Math.floor(refCenters.length * 0.5)];
+  const maxStrapW = Math.max(2, bodiceRefSpan * 0.18);
+  const minCenterGap = Math.max(4, bodiceRefSpan * 0.28);
+
+  let dualStrapRows = 0;
+  let singleEdgeStrapRows = 0;
+  let lastStrapRow = -1;
+  const leftRuns = [];
+  const rightRuns = [];
+
+  for (let r = 0; r <= maxScanRow; r++) {
+    const off = r * cropW;
+    const runs = [];
+    let inRun = false;
+    let r0 = 0;
+    for (let x = 0; x < cropW; x++) {
+      if (croppedAlpha[off + x] > 100) {
+        if (!inRun) {
+          inRun = true;
+          r0 = x;
+        }
+      } else if (inRun) {
+        runs.push([r0, x]);
+        inRun = false;
+      }
+    }
+    if (inRun) runs.push([r0, cropW]);
+    if (!runs.length) continue;
+
+    if (runs.length === 2) {
+      const lRun = runs[0];
+      const rRun = runs[1];
+      const lW = lRun[1] - lRun[0];
+      const rW = rRun[1] - rRun[0];
+      const gap = rRun[0] - lRun[1];
+      if (lW > 0 && rW > 0 && lW <= maxStrapW && rW <= maxStrapW && gap >= minCenterGap) {
+        lastStrapRow = r;
+        dualStrapRows++;
+        leftRuns.push({ r, x0: lRun[0], x1: lRun[1] });
+        rightRuns.push({ r, x0: rRun[0], x1: rRun[1] });
+        continue;
+      }
+    }
+    if (runs.length === 1) {
+      const sRun = runs[0];
+      const sW = sRun[1] - sRun[0];
+      const sCenter = 0.5 * (sRun[0] + sRun[1]);
+      const offCenter = Math.abs(sCenter - bodiceCenterPx);
+      if (sW > 0 && sW <= maxStrapW && offCenter >= bodiceRefSpan * 0.20) {
+        lastStrapRow = r;
+        singleEdgeStrapRows++;
+        if (sCenter < bodiceCenterPx) leftRuns.push({ r, x0: sRun[0], x1: sRun[1] });
+        else rightRuns.push({ r, x0: sRun[0], x1: sRun[1] });
+        continue;
+      }
+    }
+
+    const hasEnoughStrapEvidence =
+      dualStrapRows >= 2 ||
+      (dualStrapRows >= 1 && singleEdgeStrapRows >= 2) ||
+      singleEdgeStrapRows >= 4;
+    if (hasEnoughStrapEvidence && r > lastStrapRow) {
+      let maxRunSpan = 0;
+      let totalSpan = 0;
+      for (const [a, b] of runs) {
+        const sp = b - a;
+        if (sp > maxRunSpan) maxRunSpan = sp;
+        totalSpan += sp;
+      }
+      if (maxRunSpan >= bodiceRefSpan * 0.45 || totalSpan >= bodiceRefSpan * 0.45) {
+        const primaryRuns = leftRuns.length > rightRuns.length ? leftRuns : rightRuns;
+        let strapHex = '#1f2026';
+        try {
+          const sctx = cropCanvas?.getContext?.('2d', { willReadFrequently: true });
+          if (sctx && primaryRuns.length && lastStrapRow >= 0) {
+            const band = sctx.getImageData(0, 0, cropW, lastStrapRow + 1).data;
+            const rs = [];
+            const gs = [];
+            const bs = [];
+            for (const run of primaryRuns) {
+              for (let x = run.x0; x < run.x1; x++) {
+                const o = (run.r * cropW + x) * 4;
+                if (band[o + 3] >= 180) {
+                  rs.push(band[o]);
+                  gs.push(band[o + 1]);
+                  bs.push(band[o + 2]);
+                }
+              }
+            }
+            if (rs.length) {
+              rs.sort((a, b) => a - b);
+              gs.sort((a, b) => a - b);
+              bs.sort((a, b) => a - b);
+              const mid = Math.floor(rs.length * 0.5);
+              const toH = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+              strapHex = `#${toH(rs[mid])}${toH(gs[mid])}${toH(bs[mid])}`;
+            }
+          }
+        } catch {
+          // Keep default dark strap fallback
+        }
+        return {
+          cutRow: lastStrapRow + 1,
+          strapHex,
+          leftStrapRows: leftRuns.length,
+          rightStrapRows: rightRuns.length,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/**
  * Tier 1: Warps a real segmented closet garment cutout (`cropCanvas`, `croppedAlpha`)
  * onto the Default Avatar's `400 x 900` canvas so its collar, shoulders, chest,
  * waist, hips, crotch barrier, and hem align with the Default Avatar's exact landmarks.
@@ -2810,18 +2954,49 @@ function warpRealGarmentPhotoToDefaultCanvas(
         const splitX = midPhotoXDress(bodiceCenterU, cropW);
         const rightSrcW = Math.max(1, cropW - splitX);
 
+        const gaStrapStyle2d = String(garment?.garment_anatomy?.strap_style || '').toLowerCase().trim();
+        const isExplicitThinStrap2d =
+          gaStrapStyle2d === 'spaghetti' ||
+          gaStrapStyle2d === 'thin' ||
+          /\b(?:spaghetti\s*straps?|thin\s*straps?)\b/iu.test(dressText);
+        const isExcludedFormal2d =
+          /(?:ball\s*gown|ballgown|cap\s*sleeves?|off[\s_-]*(?:the[\s_-]*)?shoulder|halter|one[\s_-]*shoulder)/iu.test(dressText) ||
+          (!isExplicitThinStrap2d && /(?:embroider|beaded|sequin|rhinestone|flutter)/iu.test(dressText));
+        const thinStrapInfo2d =
+          !g.isMale &&
+          !env.isStrapless &&
+          !isFloorLengthGown &&
+          gaStrapStyle2d !== 'strapless' &&
+          gaStrapStyle2d !== 'cap' &&
+          gaStrapStyle2d !== 'wide' &&
+          !isExcludedFormal2d
+            ? detectDualThinStraps2D(croppedAlpha, cropCanvas, cropW, cropH)
+            : null;
+        const cutRowPx = thinStrapInfo2d ? thinStrapInfo2d.cutRow : 0;
+
         for (let s = 0; s < renderStrips; s++) {
           const t0 = s / renderStrips;
           const t1 = (s + 1) / renderStrips;
           const tMid = 0.5 * (t0 + t1);
           const v0 = mapSvgFractionToPhotoV(t0);
           const v1 = mapSvgFractionToPhotoV(t1);
-          const sy = v0 * cropH;
-          const sh = Math.max(1, (v1 - v0) * cropH);
+          let sy = v0 * cropH;
+          let sh = Math.max(1, (v1 - v0) * cropH);
           const ySvgTop = yTop0 + t0 * (yBot0 - yTop0);
           const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
-          const dy = ySvgTop * SCALE;
-          const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
+          let dy = ySvgTop * SCALE;
+          let dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
+
+          if (cutRowPx > 0) {
+            if (sy + sh <= cutRowPx) continue;
+            if (sy < cutRowPx) {
+              const trimFrac = (cutRowPx - sy) / sh;
+              sy = cutRowPx;
+              sh = Math.max(1, sh * (1 - trimFrac));
+              dy += dh * trimFrac;
+              dh = Math.max(1, dh * (1 - trimFrac));
+            }
+          }
 
           const hL = sampleArr(smoothHalfL, tMid);
           const hR = sampleArr(smoothHalfR, tMid);
@@ -2841,6 +3016,52 @@ function warpRealGarmentPhotoToDefaultCanvas(
             rightDestW,
             dh
           );
+        }
+
+        if (thinStrapInfo2d) {
+          // Draw two straight, symmetric thin shoulder straps matched to the intact strap color,
+          // anchored cleanly from the avatar's shoulder slope down into the real opaque bra-cup edge.
+          const strapOffsetSvg = Math.max(g.wNeck + 8.0, g.wShoulders * 0.54);
+          const strapWPx = Math.round(Math.max(5.5, Math.min(7.5, g.wShoulders * 0.17)) * 1);
+          const yStrapTopPx = Math.round((g.yShoulders + 1.8) * SCALE);
+          const maxScanYPx = Math.min(CANVAS_H - 1, Math.round((g.yChest + 22) * SCALE));
+          let outDataForStraps = null;
+          try {
+            outDataForStraps = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H).data;
+          } catch {
+            outDataForStraps = null;
+          }
+          const findCupTopPx = (centerX) => {
+            if (!outDataForStraps) return Math.round((g.yChest - 4) * SCALE);
+            const x0 = Math.max(0, centerX - 1);
+            const x1 = Math.min(CANVAS_W - 1, centerX + 1);
+            for (let y = Math.max(0, yStrapTopPx); y <= maxScanYPx; y++) {
+              const rowOff = y * CANVAS_W;
+              for (let x = x0; x <= x1; x++) {
+                if (outDataForStraps[(rowOff + x) * 4 + 3] >= 160) return y;
+              }
+            }
+            return Math.round((g.yChest - 4) * SCALE);
+          };
+          const leftCx = Math.round((g.x0 - strapOffsetSvg) * SCALE);
+          const rightCx = Math.round((g.x0 + strapOffsetSvg) * SCALE);
+          const yCupPx = Math.max(findCupTopPx(leftCx), findCupTopPx(rightCx));
+          const yStrapBotPx = Math.min(CANVAS_H - 1, yCupPx + 6);
+          const strapHPx = Math.max(6, yStrapBotPx - yStrapTopPx);
+
+          ctx.save();
+          ctx.fillStyle = thinStrapInfo2d.strapHex;
+          for (const cx of [leftCx, rightCx]) {
+            const sx = Math.round(cx - strapWPx / 2);
+            if (typeof ctx.roundRect === 'function') {
+              ctx.beginPath();
+              ctx.roundRect(sx, yStrapTopPx, strapWPx, strapHPx, [2, 2, 0, 0]);
+              ctx.fill();
+            } else {
+              ctx.fillRect(sx, yStrapTopPx, strapWPx, strapHPx);
+            }
+          }
+          ctx.restore();
         }
         return outCanvas;
       }

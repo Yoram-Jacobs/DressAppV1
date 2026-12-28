@@ -27,7 +27,10 @@ import {
 } from '@dressapp/api-client';
 import { FittedGarmentLayer } from '../../components/AvatarViewer2D';
 import { getDefaultAvatarAnatomy } from '../../components/DynamicAvatar';
-import { getGarmentAnatomicalEnvelope } from '../closetGarmentFitter';
+import {
+  detectDualThinStraps2D,
+  getGarmentAnatomicalEnvelope,
+} from '../closetGarmentFitter';
 
 function makeWideBallGownMask(nx = 64, ny = 96) {
   const runsByRow = [];
@@ -995,6 +998,46 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     // Snug against default female torso chest (DEFAULT_TORSO_FEMALE y=1.25 -> 0.180, y=1.32 -> 0.124)
     expect(maxBodiceFrontZ).toBeLessThan(0.192);
     expect(maxTopRimFrontZ).toBeLessThan(0.138);
+
+    // 2D thin-strap detector handles SegFormer-clipped left strap and samples intact right strap color
+    const W2 = 100;
+    const H2 = 200;
+    const alpha2 = new Uint8Array(W2 * H2);
+    const rgba2 = new Uint8ClampedArray(W2 * H2 * 4);
+    for (let y = 0; y < H2; y++) {
+      for (let x = 0; x < W2; x++) {
+        let on = false;
+        let col = [26, 28, 32];
+        if (y < 14 && x >= 78 && x < 83) {
+          on = true; // tall intact right strap
+          col = [26, 28, 32];
+        } else if (y >= 14 && y < 24 && ((x >= 18 && x < 23) || (x >= 78 && x < 83))) {
+          on = true; // clipped shorter left strap + right strap
+          col = x < 50 ? [120, 40, 40] : [26, 28, 32];
+        } else if (y >= 24 && y < 190 && x >= 16 && x < 86) {
+          on = true; // solid bodice & skirt
+          col = [20, 20, 24];
+        }
+        if (on) {
+          alpha2[y * W2 + x] = 255;
+          const o = (y * W2 + x) * 4;
+          rgba2[o] = col[0];
+          rgba2[o + 1] = col[1];
+          rgba2[o + 2] = col[2];
+          rgba2[o + 3] = 255;
+        }
+      }
+    }
+    const mockCrop2 = {
+      getContext: () => ({
+        getImageData: (_x, _y, w, h) => ({ data: rgba2.subarray(0, w * h * 4) }),
+      }),
+    };
+    const strap2d = detectDualThinStraps2D(alpha2, mockCrop2, W2, H2);
+    expect(strap2d).not.toBeNull();
+    expect(strap2d.cutRow).toBe(24);
+    expect(strap2d.rightStrapRows).toBeGreaterThan(strap2d.leftStrapRows);
+    expect(strap2d.strapHex).toBe('#1a1c20');
 
     const strapXs = [];
     const strapUs = [];
