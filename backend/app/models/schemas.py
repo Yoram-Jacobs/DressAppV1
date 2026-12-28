@@ -78,6 +78,7 @@ class GarmentAnatomy(BaseModel):
     silhouette_shape: str | None = None
     has_front_opening: bool | None = None
     side_slits: str | None = None
+    strap_style: str | None = None
 
 
 class BaseDoc(BaseModel):
@@ -533,7 +534,6 @@ class Listing(BaseDoc):
     mode: ListingMode = "sell"
     title: str
     description: str | None = None
-    notes: str | None = None
     category: str
     sub_category: str | None = None
     item_type: str | None = None

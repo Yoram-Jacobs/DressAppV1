@@ -1606,6 +1606,8 @@ function appendDressShoulderStraps({
   shoulderUvMask = null,
   vStrapTop = 0.90,
   vStrapBot = 0.78,
+  uLeftStrap = null,
+  uRightStrap = null,
   getTorsoSlice = defaultGetTorsoSlice,
 } = {}) {
   const nSeg = 16;
@@ -1777,11 +1779,17 @@ function appendDressShoulderStraps({
           pushOutsideTorso(pOut, 0.0045 * clearFade);
         }
         rowPts.push(pIn, pOut);
-        const uInner = clamp(uCenter + sign * 0.05, 0.04, 0.96);
-        const uOuter = clamp(uCenter + sign * 0.075, 0.04, 0.96);
+        const detectedStrapU = sign < 0 ? uLeftStrap : uRightStrap;
+        const hasDetectedStrapU = Number.isFinite(detectedStrapU);
+        const uInner = hasDetectedStrapU
+          ? clamp(detectedStrapU - 0.004, 0.03, 0.97)
+          : clamp(uCenter + sign * 0.05, 0.04, 0.96);
+        const uOuter = hasDetectedStrapU
+          ? clamp(detectedStrapU + 0.004, 0.03, 0.97)
+          : clamp(uCenter + sign * 0.075, 0.04, 0.96);
         rowUvs.push(
-          [uInner, clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96)],
-          [uOuter, clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96)]
+          [uInner, hasDetectedStrapU ? clamp(vStrap, 0.04, 0.98) : clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96)],
+          [uOuter, hasDetectedStrapU ? clamp(vStrap, 0.04, 0.98) : clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96)]
         );
       }
       gridPts.push(rowPts);
@@ -1821,9 +1829,10 @@ function appendDressShoulderStraps({
     }
 
     for (let i = 0; i < nSeg; i++) {
-      // Keep wide embellished cap straps on the front photo material throughout the entire arch
-      // so there is zero color seam halfway over the shoulder.
-      const targetIdx = wideStraps ? frontIndices : (i < nSeg / 2 ? frontIndices : backIndices);
+      // Keep wide embellished cap straps and photo-sampled thin straps on the front photo material
+      // throughout the entire arch so there is zero color seam halfway over the shoulder.
+      const keepFrontArch = wideStraps || (Number.isFinite(uLeftStrap) && Number.isFinite(uRightStrap));
+      const targetIdx = keepFrontArch ? frontIndices : (i < nSeg / 2 ? frontIndices : backIndices);
       for (let k = 0; k < cols - 1; k++) {
         const a = baseIdx + i * cols + k;
         const b = a + 1;
@@ -1837,6 +1846,86 @@ function appendDressShoulderStraps({
       }
     }
   }
+}
+
+/**
+ * Detects a pair of narrow vertical shoulder straps rising above a bustier/sweetheart/straight
+ * dress bodice directly from `shellMask.runsByRow`, returning the bodice cup top UV coordinate
+ * (`vBodiceTop`) and strap UV sample height (`vStrapSample`) so:
+ *  - Strapped dresses missing `"straps"` in text/metadata still render slender 3D straps
+ *  - The empty sky/gap between the straps never wraps onto the chest above the bodice cups
+ *  - True strapless tube dresses (zero upper vertical strap pair) and wide embellished cap
+ *    sleeves (Burgundy Gown) remain untouched.
+ */
+function detectDualShoulderStrapsFromMask(shellMask) {
+  if (!shellMask || !Array.isArray(shellMask.runsByRow) || shellMask.runsByRow.length < 10) {
+    return null;
+  }
+  const nxM = Math.max(1, shellMask.nx || 40);
+  const nyM = Math.max(1, shellMask.ny || shellMask.runsByRow.length - 1);
+  const maxScanRow = Math.min(shellMask.runsByRow.length - 2, Math.floor(nyM * 0.28));
+
+  // Estimate reference bodice width from upper-mid rows (22%..42% height)
+  const refSpans = [];
+  const rRef0 = Math.max(0, Math.floor(nyM * 0.22));
+  const rRef1 = Math.min(shellMask.runsByRow.length - 1, Math.ceil(nyM * 0.42));
+  for (let r = rRef0; r <= rRef1; r++) {
+    const runs = shellMask.runsByRow[r];
+    if (!runs || !runs.length) continue;
+    const span = runs[runs.length - 1][1] - runs[0][0];
+    if (span >= nxM * 0.16) refSpans.push(span);
+  }
+  if (!refSpans.length) return null;
+  refSpans.sort((a, b) => a - b);
+  const bodiceRefSpan = refSpans[Math.floor(refSpans.length * 0.5)];
+  const maxStrapW = Math.max(2, bodiceRefSpan * 0.18);
+  const minCenterGap = Math.max(4, bodiceRefSpan * 0.28);
+
+  let strapRows = 0;
+  let firstStrapRow = -1;
+  let lastStrapRow = -1;
+  const leftCenters = [];
+  const rightCenters = [];
+
+  for (let r = 0; r <= maxScanRow; r++) {
+    const runs = shellMask.runsByRow[r];
+    if (!runs || !runs.length) continue;
+    if (runs.length === 2) {
+      const lRun = runs[0];
+      const rRun = runs[1];
+      const lW = lRun[1] - lRun[0];
+      const rW = rRun[1] - rRun[0];
+      const gap = rRun[0] - lRun[1];
+      if (lW > 0 && rW > 0 && lW <= maxStrapW && rW <= maxStrapW && gap >= minCenterGap) {
+        if (firstStrapRow < 0) firstStrapRow = r;
+        lastStrapRow = r;
+        strapRows++;
+        leftCenters.push(0.5 * (lRun[0] + lRun[1]) / nxM);
+        rightCenters.push(0.5 * (rRun[0] + rRun[1]) / nxM);
+        continue;
+      }
+    }
+    // Once we have seen >= 3 dual-strap rows, check if the solid bodice/cups have begun
+    if (strapRows >= 3 && r > lastStrapRow) {
+      let maxRunSpan = 0;
+      for (const [a, b] of runs) maxRunSpan = Math.max(maxRunSpan, b - a);
+      if (maxRunSpan >= bodiceRefSpan * 0.45) {
+        const vBodiceTop = clamp(1 - (r + 0.5) / nyM, 0.70, 0.96);
+        const midStrapRow = 0.5 * (firstStrapRow + lastStrapRow);
+        const vStrapSample = clamp(1 - (midStrapRow + 0.5) / nyM, 0.76, 0.98);
+        return {
+          hasDualStraps: true,
+          firstStrapRow,
+          bodiceStartRow: r,
+          vBodiceTop,
+          vStrapSample,
+          uLeftStrap: leftCenters[Math.floor(leftCenters.length * 0.5)],
+          uRightStrap: rightCenters[Math.floor(rightCenters.length * 0.5)],
+        };
+      }
+    }
+  }
+  return null;
 }
 
 export function createRealisticDressGeometry({
@@ -1883,14 +1972,28 @@ export function createRealisticDressGeometry({
   const lowerText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.caption || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.neckline || ''} ${garment?.cut || ''} ${garment?.fit || ''}`.replace(/\u00a0/g, ' ').toLowerCase();
 
   const ga = garment?.garment_anatomy || garment?.rawItem?.garment_anatomy || null;
+  const gaStrapStyle = String(ga?.strap_style || '').toLowerCase().trim();
   const isKurta = hasUnicodeTerm(lowerText, RE_KURTA_ARCHETYPE);
   const isRobe = hasUnicodeTerm(lowerText, RE_ROBE_ARCHETYPE);
   const isSleevedCultural = hasUnicodeTerm(lowerText, RE_SLEEVED_CULTURAL_ARCHETYPE);
   const isArchetypeLongSleeve = isKurta || isRobe || isSleevedCultural;
   const anatomyDressSleeve = resolveSleeveFactorFromAnatomy(garment);
 
-  // Resolve neckline cut (explicit sweetheart / off_shoulder / sleeves take priority so
-  // embellished sweetheart or off-the-shoulder gowns NEVER collapse to flat strapless tubes)
+  // Detect explicit shoulder straps from caption/title/anatomy OR dual narrow vertical strap runs in shellMask
+  const maskStrapInfo = !isArchetypeLongSleeve ? detectDualShoulderStrapsFromMask(shellMask) : null;
+  const hasExplicitStrapStyle = ['spaghetti', 'thin', 'wide', 'cap', 'halter', 'one_shoulder'].includes(gaStrapStyle);
+  const hasExplicitStrapText = hasUnicodeTerm(
+    lowerText,
+    /\b(?:spaghetti\s*straps?|thin\s*straps?|adjustable\s*straps?|wide\s*straps?|shoulder\s*straps?|straps?)\b|כתפיות/iu
+  );
+  const hasThinOrDualStraps = Boolean(
+    hasExplicitStrapText ||
+    ['spaghetti', 'thin', 'wide'].includes(gaStrapStyle) ||
+    (maskStrapInfo?.hasDualStraps && gaStrapStyle !== 'strapless' && gaStrapStyle !== 'cap')
+  );
+
+  // Resolve neckline cut (explicit sweetheart / off_shoulder / sleeves / straps take priority so
+  // embellished sweetheart, strapped bustier, or off-the-shoulder gowns NEVER collapse to flat strapless tubes)
   const isSweetheart =
     hasUnicodeTerm(lowerText, RE_SWEETHEART_CUT) ||
     necklineStyle === 'sweetheart' ||
@@ -1902,10 +2005,12 @@ export function createRealisticDressGeometry({
     ga?.neckline === 'off_shoulder';
   const hasExplicitSleevesOrStraps =
     hasUnicodeTerm(lowerText, /\b(?:cap\s*sleeves?|short\s*sleeves?|long\s*sleeves?|straps?|spaghetti\s*straps?|off[-\s]*(?:the[-\s]*)?shoulder|sleeves?)\b|שרוול|כתפיות/iu) ||
+    hasExplicitStrapStyle ||
+    hasThinOrDualStraps ||
     (anatomyDressSleeve != null && anatomyDressSleeve > 0.05) ||
     (hasSleeves && sleeveFactor > 0.05) ||
     Boolean(profile?.sleeveFromMask);
-  const isExplicitStraplessWord = hasUnicodeTerm(lowerText, RE_DRESS_STRAPLESS);
+  const isExplicitStraplessWord = hasUnicodeTerm(lowerText, RE_DRESS_STRAPLESS) || gaStrapStyle === 'strapless';
   const isExplicitStrapless = isExplicitStraplessWord && !isOffShoulder && !hasExplicitSleevesOrStraps;
   const isHalter = hasUnicodeTerm(lowerText, RE_DRESS_HALTER);
   const isVNeck = hasUnicodeTerm(lowerText, RE_DRESS_VNECK);
@@ -1938,8 +2043,9 @@ export function createRealisticDressGeometry({
   else if (isScoopNeck) resolvedNeck = 'scoop';
   else if (isBoatNeck) resolvedNeck = 'boat_neck';
   else if (isHighNeck) resolvedNeck = 'high_neck';
-  else if (ga?.neckline) resolvedNeck = ga.neckline === 'collared' ? (isRobe ? 'v_neck' : 'crew_neck') : ga.neckline;
+  else if (ga?.neckline && !(ga.neckline === 'strapless' && hasThinOrDualStraps)) resolvedNeck = ga.neckline === 'collared' ? (isRobe ? 'v_neck' : 'crew_neck') : ga.neckline;
   else if (hasExplicitPassedNeck) resolvedNeck = necklineStyle;
+  else if (maskStrapInfo?.hasDualStraps) resolvedNeck = 'sweetheart';
   else if (maskNeckAllowed) resolvedNeck = profile.necklineFromMask;
 
   // Resolve top and bottom bounds
@@ -2028,8 +2134,14 @@ export function createRealisticDressGeometry({
       sleeveCuffScale = profile.sleeveFromMask.cuffScale || 1.0;
     }
   }
-  const needsSweetheartStraps = resolvedNeck === 'sweetheart' && !isStrapless;
-  // Suppress bulky horizontal arm-tube cap sleeves on sweetheart strapped dresses unless the garment
+  const needsSweetheartStraps =
+    !isStrapless &&
+    !isOffShoulderNeck &&
+    !isHalter &&
+    resolvedNeck !== 'one_shoulder' &&
+    !isArchetypeLongSleeve &&
+    (resolvedNeck === 'sweetheart' || (hasThinOrDualStraps && effSleeveFactor < 0.35));
+  // Suppress bulky horizontal arm-tube cap sleeves on sweetheart/dual-strap dresses unless the garment
   // genuinely has short/3-4/long sleeves (>= 0.35) or is off-the-shoulder.
   if (needsSweetheartStraps && effSleeveFactor < 0.35) {
     effSleeveFactor = 0;
@@ -2040,13 +2152,17 @@ export function createRealisticDressGeometry({
   }
   const isExplicitCapText =
     /\bcap\s*sleeves?\b|שרוול(?:י|ים)?\s*כובע|שרוול(?:י|ים)?\s*קאפ/iu.test(lowerText) ||
-    ga?.sleeve_length === 'cap';
+    ga?.sleeve_length === 'cap' ||
+    gaStrapStyle === 'cap';
   const isWideEmbellishedStraps = Boolean(
     needsSweetheartStraps &&
     (isExplicitCapText ||
+      gaStrapStyle === 'wide' ||
       profile?.sleeveFromMask?.type === 'cap' ||
       /\b(?:embellish(?:ed|ment)?|embroider(?:ed|y)?|lace|beaded|sequin(?:ed)?|rhinestone|flutter)\b|רקמה|תחרה|משובצת/iu.test(lowerText)) &&
-    !/\bspaghetti\b/iu.test(lowerText)
+    !/\bspaghetti\b/iu.test(lowerText) &&
+    gaStrapStyle !== 'spaghetti' &&
+    gaStrapStyle !== 'thin'
   );
   if (
     (!effSleeveCutStyle || effSleeveCutStyle === 'standard') &&
@@ -2130,7 +2246,12 @@ export function createRealisticDressGeometry({
         break;
       }
     }
-    if (firstOpRow >= 0 && (!dressInteriorRimV || resolvedNeck === 'sweetheart' || isOffShoulderNeck || shape === 'ballgown')) {
+    const useDualStrapBodiceTop = Boolean(maskStrapInfo?.hasDualStraps && !isWideEmbellishedStraps);
+    if (useDualStrapBodiceTop) {
+      // Anchor dressVTop at the actual bustier cup top (below the empty inter-strap gap)
+      // so background-filled strap gaps never wrap onto the chest above the cups.
+      dressVTop = Math.min(rawDressVTop, maskStrapInfo.vBodiceTop);
+    } else if (firstOpRow >= 0 && (!dressInteriorRimV || resolvedNeck === 'sweetheart' || isOffShoulderNeck || shape === 'ballgown')) {
       const vMaskTop = 1 - (firstOpRow + 0.5) / nyM;
       dressVTop = Math.max(dressVTop, clamp(vMaskTop - 0.008, 0.88, 0.985));
     }
@@ -2725,11 +2846,15 @@ export function createRealisticDressGeometry({
       yBackAnchor: effYTop - 0.038,
       layerOffset: isFittedBodiceCut ? Math.min(layerOffset, 0.0055) : layerOffset,
       uCenter: trunkUCenter,
-      vStrap: clamp(dressVTop - dressVSpan * 0.14, 0.15, 0.90),
+      vStrap: (!isWideEmbellishedStraps && maskStrapInfo?.hasDualStraps)
+        ? maskStrapInfo.vStrapSample
+        : clamp(dressVTop - dressVSpan * 0.14, 0.15, 0.90),
       wideStraps: isWideEmbellishedStraps,
       shoulderUvMask: shellMask,
       vStrapTop: dressVTop,
       vStrapBot: clamp(dressVTop - dressVSpan * 0.14, 0.72, 0.95),
+      uLeftStrap: (!isWideEmbellishedStraps && maskStrapInfo?.hasDualStraps) ? maskStrapInfo.uLeftStrap : null,
+      uRightStrap: (!isWideEmbellishedStraps && maskStrapInfo?.hasDualStraps) ? maskStrapInfo.uRightStrap : null,
       getTorsoSlice,
     });
     hasAppendedStraps = true;

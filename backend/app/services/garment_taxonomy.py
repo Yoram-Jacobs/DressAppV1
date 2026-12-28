@@ -221,6 +221,16 @@ GARMENT_ANATOMY_ENUMS: dict[str, set[str]] = {
         "draped",
     },
     "side_slits": {"none", "short", "knee", "thigh"},
+    "strap_style": {
+        "none",
+        "strapless",
+        "spaghetti",
+        "thin",
+        "wide",
+        "cap",
+        "halter",
+        "one_shoulder",
+    },
 }
 
 CLOTHING_CATEGORIES_WITH_ANATOMY: set[str] = {

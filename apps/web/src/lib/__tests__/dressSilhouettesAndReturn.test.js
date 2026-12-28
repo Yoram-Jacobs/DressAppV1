@@ -786,4 +786,72 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     expect(minBodiceU).toBeGreaterThanOrEqual(0.24);
     expect(maxBodiceU).toBeLessThanOrEqual(0.56);
   });
+
+  test('detects dual vertical shoulder straps from shellMask even without strap text, adds slender straps, and keeps true strapless dresses strapless', () => {
+    const nx = 64;
+    const ny = 96;
+    const dualStrapRuns = [];
+    for (let r = 0; r <= ny; r++) {
+      const v = r / ny;
+      if (v < 0.04) {
+        dualStrapRuns.push([]);
+      } else if (v < 0.14) {
+        // Two narrow black vertical shoulder straps above bustier cups with wide center gap
+        dualStrapRuns.push([[18, 21], [43, 46]]);
+      } else {
+        // Solid bustier bodice & maxi floral skirt
+        dualStrapRuns.push([[15, 49]]);
+      }
+    }
+    const strapDressGeo = createRealisticDressGeometry({
+      isMale: false,
+      garmentText: 'Black Floral Midi Dress',
+      garment: { title: 'Black Floral Midi Dress', caption: 'Black bodice with red floral print' },
+      shellMask: { nx, ny, runsByRow: dualStrapRuns },
+      aspect: 0.52,
+    });
+    expect(strapDressGeo.userData.hasStraps).toBe(true);
+    expect(strapDressGeo.userData.neckline).not.toBe('strapless');
+    // Front bodice UVs stay below the inter-strap gap (<= 0.87) so background fill never wraps onto chest
+    const pos = strapDressGeo.attributes.position;
+    const uv = strapDressGeo.attributes.uv;
+    let maxChestV = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getZ(i) > 0.04 && pos.getY(i) >= 1.15 && pos.getY(i) <= 1.32) {
+        if (uv.getY(i) > maxChestV) maxChestV = uv.getY(i);
+      }
+    }
+    expect(maxChestV).toBeLessThanOrEqual(0.87);
+
+    // Explicit garment_anatomy.strap_style === 'spaghetti' also enables slender straps
+    const explicitStrapGeo = createRealisticDressGeometry({
+      isMale: false,
+      garmentText: 'Black Floral Maxi Dress',
+      garment: {
+        title: 'Black Floral Maxi Dress',
+        garment_anatomy: { neckline: 'square', strap_style: 'spaghetti', hem_landmark: 'ankle' },
+      },
+      aspect: 0.52,
+    });
+    expect(explicitStrapGeo.userData.hasStraps).toBe(true);
+    expect(explicitStrapGeo.userData.neckline).not.toBe('strapless');
+
+    // True strapless tube dress (zero upper vertical straps) MUST remain strapless
+    const straplessRuns = [];
+    for (let r = 0; r <= ny; r++) {
+      straplessRuns.push(r / ny < 0.05 ? [] : [[18, 46]]);
+    }
+    const straplessGeo = createRealisticDressGeometry({
+      isMale: false,
+      garmentText: 'Black Strapless Tube Dress',
+      garment: {
+        title: 'Black Strapless Tube Dress',
+        garment_anatomy: { neckline: 'strapless', strap_style: 'strapless' },
+      },
+      shellMask: { nx, ny, runsByRow: straplessRuns },
+      aspect: 0.52,
+    });
+    expect(straplessGeo.userData.hasStraps).toBe(false);
+    expect(straplessGeo.userData.neckline).toBe('strapless');
+  });
 });
