@@ -891,5 +891,32 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
       }
     }
     expect(maxBustierChestV).toBeLessThanOrEqual(0.86);
+
+    // Thin bustier straps stay straight in X (zero twist/curl), snug on shoulder (<= 1.410),
+    // and softened sweetheart dip stays shallow across the chest (no deep plunge V).
+    const strapXs = [];
+    let maxThinStrapY = -Infinity;
+    let maxCenterFrontY = -Infinity;
+    for (let i = 0; i < bPos.count; i++) {
+      const ax = Math.abs(bPos.getX(i));
+      const y = bPos.getY(i);
+      const z = bPos.getZ(i);
+      if (y > 1.35 && ax >= 0.085 && ax <= 0.115) {
+        strapXs.push(ax);
+        if (y > maxThinStrapY) maxThinStrapY = y;
+      }
+      if (z > 0.05 && ax < 0.02 && y > 1.20) {
+        if (y > maxCenterFrontY) maxCenterFrontY = y;
+      }
+    }
+    expect(strapXs.length).toBeGreaterThan(10);
+    const minStrapX = Math.min(...strapXs);
+    const maxStrapX = Math.max(...strapXs);
+    // Straight ribbon width stays tightly bounded (~2*0.009 = 0.018 total X spread, zero corkscrew drift)
+    expect(maxStrapX - minStrapX).toBeLessThanOrEqual(0.022);
+    // Snug against the female shoulder/clavicle (never floating at 1.430+)
+    expect(maxThinStrapY).toBeLessThanOrEqual(1.410);
+    // Softened sweetheart center neckline rim stays high across the bustier cups (never plunging below 1.29)
+    expect(maxCenterFrontY).toBeGreaterThanOrEqual(1.29);
   });
 });

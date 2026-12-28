@@ -242,15 +242,29 @@ function evaluatePhotoNecklineDip({
     return { dipY, neckHalfSin, rxOpenBoost: 0.020 };
   }
   if (resolvedNeck === 'sweetheart' || resolvedNeck === 'off_shoulder_sweetheart') {
-    const centerDepth = photoDepthM ? clamp(photoDepthM * 0.62, 0.068, 0.118) : 0.082;
-    const centerDip = Math.exp(-Math.pow(absSin / 0.25, 2)) * centerDepth;
-    const cupPeak = Math.exp(-Math.pow((absSin - 0.44) / 0.20, 2)) * 0.012;
-    const sideSweep = smoothstep(0.68, 1.0, absSin) * (resolvedNeck === 'off_shoulder_sweetheart' ? 0.048 : 0.055);
-    const frontDip = centerDip + sideSweep - cupPeak;
     const isBallOrFormalOpenBack =
       resolvedNeck === 'sweetheart' &&
       (shape === 'ballgown' || shape === 'mermaid' || shape === 'fit_and_flare' || vBack);
-    let backDip = 0.038 + Math.exp(-Math.pow(absSin / 0.34, 2)) * 0.014;
+    const isSoftSweetheartBustier =
+      resolvedNeck === 'sweetheart' && !isBallOrFormalOpenBack;
+    // Soft, gentle curved twin-cup sweetheart neckline for everyday/maxi bustier dresses
+    // (preserves the deeper sculpted sweetheart dip for ball gowns & formal evening cuts).
+    const centerDepth = isSoftSweetheartBustier
+      ? (photoDepthM ? clamp(photoDepthM * 0.28, 0.026, 0.042) : 0.034)
+      : (photoDepthM ? clamp(photoDepthM * 0.62, 0.068, 0.118) : 0.082);
+    const centerDip = Math.exp(-Math.pow(absSin / (isSoftSweetheartBustier ? 0.30 : 0.25), 2)) * centerDepth;
+    const cupPeak = Math.exp(-Math.pow((absSin - 0.44) / 0.20, 2)) * (isSoftSweetheartBustier ? 0.010 : 0.012);
+    const sideSweep = smoothstep(0.68, 1.0, absSin) * (
+      resolvedNeck === 'off_shoulder_sweetheart'
+        ? 0.048
+        : isSoftSweetheartBustier
+          ? 0.020
+          : 0.055
+    );
+    const frontDip = Math.max(0, centerDip + sideSweep - cupPeak);
+    let backDip = isSoftSweetheartBustier
+      ? (0.018 + Math.exp(-Math.pow(absSin / 0.38, 2)) * 0.008)
+      : (0.038 + Math.exp(-Math.pow(absSin / 0.34, 2)) * 0.014);
     if (isBallOrFormalOpenBack) {
       // Wide exposed-trapezius neckline tapering into an authentic open V-shaped evening back
       const vTaper = Math.pow(Math.max(0, 1 - clamp(absSin / 0.56, 0, 1)), 1.12);
@@ -1674,18 +1688,22 @@ function appendDressShoulderStraps({
     // exposing the neck & trapezius) continuously down to the horizontal armhole hem (`pOuter`:
     // connecting the front and back bodice corners right across the outer upper arm/deltoid)
     // so there are zero exposed shoulder wedges, zero missing patches, and zero pointed corners.
+    const thinStrapX = sign * (isMale ? 0.106 : 0.098);
+    const thinStrapCrestY = isMale ? 1.482 : 1.404;
+    const thinFrontZ = fZ - 0.002;
+    const thinBackZ = bZ + 0.002;
     const p0 = wideStraps
       ? [sign * (isMale ? 0.114 : 0.102), yFrontAnchor - 0.012, fZ - 0.008]
-      : [sign * (isMale ? 0.104 : 0.096), yFrontAnchor - 0.008, fZ];
+      : [thinStrapX, yFrontAnchor - 0.006, thinFrontZ];
     const p1 = wideStraps
       ? [sign * (isMale ? 0.146 : 0.132), shY + 0.044, fZ * 0.45 + sZ * 0.55]
-      : [sign * (isMale ? 0.110 : 0.102), shY + 0.038, fZ * 0.52 + sZ * 0.48];
+      : [thinStrapX, thinStrapCrestY, thinFrontZ * 0.52 + sZ * 0.48];
     const p2 = wideStraps
       ? [sign * (isMale ? 0.152 : 0.138), shY + 0.040, sZ * 0.45 + bZ * 0.55]
-      : [sign * (isMale ? 0.122 : 0.112), shY + 0.034, sZ * 0.52 + bZ * 0.48];
+      : [thinStrapX, thinStrapCrestY - 0.002, sZ * 0.52 + thinBackZ * 0.48];
     const p3 = wideStraps
       ? [sign * (isMale ? 0.116 : 0.104), yBackAnchor - 0.010, bZ + 0.008]
-      : [sign * (isMale ? 0.114 : 0.106), yBackAnchor - 0.006, bZ];
+      : [thinStrapX, yBackAnchor - 0.004, thinBackZ];
 
     // Outer cap-sleeve hem curve running cleanly and horizontally across the lateral deltoid
     // at `yHem` (connecting the front bodice corner `deg ≈ 60` directly to the back corner `deg ≈ 120`
@@ -1768,24 +1786,34 @@ function appendDressShoulderStraps({
           rowUvs.push([uInner + (uOuter - uInner) * wFrac, vRow]);
         }
       } else {
-        const innerX = cx - sign * baseHalfW;
-        const outerX = cx + sign * baseHalfW;
-        const pIn = [innerX, cy + oy, cz + oz];
-        const pOut = [outerX, cy + oy, cz + oz];
+        // Keep thin straps strictly straight in X, flat/untwisted, and snug against the shoulder:
+        // push only the single centerline point gently outside the torso Z surface (never push
+        // pIn/pOut independently against the humeral shoulder capsule, which twists & curls the ribbon).
+        const cPt = [cx, cy + oy * 0.45, cz + oz * 0.45];
         if (clearFade > 0.01) {
-          pushOutsideShoulderCapsule(pIn, sign, 0.0055 * clearFade);
-          pushOutsideShoulderCapsule(pOut, sign, 0.0055 * clearFade);
-          pushOutsideTorso(pIn, 0.0045 * clearFade);
-          pushOutsideTorso(pOut, 0.0045 * clearFade);
+          const sl = getTorsoSlice(clamp(cPt[1], 0.8, 1.52), isMale);
+          const rxSafe = Math.max(0.04, sl.rx + 0.0025 * clearFade);
+          const nxRatio = cPt[0] / rxSafe;
+          if (Math.abs(nxRatio) < 1.0) {
+            const rzHalf = cPt[2] >= sl.cz ? (sl.rzFront || sl.rz) : (sl.rzBack || sl.rz);
+            const targetZOff = Math.sqrt(Math.max(0, 1 - nxRatio * nxRatio)) * (rzHalf + 0.0025 * clearFade);
+            if (cPt[2] >= sl.cz) {
+              cPt[2] = Math.max(cPt[2], sl.cz + targetZOff);
+            } else {
+              cPt[2] = Math.min(cPt[2], sl.cz - targetZOff);
+            }
+          }
         }
+        const pIn = [cPt[0] - sign * baseHalfW, cPt[1], cPt[2]];
+        const pOut = [cPt[0] + sign * baseHalfW, cPt[1], cPt[2]];
         rowPts.push(pIn, pOut);
         const detectedStrapU = sign < 0 ? uLeftStrap : uRightStrap;
         const hasDetectedStrapU = Number.isFinite(detectedStrapU);
         const uInner = hasDetectedStrapU
-          ? clamp(detectedStrapU - 0.004, 0.03, 0.97)
+          ? clamp(detectedStrapU, 0.03, 0.97)
           : clamp(uCenter + sign * 0.05, 0.04, 0.96);
         const uOuter = hasDetectedStrapU
-          ? clamp(detectedStrapU + 0.004, 0.03, 0.97)
+          ? clamp(detectedStrapU, 0.03, 0.97)
           : clamp(uCenter + sign * 0.075, 0.04, 0.96);
         rowUvs.push(
           [uInner, hasDetectedStrapU ? clamp(vStrap, 0.04, 0.98) : clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96)],
@@ -1804,13 +1832,11 @@ function appendDressShoulderStraps({
           for (let d = 0; d < 3; d++) {
             smoothed[i][d] = 0.25 * gridPts[i - 1][k][d] + 0.50 * gridPts[i][k][d] + 0.25 * gridPts[i + 1][k][d];
           }
-          const t = i / nSeg;
-          const clearFade = wideStraps ? 1.0 : smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.84, 1.0, t));
-          if (clearFade > 0.01) {
-            if (wideStraps && k === cols - 1) {
+          if (wideStraps) {
+            if (k === cols - 1) {
               pushOutsideArmXZAtY(smoothed[i], sign, 0.007);
             } else {
-              pushOutsideShoulderCapsule(smoothed[i], sign, (wideStraps ? 0.007 : 0.006) * clearFade);
+              pushOutsideShoulderCapsule(smoothed[i], sign, 0.007);
             }
           }
         }
