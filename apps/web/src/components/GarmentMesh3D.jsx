@@ -151,6 +151,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
   const synthSlot = backSynthOptions?.rawSlot || 'top';
   const synthPreserve = Boolean(backSynthOptions?.preserveSurface);
   const synthGarmentText = backSynthOptions?.garmentText || '';
+  const synthIsMale = typeof backSynthOptions?.isMale === 'boolean' ? backSynthOptions.isMale : undefined;
 
   const [data, setData] = useState(() => {
     if (!url) {
@@ -160,6 +161,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
       mode: synthMode,
       rawSlot: synthSlot,
       preserveSurface: synthPreserve,
+      isMale: synthIsMale,
     });
     const cached = textureCache.get(cacheKey);
     if (cached) {
@@ -184,6 +186,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
       rawSlot: synthSlot,
       preserveSurface: synthPreserve,
       garmentText: synthGarmentText,
+      isMale: synthIsMale,
     };
     let mounted = true;
     if (!url) {
@@ -385,7 +388,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
     return () => {
       mounted = false;
     };
-  }, [url, extraKey, extraMetaKey, patterned, synthMode, synthSlot, synthPreserve, synthGarmentText]);
+  }, [url, extraKey, extraMetaKey, patterned, synthMode, synthSlot, synthPreserve, synthGarmentText, synthIsMale]);
 
   return data;
 }
@@ -515,8 +518,9 @@ export function GarmentMeshCore({
     () => ({
       ...resolveBackSynthesisProfile({ garmentText, rawSlot, patternLabel }),
       garmentText,
+      isMale: Boolean(isMale),
     }),
-    [garmentText, rawSlot, patternLabel]
+    [garmentText, rawSlot, patternLabel, isMale]
   );
   const isPatterned = backSynthProfile.isExplicitPattern;
   const {

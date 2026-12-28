@@ -246,24 +246,26 @@ function evaluatePhotoNecklineDip({
       resolvedNeck === 'sweetheart' &&
       (shape === 'ballgown' || shape === 'mermaid' || shape === 'fit_and_flare' || vBack);
     const isSoftSweetheartBustier =
-      resolvedNeck === 'sweetheart' && !isBallOrFormalOpenBack;
+      !isMale && resolvedNeck === 'sweetheart' && !isBallOrFormalOpenBack;
     // Soft, gentle curved twin-cup sweetheart neckline for everyday/maxi bustier dresses
     // (preserves the deeper sculpted sweetheart dip for ball gowns & formal evening cuts).
     const centerDepth = isSoftSweetheartBustier
-      ? (photoDepthM ? clamp(photoDepthM * 0.28, 0.026, 0.042) : 0.034)
+      ? (photoDepthM ? clamp(photoDepthM * 0.28, 0.024, 0.036) : 0.028)
       : (photoDepthM ? clamp(photoDepthM * 0.62, 0.068, 0.118) : 0.082);
     const centerDip = Math.exp(-Math.pow(absSin / (isSoftSweetheartBustier ? 0.30 : 0.25), 2)) * centerDepth;
-    const cupPeak = Math.exp(-Math.pow((absSin - 0.44) / 0.20, 2)) * (isSoftSweetheartBustier ? 0.010 : 0.012);
-    const sideSweep = smoothstep(0.68, 1.0, absSin) * (
+    const cupPeak = Math.exp(-Math.pow((absSin - 0.44) / 0.20, 2)) * (isSoftSweetheartBustier ? 0.008 : 0.012);
+    const sideSweep = smoothstep(0.60, 0.98, absSin) * (
       resolvedNeck === 'off_shoulder_sweetheart'
         ? 0.048
         : isSoftSweetheartBustier
-          ? 0.020
+          ? 0.024
           : 0.055
     );
     const frontDip = Math.max(0, centerDip + sideSweep - cupPeak);
+    // Keep the back of women's everyday bustier dresses flat & horizontal right under the armpits
+    // (matching the avatar's bra band height — never rising above the front sweetheart dip).
     let backDip = isSoftSweetheartBustier
-      ? (0.018 + Math.exp(-Math.pow(absSin / 0.38, 2)) * 0.008)
+      ? 0.024
       : (0.038 + Math.exp(-Math.pow(absSin / 0.34, 2)) * 0.014);
     if (isBallOrFormalOpenBack) {
       // Wide exposed-trapezius neckline tapering into an authentic open V-shaped evening back
@@ -1622,6 +1624,7 @@ function appendDressShoulderStraps({
   vStrapBot = 0.78,
   uLeftStrap = null,
   uRightStrap = null,
+  thinStrapVertRanges = null,
   getTorsoSlice = defaultGetTorsoSlice,
 } = {}) {
   const nSeg = 16;
@@ -1691,7 +1694,7 @@ function appendDressShoulderStraps({
       // front/back, zero submerged edge over the sloped shoulder, and zero twist/curl.
       const thinAbsX = isMale ? 0.095 : 0.084;
       const thinHalfW = 0.010;
-      const thinClear = 0.005;
+      const thinClear = isMale ? 0.005 : 0.007;
       const evalTorsoZAtX = (ax, y, isFront, clr) => {
         const sl = getTorsoSlice(clamp(y, 0.80, isMale ? 1.54 : 1.44), isMale);
         const rx = Math.max(0.04, sl.rx + clr);
@@ -1780,6 +1783,15 @@ function appendDressShoulderStraps({
         } else {
           targetIdx.push(a, c, b, b, c, d);
         }
+      }
+      if (!isMale && Array.isArray(thinStrapVertRanges)) {
+        thinStrapVertRanges.push({
+          start: baseIdxThin,
+          end: verts.length / 3,
+          sign,
+          thinAbsX,
+          thinHalfW,
+        });
       }
       continue;
     }
@@ -2060,20 +2072,24 @@ function detectDualShoulderStrapsFromMask(shellMask) {
         const vBodiceTop = clamp(1 - (r + 0.5) / nyM, 0.70, 0.96);
         const midStrapRow = 0.5 * (firstStrapRow + lastStrapRow);
         const vStrapSample = clamp(1 - (midStrapRow + 0.5) / nyM, 0.76, 0.98);
-        const uLeft = leftCenters.length
+        const uLeftRaw = leftCenters.length
           ? leftCenters[Math.floor(leftCenters.length * 0.5)]
           : (rightCenters.length ? clamp(1 - rightCenters[Math.floor(rightCenters.length * 0.5)], 0.04, 0.96) : null);
-        const uRight = rightCenters.length
+        const uRightRaw = rightCenters.length
           ? rightCenters[Math.floor(rightCenters.length * 0.5)]
           : (leftCenters.length ? clamp(1 - leftCenters[Math.floor(leftCenters.length * 0.5)], 0.04, 0.96) : null);
+        // Sample both straps from the side with MORE intact opaque strap rows so a SegFormer-clipped
+        // short strap never samples maroon/floral background inpaint above the clipped edge.
+        const useLeftPrimary = leftCenters.length > rightCenters.length;
+        const primaryU = useLeftPrimary ? uLeftRaw : uRightRaw;
         return {
           hasDualStraps: true,
           firstStrapRow,
           bodiceStartRow: r,
           vBodiceTop,
           vStrapSample,
-          uLeftStrap: uLeft,
-          uRightStrap: uRight,
+          uLeftStrap: primaryU,
+          uRightStrap: primaryU,
         };
       }
     }
@@ -2216,17 +2232,34 @@ export function createRealisticDressGeometry({
   const isBareStrapless = resolvedNeck === 'strapless';
   const isStrapless = isBareStrapless || (resolvedNeck === 'sweetheart' && isExplicitStraplessWord && !hasExplicitSleevesOrStraps);
   const isOffShoulderNeck = resolvedNeck === 'off_shoulder' || resolvedNeck === 'off_shoulder_sweetheart';
+  const isFormalSculptedCut =
+    hasUnicodeTerm(lowerText, RE_BALLGOWN_CUT) ||
+    hasUnicodeTerm(lowerText, RE_MERMAID_CUT) ||
+    hasUnicodeTerm(lowerText, RE_FIT_AND_FLARE_CUT) ||
+    /\bgown\b|שמלת\s*נשף|שמלת\s*ערב/iu.test(lowerText) ||
+    /\bv[-\s]?back|open\s*back|גב\s*פתוח/iu.test(lowerText);
+  // Women's everyday sweetheart/bustier dresses (never male, never Burgundy Gown/formal):
+  // keep the bra-cup top rim at the true bustier line (~1.320 peaks, ~1.296 horizontal underarm back)
+  // so no fake floral/black band floats above the cups or cuts off at the armpits.
+  const isSoftBustierDress =
+    !isMale &&
+    !isStrapless &&
+    !isOffShoulderNeck &&
+    resolvedNeck === 'sweetheart' &&
+    !isFormalSculptedCut;
   const yShoulderBase = isMale ? 1.474 : 1.392;
   const minMandarinTop = isMale ? 1.522 : 1.442;
   let effYTop = Number.isFinite(yTop)
-    ? (isStrapless ? Math.min(yTop, isMale ? 1.33 : 1.29) : isOffShoulderNeck ? Math.min(yTop, isMale ? 1.405 : 1.355) : (resolvedNeck === 'sweetheart' ? Math.min(yTop, isMale ? 1.385 : 1.345) : yTop))
+    ? (isStrapless ? Math.min(yTop, isMale ? 1.33 : 1.29) : isOffShoulderNeck ? Math.min(yTop, isMale ? 1.405 : 1.355) : isSoftBustierDress ? Math.min(yTop, 1.320) : (resolvedNeck === 'sweetheart' ? Math.min(yTop, isMale ? 1.385 : 1.345) : yTop))
     : (isStrapless
         ? (isMale ? 1.33 : 1.29)
         : isOffShoulderNeck
           ? (isMale ? 1.405 : 1.355)
-          : resolvedNeck === 'sweetheart'
-            ? (isMale ? 1.385 : 1.345)
-            : (isHighNeck ? yShoulderBase + 0.052 : yShoulderBase + 0.033));
+          : isSoftBustierDress
+            ? 1.320
+            : resolvedNeck === 'sweetheart'
+              ? (isMale ? 1.385 : 1.345)
+              : (isHighNeck ? yShoulderBase + 0.052 : yShoulderBase + 0.033));
   if (!isStrapless && isKurta && (resolvedNeck === 'crew_neck' || resolvedNeck === 'high_neck')) {
     effYTop = Math.max(effYTop, minMandarinTop);
   }
@@ -2373,6 +2406,7 @@ export function createRealisticDressGeometry({
     useFabricTile &&
     fabricTileInfo.applyToSides !== false &&
     !isEmbellishedSweetheartGown &&
+    !(isSoftBustierDress && maskStrapInfo?.hasDualStraps) &&
     !(topUvLayout?.isColorBlockedSleeves && !fabricTileInfo.isPatterned && !topUvLayout?.hasHangingSleeves);
   const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSpecialSleeves;
   const [rawDressVTop, dressVBot] = resolveTorsoVRange(topUvLayout, 0.98, 0.04);
@@ -2988,6 +3022,7 @@ export function createRealisticDressGeometry({
   const torsoVertCount = verts.length / 3;
   const hasAppendedSleeves = effHasSleeves && effSleeveFactor > 0.05;
   let hasAppendedStraps = false;
+  const thinStrapVertRanges = [];
   if (needsSweetheartStraps) {
     appendDressShoulderStraps({
       verts,
@@ -2996,7 +3031,7 @@ export function createRealisticDressGeometry({
       backIndices,
       isMale,
       yFrontAnchor: effYTop,
-      yBackAnchor: effYTop - 0.038,
+      yBackAnchor: isSoftBustierDress ? effYTop - 0.024 : effYTop - 0.038,
       layerOffset: isFittedBodiceCut ? Math.min(layerOffset, 0.0055) : layerOffset,
       uCenter: trunkUCenter,
       vStrap: (!isWideEmbellishedStraps && maskStrapInfo?.hasDualStraps)
@@ -3008,6 +3043,7 @@ export function createRealisticDressGeometry({
       vStrapBot: clamp(dressVTop - dressVSpan * 0.14, 0.72, 0.95),
       uLeftStrap: (!isWideEmbellishedStraps && maskStrapInfo?.hasDualStraps) ? maskStrapInfo.uLeftStrap : null,
       uRightStrap: (!isWideEmbellishedStraps && maskStrapInfo?.hasDualStraps) ? maskStrapInfo.uRightStrap : null,
+      thinStrapVertRanges,
       getTorsoSlice,
     });
     hasAppendedStraps = true;
@@ -3098,6 +3134,7 @@ export function createRealisticDressGeometry({
     ...(geo.userData || {}),
     silhouetteShape: shape,
     neckline: resolvedNeck,
+    ...(thinStrapVertRanges.length ? { thinStrapVertRanges } : {}),
     yTop: effYTop,
     yBottom: effYBottom,
     hasSleeves: hasAppendedSleeves,

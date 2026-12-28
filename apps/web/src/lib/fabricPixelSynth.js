@@ -1596,6 +1596,115 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
       }
     }
 
+    // Women's clothing rule (strictly skipped for male clothing):
+    // Never copy front breast cups, bustier panels, underwire seams, sweetheart dips,
+    // or plunge/cleavage shadows onto a synthesized back texture when no real back photo
+    // exists — even on patterned garments. Replace the upper-back chest zone with clean,
+    // flat matching bodice fabric (matching the back of a real bra band / dress back).
+    const isWomenUpperGarment =
+      options?.isMale === false &&
+      ['dress', 'top', 'jumpsuit', 'swimwear'].includes(profile.rawSlot || '');
+    if (isWomenUpperGarment) {
+      const px = imgData.data;
+      const gText = String(options?.garmentText || profile?.garmentText || '');
+      const hasBustFrontKeyword = /\b(?:bustier|bra|bralette|corset|sweetheart|cup(?:s|ped)?|underwire|cleavage|push[\s-]?up|plunge|plunging|boning)\b|מחוך|חזיי?ה|קאפ|מחשוף/iu.test(gText);
+
+      // Find vertical opaque bounds of the garment
+      let yOpMin = H;
+      let yOpMax = -1;
+      for (let cy = 0; cy < H; cy++) {
+        const rowOff = cy * W * 4;
+        for (let cx = 0; cx < W; cx += 2) {
+          if (px[rowOff + cx * 4 + 3] >= 120) {
+            if (cy < yOpMin) yOpMin = cy;
+            if (cy > yOpMax) yOpMax = cy;
+            break;
+          }
+        }
+      }
+      const opH = yOpMax - yOpMin + 1;
+      if (opH >= 24) {
+        // Estimate main chest/upper-bodice color from rows 12%..26% of opaque height
+        // (below thin shoulder straps, across the solid bustier cups)
+        const uR0 = yOpMin + Math.floor(opH * 0.12);
+        const uR1 = yOpMin + Math.floor(opH * 0.26);
+        const uRs = [], uGs = [], uBs = [];
+        for (let cy = uR0; cy <= uR1; cy += Math.max(1, Math.floor(opH / 80))) {
+          const rowOff = cy * W * 4;
+          for (let cx = Math.floor(W * 0.18); cx < Math.ceil(W * 0.82); cx += Math.max(1, Math.floor(W / 60))) {
+            const o = rowOff + cx * 4;
+            if (px[o + 3] >= 200) {
+              uRs.push(origData[o]); uGs.push(origData[o + 1]); uBs.push(origData[o + 2]);
+            }
+          }
+        }
+        const lR0 = yOpMin + Math.floor(opH * 0.36);
+        const lR1 = yOpMin + Math.floor(opH * 0.65);
+        const lRs = [], lGs = [], lBs = [];
+        for (let cy = lR0; cy <= lR1; cy += Math.max(1, Math.floor(opH / 80))) {
+          const rowOff = cy * W * 4;
+          for (let cx = Math.floor(W * 0.20); cx < Math.ceil(W * 0.80); cx += Math.max(1, Math.floor(W / 60))) {
+            const o = rowOff + cx * 4;
+            if (px[o + 3] >= 200) {
+              lRs.push(origData[o]); lGs.push(origData[o + 1]); lBs.push(origData[o + 2]);
+            }
+          }
+        }
+        if (uRs.length >= 16 && lRs.length >= 16) {
+          const med = (arr) => { const s = arr.slice().sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+          const uR = med(uRs), uG = med(uGs), uB = med(uBs);
+          const lR = med(lRs), lG = med(lGs), lB = med(lBs);
+          let uMad = 0, lMad = 0;
+          for (let k = 0; k < uRs.length; k++) uMad += Math.abs(uRs[k] - uR) + Math.abs(uGs[k] - uG) + Math.abs(uBs[k] - uB);
+          uMad /= (uRs.length * 3);
+          for (let k = 0; k < lRs.length; k++) lMad += Math.abs(lRs[k] - lR) + Math.abs(lGs[k] - lG) + Math.abs(lBs[k] - lB);
+          lMad /= (lRs.length * 3);
+          const ulDist = Math.hypot(uR - lR, uG - lG, uB - lB);
+          const hasContrastingSolidBustPanel = uMad < 22 && (ulDist >= 26 || Math.abs(lMad - uMad) >= 14);
+
+          if (hasBustFrontKeyword || hasContrastingSolidBustPanel) {
+            // Trace down from uR1 to locate the exact underbust seam where the solid bustier ends
+            let yBustEnd = yOpMin + Math.floor(opH * (profile.rawSlot === 'dress' ? 0.28 : 0.42));
+            if (hasContrastingSolidBustPanel) {
+              const scanMax = yOpMin + Math.floor(opH * (profile.rawSlot === 'dress' ? 0.40 : 0.55));
+              for (let cy = uR1; cy <= scanMax; cy++) {
+                const rowOff = cy * W * 4;
+                let diffPx = 0, totPx = 0;
+                for (let cx = Math.floor(W * 0.20); cx < Math.ceil(W * 0.80); cx += 2) {
+                  const o = rowOff + cx * 4;
+                  if (px[o + 3] >= 180) {
+                    totPx++;
+                    const d = Math.hypot(origData[o] - uR, origData[o + 1] - uG, origData[o + 2] - uB);
+                    if (d > 38) diffPx++;
+                  }
+                }
+                if (totPx >= 8 && diffPx / totPx >= 0.26) {
+                  yBustEnd = Math.max(yOpMin + Math.floor(opH * 0.16), cy - 1);
+                  break;
+                }
+              }
+            }
+            const featherRows = Math.max(4, Math.min(8, Math.floor(opH * 0.02)));
+            for (let cy = yOpMin; cy <= Math.min(yOpMax, yBustEnd + featherRows); cy++) {
+              const rowOff = cy * W * 4;
+              const fade = cy <= yBustEnd ? 1.0 : Math.max(0, 1 - (cy - yBustEnd) / (featherRows + 1));
+              for (let cx = 0; cx < W; cx++) {
+                const o = rowOff + cx * 4;
+                if (px[o + 3] < 96) continue;
+                const wv = (((cx * 13 + cy * 29) % 5) - 2) * 0.85;
+                const tR = Math.max(0, Math.min(255, Math.round(uR + wv)));
+                const tG = Math.max(0, Math.min(255, Math.round(uG + wv)));
+                const tB = Math.max(0, Math.min(255, Math.round(uB + wv)));
+                px[o] = Math.round(px[o] * (1 - fade) + tR * fade);
+                px[o + 1] = Math.round(px[o + 1] * (1 - fade) + tG * fade);
+                px[o + 2] = Math.round(px[o + 2] * (1 - fade) + tB * fade);
+              }
+            }
+          }
+        }
+      }
+    }
+
     ctx.putImageData(imgData, 0, 0);
     return out;
   } catch {

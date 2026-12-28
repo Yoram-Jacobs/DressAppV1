@@ -1275,7 +1275,8 @@ export function classifyInteriorAlphaHoles(imageData, options = {}) {
 }
 
 export function buildTextureCacheKey(url, patterned = false, backSynthOptions = {}) {
-  const modeKey = `${backSynthOptions?.mode || 'auto'}-${backSynthOptions?.rawSlot || 'top'}-${backSynthOptions?.preserveSurface ? 1 : 0}`;
+  const genderTag = backSynthOptions?.isMale === true ? 'm' : backSynthOptions?.isMale === false ? 'f' : 'u';
+  const modeKey = `${backSynthOptions?.mode || 'auto'}-${backSynthOptions?.rawSlot || 'top'}-${backSynthOptions?.preserveSurface ? 1 : 0}-${genderTag}`;
   return `${url}::${patterned ? 'pat' : 'sol'}::${modeKey}`;
 }
 

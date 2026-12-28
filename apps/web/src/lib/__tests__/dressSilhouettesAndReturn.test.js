@@ -16,6 +16,8 @@ import {
   resolveGarmentLength,
 } from '../garmentLengthProfile';
 import { createRealisticDressGeometry } from '../garmentBuilder3D';
+import { synthesizeBackFabricCanvas } from '../fabricPixelSynth';
+import { applyAvatarMorphsToGeometry } from '../avatarMorphField';
 import { resolveShellFit } from '../anatomicalGarmentGeometry';
 import { generateDescriptiveOutfitTitle } from '../outfitLocalization';
 import {
@@ -815,8 +817,11 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     // Front bodice UVs stay below the inter-strap gap (<= 0.87) so background fill never wraps onto chest
     const pos = strapDressGeo.attributes.position;
     const uv = strapDressGeo.attributes.uv;
+    const strapRanges = strapDressGeo.userData.thinStrapVertRanges || [];
+    const isStrapVert = (idx) => strapRanges.some((r) => idx >= r.start && idx < r.end);
     let maxChestV = 0;
     for (let i = 0; i < pos.count; i++) {
+      if (isStrapVert(i)) continue;
       if (pos.getZ(i) > 0.04 && pos.getY(i) >= 1.15 && pos.getY(i) <= 1.32) {
         if (uv.getY(i) > maxChestV) maxChestV = uv.getY(i);
       }
@@ -884,8 +889,11 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     expect(bustierGeo.userData.neckline).not.toBe('strapless');
     const bPos = bustierGeo.attributes.position;
     const bUv = bustierGeo.attributes.uv;
+    const bStrapRanges = bustierGeo.userData.thinStrapVertRanges || [];
+    const isBStrapVert = (idx) => bStrapRanges.some((r) => idx >= r.start && idx < r.end);
     let maxBustierChestV = 0;
     for (let i = 0; i < bPos.count; i++) {
+      if (isBStrapVert(i)) continue;
       if (bPos.getZ(i) > 0.04 && bPos.getY(i) >= 1.15 && bPos.getY(i) <= 1.32) {
         if (bUv.getY(i) > maxBustierChestV) maxBustierChestV = bUv.getY(i);
       }
@@ -893,45 +901,196 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     expect(maxBustierChestV).toBeLessThanOrEqual(0.86);
 
     // Thin bustier straps sit centered on the bustier cup apex (~0.084), stay straight
-    // with full 20mm ribbon width, hug the front/back skin surface (no 20mm air gap),
-    // clear the shoulder ridge crest (~1.422), and keep the sweetheart dip softened.
+    // with full 20mm ribbon width, hug the front/back skin surface (no floating band),
+    // anchor cleanly at the natural bra/underarm line (~1.320 peaks, ~1.296 back),
+    // share identical UV color from the intact strap side, and stay straight after morphing.
+    expect(Array.isArray(bustierGeo.userData.thinStrapVertRanges)).toBe(true);
+    expect(bustierGeo.userData.thinStrapVertRanges.length).toBe(2);
+
     const strapXs = [];
+    const strapUs = [];
     let maxThinStrapY = -Infinity;
     let maxFrontStrapZ = -Infinity;
     let minBackStrapZ = Infinity;
     let maxCenterFrontY = -Infinity;
+    let maxBackTopY = -Infinity;
     for (let i = 0; i < bPos.count; i++) {
       const ax = Math.abs(bPos.getX(i));
       const y = bPos.getY(i);
       const z = bPos.getZ(i);
       if (y > 1.35 && ax >= 0.070 && ax <= 0.100) {
         strapXs.push(ax);
+        strapUs.push(bUv.getX(i));
         if (y > maxThinStrapY) maxThinStrapY = y;
       }
-      if (y >= 1.335 && y <= 1.345 && (Math.abs(ax - 0.074) < 0.001 || Math.abs(ax - 0.094) < 0.001) && z > 0.04) {
+      if (y >= 1.310 && y <= 1.322 && (Math.abs(ax - 0.074) < 0.001 || Math.abs(ax - 0.094) < 0.001) && z > 0.04) {
         if (z > maxFrontStrapZ) maxFrontStrapZ = z;
       }
-      if (y >= 1.298 && y <= 1.308 && (Math.abs(ax - 0.074) < 0.001 || Math.abs(ax - 0.094) < 0.001) && z < -0.02) {
+      if (y >= 1.288 && y <= 1.300 && (Math.abs(ax - 0.074) < 0.001 || Math.abs(ax - 0.094) < 0.001) && z < -0.02) {
         if (z < minBackStrapZ) minBackStrapZ = z;
       }
       if (z > 0.05 && ax < 0.02 && y > 1.20) {
         if (y > maxCenterFrontY) maxCenterFrontY = y;
       }
+      if (z < -0.02 && ax < 0.04 && y > 1.20 && y < 1.35) {
+        if (y > maxBackTopY) maxBackTopY = y;
+      }
     }
     expect(strapXs.length).toBeGreaterThan(10);
+    // Both left & right straps sample the EXACT same U coordinate (intact strap color — no brown/red mismatch)
+    expect(Math.max(...strapUs) - Math.min(...strapUs)).toBeLessThanOrEqual(0.001);
     const minStrapX = Math.min(...strapXs);
     const maxStrapX = Math.max(...strapXs);
-    // Centered on cup apex (0.074..0.094 -> 0.020 total width, strictly straight)
     expect(minStrapX).toBeCloseTo(0.074, 3);
     expect(maxStrapX).toBeCloseTo(0.094, 3);
-    // Hugs shoulder ridge crest (1.421..1.428 including 5mm clearance; never buried at 1.382)
-    expect(maxThinStrapY).toBeGreaterThanOrEqual(1.418);
-    expect(maxThinStrapY).toBeLessThanOrEqual(1.430);
-    // Tight against front chest & back bodice ellipse at x=0.074..0.094
-    // (0.1074 front / -0.0620 back, matching dress bodice rim — never centerline-floating at +0.114 / -0.077)
-    expect(maxFrontStrapZ).toBeLessThanOrEqual(0.109);
-    expect(minBackStrapZ).toBeGreaterThanOrEqual(-0.064);
-    // Softened sweetheart center neckline rim stays high across the bustier cups (never plunging below 1.29)
-    expect(maxCenterFrontY).toBeGreaterThanOrEqual(1.29);
+    // Hugs shoulder ridge crest including 7mm clearance
+    expect(maxThinStrapY).toBeGreaterThanOrEqual(1.420);
+    expect(maxThinStrapY).toBeLessThanOrEqual(1.434);
+    // Soft sweetheart bustier front & back sit at natural bra/underarm line (no fake floral band or tall black wall)
+    expect(maxCenterFrontY).toBeGreaterThanOrEqual(1.28);
+    expect(maxCenterFrontY).toBeLessThanOrEqual(1.315);
+    expect(maxBackTopY).toBeLessThanOrEqual(1.305);
+    expect(maxFrontStrapZ).toBeLessThanOrEqual(0.128);
+    expect(minBackStrapZ).toBeGreaterThanOrEqual(-0.070);
+
+    // After applying dynamic female shoulder/bust morphs, thin straps MUST stay razor-straight in X
+    const cellSize = 0.04;
+    const toKey = (x, y, z) => {
+      const ix = Math.floor(x / cellSize);
+      const iy = Math.floor(y / cellSize);
+      const iz = Math.floor(z / cellSize);
+      return ((ix + 512) & 0x3FF) | (((iy + 512) & 0x3FF) << 10) | (((iz + 512) & 0x3FF) << 20);
+    };
+    const mockGrid = new Map();
+    const basePts = [
+      [0.074, 1.40, 0.04],
+      [0.094, 1.40, 0.04],
+      [-0.074, 1.40, 0.04],
+      [-0.094, 1.40, 0.04],
+    ];
+    basePts.forEach(([x, y, z], idx) => {
+      const k = toKey(x, y, z);
+      if (!mockGrid.has(k)) mockGrid.set(k, []);
+      mockGrid.get(k).push(idx);
+    });
+    const mockField = {
+      isMale: false,
+      cellSize,
+      grid: mockGrid,
+      fullGrid: mockGrid,
+      targets: {
+        // Deliberately uneven X deltas on inner vs outer edges to prove straightening works!
+        shoulders_wide: new Float32Array([
+          0.028, 0.0, 0.0,
+          -0.012, 0.0, 0.0,
+          -0.028, 0.0, 0.0,
+          0.012, 0.0, 0.0,
+        ]),
+        busty: new Float32Array([
+          0.0, 0.0, 0.02,
+          0.0, 0.0, 0.02,
+          0.0, 0.0, 0.02,
+          0.0, 0.0, 0.02,
+        ]),
+      },
+      basePositions: new Float32Array(basePts.flat()),
+      torsoIndices: [0, 1, 2, 3],
+    };
+    const morphed = applyAvatarMorphsToGeometry(bustierGeo, mockField, { shoulders_wide: 0.8, busty: 0.6 });
+    const mPos = morphed.attributes.position;
+    for (const rng of bustierGeo.userData.thinStrapVertRanges) {
+      const innerXs = [];
+      const outerXs = [];
+      for (let vi = rng.start; vi < rng.end; vi += 2) {
+        innerXs.push(mPos.getX(vi));
+        outerXs.push(mPos.getX(vi + 1));
+      }
+      expect(Math.max(...innerXs) - Math.min(...innerXs)).toBeLessThanOrEqual(0.001);
+      expect(Math.max(...outerXs) - Math.min(...outerXs)).toBeLessThanOrEqual(0.001);
+    }
+
+    // Back synthesis for women's clothing NEVER copies contrasting front bra cups onto the back,
+    // while male clothing (`isMale: true`) is completely unaffected.
+    const makeBustierCanvas = () => {
+      const W = 60;
+      const H = 100;
+      const data = new Uint8ClampedArray(W * H * 4);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const o = (y * W + x) * 4;
+          if (x < 10 || x >= 50 || y < 5) continue;
+          if (y < 30) {
+            // Solid black bra cups with subtle grey cup shading on outer left cup (x=12..17, y=16..22)
+            const isCupMark = x >= 12 && x <= 17 && y >= 16 && y <= 22;
+            data[o] = isCupMark ? 68 : 18;
+            data[o + 1] = isCupMark ? 68 : 18;
+            data[o + 2] = isCupMark ? 72 : 20;
+            data[o + 3] = 255;
+          } else {
+            // Red/black floral skirt
+            const isRed = ((x + y) % 7) < 3;
+            data[o] = isRed ? 200 : 20;
+            data[o + 1] = isRed ? 30 : 20;
+            data[o + 2] = isRed ? 30 : 20;
+            data[o + 3] = 255;
+          }
+        }
+      }
+      return { width: W, height: H, _src: data };
+    };
+    const origCreateEl = document.createElement.bind(document);
+    let capturedOut = null;
+    const createSpy = jest.spyOn(document, 'createElement').mockImplementation((tag) => {
+      const el = origCreateEl(tag);
+      if (tag === 'canvas') {
+        el.getContext = () => ({
+          drawImage: (src) => { el._buf = new Uint8ClampedArray(src._src); },
+          getImageData: () => ({ data: new Uint8ClampedArray(el._buf), width: el.width, height: el.height }),
+          putImageData: (img) => { capturedOut = img.data; },
+          fillStyle: '',
+          fillRect: () => {},
+        });
+      }
+      return el;
+    });
+    try {
+      const wCanvas = makeBustierCanvas();
+      synthesizeBackFabricCanvas(wCanvas, '#121214', {
+        rawSlot: 'dress',
+        isMale: false,
+        preserveSurface: true,
+        garmentText: 'Black Floral Maxi Dress with sweetheart bustier bodice',
+        fabricTile: { isPatterned: true },
+      });
+      expect(capturedOut).toBeTruthy();
+      // Outer front bra cup shading at (x=14, y=19) MUST be flattened to solid dark back fabric (~18)
+      expect(capturedOut[(19 * 60 + 14) * 4]).toBeLessThan(30);
+      // Skirt red floral pixel at (x=25, y=60) MUST stay preserved below the underbust seam
+      expect(capturedOut[(60 * 60 + 25) * 4]).toBeGreaterThan(150);
+
+      capturedOut = null;
+      const mCanvas = makeBustierCanvas();
+      synthesizeBackFabricCanvas(mCanvas, '#121214', {
+        rawSlot: 'top',
+        isMale: true,
+        preserveSurface: true,
+        garmentText: 'Mens Graphic Shirt',
+        fabricTile: { isPatterned: true },
+      });
+      const maleOut = capturedOut;
+
+      capturedOut = null;
+      const bCanvas = makeBustierCanvas();
+      synthesizeBackFabricCanvas(bCanvas, '#121214', {
+        rawSlot: 'top',
+        preserveSurface: true,
+        garmentText: 'Mens Graphic Shirt',
+        fabricTile: { isPatterned: true },
+      });
+      // Male clothing output is 100% byte-for-byte identical to pre-existing behavior (zero side effects)
+      expect(maleOut).toEqual(capturedOut);
+    } finally {
+      createSpy.mockRestore();
+    }
   });
 });

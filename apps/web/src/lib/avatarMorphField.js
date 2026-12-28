@@ -1164,6 +1164,39 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     }
   }
 
+  // Keep women's thin shoulder straps razor-straight in X after per-vertex morph displacement:
+  // shoulder/clavicle morph pushes act unevenly across the ribbon edges and bend them into an S-curve.
+  // Applying each strap's mean X-center and uniform `±thinHalfW` width preserves morph tracking
+  // while guaranteeing straight ribbons (strictly skipped for male clothing).
+  const thinStrapRanges = !isMaleField ? geometry.userData?.thinStrapVertRanges : null;
+  if (Array.isArray(thinStrapRanges) && thinStrapRanges.length > 0) {
+    for (const rng of thinStrapRanges) {
+      const start = Math.max(0, rng.start | 0);
+      const end = Math.min(pos.count, rng.end | 0);
+      if (end - start < 4 || ((end - start) & 1) !== 0) continue;
+      const sign = rng.sign >= 0 ? 1 : -1;
+      const halfW = Number.isFinite(rng.thinHalfW) ? rng.thinHalfW : 0.010;
+      let sumAbsX = 0;
+      let cnt = 0;
+      for (let vi = start; vi < end; vi++) {
+        sumAbsX += Math.abs(pos.getX(vi));
+        cnt++;
+      }
+      if (cnt === 0) continue;
+      const meanAbsX = sumAbsX / cnt;
+      const innerX = sign * Math.max(0.050, meanAbsX - halfW);
+      const outerX = sign * (meanAbsX + halfW);
+      for (let vi = start; vi < end; vi += 2) {
+        const yAvg = 0.5 * (pos.getY(vi) + pos.getY(vi + 1));
+        const zAvg = 0.5 * (pos.getZ(vi) + pos.getZ(vi + 1));
+        // Keep a slight slope drop from inner->outer edge (matching the shoulder ridge)
+        const dySlope = Math.min(0.008, Math.max(-0.008, pos.getY(vi + 1) - pos.getY(vi)));
+        pos.setXYZ(vi, innerX, yAvg - 0.5 * dySlope, zAvg);
+        pos.setXYZ(vi + 1, outerX, yAvg + 0.5 * dySlope, zAvg);
+      }
+    }
+  }
+
   pos.needsUpdate = true;
   out.computeVertexNormals();
   // Weld split-UV seam normals across all non-sleeve torso/side-flank vertices (Group 0/1/2)
