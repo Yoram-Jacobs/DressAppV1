@@ -429,8 +429,8 @@ export const RE_HAT_BRIMMED = buildUnicodeTermRegex([
 ]);
 
 export const RE_DRESS_STRAPLESS = buildUnicodeTermRegex([
-  'strapless', 'tube', 'bandeau', 'bustier', 'corset',
-  'סטרפלס', 'בנדו', 'קורסט', 'מחוך', 'בוסטייה', 'טיוב',
+  'strapless', 'tube', 'bandeau',
+  'סטרפלס', 'בנדו', 'טיוב',
   'sans bretelles', 'trägerlos', 'palabra de honor', 'sin tirantes',
   'بدون حمالات', 'без бретелей', '抹胸', 'チューブトップ',
 ]);

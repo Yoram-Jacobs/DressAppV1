@@ -1865,23 +1865,32 @@ function detectDualShoulderStrapsFromMask(shellMask) {
   const nyM = Math.max(1, shellMask.ny || shellMask.runsByRow.length - 1);
   const maxScanRow = Math.min(shellMask.runsByRow.length - 2, Math.floor(nyM * 0.28));
 
-  // Estimate reference bodice width from upper-mid rows (22%..42% height)
+  // Estimate reference bodice width & center from upper-mid rows (22%..42% height)
   const refSpans = [];
+  const refCenters = [];
   const rRef0 = Math.max(0, Math.floor(nyM * 0.22));
   const rRef1 = Math.min(shellMask.runsByRow.length - 1, Math.ceil(nyM * 0.42));
   for (let r = rRef0; r <= rRef1; r++) {
     const runs = shellMask.runsByRow[r];
     if (!runs || !runs.length) continue;
-    const span = runs[runs.length - 1][1] - runs[0][0];
-    if (span >= nxM * 0.16) refSpans.push(span);
+    const mn = runs[0][0];
+    const mx = runs[runs.length - 1][1];
+    const span = mx - mn;
+    if (span >= nxM * 0.16) {
+      refSpans.push(span);
+      refCenters.push(0.5 * (mn + mx));
+    }
   }
   if (!refSpans.length) return null;
   refSpans.sort((a, b) => a - b);
+  refCenters.sort((a, b) => a - b);
   const bodiceRefSpan = refSpans[Math.floor(refSpans.length * 0.5)];
+  const bodiceCenterPx = refCenters[Math.floor(refCenters.length * 0.5)];
   const maxStrapW = Math.max(2, bodiceRefSpan * 0.18);
   const minCenterGap = Math.max(4, bodiceRefSpan * 0.28);
 
-  let strapRows = 0;
+  let dualStrapRows = 0;
+  let singleEdgeStrapRows = 0;
   let firstStrapRow = -1;
   let lastStrapRow = -1;
   const leftCenters = [];
@@ -1899,28 +1908,58 @@ function detectDualShoulderStrapsFromMask(shellMask) {
       if (lW > 0 && rW > 0 && lW <= maxStrapW && rW <= maxStrapW && gap >= minCenterGap) {
         if (firstStrapRow < 0) firstStrapRow = r;
         lastStrapRow = r;
-        strapRows++;
+        dualStrapRows++;
         leftCenters.push(0.5 * (lRun[0] + lRun[1]) / nxM);
         rightCenters.push(0.5 * (rRun[0] + rRun[1]) / nxM);
         continue;
       }
     }
-    // Once we have seen >= 3 dual-strap rows, check if the solid bodice/cups have begun
-    if (strapRows >= 3 && r > lastStrapRow) {
+    // Handle SegFormer-clipped thin straps where one shoulder strap is shorter than the other
+    // (1 narrow off-center run above the bodice cups before the solid bodice begins).
+    if (runs.length === 1) {
+      const sRun = runs[0];
+      const sW = sRun[1] - sRun[0];
+      const sCenter = 0.5 * (sRun[0] + sRun[1]);
+      const offCenter = Math.abs(sCenter - bodiceCenterPx);
+      if (sW > 0 && sW <= maxStrapW && offCenter >= bodiceRefSpan * 0.20) {
+        if (firstStrapRow < 0) firstStrapRow = r;
+        lastStrapRow = r;
+        singleEdgeStrapRows++;
+        if (sCenter < bodiceCenterPx) {
+          leftCenters.push(sCenter / nxM);
+        } else {
+          rightCenters.push(sCenter / nxM);
+        }
+        continue;
+      }
+    }
+    // Accept >= 2 dual-strap rows OR >= 1 dual-strap row + >= 2 single outer-edge strap rows
+    // (OR >= 4 single outer-edge strap rows when SegFormer clipped the opposite strap entirely).
+    const hasEnoughStrapEvidence =
+      dualStrapRows >= 2 ||
+      (dualStrapRows >= 1 && singleEdgeStrapRows >= 2) ||
+      singleEdgeStrapRows >= 4;
+    if (hasEnoughStrapEvidence && r > lastStrapRow) {
       let maxRunSpan = 0;
       for (const [a, b] of runs) maxRunSpan = Math.max(maxRunSpan, b - a);
       if (maxRunSpan >= bodiceRefSpan * 0.45) {
         const vBodiceTop = clamp(1 - (r + 0.5) / nyM, 0.70, 0.96);
         const midStrapRow = 0.5 * (firstStrapRow + lastStrapRow);
         const vStrapSample = clamp(1 - (midStrapRow + 0.5) / nyM, 0.76, 0.98);
+        const uLeft = leftCenters.length
+          ? leftCenters[Math.floor(leftCenters.length * 0.5)]
+          : (rightCenters.length ? clamp(1 - rightCenters[Math.floor(rightCenters.length * 0.5)], 0.04, 0.96) : null);
+        const uRight = rightCenters.length
+          ? rightCenters[Math.floor(rightCenters.length * 0.5)]
+          : (leftCenters.length ? clamp(1 - leftCenters[Math.floor(leftCenters.length * 0.5)], 0.04, 0.96) : null);
         return {
           hasDualStraps: true,
           firstStrapRow,
           bodiceStartRow: r,
           vBodiceTop,
           vStrapSample,
-          uLeftStrap: leftCenters[Math.floor(leftCenters.length * 0.5)],
-          uRightStrap: rightCenters[Math.floor(rightCenters.length * 0.5)],
+          uLeftStrap: uLeft,
+          uRightStrap: uRight,
         };
       }
     }

@@ -853,5 +853,43 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     });
     expect(straplessGeo.userData.hasStraps).toBe(false);
     expect(straplessGeo.userData.neckline).toBe('strapless');
+
+    // Fresh-upload regression: "sweetheart bustier bodice" with SegFormer-clipped left strap
+    const clippedStrapRuns = [];
+    for (let r = 0; r <= ny; r++) {
+      const v = r / ny;
+      if (v < 0.04) {
+        clippedStrapRuns.push([]);
+      } else if (v < 0.12) {
+        // Left strap clipped short by SegFormer; only right thin strap survives
+        clippedStrapRuns.push([[43, 46]]);
+      } else if (v < 0.145) {
+        // Only 2 rows show both straps right above the bustier cups
+        clippedStrapRuns.push([[18, 21], [43, 46]]);
+      } else {
+        clippedStrapRuns.push([[15, 49]]);
+      }
+    }
+    const bustierGeo = createRealisticDressGeometry({
+      isMale: false,
+      garmentText: 'Black Floral Midi Dress',
+      garment: {
+        title: 'Black Floral Midi Dress',
+        caption: 'A black midi dress featuring a sweetheart bustier bodice and vibrant floral print.',
+      },
+      shellMask: { nx, ny, runsByRow: clippedStrapRuns },
+      aspect: 0.52,
+    });
+    expect(bustierGeo.userData.hasStraps).toBe(true);
+    expect(bustierGeo.userData.neckline).not.toBe('strapless');
+    const bPos = bustierGeo.attributes.position;
+    const bUv = bustierGeo.attributes.uv;
+    let maxBustierChestV = 0;
+    for (let i = 0; i < bPos.count; i++) {
+      if (bPos.getZ(i) > 0.04 && bPos.getY(i) >= 1.15 && bPos.getY(i) <= 1.32) {
+        if (bUv.getY(i) > maxBustierChestV) maxBustierChestV = bUv.getY(i);
+      }
+    }
+    expect(maxBustierChestV).toBeLessThanOrEqual(0.86);
   });
 });
