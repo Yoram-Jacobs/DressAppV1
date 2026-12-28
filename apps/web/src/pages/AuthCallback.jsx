@@ -7,10 +7,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { closetStore } from '@/lib/closetStore';
-import {
-  getOnboardingDraft,
-  flushOnboardingDraftToBackend,
-} from '@/lib/onboardingStore';
 import { toast } from 'sonner';
 
 /**
@@ -80,31 +76,35 @@ export default function AuthCallback() {
       }
 
       try {
-        const draft = getOnboardingDraft();
-        const userAlreadyOnboarded = Boolean(
-          seedUser?.migration_flag ||
-            (Array.isArray(seedUser?.style_profile?.aesthetics) &&
-              seedUser.style_profile.aesthetics.length > 0 &&
-              (seedUser?.body_measurements?.height || seedUser?.body_measurements?.height_cm))
-        );
-        const hasDraftContent =
-          draft &&
-          Boolean(draft.updated_at) &&
-          (userAlreadyOnboarded ? Number(draft.step) >= 3 : Number(draft.step) >= 1);
-        if (hasDraftContent) {
-          const flushResult = await flushOnboardingDraftToBackend({
-            api,
-            closetStore,
-            currentUser: seedUser,
-            draft,
-            t,
-          });
-          if (
-            flushResult?.flushed &&
-            (safeNext === '/home' || safeNext === '/onboarding') &&
-            flushResult.redirectTo
-          ) {
-            targetRoute = flushResult.redirectTo;
+        const hasDraftKey = Boolean(localStorage.getItem('dressapp.onboarding_draft'));
+        if (hasDraftKey) {
+          const { getOnboardingDraft, flushOnboardingDraftToBackend } = await import('@/lib/onboardingStore');
+          const draft = getOnboardingDraft();
+          const userAlreadyOnboarded = Boolean(
+            seedUser?.migration_flag ||
+              (Array.isArray(seedUser?.style_profile?.aesthetics) &&
+                seedUser.style_profile.aesthetics.length > 0 &&
+                (seedUser?.body_measurements?.height || seedUser?.body_measurements?.height_cm))
+          );
+          const hasDraftContent =
+            draft &&
+            Boolean(draft.updated_at) &&
+            (userAlreadyOnboarded ? Number(draft.step) >= 3 : Number(draft.step) >= 1);
+          if (hasDraftContent) {
+            const flushResult = await flushOnboardingDraftToBackend({
+              api,
+              closetStore,
+              currentUser: seedUser,
+              draft,
+              t,
+            });
+            if (
+              flushResult?.flushed &&
+              (safeNext === '/home' || safeNext === '/onboarding') &&
+              flushResult.redirectTo
+            ) {
+              targetRoute = flushResult.redirectTo;
+            }
           }
         }
       } catch (err) {

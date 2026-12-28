@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { CircleHelp as HelpCircle, Sparkles, UploadCloud, ArrowRight } from 'lucide-react';
 import { useTierLimits } from '@/hooks/useTierLimits';
-import OnboardingMigrationModal from './OnboardingMigrationModal';
+const OnboardingMigrationModal = lazy(() => import('./OnboardingMigrationModal'));
 
 export default function LoginClosetReminderModal({ isOpen, onClose, user }) {
   const { t } = useTranslation();
@@ -15,17 +15,19 @@ export default function LoginClosetReminderModal({ isOpen, onClose, user }) {
 
   if (showMigrateForm && canAccessMigration) {
     return (
-      <OnboardingMigrationModal
-        isOpen={true}
-        onClose={() => {
-          setShowMigrateForm(false);
-          onClose();
-        }}
-        onFlagUpdated={() => {
-          setShowMigrateForm(false);
-          onClose();
-        }}
-      />
+      <Suspense fallback={null}>
+        <OnboardingMigrationModal
+          isOpen={true}
+          onClose={() => {
+            setShowMigrateForm(false);
+            onClose();
+          }}
+          onFlagUpdated={() => {
+            setShowMigrateForm(false);
+            onClose();
+          }}
+        />
+      </Suspense>
     );
   }
 

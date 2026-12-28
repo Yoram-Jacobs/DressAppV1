@@ -1,5 +1,5 @@
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TopNav } from '@/components/TopNav';
 import { BottomTabs } from '@/components/BottomTabs';
@@ -13,13 +13,14 @@ import { prewarmSuitcase, resetSuitcase } from '@/lib/suitcaseStore';
 import { outfitStore } from '@/lib/outfitStore';
 import { Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import OnboardingMigrationModal from '@/components/OnboardingMigrationModal';
 import LoginClosetReminderModal from '@/components/LoginClosetReminderModal';
 import { useClosetStore } from '@/lib/useClosetStore';
 import { Footer } from '@/components/Footer';
 import { ScrollToTop } from '@/components/ScrollToTop';
-import { hasCompletedOnboarding } from '@/lib/onboardingStore';
+import { hasCompletedOnboarding } from '@/lib/onboardingConstants';
 import { useTierLimits } from '@/hooks/useTierLimits';
+
+const OnboardingMigrationModal = lazy(() => import('@/components/OnboardingMigrationModal'));
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -254,11 +255,13 @@ export const AppLayout = () => {
       <Footer />
       {/* Onboarding Migration Question Modal — Paid Tiers only */}
       {showOnboardingMigration && (
-        <OnboardingMigrationModal
-          isOpen={true}
-          onClose={() => handleDismissMigration('New')}
-          onFlagUpdated={(flag) => handleDismissMigration(flag || 'New')}
-        />
+        <Suspense fallback={null}>
+          <OnboardingMigrationModal
+            isOpen={true}
+            onClose={() => handleDismissMigration('New')}
+            onFlagUpdated={(flag) => handleDismissMigration(flag || 'New')}
+          />
+        </Suspense>
       )}
 
       {/* Login 0-Item Closet Reminder Modal */}

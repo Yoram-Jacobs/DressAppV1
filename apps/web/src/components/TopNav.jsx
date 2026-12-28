@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -8,14 +8,15 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Home, Shirt, Sparkles, Store, LogOut, Settings, Receipt, Shield, UserRound, Megaphone, CircleHelp as HelpCircle, CreditCard, Compass } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { ONBOARDING_TOUR_PENDING_KEY } from '@/lib/onboardingStore';
+import { ONBOARDING_TOUR_PENDING_KEY } from '@/lib/onboardingConstants';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { BrandLogo } from '@/components/BrandLogo';
-import HelpMenu from '@/components/HelpMenu';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { resolveMediaUrl } from '@/lib/itemImage';
 import { resetRouteScrollPosition } from '@/components/ScrollRestoration';
+
+const HelpMenu = lazy(() => import('@/components/HelpMenu'));
 
 const NavAvatar = ({ user, initials, className = "h-full w-full", imgClassName = "h-full w-full rounded-full object-cover", testId }) => {
   const [imgFailed, setImgFailed] = useState(false);
@@ -379,7 +380,11 @@ export const TopNav = () => {
           <DialogTitle className="sr-only">
             {t('help.modalTitle', { defaultValue: 'Help & User Guide' })}
           </DialogTitle>
-          <HelpMenu onClose={() => setHelpOpen(false)} />
+          {helpOpen && (
+            <Suspense fallback={<div className="p-8 text-center text-sm text-muted-foreground">Loading...</div>}>
+              <HelpMenu onClose={() => setHelpOpen(false)} />
+            </Suspense>
+          )}
         </DialogContent>
       </Dialog>
     </header>

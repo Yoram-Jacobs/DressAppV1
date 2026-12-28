@@ -7,18 +7,12 @@ import { closetStore } from '@/lib/closetStore';
 import { useAuth } from '@/lib/auth';
 import { isMaleGender } from '@/lib/gender';
 import ImageWithPlaceholder from '@/components/ImageWithPlaceholder';
-import DynamicAvatar, {
+import {
   getAvatarGeometry,
   getFullAvatarAnatomy,
   getDefaultAvatarAnatomy,
   warpDefaultAvatarPoint,
-} from '@/components/DynamicAvatar';
-
-const DressingRoom3D = lazy(() => import('./DressingRoom3D'));
-import {
-  ONBOARDING_DATASET_BY_ID,
-  ONBOARDING_STATIC_DATASET,
-} from '@/lib/onboardingDataset';
+} from '@/lib/avatarAnatomyHelpers';
 import {
   fitClosetGarmentToDefaultAvatar,
   evictFittedClosetGarmentCache,
@@ -57,6 +51,9 @@ export {
   getOuterwearTopography,
   calculateGarmentShoulderLine,
 };
+
+const DynamicAvatar = lazy(() => import('./DynamicAvatar'));
+const DressingRoom3D = lazy(() => import('./DressingRoom3D'));
 
 const trimmedImageCache = new Map();
 const trimmedImageMetricsCache = new Map();
@@ -197,28 +194,60 @@ function AutoTrimmedGarmentImage({
 }
 
 const loadedOnboardingImageCache = new Map();
+let cachedOnboardingById = null;
+let cachedOnboardingDataset = null;
+let onboardingDatasetPromise = null;
+const onboardingDatasetListeners = new Set();
+
+export function ensureOnboardingDatasetLoaded() {
+  if (cachedOnboardingById && cachedOnboardingDataset) {
+    return Promise.resolve();
+  }
+  if (!onboardingDatasetPromise) {
+    onboardingDatasetPromise = import('@/lib/onboardingDataset')
+      .then((mod) => {
+        cachedOnboardingById = mod.ONBOARDING_DATASET_BY_ID || {};
+        cachedOnboardingDataset = mod.ONBOARDING_STATIC_DATASET || [];
+        onboardingDatasetListeners.forEach((fn) => {
+          try { fn(); } catch {}
+        });
+      })
+      .catch(() => {
+        onboardingDatasetPromise = null;
+      });
+  }
+  return onboardingDatasetPromise;
+}
 
 export function resolveOnboardingAvatarFit(garment) {
   if (!garment) return null;
-  if (garment.id && ONBOARDING_DATASET_BY_ID[garment.id]?.avatar_fit) {
-    return ONBOARDING_DATASET_BY_ID[garment.id].avatar_fit;
-  }
-  const urlStr = String(garment.url || garment.image_url || '');
-  const match = urlStr.match(/\/assets\/onboarding\/([a-z0-9_]+)\.(?:png|jpg)/i);
-  if (match && match[1]) {
-    const baseId = match[1].replace(/_cutout$/i, '');
-    if (ONBOARDING_DATASET_BY_ID[baseId]?.avatar_fit) {
-      return ONBOARDING_DATASET_BY_ID[baseId].avatar_fit;
+  if (cachedOnboardingById) {
+    if (garment.id && cachedOnboardingById[garment.id]?.avatar_fit) {
+      return cachedOnboardingById[garment.id].avatar_fit;
     }
-  }
-  const cleanUrl = urlStr.split('?')[0];
-  const byTitle = ONBOARDING_STATIC_DATASET.find(
-    (it) =>
-      String(it.image_url || '').split('?')[0] === cleanUrl ||
-      (garment.name && it.name === garment.name)
-  );
-  if (byTitle?.avatar_fit) {
-    return byTitle.avatar_fit;
+    const urlStr = String(garment.url || garment.image_url || '');
+    const match = urlStr.match(/\/assets\/onboarding\/([a-z0-9_]+)\.(?:png|jpg)/i);
+    if (match && match[1]) {
+      const baseId = match[1].replace(/_cutout$/i, '');
+      if (cachedOnboardingById[baseId]?.avatar_fit) {
+        return cachedOnboardingById[baseId].avatar_fit;
+      }
+    }
+    if (cachedOnboardingDataset) {
+      const cleanUrl = urlStr.split('?')[0];
+      const byTitle = cachedOnboardingDataset.find(
+        (it) =>
+          String(it.image_url || '').split('?')[0] === cleanUrl ||
+          (garment.name && it.name === garment.name)
+      );
+      if (byTitle?.avatar_fit) {
+        return byTitle.avatar_fit;
+      }
+    }
+  } else if (
+    String(garment.url || garment.image_url || '').includes('/assets/onboarding/')
+  ) {
+    ensureOnboardingDatasetLoaded();
   }
   if (garment.avatar_fit && garment.avatar_fit.default_viewbox) {
     return garment.avatar_fit;
@@ -232,21 +261,25 @@ function resolveEffectiveGarmentUrl(garment) {
   }
   const rawUrl = String(garment?.url || garment?.image_url || '');
   if (!rawUrl) return '';
-  if (garment?.id && ONBOARDING_DATASET_BY_ID[garment.id]) {
-    return (
-      ONBOARDING_DATASET_BY_ID[garment.id].avatar_overlay_url ||
-      ONBOARDING_DATASET_BY_ID[garment.id].image_url
-    );
-  }
-  const match = rawUrl.match(/\/assets\/onboarding\/([a-z0-9_]+)\.(?:png|jpg)/i);
-  if (match && match[1]) {
-    const baseId = match[1].replace(/_cutout$/i, '');
-    if (ONBOARDING_DATASET_BY_ID[baseId]) {
+  if (cachedOnboardingById) {
+    if (garment?.id && cachedOnboardingById[garment.id]) {
       return (
-        ONBOARDING_DATASET_BY_ID[baseId].avatar_overlay_url ||
-        ONBOARDING_DATASET_BY_ID[baseId].image_url
+        cachedOnboardingById[garment.id].avatar_overlay_url ||
+        cachedOnboardingById[garment.id].image_url
       );
     }
+    const match = rawUrl.match(/\/assets\/onboarding\/([a-z0-9_]+)\.(?:png|jpg)/i);
+    if (match && match[1]) {
+      const baseId = match[1].replace(/_cutout$/i, '');
+      if (cachedOnboardingById[baseId]) {
+        return (
+          cachedOnboardingById[baseId].avatar_overlay_url ||
+          cachedOnboardingById[baseId].image_url
+        );
+      }
+    }
+  } else if (rawUrl.includes('/assets/onboarding/')) {
+    ensureOnboardingDatasetLoaded();
   }
   return rawUrl;
 }
@@ -1171,6 +1204,14 @@ export default function AvatarViewer2D({
   const { user } = useAuth();
   const [isDressingRoomOpen, setIsDressingRoomOpen] = useState(false);
   const [bandanaStyleOverride, setBandanaStyleOverride] = useState(null);
+  const [, setOnboardingDatasetTick] = useState(0);
+
+  useEffect(() => {
+    if (cachedOnboardingById) return undefined;
+    const onLoaded = () => setOnboardingDatasetTick((n) => n + 1);
+    onboardingDatasetListeners.add(onLoaded);
+    return () => { onboardingDatasetListeners.delete(onLoaded); };
+  }, []);
 
   const effectiveSex = isMaleGender(sex) ? 'male' : 'female';
   const activeBodyPhotoUrl = useBodyPhoto && (bodyPhotoUrl || user?.body_photo_url)
@@ -1778,58 +1819,60 @@ export default function AvatarViewer2D({
             )}
           </div>
         ) : (
-          <DynamicAvatar
-            height={computedMeasurements.height}
-            shoulders={computedMeasurements.shoulders}
-            chest={computedMeasurements.chest}
-            waist={computedMeasurements.waist}
-            hip={computedMeasurements.hip || computedMeasurements.hips}
-            armLength={computedMeasurements.armLength || computedMeasurements.arm_length}
-            inseam={computedMeasurements.inseam}
-            footLength={computedMeasurements.footLength}
-            gender={computedMeasurements.gender || sex}
-            skinColor={activeSkinColor}
-            hair={activeHair}
-            shapeParams={params}
-            showGuideLines={false}
-            interactive={interactive}
-            className="w-full h-full"
-          >
-            {/* ─── Layered Clothes & Accessories (Segmented transparent PNG overlays) ─── */}
-            {renderGarment('headwear', t('taxonomy.categories.headwear', { defaultValue: 'Headwear' }), 'top-[7.5%] left-1/2 w-[19%] z-[50]', { opacity: 0, y: -10, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-bottom', 'contain')}
-            {renderGarment('glasses', t('taxonomy.categories.glasses', { defaultValue: 'Glasses' }), 'top-[14%] left-1/2 w-[20%] h-[5%] z-[48]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-center', 'contain')}
-            {renderGarment('earrings', t('taxonomy.sub_category.earrings', { defaultValue: 'Earrings' }), 'top-[15%] left-1/2 w-[34%] h-[7.5%] z-[46]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-center', 'contain')}
-            {renderGarment('scarf', t('taxonomy.sub_category.scarves_and_wraps', { defaultValue: 'Scarf' }), 'top-[17.0%] left-1/2 w-[32%] h-[20%] z-[36]', { opacity: 0, y: -5, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-top', 'contain')}
-            {renderGarment('accessory', t('taxonomy.categories.accessory', { defaultValue: 'Accessory' }), 'top-[17.5%] left-1/2 w-[30%] aspect-square z-[35]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-top', 'contain')}
+          <Suspense fallback={null}>
+            <DynamicAvatar
+              height={computedMeasurements.height}
+              shoulders={computedMeasurements.shoulders}
+              chest={computedMeasurements.chest}
+              waist={computedMeasurements.waist}
+              hip={computedMeasurements.hip || computedMeasurements.hips}
+              armLength={computedMeasurements.armLength || computedMeasurements.arm_length}
+              inseam={computedMeasurements.inseam}
+              footLength={computedMeasurements.footLength}
+              gender={computedMeasurements.gender || sex}
+              skinColor={activeSkinColor}
+              hair={activeHair}
+              shapeParams={params}
+              showGuideLines={false}
+              interactive={interactive}
+              className="w-full h-full"
+            >
+              {/* ─── Layered Clothes & Accessories (Segmented transparent PNG overlays) ─── */}
+              {renderGarment('headwear', t('taxonomy.categories.headwear', { defaultValue: 'Headwear' }), 'top-[7.5%] left-1/2 w-[19%] z-[50]', { opacity: 0, y: -10, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-bottom', 'contain')}
+              {renderGarment('glasses', t('taxonomy.categories.glasses', { defaultValue: 'Glasses' }), 'top-[14%] left-1/2 w-[20%] h-[5%] z-[48]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-center', 'contain')}
+              {renderGarment('earrings', t('taxonomy.sub_category.earrings', { defaultValue: 'Earrings' }), 'top-[15%] left-1/2 w-[34%] h-[7.5%] z-[46]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-center', 'contain')}
+              {renderGarment('scarf', t('taxonomy.sub_category.scarves_and_wraps', { defaultValue: 'Scarf' }), 'top-[17.0%] left-1/2 w-[32%] h-[20%] z-[36]', { opacity: 0, y: -5, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-top', 'contain')}
+              {renderGarment('accessory', t('taxonomy.categories.accessory', { defaultValue: 'Accessory' }), 'top-[17.5%] left-1/2 w-[30%] aspect-square z-[35]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-top', 'contain')}
 
-            {renderGarment('socks', t('taxonomy.sub_category.socks', { defaultValue: 'Legwear' }), 'top-[42%] left-1/2 w-[56%] h-[54%] z-[8]', { opacity: 0, scale: 0.98, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-bottom', 'contain')}
-            {renderGarment('garter', t('taxonomy.sub_category.garter_belts', { defaultValue: 'Garter' }), 'top-[40%] left-1/2 w-[58%] h-[28%] z-[12]', { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-top', 'contain')}
+              {renderGarment('socks', t('taxonomy.sub_category.socks', { defaultValue: 'Legwear' }), 'top-[42%] left-1/2 w-[56%] h-[54%] z-[8]', { opacity: 0, scale: 0.98, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-bottom', 'contain')}
+              {renderGarment('garter', t('taxonomy.sub_category.garter_belts', { defaultValue: 'Garter' }), 'top-[40%] left-1/2 w-[58%] h-[28%] z-[12]', { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-top', 'contain')}
 
-            {garments.dress && garments.dress.url ? (
-              renderGarment('dress', t('taxonomy.categories.dress', { defaultValue: 'Dress' }), dressTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, dressTopo.align, 'contain')
-            ) : (
-              <>
-                {(!hasClosedOverTop || Boolean(tightOverLooseConflict)) && renderGarment('top', labelForRole('top', t, garments.top), topTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.chest / scales.width }, topTopo.align, 'contain')}
-                {renderGarment('bottom', t('taxonomy.categories.bottom', { defaultValue: 'Bottom' }), bottomTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.hips / scales.width }, bottomTopo.align, 'contain')}
-              </>
-            )}
+              {garments.dress && garments.dress.url ? (
+                renderGarment('dress', t('taxonomy.categories.dress', { defaultValue: 'Dress' }), dressTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, dressTopo.align, 'contain')
+              ) : (
+                <>
+                  {(!hasClosedOverTop || Boolean(tightOverLooseConflict)) && renderGarment('top', labelForRole('top', t, garments.top), topTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.chest / scales.width }, topTopo.align, 'contain')}
+                  {renderGarment('bottom', t('taxonomy.categories.bottom', { defaultValue: 'Bottom' }), bottomTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.hips / scales.width }, bottomTopo.align, 'contain')}
+                </>
+              )}
 
-            {renderGarment('belt', t('taxonomy.categories.belt', { defaultValue: 'Belt' }), 'top-[40.2%] left-1/2 w-[58%] h-[4.5%] z-[25]', { opacity: 0, y: 5, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-center', 'contain')}
-            {renderGarment('mid_layer', labelForRole('mid_layer', t, garments.mid_layer), midLayerTopo.classes.replace('z-[30]', 'z-[25]'), { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, midLayerTopo.align, 'contain')}
-            {renderGarment('outerwear', labelForRole('outerwear', t, garments.outerwear), outerwearTopo.classes, { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, outerwearTopo.align, 'contain')}
-            {renderGarment('gloves', t('taxonomy.sub_category.gloves', { defaultValue: 'Gloves' }), 'top-[52%] left-1/2 w-[62%] h-[11%] z-[35] drop-shadow-md', { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-center', 'contain')}
-            {renderGarment('watch', t('taxonomy.sub_category.watches', { defaultValue: 'Watch' }), 'top-[51.5%] left-[72%] w-[13%] aspect-square z-[38] drop-shadow-md', { opacity: 0, scale: 0.9, x: "-50%", y: "-50%" }, { opacity: 1, scale: 1, x: "-50%", y: "-50%" }, 'object-center', 'contain')}
-            {renderGarment('shoes', t('taxonomy.categories.shoes', { defaultValue: 'Shoes' }), 'bottom-[2.5%] left-1/2 w-[60%] h-[13%] z-[15]', { opacity: 0, y: 10, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-bottom', 'contain')}
+              {renderGarment('belt', t('taxonomy.categories.belt', { defaultValue: 'Belt' }), 'top-[40.2%] left-1/2 w-[58%] h-[4.5%] z-[25]', { opacity: 0, y: 5, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-center', 'contain')}
+              {renderGarment('mid_layer', labelForRole('mid_layer', t, garments.mid_layer), midLayerTopo.classes.replace('z-[30]', 'z-[25]'), { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, midLayerTopo.align, 'contain')}
+              {renderGarment('outerwear', labelForRole('outerwear', t, garments.outerwear), outerwearTopo.classes, { opacity: 0, scale: 0.96, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, outerwearTopo.align, 'contain')}
+              {renderGarment('gloves', t('taxonomy.sub_category.gloves', { defaultValue: 'Gloves' }), 'top-[52%] left-1/2 w-[62%] h-[11%] z-[35] drop-shadow-md', { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, 'object-center', 'contain')}
+              {renderGarment('watch', t('taxonomy.sub_category.watches', { defaultValue: 'Watch' }), 'top-[51.5%] left-[72%] w-[13%] aspect-square z-[38] drop-shadow-md', { opacity: 0, scale: 0.9, x: "-50%", y: "-50%" }, { opacity: 1, scale: 1, x: "-50%", y: "-50%" }, 'object-center', 'contain')}
+              {renderGarment('shoes', t('taxonomy.categories.shoes', { defaultValue: 'Shoes' }), 'bottom-[2.5%] left-1/2 w-[60%] h-[13%] z-[15]', { opacity: 0, y: 10, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-bottom', 'contain')}
 
-            {renderBagOverlay()}
+              {renderBagOverlay()}
 
-            {showPointCloudMesh && (
-              <PointCloudMeshOverlay
-                garments={garments}
-                liveAnatomy={liveAnatomy}
-              />
-            )}
-          </DynamicAvatar>
+              {showPointCloudMesh && (
+                <PointCloudMeshOverlay
+                  garments={garments}
+                  liveAnatomy={liveAnatomy}
+                />
+              )}
+            </DynamicAvatar>
+          </Suspense>
         )}
       </div>
 

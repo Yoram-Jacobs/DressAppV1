@@ -149,7 +149,7 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
     expect(oldMannequinGroup).toBeNull();
   });
 
-  test('AvatarViewer accepts interactive prop and passes through cleanly', () => {
+  test('AvatarViewer accepts interactive prop and passes through cleanly', async () => {
     render(
       <AvatarViewer
         measurements={{ height: 170, waist: 72, chest: 90, shoulders: 40 }}
@@ -158,7 +158,7 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
       />
     );
 
-    const avatarRoot = screen.getByTestId('dynamic-3d-avatar');
+    const avatarRoot = await screen.findByTestId('dynamic-3d-avatar');
     expect(avatarRoot).toBeInTheDocument();
     expect(avatarRoot).toHaveAttribute('data-gender', 'male');
   });
@@ -339,7 +339,7 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
     expect(avatarImgs.length).toBe(1);
   });
 
-  test('OutfitPiecePreview renders canonical DynamicAvatar and layered pieces with zero legacy 2D SVG mannequin paths', () => {
+  test('OutfitPiecePreview renders canonical DynamicAvatar and layered pieces with zero legacy 2D SVG mannequin paths', async () => {
     const mockOutfitItems = {
       top_0: {
         id: 'item-top-1',
@@ -369,9 +369,10 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
     expect(root).toBeInTheDocument();
 
     // Verify 3 piece images and canonical DynamicAvatar base are rendered with zero legacy SVG mannequin paths
+    const avatarRoot = await screen.findByTestId('dynamic-3d-avatar');
     const images = container.querySelectorAll('img');
     expect(images.length).toBeGreaterThanOrEqual(3);
-    expect(container.querySelector('[data-testid="dynamic-3d-avatar"]')).toBeInTheDocument();
+    expect(avatarRoot).toBeInTheDocument();
     expect(container.querySelectorAll('svg path').length).toBe(0);
   });
 

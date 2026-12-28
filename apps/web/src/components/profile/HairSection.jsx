@@ -3,7 +3,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 import { Scissors } from 'lucide-react';
 import { Field } from './primitives.jsx';
-import { getDefaultAvatarHair } from '../DynamicAvatar.jsx';
+import { getDefaultAvatarHair } from '@/lib/avatarAnatomyHelpers';
 
 const HAIR_LENGTH = ['short', 'medium', 'long'];
 const HAIR_TYPE = ['straight', 'wavy', 'curly', 'coily'];

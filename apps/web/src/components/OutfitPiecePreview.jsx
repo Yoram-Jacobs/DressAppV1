@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, lazy, Suspense } from 'react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { userStore } from '@/lib/api';
 import { isMaleGender } from '@/lib/gender';
-import DynamicAvatar, { getFullAvatarAnatomy } from './DynamicAvatar';
+import { getFullAvatarAnatomy } from '@/lib/avatarAnatomyHelpers';
 import {
   FittedGarmentLayer,
   FittedHeadwearOverlay,
@@ -15,6 +15,8 @@ import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import { closetStore } from '@/lib/closetStore';
 import { normalizeOutfitPiecePreviewSlots } from '@/lib/garmentStageNormalizer';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
+
+const DynamicAvatar = lazy(() => import('./DynamicAvatar'));
 
 /**
  * OutfitPiecePreview
@@ -207,23 +209,25 @@ export default function OutfitPiecePreview({
         {/* ─── Layer 1: Canonical 3D Avatar Base (Rendered UNDER all clothing layers at zIndex 1) ─── */}
         {showAvatar && (
           <div className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 1 }}>
-            <DynamicAvatar
-              height={rawMeasurements?.height}
-              shoulders={rawMeasurements?.shoulders}
-              chest={rawMeasurements?.chest}
-              waist={rawMeasurements?.waist}
-              hip={rawMeasurements?.hip || rawMeasurements?.hips}
-              armLength={rawMeasurements?.armLength || rawMeasurements?.arm_length}
-              inseam={rawMeasurements?.inseam}
-              footLength={rawMeasurements?.footLength}
-              gender={effectiveSex}
-              skinColor={effectiveSkinColor}
-              hair={rawHair}
-              shapeParams={effectiveShapeParams}
-              showGuideLines={false}
-              interactive={false}
-              className="w-full h-full"
-            />
+            <Suspense fallback={null}>
+              <DynamicAvatar
+                height={rawMeasurements?.height}
+                shoulders={rawMeasurements?.shoulders}
+                chest={rawMeasurements?.chest}
+                waist={rawMeasurements?.waist}
+                hip={rawMeasurements?.hip || rawMeasurements?.hips}
+                armLength={rawMeasurements?.armLength || rawMeasurements?.arm_length}
+                inseam={rawMeasurements?.inseam}
+                footLength={rawMeasurements?.footLength}
+                gender={effectiveSex}
+                skinColor={effectiveSkinColor}
+                hair={rawHair}
+                shapeParams={effectiveShapeParams}
+                showGuideLines={false}
+                interactive={false}
+                className="w-full h-full"
+              />
+            </Suspense>
           </div>
         )}
 

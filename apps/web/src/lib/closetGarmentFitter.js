@@ -25,7 +25,7 @@
  *     and 3D cylindrical shading.
  */
 
-import { getDefaultAvatarAnatomy } from '@/components/DynamicAvatar';
+import { getDefaultAvatarAnatomy } from './avatarAnatomyHelpers';
 import {
   createShoeOpacityPredicate,
   analyzeShoeBoxOrientation,

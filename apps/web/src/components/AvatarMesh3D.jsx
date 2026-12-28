@@ -1,7 +1,8 @@
 import React, { useMemo, useEffect, useRef, useState } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { poseAvatarGeometry } from '@/lib/footwearFitting';
-import { resolveHairProperties, applyAvatarAppearance } from './DynamicAvatar';
+import { resolveHairProperties } from '@/lib/avatarAnatomyHelpers';
+import { applyAvatarAppearance } from './DynamicAvatar';
 import { normalizeMaleAvatarScene } from '@/lib/avatarPosture';
 import {
   buildHairStyleAddonGroup,

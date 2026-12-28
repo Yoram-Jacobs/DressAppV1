@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from 'react';
-import { getDefaultAvatarHair } from '../DynamicAvatar.jsx';
+import { getDefaultAvatarHair } from '@/lib/avatarAnatomyHelpers';
 
 export function useProfileForm(user) {
   const initial = useMemo(

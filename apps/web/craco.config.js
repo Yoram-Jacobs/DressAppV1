@@ -38,7 +38,7 @@ let webpackConfig = {
       '@': path.resolve(__dirname, 'src'),
       '@dressapp/api-client': path.resolve(__dirname, '../../packages/api-client/src/index.js'),
       '@dressapp/i18n': path.resolve(__dirname, '../../packages/i18n/src/index.js'),
-      'lucide-react': require.resolve('lucide-react'),
+      'lucide-react': path.join(path.dirname(require.resolve('lucide-react/package.json')), 'dist/esm/lucide-react.mjs'),
       'motion-utils': require.resolve('motion-utils'),
       '@radix-ui/react-compose-refs$': path.resolve(__dirname, 'src/lib/composeRefs.js'),
       '@radix-ui/react-compose-refs': path.resolve(__dirname, 'src/lib/composeRefs.js'),

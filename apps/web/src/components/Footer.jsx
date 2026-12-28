@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import HelpMenu from "@/components/HelpMenu";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
+
+const HelpMenu = lazy(() => import("@/components/HelpMenu"));
 
 const SOCIAL_ITEMS = [
   { key: "instagram", label: "Instagram", icon: "bi-instagram" },
@@ -391,7 +392,11 @@ export const Footer = () => {
 
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="rounded-[12px] !max-w-6xl max-h-[85vh] overflow-y-auto p-5">
-          <HelpMenu initialTab={helpTab} />
+          {helpOpen && (
+            <Suspense fallback={<div className="p-8 text-center text-sm text-muted-foreground">Loading...</div>}>
+              <HelpMenu initialTab={helpTab} />
+            </Suspense>
+          )}
         </DialogContent>
       </Dialog>
     </footer>
