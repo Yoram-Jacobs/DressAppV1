@@ -2493,7 +2493,7 @@ export function createRealisticDressGeometry({
     let targetRzB = minEnv.rzBack;
     let cz = minEnv.cz;
 
-    if (isFittedBodiceCut && yBase >= yWaist) {
+    if ((isFittedBodiceCut || isSoftBustierDress) && yBase >= yWaist) {
       // Close-fitting upper bodice & cinched waist on structured evening/ball gowns before waist flare
       const upperWaistW = smoothstep(yWaist, yWaist + 0.06, yBase);
       const tEase = Math.min(layerOffset, 0.0055 + 0.002 * upperWaistW);
@@ -2844,7 +2844,7 @@ export function createRealisticDressGeometry({
       }
 
       const bustFactor = Math.max(0, Math.cos(theta * 1.3));
-      const bustBulge = y >= 1.12 && y <= 1.34 && !isMale ? 0.025 * bustFactor : 0;
+      const bustBulge = y >= 1.12 && y <= 1.34 && !isMale && !isSoftBustierDress ? 0.025 * bustFactor : 0;
       const shoulderEllipseW = !isStrapless ? (1 - shoulderCrestFade) * smoothstep(0.45, 0.85, absSin) : 0;
       const effFrontExp = frontExp * (1 - shoulderEllipseW) + 0.95 * shoulderEllipseW;
       const effBackExp = backExp * (1 - shoulderEllipseW) + 0.95 * shoulderEllipseW;
@@ -2913,25 +2913,6 @@ export function createRealisticDressGeometry({
           .filter(([a, b]) => b - a >= 0.03);
         if (!uRuns.length) return null;
         if (
-          isSoftBustierDress &&
-          maskStrapInfo?.hasDualStraps &&
-          !effHasSleeves &&
-          uRuns.length >= 2 &&
-          isFront &&
-          vLookup >= 0.62
-        ) {
-          // Soft bustier dresses use front alphaTest cutout for the real sweetheart dip,
-          // so keep UV mapping continuous across sinT = 0 instead of splitting left/right halves
-          // (splitting jumped from leftSeg.segMax to rightSeg.segMin, creating a center spire & cliff).
-          const uFirst = uRuns[0][0];
-          const uLast = uRuns[uRuns.length - 1][1];
-          const sp = uLast - uFirst;
-          const ins = Math.max(0.008, sp * 0.02);
-          if (sp > ins * 2.2) {
-            return { segMin: uFirst + ins, segMax: uLast - ins, isSplitHalf: false };
-          }
-        }
-        if (
           !effHasSleeves &&
           uRuns.length === 2 &&
           isFront &&
@@ -2946,7 +2927,14 @@ export function createRealisticDressGeometry({
             const sp = seg[1] - seg[0];
             const ins = Math.max(0.008, sp * 0.10);
             if (sp > ins * 2.2) {
-              return { segMin: seg[0] + ins, segMax: seg[1] - ins, isSplitHalf: true };
+              return {
+                segMin: seg[0] + ins,
+                segMax: seg[1] - ins,
+                isSplitHalf: true,
+                centerGapU: (isSoftBustierDress && maskStrapInfo?.hasDualStraps)
+                  ? 0.5 * (leftSeg[1] + rightSeg[0])
+                  : null,
+              };
             }
           }
         }
@@ -2980,10 +2968,16 @@ export function createRealisticDressGeometry({
         const sWrap = 0.30 * sinT + 0.70 * ((2 / Math.PI) * Math.asin(clamp(sinT, -1, 1)));
         const rowUV = (!isStrapless && vFinal > 0.04) ? resolveDressPhotoRowU(vFinal) : null;
         if (rowUV && rowUV.isSplitHalf) {
-          const halfT = clamp(Math.abs(sWrap), 0, 1);
-          uT = sinT < 0
-            ? (rowUV.segMax * (1 - halfT) + rowUV.segMin * halfT)
-            : (rowUV.segMin * (1 - halfT) + rowUV.segMax * halfT);
+          if (Number.isFinite(rowUV.centerGapU) && Math.abs(sinT) < 0.02) {
+            // Pin exact center vertex into the transparent sweetheart dip instead of
+            // jumping onto rightSeg.segMin (eliminates the vertical center spire & balances both cups).
+            uT = rowUV.centerGapU;
+          } else {
+            const halfT = clamp(Math.abs(sWrap), 0, 1);
+            uT = sinT < 0
+              ? (rowUV.segMax * (1 - halfT) + rowUV.segMin * halfT)
+              : (rowUV.segMin * (1 - halfT) + rowUV.segMax * halfT);
+          }
         } else if (rowUV && !effHasSleeves && !isArchetypeLongSleeve && (isFittedBodiceCut || yBase >= yWaist)) {
           // Rescale full chest/skirt wrap smoothly onto exact opaque photo silhouette bounds
           const rowMid = 0.5 * (rowUV.segMin + rowUV.segMax);

@@ -960,17 +960,27 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     }
     expect(minCurvedStrapFrontY).toBeLessThan(1.29);
 
-    // Front bustier UVs must be strictly continuous & symmetric across x = 0 on split-cup rows
-    // (no jump from leftSeg.segMax to rightSeg.segMin that creates a center spire or cliff).
+    // Split-cup bodice keeps defined left/right cups AND pins x = 0 cleanly inside the
+    // transparent center sweetheart dip (0.5 * (30/64 + 48/64) = 0.609) — zero center spire!
+    // Front bodice Z also hugs the chest snugly without the 2.5cm hollow bustBulge gap.
     const cbUv = curvedBustierGeo.attributes.uv;
     let uLeftMid = null;
     let uCenterMid = null;
     let uRightMid = null;
+    let maxBodiceFrontZ = -Infinity;
+    let maxTopRimFrontZ = -Infinity;
     for (let i = 0; i < cbPos.count; i++) {
       if (cbPos.getZ(i) <= 0.04) continue;
       const y = cbPos.getY(i);
-      if (y < 1.28 || y > 1.32) continue;
+      const z = cbPos.getZ(i);
       const x = cbPos.getX(i);
+      if (y >= 1.24 && y <= 1.32 && Math.abs(x) < 0.05 && z > maxBodiceFrontZ) {
+        maxBodiceFrontZ = z;
+      }
+      if (y >= 1.305 && y <= 1.325 && Math.abs(x) < 0.08 && z > maxTopRimFrontZ) {
+        maxTopRimFrontZ = z;
+      }
+      if (y < 1.28 || y > 1.32) continue;
       if (Math.abs(x) < 0.004 && uCenterMid === null) uCenterMid = cbUv.getX(i);
       else if (x > -0.045 && x < -0.015 && uLeftMid === null) uLeftMid = cbUv.getX(i);
       else if (x > 0.015 && x < 0.045 && uRightMid === null) uRightMid = cbUv.getX(i);
@@ -978,10 +988,13 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     expect(uLeftMid).not.toBeNull();
     expect(uCenterMid).not.toBeNull();
     expect(uRightMid).not.toBeNull();
-    expect(uLeftMid).toBeLessThan(uCenterMid);
-    expect(uCenterMid).toBeLessThan(uRightMid);
-    expect(uCenterMid).toBeGreaterThan(0.42);
-    expect(uCenterMid).toBeLessThan(0.58);
+    expect(uLeftMid).toBeLessThan(30 / 64);
+    expect(uCenterMid).toBeGreaterThan(30 / 64);
+    expect(uCenterMid).toBeLessThan(48 / 64);
+    expect(uRightMid).toBeGreaterThan(48 / 64);
+    // Snug against default female torso chest (DEFAULT_TORSO_FEMALE y=1.25 -> 0.180, y=1.32 -> 0.124)
+    expect(maxBodiceFrontZ).toBeLessThan(0.192);
+    expect(maxTopRimFrontZ).toBeLessThan(0.138);
 
     const strapXs = [];
     const strapUs = [];
