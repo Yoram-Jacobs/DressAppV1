@@ -892,18 +892,27 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     }
     expect(maxBustierChestV).toBeLessThanOrEqual(0.86);
 
-    // Thin bustier straps stay straight in X (zero twist/curl), snug on shoulder (<= 1.410),
-    // and softened sweetheart dip stays shallow across the chest (no deep plunge V).
+    // Thin bustier straps sit centered on the bustier cup apex (~0.084), stay straight
+    // with full 20mm ribbon width, hug the front/back skin surface (no 20mm air gap),
+    // clear the shoulder ridge crest (~1.422), and keep the sweetheart dip softened.
     const strapXs = [];
     let maxThinStrapY = -Infinity;
+    let maxFrontStrapZ = -Infinity;
+    let minBackStrapZ = Infinity;
     let maxCenterFrontY = -Infinity;
     for (let i = 0; i < bPos.count; i++) {
       const ax = Math.abs(bPos.getX(i));
       const y = bPos.getY(i);
       const z = bPos.getZ(i);
-      if (y > 1.35 && ax >= 0.085 && ax <= 0.115) {
+      if (y > 1.35 && ax >= 0.070 && ax <= 0.100) {
         strapXs.push(ax);
         if (y > maxThinStrapY) maxThinStrapY = y;
+      }
+      if (y >= 1.335 && y <= 1.345 && (Math.abs(ax - 0.074) < 0.001 || Math.abs(ax - 0.094) < 0.001) && z > 0.04) {
+        if (z > maxFrontStrapZ) maxFrontStrapZ = z;
+      }
+      if (y >= 1.298 && y <= 1.308 && (Math.abs(ax - 0.074) < 0.001 || Math.abs(ax - 0.094) < 0.001) && z < -0.02) {
+        if (z < minBackStrapZ) minBackStrapZ = z;
       }
       if (z > 0.05 && ax < 0.02 && y > 1.20) {
         if (y > maxCenterFrontY) maxCenterFrontY = y;
@@ -912,10 +921,16 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     expect(strapXs.length).toBeGreaterThan(10);
     const minStrapX = Math.min(...strapXs);
     const maxStrapX = Math.max(...strapXs);
-    // Straight ribbon width stays tightly bounded (~2*0.009 = 0.018 total X spread, zero corkscrew drift)
-    expect(maxStrapX - minStrapX).toBeLessThanOrEqual(0.022);
-    // Snug against the female shoulder/clavicle (never floating at 1.430+)
-    expect(maxThinStrapY).toBeLessThanOrEqual(1.410);
+    // Centered on cup apex (0.074..0.094 -> 0.020 total width, strictly straight)
+    expect(minStrapX).toBeCloseTo(0.074, 3);
+    expect(maxStrapX).toBeCloseTo(0.094, 3);
+    // Hugs shoulder ridge crest (1.421..1.428 including 5mm clearance; never buried at 1.382)
+    expect(maxThinStrapY).toBeGreaterThanOrEqual(1.418);
+    expect(maxThinStrapY).toBeLessThanOrEqual(1.430);
+    // Tight against front chest & back bodice ellipse at x=0.074..0.094
+    // (0.1074 front / -0.0620 back, matching dress bodice rim — never centerline-floating at +0.114 / -0.077)
+    expect(maxFrontStrapZ).toBeLessThanOrEqual(0.109);
+    expect(minBackStrapZ).toBeGreaterThanOrEqual(-0.064);
     // Softened sweetheart center neckline rim stays high across the bustier cups (never plunging below 1.29)
     expect(maxCenterFrontY).toBeGreaterThanOrEqual(1.29);
   });

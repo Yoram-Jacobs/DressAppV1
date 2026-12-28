@@ -1684,26 +1684,114 @@ function appendDressShoulderStraps({
   };
 
   for (const sign of [-1, 1]) {
+    if (!wideStraps) {
+      // Anatomical contour-hugging thin strap: trace the exact torso ellipse Z at BOTH
+      // inner and outer ribbon edges (`pIn.x`, `pOut.x`) and hug the GLB-calibrated
+      // shoulder ridge `crestY(|x|)` across the top so there is zero floating gap in
+      // front/back, zero submerged edge over the sloped shoulder, and zero twist/curl.
+      const thinAbsX = isMale ? 0.095 : 0.084;
+      const thinHalfW = 0.010;
+      const thinClear = 0.005;
+      const evalTorsoZAtX = (ax, y, isFront, clr) => {
+        const sl = getTorsoSlice(clamp(y, 0.80, isMale ? 1.54 : 1.44), isMale);
+        const rx = Math.max(0.04, sl.rx + clr);
+        const ratio = Math.min(0.96, ax / rx);
+        const rz = (isFront ? (sl.rzFront || sl.rz) : (sl.rzBack || sl.rz)) + clr;
+        const zOff = Math.sqrt(Math.max(0, 1 - ratio * ratio)) * rz;
+        return isFront ? sl.cz + zOff : sl.cz - zOff;
+      };
+      const getThinCrestY = (ax) => {
+        if (isMale) {
+          if (ax <= 0.085) return 1.525;
+          if (ax >= 0.115) return 1.512;
+          return 1.525 - ((ax - 0.085) / 0.030) * 0.013;
+        }
+        if (ax <= 0.072) return 1.421;
+        if (ax >= 0.120) return 1.402;
+        return 1.421 - ((ax - 0.072) / 0.048) * 0.019;
+      };
+      const buildThinEdgeCurve = (ax) => {
+        const cy = getThinCrestY(ax);
+        const bClr = thinClear + 0.003;
+        const fAnchorY = yFrontAnchor - 0.006;
+        const bAnchorY = yBackAnchor - 0.004;
+        const fShoulderY = cy - 0.030;
+        const bShoulderY = cy - 0.028;
+        const ctrl = [
+          [fAnchorY, evalTorsoZAtX(ax, fAnchorY, true, thinClear)],
+          [fAnchorY + (fShoulderY - fAnchorY) * 0.55, evalTorsoZAtX(ax, fAnchorY + (fShoulderY - fAnchorY) * 0.55, true, thinClear)],
+          [fShoulderY, evalTorsoZAtX(ax, fShoulderY, true, thinClear)],
+          [cy - 0.009, 0.029 + thinClear],
+          [cy + thinClear + 0.002, isMale ? -0.002 : -0.004],
+          [cy - 0.007, -0.028 - thinClear],
+          [bShoulderY, evalTorsoZAtX(ax, bShoulderY, false, bClr)],
+          [bAnchorY + (bShoulderY - bAnchorY) * 0.5, evalTorsoZAtX(ax, bAnchorY + (bShoulderY - bAnchorY) * 0.5, false, bClr)],
+          [bAnchorY, evalTorsoZAtX(ax, bAnchorY, false, thinClear + 0.001)],
+        ];
+        const sampled = [];
+        for (let i = 0; i <= nSeg; i++) {
+          const u = (i / nSeg) * (ctrl.length - 1);
+          const k = Math.min(ctrl.length - 2, Math.floor(u));
+          const f = u - k;
+          sampled.push([
+            ctrl[k][0] + (ctrl[k + 1][0] - ctrl[k][0]) * f,
+            ctrl[k][1] + (ctrl[k + 1][1] - ctrl[k][1]) * f,
+          ]);
+        }
+        const cp = sampled.map((v) => [v[0], v[1]]);
+        for (let i = 1; i < nSeg; i++) {
+          sampled[i] = [
+            0.18 * cp[i - 1][0] + 0.64 * cp[i][0] + 0.18 * cp[i + 1][0],
+            0.18 * cp[i - 1][1] + 0.64 * cp[i][1] + 0.18 * cp[i + 1][1],
+          ];
+        }
+        return sampled;
+      };
+
+      const innerAx = Math.max(0.050, thinAbsX - thinHalfW);
+      const outerAx = thinAbsX + thinHalfW;
+      const innerCurve = buildThinEdgeCurve(innerAx);
+      const outerCurve = buildThinEdgeCurve(outerAx);
+      const detectedStrapU = sign < 0 ? uLeftStrap : uRightStrap;
+      const hasDetectedStrapU = Number.isFinite(detectedStrapU);
+      const uThin = hasDetectedStrapU ? clamp(detectedStrapU, 0.03, 0.97) : null;
+      const baseIdxThin = verts.length / 3;
+
+      for (let i = 0; i <= nSeg; i++) {
+        const t = i / nSeg;
+        verts.push(
+          sign * innerAx, innerCurve[i][0], innerCurve[i][1],
+          sign * outerAx, outerCurve[i][0], outerCurve[i][1]
+        );
+        const uInner = hasDetectedStrapU ? uThin : clamp(uCenter + sign * 0.05, 0.04, 0.96);
+        const uOuter = hasDetectedStrapU ? uThin : clamp(uCenter + sign * 0.075, 0.04, 0.96);
+        const vEdge = hasDetectedStrapU ? clamp(vStrap, 0.04, 0.98) : clamp(vStrap + (t - 0.5) * 0.04, 0.04, 0.96);
+        uvs.push(uInner, vEdge, uOuter, vEdge);
+      }
+      for (let i = 0; i < nSeg; i++) {
+        const keepFrontArch = Number.isFinite(uLeftStrap) && Number.isFinite(uRightStrap);
+        const targetIdx = keepFrontArch ? frontIndices : (i < nSeg / 2 ? frontIndices : backIndices);
+        const a = baseIdxThin + i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = c + 1;
+        if (sign > 0) {
+          targetIdx.push(a, b, c, b, d, c);
+        } else {
+          targetIdx.push(a, c, b, b, c, d);
+        }
+      }
+      continue;
+    }
+
     // Wide embellished cap-shoulder sleeves span from the inner collarbone arch (`pInner`:
     // exposing the neck & trapezius) continuously down to the horizontal armhole hem (`pOuter`:
     // connecting the front and back bodice corners right across the outer upper arm/deltoid)
     // so there are zero exposed shoulder wedges, zero missing patches, and zero pointed corners.
-    const thinStrapX = sign * (isMale ? 0.106 : 0.098);
-    const thinStrapCrestY = isMale ? 1.482 : 1.404;
-    const thinFrontZ = fZ - 0.002;
-    const thinBackZ = bZ + 0.002;
-    const p0 = wideStraps
-      ? [sign * (isMale ? 0.114 : 0.102), yFrontAnchor - 0.012, fZ - 0.008]
-      : [thinStrapX, yFrontAnchor - 0.006, thinFrontZ];
-    const p1 = wideStraps
-      ? [sign * (isMale ? 0.146 : 0.132), shY + 0.044, fZ * 0.45 + sZ * 0.55]
-      : [thinStrapX, thinStrapCrestY, thinFrontZ * 0.52 + sZ * 0.48];
-    const p2 = wideStraps
-      ? [sign * (isMale ? 0.152 : 0.138), shY + 0.040, sZ * 0.45 + bZ * 0.55]
-      : [thinStrapX, thinStrapCrestY - 0.002, sZ * 0.52 + thinBackZ * 0.48];
-    const p3 = wideStraps
-      ? [sign * (isMale ? 0.116 : 0.104), yBackAnchor - 0.010, bZ + 0.008]
-      : [thinStrapX, yBackAnchor - 0.004, thinBackZ];
+    const p0 = [sign * (isMale ? 0.114 : 0.102), yFrontAnchor - 0.012, fZ - 0.008];
+    const p1 = [sign * (isMale ? 0.146 : 0.132), shY + 0.044, fZ * 0.45 + sZ * 0.55];
+    const p2 = [sign * (isMale ? 0.152 : 0.138), shY + 0.040, sZ * 0.45 + bZ * 0.55];
+    const p3 = [sign * (isMale ? 0.116 : 0.104), yBackAnchor - 0.010, bZ + 0.008];
 
     // Outer cap-sleeve hem curve running cleanly and horizontally across the lateral deltoid
     // at `yHem` (connecting the front bodice corner `deg ≈ 60` directly to the back corner `deg ≈ 120`
