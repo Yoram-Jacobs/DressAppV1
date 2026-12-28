@@ -1624,6 +1624,8 @@ function appendDressShoulderStraps({
   vStrapBot = 0.78,
   uLeftStrap = null,
   uRightStrap = null,
+  yLeftFrontAnchor = null,
+  yRightFrontAnchor = null,
   thinStrapVertRanges = null,
   getTorsoSlice = defaultGetTorsoSlice,
 } = {}) {
@@ -1716,7 +1718,8 @@ function appendDressShoulderStraps({
       const buildThinEdgeCurve = (ax) => {
         const cy = getThinCrestY(ax);
         const bClr = thinClear + 0.003;
-        const fAnchorY = yFrontAnchor - 0.006;
+        const sideFrontAnchor = (sign < 0 ? yLeftFrontAnchor : yRightFrontAnchor) ?? yFrontAnchor;
+        const fAnchorY = sideFrontAnchor - 0.006;
         const bAnchorY = yBackAnchor - 0.004;
         const fShoulderY = cy - 0.030;
         const bShoulderY = cy - 0.028;
@@ -3024,6 +3027,73 @@ export function createRealisticDressGeometry({
   let hasAppendedStraps = false;
   const thinStrapVertRanges = [];
   if (needsSweetheartStraps) {
+    let yLeftFrontAnchor = null;
+    let yRightFrontAnchor = null;
+    if (
+      isSoftBustierDress &&
+      !isWideEmbellishedStraps &&
+      maskStrapInfo?.hasDualStraps &&
+      shellMask &&
+      Array.isArray(shellMask.runsByRow) &&
+      shellMask.runsByRow.length
+    ) {
+      const nxM = Math.max(1, shellMask.nx || 40);
+      const nyM = Math.max(1, shellMask.ny || shellMask.runsByRow.length - 1);
+      const thinAbsX = 0.084;
+      // Compute solid-bodice horizontal span (20%-35% below top) so we check the unwarped
+      // photo column beneath each strap as well as the mesh UV (handles split-cup UV warping).
+      let solidUMid = bodiceMaskCenterU;
+      let solidUHalf = trunkUHalf;
+      const solidRow = shellMask.runsByRow[clamp(Math.floor(nyM * 0.28), 0, shellMask.runsByRow.length - 1)];
+      if (solidRow && solidRow.length) {
+        const sMin = solidRow[0][0] / nxM;
+        const sMax = solidRow[solidRow.length - 1][1] / nxM;
+        if (sMax - sMin >= 0.20) {
+          solidUMid = 0.5 * (sMin + sMax);
+          solidUHalf = 0.5 * (sMax - sMin);
+        }
+      }
+      const isMaskOpaqueAt = (uVal, vVal) => {
+        const rIdx = clamp(Math.round((1 - clamp(vVal, 0, 1)) * nyM), 0, shellMask.runsByRow.length - 1);
+        const runs = shellMask.runsByRow[rIdx];
+        if (!runs || !runs.length) return false;
+        const xPx = clamp(uVal, 0, 1) * nxM;
+        return runs.some(([a, b]) => xPx >= a + 0.5 && xPx <= b - 0.5);
+      };
+      const sampleCupFrontAnchorY = (sideSign) => {
+        const targetX = sideSign * thinAbsX;
+        const maxRing = Math.min(ny, Math.floor(ny * 0.45));
+        const strapRawU = clamp(solidUMid + sideSign * 0.44 * solidUHalf, 0.02, 0.98);
+        for (let i = 0; i <= maxRing; i++) {
+          let bestIdx = -1;
+          let bestDx = Infinity;
+          const rowBase = i * (nx + 1);
+          for (let j = 0; j <= nx; j++) {
+            const vIdx = rowBase + j;
+            if (verts[vIdx * 3 + 2] <= 0.02) continue;
+            const dx = Math.abs(verts[vIdx * 3] - targetX);
+            if (dx < bestDx) {
+              bestDx = dx;
+              bestIdx = vIdx;
+            }
+          }
+          if (bestIdx < 0) continue;
+          const vy = verts[bestIdx * 3 + 1];
+          if (vy < 1.24) break;
+          const u = clamp(uvs[bestIdx * 2], 0, 1);
+          const v = clamp(uvs[bestIdx * 2 + 1], 0, 1);
+          if (isMaskOpaqueAt(u, v) && isMaskOpaqueAt(strapRawU, v)) {
+            return clamp(vy - 0.012, 1.24, effYTop - 0.006);
+          }
+        }
+        return clamp(effYTop - 0.032, 1.24, effYTop - 0.006);
+      };
+      const yLeftCand = sampleCupFrontAnchorY(-1);
+      const yRightCand = sampleCupFrontAnchorY(1);
+      const ySymCupAnchor = Math.min(yLeftCand, yRightCand);
+      yLeftFrontAnchor = ySymCupAnchor;
+      yRightFrontAnchor = ySymCupAnchor;
+    }
     appendDressShoulderStraps({
       verts,
       uvs,
@@ -3032,6 +3102,8 @@ export function createRealisticDressGeometry({
       isMale,
       yFrontAnchor: effYTop,
       yBackAnchor: isSoftBustierDress ? effYTop - 0.024 : effYTop - 0.038,
+      yLeftFrontAnchor,
+      yRightFrontAnchor,
       layerOffset: isFittedBodiceCut ? Math.min(layerOffset, 0.0055) : layerOffset,
       uCenter: trunkUCenter,
       vStrap: (!isWideEmbellishedStraps && maskStrapInfo?.hasDualStraps)

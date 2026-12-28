@@ -928,6 +928,38 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     });
     expect(formalGownGeo.userData.isSoftBustierDress).toBeUndefined();
 
+    // When curved bra cups sit lower beneath the straps than vBodiceTop, thin straps
+    // anchor down directly into the opaque bra-cup edge (zero floating gap).
+    const curvedCupRuns = [];
+    for (let r = 0; r <= ny; r++) {
+      const v = r / ny;
+      if (v < 0.04) curvedCupRuns.push([]);
+      else if (v < 0.12) curvedCupRuns.push([[43, 46]]);
+      else if (v < 0.145) curvedCupRuns.push([[18, 21], [43, 46]]);
+      else if (v < 0.26) curvedCupRuns.push([[4, 30], [48, 60]]); // asymmetric cup trigger (left=26 >= 0.45*56); hollow above right strap at x=+0.084
+      else curvedCupRuns.push([[4, 60]]);
+    }
+    const curvedBustierGeo = createRealisticDressGeometry({
+      isMale: false,
+      garmentText: 'Black Floral Maxi Dress',
+      garment: {
+        title: 'Black Floral Maxi Dress',
+        caption: 'A black maxi dress with sweetheart bustier bodice and thin straps.',
+      },
+      shellMask: { nx, ny, runsByRow: curvedCupRuns },
+      aspect: 0.52,
+    });
+    const cbPos = curvedBustierGeo.attributes.position;
+    let minCurvedStrapFrontY = Infinity;
+    for (const rng of curvedBustierGeo.userData.thinStrapVertRanges || []) {
+      for (let vi = rng.start; vi < rng.end; vi++) {
+        if (cbPos.getZ(vi) > 0.04) {
+          minCurvedStrapFrontY = Math.min(minCurvedStrapFrontY, cbPos.getY(vi));
+        }
+      }
+    }
+    expect(minCurvedStrapFrontY).toBeLessThan(1.29);
+
     const strapXs = [];
     const strapUs = [];
     let maxThinStrapY = -Infinity;

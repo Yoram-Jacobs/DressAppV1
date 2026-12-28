@@ -1444,6 +1444,42 @@ export function GarmentMeshCore({
         }
       }
 
+      // Strip narrow isolated vertical notch/spire artifacts inside the empty center sweetheart dip
+      // (flanked by transparent pixels on both sides and centered within [0.36, 0.64]).
+      // Broad bra cups and the merged bust bridge are way wider than 12% so they stay untouched.
+      const maxNotchW = Math.max(6, Math.round(effW * 0.12));
+      const dipMinX = Math.floor(effW * 0.36);
+      const dipMaxX = Math.ceil(effW * 0.64);
+      for (let y = yStart; y < yMax; y++) {
+        let x = Math.max(1, dipMinX);
+        const endX = Math.min(effW - 1, dipMaxX);
+        while (x < endX) {
+          if (outData[(y * effW + x) * 4 + 3] === 0) {
+            x++;
+            continue;
+          }
+          const runStart = x;
+          while (x < effW && outData[(y * effW + x) * 4 + 3] > 0) x++;
+          const runEnd = x;
+          const runW = runEnd - runStart;
+          const runCenter = 0.5 * (runStart + runEnd);
+          const leftClear = runStart > 0 && outData[(y * effW + (runStart - 1)) * 4 + 3] === 0;
+          const rightClear = runEnd < effW && outData[(y * effW + runEnd) * 4 + 3] === 0;
+          if (
+            leftClear &&
+            rightClear &&
+            runW <= maxNotchW &&
+            runCenter >= effW * 0.36 &&
+            runCenter <= effW * 0.64
+          ) {
+            for (let k = runStart; k < runEnd; k++) {
+              outData[(y * effW + k) * 4 + 3] = 0;
+            }
+            clearedCount += runW;
+          }
+        }
+      }
+
       if (clearedCount === 0) return null;
       octx.putImageData(outImg, 0, 0);
       const tex = new THREE.CanvasTexture(outCanvas);
