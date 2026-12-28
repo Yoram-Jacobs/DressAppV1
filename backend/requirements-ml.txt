@@ -43,7 +43,7 @@ onnxruntime==1.32.0
 # garment_vision, gemini_stylist, vision_verifier, session_titles,
 # trend_scout, and api/v1/sizes. Pinned identically to requirements.txt
 # so ML-deploy and lightweight-deploy stay in lockstep.
-google-genai==3.9.0
+google-genai==3.12.0
 
 # Body-measurement predictor (body_predictor.py, train_body_model.py)
 scikit-learn==1.6.1
