@@ -1075,11 +1075,21 @@ def pick_complementary_layer(
     assessment: ThermalAssessment | None,
     *,
     is_rain: bool,
+    recent_item_weights: dict[str, int] | None = None,
+    ref_date: Any = None,
+    past_item_ids: set[str] | None = None,
 ) -> dict[str, Any] | None:
     """Pick a second outerwear layer (mid-layer + outer shell) when rain/cold needs it and 1 outerwear exists."""
     if not needs_outer_shell(assessment, is_rain=is_rain) or len(existing_outerwear) != 1:
         return None
     assert assessment is not None
+    from app.services.garment_scoring import compute_item_rotation_penalties
+
+    def _rot(c: dict[str, Any]) -> tuple[int, int]:
+        return compute_item_rotation_penalties(
+            c, recent_item_weights, ref_date, past_item_ids=past_item_ids
+        )
+
     cur = existing_outerwear[0]
     pool = [
         c for c in candidates
@@ -1094,16 +1104,18 @@ def pick_complementary_layer(
                 shells = light
         shells.sort(
             key=lambda c: (
+                1 if _rot(c)[0] >= 250 else 0,
                 rainwear_priority_tier(c) if is_rain else 0,
+                _rot(c)[0],
+                _rot(c)[1],
                 1 if _is_slim_outer_fit(c) else 0,
                 0 if (assessment.band == "cold_full" and (is_heavy_coat_garment(c) or _is_winter_season_item(c))) else 1,
-                max(0, int(c.get("wear_count") or 0)),
             )
         )
         return shells[0] if shells else None
     if assessment.band == "cold_full" and is_weather_shell_outerwear(cur) and not (top_doc and is_sweat_or_knit_layer(top_doc)):
         mids = [c for c in pool if is_midlayer_outerwear(c)]
-        mids.sort(key=lambda c: max(0, int(c.get("wear_count") or 0)))
+        mids.sort(key=lambda c: (1 if _rot(c)[0] >= 250 else 0, _rot(c)[0], _rot(c)[1]))
         return mids[0] if mids else None
     return None
 

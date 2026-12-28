@@ -317,7 +317,10 @@ def assemble_deterministic_outfit(
         bucket.sort(key=_sort_key)
 
     if is_rain and outerwear:
-        outerwear.sort(key=lambda c: (rainwear_priority_tier(c), _sort_key(c)))
+        def _rain_ow_key(c: dict[str, Any]) -> tuple:
+            r_pen, _ = compute_item_rotation_penalties(c, eff_recent, date_str, past_item_ids=eff_past_ids)
+            return (1 if r_pen >= 250 else 0, rainwear_priority_tier(c), _sort_key(c))
+        outerwear.sort(key=_rain_ow_key)
         explicit_rains = [o for o in outerwear if is_explicit_rainwear(o)]
     else:
         explicit_rains = []
@@ -477,7 +480,14 @@ def assemble_deterministic_outfit(
             and not (user_description and violates_description_pairing(selected_raw + [o], user_description))
         ]
         extra_ow = pick_complementary_layer(
-            combo_ow, combo_top, comp_cands, thermal_assessment, is_rain=is_rain
+            combo_ow,
+            combo_top,
+            comp_cands,
+            thermal_assessment,
+            is_rain=is_rain,
+            recent_item_weights=eff_recent,
+            ref_date=date_str,
+            past_item_ids=eff_past_ids,
         )
         if extra_ow:
             selected_raw.append(extra_ow)

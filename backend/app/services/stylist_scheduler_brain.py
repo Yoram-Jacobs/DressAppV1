@@ -761,6 +761,9 @@ def _ensure_complete_outfit(
     month: int | None = None,
     location: str | None = None,
     filter_tags: list[str] | None = None,
+    recent_item_weights: dict[str, int] | None = None,
+    target_date: str | None = None,
+    past_item_ids: set[str] | None = None,
 ) -> None:
     """Ensure proposal contains valid, non-duplicated items with correct roles, thermal protection, and anatomical order."""
     raw_by_id = {c["id"]: c for c in raw_closet if c.get("id")}
@@ -1172,11 +1175,19 @@ def _ensure_complete_outfit(
                 if light_ow or (not is_rain and not chilly_morning_coat_ok):
                     ow_candidates = light_ow
             if ow_candidates:
-                ow_candidates.sort(
-                    key=lambda c: (
-                        rainwear_priority_tier(c) if is_rain else 0,
+                def _ow_sort_key(c: dict[str, Any]) -> tuple:
+                    r_pen, w_pen = compute_item_rotation_penalties(
+                        c, recent_item_weights, target_date, past_item_ids=past_item_ids
+                    )
+                    # Do not pin a recently-worn raincoat over fresh unworn rain/wind shells
+                    recent_block = 1 if r_pen >= 250 else 0
+                    r_tier = rainwear_priority_tier(c) if is_rain else 0
+                    return (
+                        recent_block,
+                        r_tier,
                         0 if is_protective_sleeved_outerwear(c) else 1,
-                        *compute_item_rotation_penalties(c),
+                        r_pen,
+                        w_pen,
                         -calculate_garment_style_score(
                             c,
                             style_dress_for,
@@ -1186,7 +1197,7 @@ def _ensure_complete_outfit(
                             suit_group_ids=suit_group_ids,
                         ),
                     )
-                )
+                ow_candidates.sort(key=_ow_sort_key)
 
             if ow_candidates:
                 ow_item = ow_candidates[0]
@@ -1222,7 +1233,14 @@ def _ensure_complete_outfit(
                             compat_warm.append(wt)
                     if compat_warm:
                         warm_tops = compat_warm
-                warm_tops.sort(key=lambda c: (0 if is_sweat_or_knit_layer(c) else 1, *compute_item_rotation_penalties(c)))
+                warm_tops.sort(
+                    key=lambda c: (
+                        0 if is_sweat_or_knit_layer(c) else 1,
+                        *compute_item_rotation_penalties(
+                            c, recent_item_weights, target_date, past_item_ids=past_item_ids
+                        ),
+                    )
+                )
                 if warm_tops:
                     warm_item = warm_tops[0]
                     seen_ids.add(warm_item["id"])
@@ -1282,20 +1300,40 @@ def _ensure_complete_outfit(
                 and (not user_description or not violates_description_pairing(base_sans_ow + [c], user_description, raw_by_id))
             ]
             if explicit_rains and ow_item_idx is not None:
-                explicit_rains.sort(key=lambda c: compute_item_rotation_penalties(c))
+                def _rain_upgrade_key(c: dict[str, Any]) -> tuple:
+                    r_pen, w_pen = compute_item_rotation_penalties(
+                        c, recent_item_weights, target_date, past_item_ids=past_item_ids
+                    )
+                    return (1 if r_pen >= 250 else 0, r_pen, w_pen)
+                explicit_rains.sort(key=_rain_upgrade_key)
+                # Only force-upgrade to a raincoat if at least one raincoat wasn't worn in the last 3 days
+                # (prevents repeating the exact same raincoat 6 days in a row!)
                 chosen_rain = explicit_rains[0]
-                old_ow_id = sanitized_items[ow_item_idx].get("closet_item_id")
-                if old_ow_id:
-                    seen_ids.discard(old_ow_id)
-                seen_ids.add(chosen_rain["id"])
-                sanitized_items[ow_item_idx] = _build_hydrated_item(chosen_rain, "outerwear")
-                ow_docs = [chosen_rain]
-                layer_cands = [c for c in layer_cands if c.get("id") != chosen_rain["id"]]
-                items_mutated = True
-                logger.info("Upgraded non-rain shell %s to explicit raincoat %s (%s)", old_ow_id, chosen_rain["id"], chosen_rain.get("title"))
+                chosen_r_pen, _ = compute_item_rotation_penalties(
+                    chosen_rain, recent_item_weights, target_date, past_item_ids=past_item_ids
+                )
+                cur_ow_doc = raw_by_id.get(sanitized_items[ow_item_idx].get("closet_item_id"))
+                cur_is_weather_shell = bool(cur_ow_doc and is_weather_shell_outerwear(cur_ow_doc))
+                if not (chosen_r_pen >= 250 and cur_is_weather_shell):
+                    old_ow_id = sanitized_items[ow_item_idx].get("closet_item_id")
+                    if old_ow_id:
+                        seen_ids.discard(old_ow_id)
+                    seen_ids.add(chosen_rain["id"])
+                    sanitized_items[ow_item_idx] = _build_hydrated_item(chosen_rain, "outerwear")
+                    ow_docs = [chosen_rain]
+                    layer_cands = [c for c in layer_cands if c.get("id") != chosen_rain["id"]]
+                    items_mutated = True
+                    logger.info("Upgraded non-rain shell %s to explicit raincoat %s (%s)", old_ow_id, chosen_rain["id"], chosen_rain.get("title"))
 
         extra = pick_complementary_layer(
-            ow_docs, cur_top_doc, layer_cands, thermal_assessment, is_rain=is_rain
+            ow_docs,
+            cur_top_doc,
+            layer_cands,
+            thermal_assessment,
+            is_rain=is_rain,
+            recent_item_weights=recent_item_weights,
+            ref_date=target_date,
+            past_item_ids=past_item_ids,
         )
         if extra:
             seen_ids.add(extra["id"])
@@ -1336,7 +1374,9 @@ def _ensure_complete_outfit(
                 warm_cands.sort(
                     key=lambda c: (
                         0 if (not has_patterned_piece or str(c.get("pattern") or "").lower().strip() in ("", "solid", "none")) else 1,
-                        *compute_item_rotation_penalties(c),
+                        *compute_item_rotation_penalties(
+                            c, recent_item_weights, target_date, past_item_ids=past_item_ids
+                        ),
                     )
                 )
             replaced_cap = False
@@ -2244,6 +2284,9 @@ async def generate_scheduled_proposals(
             month=target_date_obj.month,
             location=location_info or None,
             filter_tags=filter_tags,
+            recent_item_weights=recent_item_weights,
+            target_date=target_date_str,
+            past_item_ids=set(exclude_item_ids or ()),
         )
 
         # Re-verify pairing / uniform dress code after hydration in case thermal outerwear introduced a clash

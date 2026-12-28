@@ -724,6 +724,31 @@ const RE_CLOSURE_BUTTON = buildUnicodeTermRegex([
   'बटन', 'बटन-अप', 'बटन-डाउन',
 ]);
 
+const RE_TRUE_OPEN_FRONT_SILHOUETTE = buildUnicodeTermRegex([
+  'cardigan', 'kimono', 'duster', 'shrug', 'bolero', 'poncho', 'cape', 'robe', 'abaya', 'kaftan', 'caftan',
+  'קרדיגן', 'קימונו', 'עליונית', 'חלוק', 'שכמיה', 'עבאיה', 'כפתן',
+  'كارديجان', 'كيمونو', 'عباية',
+  'cárdigan', 'cardigã', 'strickjacke', 'gilet ouvert',
+  'кардиган', 'кимоно', 'халат', 'накидка',
+  '开衫', '和服', 'カーディガン', '가디건',
+]);
+
+const RE_CLOSED_OUTER_CLOSURE_HINT = buildUnicodeTermRegex([
+  'raincoat', 'rain coat', 'rain jacket', 'windbreaker', 'wind jacket', 'anorak', 'parka', 'bomber',
+  'puffer', 'down jacket', 'ski jacket', 'softshell', 'hardshell', 'track jacket', 'hoodie', 'fleece',
+  'tactical jacket', 'thermal jacket', 'jacket', 'coat',
+  'מעיל גשם', 'מעיל רוח', 'מעיל', 'ז׳קט', "ז'קט", 'ג׳קט', "ג'קט", 'קפוצ׳ון', "קפוצ'ון", 'פוך', 'פליז',
+  'معطف', 'معطف مطر', 'سترة', 'هودي',
+  'impermeable', 'chubasquero', 'imperméable', 'regenmantel', 'regenjacke', 'дождевик', 'куртка', 'ветровка',
+  '雨衣', '冲锋衣', 'レインコート', '레인코트',
+]);
+
+const RE_BUTTON_OUTER_HINT = buildUnicodeTermRegex([
+  'blazer', 'suit jacket', 'sport coat', 'tuxedo', 'peacoat', 'pea coat', 'trench', 'overcoat',
+  'dress shirt', 'oxford shirt', 'button shirt', 'denim jacket', 'truck jacket', 'trucker jacket',
+  'בלייזר', 'מקטורן', 'טרנץ', 'מכופתרת',
+]);
+
 /**
  * Detects garment front closure mechanism.
  * @returns {'button_up' | 'zip_up' | 'wrap' | 'pullover' | 'open_front' | 'drawstring'}
@@ -752,7 +777,15 @@ export function detectClosureStyle({ garmentText = '', garment = null } = {}) {
   if (hasUnicodeTerm(text, RE_CLOSURE_DRAWSTRING)) return 'drawstring';
   if (hasUnicodeTerm(text, RE_CLOSURE_OPEN_FRONT)) return 'open_front';
   if (hasUnicodeTerm(text, RE_CLOSURE_BUTTON)) return 'button_up';
-  if (ga?.has_front_opening === true) return 'open_front';
+  if (ga?.has_front_opening === true) {
+    // Gemini sets `has_front_opening: true` on zippered/buttoned coats and raincoats as well as
+    // open-front cardigans. Only classify true open-front silhouettes as `'open_front'`;
+    // default structured outerwear/raincoats/hoodies to closed `'zip_up'` / `'button_up'`.
+    if (hasUnicodeTerm(text, RE_TRUE_OPEN_FRONT_SILHOUETTE)) return 'open_front';
+    if (hasUnicodeTerm(text, RE_BUTTON_OUTER_HINT)) return 'button_up';
+    if (hasUnicodeTerm(text, RE_CLOSED_OUTER_CLOSURE_HINT)) return 'zip_up';
+    return 'button_up';
+  }
   return 'pullover';
 }
 

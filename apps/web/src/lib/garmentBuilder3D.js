@@ -3661,6 +3661,8 @@ export function createRealisticTopGeometry({
   const isVest = isSleevelessVestText(fullText);
   const effectiveIsHooded = Boolean(isHooded) || hasUnicodeTerm(fullText, RE_HOODED_ITEM);
   const effectiveHoodOn = effectiveIsHooded && hoodMode === 'on';
+  const isClosedWeatherOuterText = /\b(?:rain\s*coat|raincoat|rain\s*jacket|windbreaker|wind\s*jacket|parka|anorak|puffer|down\s*jacket|bomber|track\s*jacket|softshell|hardshell|tactical|thermal|hoodie|zip[-\s]?up|zippered)\b|מעיל\s*גשם|מעיל\s*רוח|פארקה|פוך|בומבר|קפוצ['׳’"]?ון|רוכסן/iu.test(fullText);
+  const isExplicitOpenFrontPhrase = /\b(?:open[-\s]?front|open\s+cardigan|open\s+kimono|open\s+abaya|open\s+duster|waterfall\s+cardigan|drape\s+front)\b|חזית\s*פתוחה|קרדיגן\s*פתוח|פתוח\s*מלפנים/iu.test(fullText);
   const isExplicitOpenFront = Boolean(
     (isOuterwear || isRobe) &&
     !effectiveHoodOn &&
@@ -3668,9 +3670,9 @@ export function createRealisticTopGeometry({
     effClosureStyle !== 'button_up' &&
     effClosureStyle !== 'pullover' &&
     (
-      effClosureStyle === 'open_front' ||
-      /\b(?:open[-\s]?front|open\s+cardigan|open\s+kimono|open\s+abaya|open\s+duster|waterfall\s+cardigan|drape\s+front)\b|חזית\s*פתוחה|קרדיגן\s*פתוח|פתוח\s*מלפנים/iu.test(fullText) ||
-      ga?.closure_style === 'open_front'
+      ga?.closure_style === 'open_front' ||
+      isExplicitOpenFrontPhrase ||
+      (effClosureStyle === 'open_front' && !isClosedWeatherOuterText)
     )
   );
   const isSoftKnitOuter = Boolean(
@@ -3680,7 +3682,7 @@ export function createRealisticTopGeometry({
     (isExplicitOpenFront || /\b(?:cardigan|kimono|duster|shrug|bolero|sweater|knitwear)\b|קרדיגן|קימונו|סריג/iu.test(fullText))
   );
   const effHasFrontOpening = Boolean(effHasFrontOpeningRaw || isExplicitOpenFront);
-  const isOpenRobeFront = (isOuterwear || isRobe) && (effHasFrontOpening && (isExplicitOpenFront || effClosureStyle === 'open_front' || effClosureStyle === 'wrap' || ga?.has_front_opening === true || isRobe));
+  const isOpenRobeFront = (isOuterwear || isRobe) && (effHasFrontOpening && (isExplicitOpenFront || effClosureStyle === 'wrap' || isRobe || (effClosureStyle === 'open_front' && !isClosedWeatherOuterText)));
   const resolvedNeckFinal = ((isTailoredBlazer || isOpenRobeFront) && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
 
   const isExplicitSleevelessTop =

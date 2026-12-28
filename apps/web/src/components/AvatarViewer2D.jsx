@@ -687,18 +687,32 @@ export function FittedGarmentLayer({
         backCtx.drawImage(activeBackImageSource, 0, bSy, backNatW, bSh, dx, dy, dw, dh);
       }
 
-      if ((roleKey === 'top' || roleKey === 'mid_layer') && hasSleevedOuterwear && !tightOverLooseConflict && y0Top < defaultAnatomy.yHip) {
-        // Clip the inner top slice to the central neck/chest corridor so its cap/short
-        // sleeves never stick out past the outerwear shoulders or sleeves.
-        const tCorridor = Math.max(
-          0,
-          Math.min(
-            1,
-            (y0Mid - defaultAnatomy.yShoulders) /
-              Math.max(1, defaultAnatomy.yChest - defaultAnatomy.yShoulders)
-          )
-        );
-        const corridorHalf = 15 + tCorridor * 7; // 15 SVG units at neck -> 22 at chest
+      if ((roleKey === 'top' || roleKey === 'mid_layer') && hasSleevedOuterwear && !tightOverLooseConflict) {
+        // Clip the inner top / mid-layer slice to the central torso corridor across the FULL
+        // vertical span (including below yHip!) so splayed flat-lay hoodie sleeves never pop
+        // out below the outerwear as a horizontal gray square/wings across the thighs.
+        let corridorHalf;
+        if (y0Mid <= defaultAnatomy.yChest) {
+          const tCorridor = Math.max(
+            0,
+            Math.min(
+              1,
+              (y0Mid - defaultAnatomy.yShoulders) /
+                Math.max(1, defaultAnatomy.yChest - defaultAnatomy.yShoulders)
+            )
+          );
+          corridorHalf = 15 + tCorridor * 7; // 15 SVG units at neck -> 22 at chest
+        } else {
+          const tLower = Math.max(
+            0,
+            Math.min(
+              1,
+              (y0Mid - defaultAnatomy.yChest) /
+                Math.max(1, defaultAnatomy.yHip - defaultAnatomy.yChest)
+            )
+          );
+          corridorHalf = 22 + tLower * 2; // 22 at chest -> 24 torso-only below hips (no sleeve wings)
+        }
         const clipLeft = Math.max(xLeftLive, sliceCenter - corridorHalf);
         const clipRight = Math.min(xLeftLive + widthLive, sliceCenter + corridorHalf);
         if (clipRight > clipLeft) {
