@@ -260,7 +260,13 @@ def assemble_deterministic_outfit(
         tagged_outerwear = [i for i in outerwear if _item_has_any_tag(i, filter_tags)]
         if tagged_outerwear or not needs_layering:
             outerwear = augment_tagged_outerwear_for_weather(
-                tagged_outerwear, all_outerwear, thermal_assessment, is_rain=is_rain
+                tagged_outerwear,
+                all_outerwear,
+                thermal_assessment,
+                is_rain=is_rain,
+                recent_item_weights=eff_recent,
+                ref_date=date_str,
+                past_item_ids=eff_past_ids,
             )
         tagged_accessories = [i for i in accessories if _item_has_any_tag(i, filter_tags)]
         accessories = augment_accessories_for_weather(

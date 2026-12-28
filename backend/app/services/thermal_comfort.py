@@ -1126,19 +1126,46 @@ def augment_tagged_outerwear_for_weather(
     assessment: ThermalAssessment | None,
     *,
     is_rain: bool,
+    recent_item_weights: dict[str, int] | None = None,
+    ref_date: Any = None,
+    past_item_ids: set[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Preserve weather-shell outerwear under strict tag filters when rain/cold lacks a tagged shell for a dress code."""
+    """Preserve weather-shell outerwear under strict tag filters when rain/cold lacks a fresh tagged shell for a dress code."""
     if not tagged or not needs_outer_shell(assessment, is_rain=is_rain):
         return tagged
+
+    has_rotation_ctx = recent_item_weights is not None or past_item_ids is not None
+    if has_rotation_ctx:
+        from app.services.garment_scoring import compute_item_rotation_penalties
+
+        def _is_fresh(item: dict[str, Any]) -> bool:
+            r_pen, _ = compute_item_rotation_penalties(
+                item, recent_item_weights, ref_date, past_item_ids=past_item_ids
+            )
+            return r_pen < 250
+    else:
+        def _is_fresh(_item: dict[str, Any]) -> bool:
+            return True
+
     tagged_shell_dcs = {
         str(i.get("dress_code") or "").strip().lower().replace("-", "_")
         for i in tagged
         if is_weather_shell_outerwear(i)
     }
+    tagged_fresh_shell_dcs = {
+        str(i.get("dress_code") or "").strip().lower().replace("-", "_")
+        for i in tagged
+        if is_weather_shell_outerwear(i) and _is_fresh(i)
+    }
     tagged_rain_dcs = {
         str(i.get("dress_code") or "").strip().lower().replace("-", "_")
         for i in tagged
         if is_explicit_rainwear(i)
+    }
+    tagged_fresh_rain_dcs = {
+        str(i.get("dress_code") or "").strip().lower().replace("-", "_")
+        for i in tagged
+        if is_explicit_rainwear(i) and _is_fresh(i)
     }
     ids = {i.get("id") for i in tagged}
     extra_shells = []
@@ -1146,9 +1173,13 @@ def augment_tagged_outerwear_for_weather(
         if i.get("id") in ids:
             continue
         dc = str(i.get("dress_code") or "").strip().lower().replace("-", "_")
-        if is_rain and is_explicit_rainwear(i) and (not tagged_rain_dcs or dc not in tagged_rain_dcs):
+        if is_rain and is_explicit_rainwear(i) and (
+            not tagged_rain_dcs or dc not in tagged_rain_dcs or (has_rotation_ctx and dc not in tagged_fresh_rain_dcs)
+        ):
             extra_shells.append(i)
-        elif is_weather_shell_outerwear(i) and (not tagged_shell_dcs or dc not in tagged_shell_dcs):
+        elif is_weather_shell_outerwear(i) and (
+            not tagged_shell_dcs or dc not in tagged_shell_dcs or (has_rotation_ctx and dc not in tagged_fresh_shell_dcs)
+        ):
             extra_shells.append(i)
     return [*tagged, *extra_shells] if extra_shells else tagged
 

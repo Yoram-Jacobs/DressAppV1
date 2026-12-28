@@ -456,7 +456,12 @@ async def get_rotation_prioritized_closet(
             if tagged_items:
                 if cat_key == "outerwear":
                     tagged_items = augment_tagged_outerwear_for_weather(
-                        tagged_items, cat_items, thermal_assessment, is_rain=is_rain
+                        tagged_items,
+                        cat_items,
+                        thermal_assessment,
+                        is_rain=is_rain,
+                        recent_item_weights=item_recency_map,
+                        ref_date=ref_date,
                     )
                 elif cat_key == "accessory":
                     tagged_items = augment_accessories_for_weather(
@@ -539,12 +544,22 @@ async def get_rotation_prioritized_closet(
 
     # Sort each bucket by rotation key
     rainwear_pool_count = sum(1 for it in buckets.get("outerwear", []) if is_explicit_rainwear(it))
+    has_fresh_rainwear = any(
+        is_explicit_rainwear(it) and sort_key(it)[1] < 250
+        for it in buckets.get("outerwear", [])
+    )
 
     def sort_key_bucket(item: dict[str, Any]) -> tuple:
         k = sort_key(item)
-        if is_rain and rainwear_pool_count <= 2 and is_explicit_rainwear(item) and _effective_garment_role(item) == "outerwear":
-            # When the user only has 1-2 explicit raincoats and it is raining, do not bury
-            # them behind hoodies just because they were worn/suggested in the last couple days.
+        if (
+            is_rain
+            and not has_fresh_rainwear
+            and rainwear_pool_count <= 2
+            and is_explicit_rainwear(item)
+            and _effective_garment_role(item) == "outerwear"
+        ):
+            # Only when there is NO fresh raincoat in the pool and 1-2 explicit raincoats exist,
+            # avoid burying them behind hoodies just because they were worn/suggested recently.
             capped_recent = 0 if k[1] <= 600 else min(k[1], 400)
             return (k[0], capped_recent, min(k[2], 160), k[3], k[4], k[5])
         return k
@@ -2263,13 +2278,17 @@ async def generate_scheduled_proposals(
                             shell_fn = is_explicit_rainwear if (guard_rain and is_explicit_rainwear(c_item)) else is_weather_shell_outerwear
                             if _description_forbids_dress_code_mixing(user_description):
                                 c_dc = _canonical_dress_code(c_item)
-                                has_matching_tagged_shell = any(
-                                    shell_fn(x) and (not c_dc or _canonical_dress_code(x) == c_dc)
-                                    for x in cat_tagged
-                                )
+                                matching_tagged_shells = [
+                                    x for x in cat_tagged
+                                    if shell_fn(x) and (not c_dc or _canonical_dress_code(x) == c_dc)
+                                ]
                             else:
-                                has_matching_tagged_shell = any(shell_fn(x) for x in cat_tagged)
-                            if not has_matching_tagged_shell:
+                                matching_tagged_shells = [x for x in cat_tagged if shell_fn(x)]
+                            has_fresh_matching_tagged_shell = any(
+                                compute_item_rotation_penalties(x, recent_item_weights, target_date_str)[0] < 250
+                                for x in matching_tagged_shells
+                            )
+                            if not matching_tagged_shells or not has_fresh_matching_tagged_shell:
                                 continue
                         if (
                             c_role == "accessory"

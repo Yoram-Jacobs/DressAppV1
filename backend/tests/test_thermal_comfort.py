@@ -833,6 +833,108 @@ def test_cold_outfit_replaces_bandana_with_solid_beanie_and_adds_casual_thermal_
     assert acc_ids == ["beanie_solid"]
 
 
+def test_tagged_raincoat_rotates_in_untagged_fresh_same_dc_shell():
+    """When the only tagged casual raincoat was worn recently, untagged fresh casual shells must rotate in."""
+    import asyncio
+    from app.services.stylist_scheduler_brain import get_rotation_prioritized_closet
+    from app.services.thermal_comfort import assess_thermal_comfort, augment_tagged_outerwear_for_weather
+
+    worn_rain = {
+        "id": "black_rain",
+        "title": "מעיל גשם שחור עם פסים זוהרים",
+        "category": "Outerwear",
+        "sub_category": "ז׳קטים",
+        "dress_code": "casual",
+        "season": ["spring", "fall", "winter"],
+        "tags": ["ספורט", "הלבשה עליונה", "קז'ואל", "רכיבה", "מעיל רוח"],
+        "wear_count": 13,
+        "last_worn_at": "2026-12-28",
+        "last_suggested_at": "2026-12-28",
+    }
+    fresh_archon = {
+        "id": "archon_rain",
+        "title": "ARCHON.TX Winter Thermal Tactical Jacket",
+        "category": "Outerwear",
+        "sub_category": "Jacket",
+        "dress_code": "casual",
+        "season": ["winter"],
+        "tags": ["gray", "outerwear", "archon.tx", "Raincoat", "Waterproof"],
+        "wear_count": 0,
+    }
+    fresh_zhitao = {
+        "id": "zhitao_wind",
+        "title": "Zhitao Boutique Store Men's Jacket Autumn Long Sleeve",
+        "category": "Outerwear",
+        "sub_category": "Jacket",
+        "dress_code": "casual",
+        "season": ["fall", "winter", "spring"],
+        "tags": ["zhitao boutique store", "outerwear", "blue", "Windproof"],
+        "wear_count": 0,
+    }
+    hoodie = {
+        "id": "hoodie_tagged",
+        "title": "קפוצ'ון רוכסן שחור",
+        "category": "Outerwear",
+        "sub_category": "קפוצ'ון",
+        "dress_code": "casual",
+        "season": ["fall", "winter", "spring"],
+        "tags": ["קפוצ'ון", "עבודה", "work"],
+        "wear_count": 2,
+    }
+    rain_weather = {"temp_c": 15, "feels_like_c": 15, "condition": "Rain", "description": "Light Rain", "temp_min_c": 11}
+    assessment = assess_thermal_comfort(rain_weather, month=12)
+    assert assessment is not None
+
+    # With rotation context where black_rain is recent, both ARCHON and Zhitao MUST be included
+    augmented = augment_tagged_outerwear_for_weather(
+        [hoodie, worn_rain],
+        [hoodie, worn_rain, fresh_archon, fresh_zhitao],
+        assessment,
+        is_rain=True,
+        recent_item_weights={"black_rain": 1},
+        ref_date="2026-12-29",
+    )
+    aug_ids = {it["id"] for it in augmented}
+    assert "archon_rain" in aug_ids
+    assert "zhitao_wind" in aug_ids
+
+    # Without rotation context (backwards compatibility), fresh untagged same-dc shell stays excluded
+    aug_no_rot = augment_tagged_outerwear_for_weather(
+        [hoodie, worn_rain],
+        [hoodie, worn_rain, fresh_archon],
+        assessment,
+        is_rain=True,
+    )
+    assert "archon_rain" not in {it["id"] for it in aug_no_rot}
+
+    # In get_rotation_prioritized_closet, fresh ARCHON must rank ahead of yesterday's worn black_rain
+    closet = [
+        hoodie,
+        worn_rain,
+        fresh_archon,
+        fresh_zhitao,
+        {"id": "tee1", "title": "Grey Tee", "category": "Top", "dress_code": "casual", "season": ["all"], "tags": ["עבודה"]},
+        {"id": "jeans1", "title": "Blue Jeans", "category": "Bottom", "dress_code": "casual", "season": ["all"], "tags": ["עבודה"]},
+        {"id": "boots1", "title": "Black Boots", "category": "Footwear", "dress_code": "casual", "season": ["winter"], "tags": ["עבודה"]},
+    ]
+    prioritized = asyncio.run(
+        get_rotation_prioritized_closet(
+            "u-test",
+            limit=20,
+            style_dress_for="עבודה, Casual, קז׳ואל",
+            weather=rain_weather,
+            filter_tags=["עבודה", "Casual", "קז׳ואל"],
+            is_tags_filter=True,
+            target_date="2026-12-29",
+            recent_item_weights={"black_rain": 1},
+            preloaded_items=closet,
+        )
+    )
+    ow_order = [it["id"] for it in prioritized if it.get("category") == "Outerwear"]
+    assert "archon_rain" in ow_order
+    assert ow_order.index("archon_rain") < ow_order.index("black_rain")
+
+
 def test_hebrew_geresh_tag_normalization():
     """Hebrew Geresh (׳) and ASCII apostrophe (') match symmetrically in strict tag filters."""
     from app.services.stylist_scheduler_brain import _item_has_any_tag
