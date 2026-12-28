@@ -960,6 +960,29 @@ describe('Dress taxonomy, necklines, silhouettes & 3D->2D persistence', () => {
     }
     expect(minCurvedStrapFrontY).toBeLessThan(1.29);
 
+    // Front bustier UVs must be strictly continuous & symmetric across x = 0 on split-cup rows
+    // (no jump from leftSeg.segMax to rightSeg.segMin that creates a center spire or cliff).
+    const cbUv = curvedBustierGeo.attributes.uv;
+    let uLeftMid = null;
+    let uCenterMid = null;
+    let uRightMid = null;
+    for (let i = 0; i < cbPos.count; i++) {
+      if (cbPos.getZ(i) <= 0.04) continue;
+      const y = cbPos.getY(i);
+      if (y < 1.28 || y > 1.32) continue;
+      const x = cbPos.getX(i);
+      if (Math.abs(x) < 0.004 && uCenterMid === null) uCenterMid = cbUv.getX(i);
+      else if (x > -0.045 && x < -0.015 && uLeftMid === null) uLeftMid = cbUv.getX(i);
+      else if (x > 0.015 && x < 0.045 && uRightMid === null) uRightMid = cbUv.getX(i);
+    }
+    expect(uLeftMid).not.toBeNull();
+    expect(uCenterMid).not.toBeNull();
+    expect(uRightMid).not.toBeNull();
+    expect(uLeftMid).toBeLessThan(uCenterMid);
+    expect(uCenterMid).toBeLessThan(uRightMid);
+    expect(uCenterMid).toBeGreaterThan(0.42);
+    expect(uCenterMid).toBeLessThan(0.58);
+
     const strapXs = [];
     const strapUs = [];
     let maxThinStrapY = -Infinity;

@@ -2913,6 +2913,25 @@ export function createRealisticDressGeometry({
           .filter(([a, b]) => b - a >= 0.03);
         if (!uRuns.length) return null;
         if (
+          isSoftBustierDress &&
+          maskStrapInfo?.hasDualStraps &&
+          !effHasSleeves &&
+          uRuns.length >= 2 &&
+          isFront &&
+          vLookup >= 0.62
+        ) {
+          // Soft bustier dresses use front alphaTest cutout for the real sweetheart dip,
+          // so keep UV mapping continuous across sinT = 0 instead of splitting left/right halves
+          // (splitting jumped from leftSeg.segMax to rightSeg.segMin, creating a center spire & cliff).
+          const uFirst = uRuns[0][0];
+          const uLast = uRuns[uRuns.length - 1][1];
+          const sp = uLast - uFirst;
+          const ins = Math.max(0.008, sp * 0.02);
+          if (sp > ins * 2.2) {
+            return { segMin: uFirst + ins, segMax: uLast - ins, isSplitHalf: false };
+          }
+        }
+        if (
           !effHasSleeves &&
           uRuns.length === 2 &&
           isFront &&
