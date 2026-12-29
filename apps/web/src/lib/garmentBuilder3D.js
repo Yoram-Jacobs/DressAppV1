@@ -4825,11 +4825,11 @@ export function createRealisticTopGeometry({
         yLocalTop = openFrontCollarRimY(cosT);
       } else if (isLapelOuterwear) {
         // C1-smooth tailored lapel opening unified across blazers, tailored jackets, trench coats,
-        // and overcoats. On coats, extend the diagonal V-line to |sinT|=0.78 (~51°) so it flows
-        // directly into the standing coat collar (`gapFront = 0.88`, 50°) with no vertical corner.
+        // and overcoats. On coats, align the diagonal V-line to |sinT|=0.63 (~39°) so it hugs
+        // the sides of the neck and meets the standing coat collar (`gapFront = 0.68`, ~39°).
         const frontW = smoothstep(0.05, 0.90, cosT);
-        const uLat = clamp(absSin / (isCoatOuter ? 0.78 : 0.56), 0, 1);
-        const dip = isCoatOuter ? Math.pow(1 - uLat, 1.45) : Math.pow(1 - uLat * uLat, 2);
+        const uLat = clamp(absSin / (isCoatOuter ? 0.63 : 0.56), 0, 1);
+        const dip = isCoatOuter ? Math.pow(1 - uLat, 1.35) : Math.pow(1 - uLat * uLat, 2);
         const vDepth = (isTailoredBlazer || isCoatOuter) ? (isMale ? 0.145 : 0.138) : (isMale ? 0.088 : 0.082);
         yLocalTop = yTop - dip * vDepth * frontW;
       }
@@ -5928,7 +5928,7 @@ export function createRealisticTopGeometry({
     // back silhouette and detached inward-pointing front lapel corners on coats.
     const nxLap = 40;
     const nyLap = 5; // 0: base seam | 1: mid outer | 2: top outer crest | 3: inner crest | 4: inner base
-    const gapFront = 0.88; // stops cleanly at side-neck/lapel roll (|theta| >= ~50°), matching diagonal lapel slope
+    const gapFront = 0.68; // matches coat front V contour (|sinT|=0.63, ~39°), hugging side neck cleanly
     const lapStandH = isMale ? 0.042 : 0.038;
     const lapThick = 0.0085;
     const lapClear = 0.006 + effLayerOffset * 0.45;
