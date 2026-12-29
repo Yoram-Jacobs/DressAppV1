@@ -10099,17 +10099,17 @@ export const ONBOARDING_STATIC_DATASET = [
       "collared"
     ],
     "image_url": "/assets/onboarding/w_shirt_buttondown_striped_cutout.png?v=nb2",
-    "avatar_overlay_url": "/assets/onboarding/w_shirt_buttondown_striped.png?v=nb2",
+    "avatar_overlay_url": "/assets/onboarding/w_shirt_buttondown_striped.png?v=nb3",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
-      "avatar_version": "nb_apose_v2",
+      "avatar_version": "nb_apose_v3",
       "fit_mode": "photo_contour",
       "default_sex": "female",
       "default_viewbox": {
-        "x": 17.0,
-        "y": 99.5,
-        "width": 166.0,
+        "x": 11.5,
+        "y": 98.5,
+        "width": 177.0,
         "height": 131.0
       },
       "point_cloud": {
@@ -10117,362 +10117,362 @@ export const ONBOARDING_STATIC_DATASET = [
         "cols": 5,
         "vertices": [
           {
-            "u": 0.4139,
-            "v": 0.0038,
-            "svg_x": 85.71,
-            "svg_y": 100.0,
+            "u": 0.4237,
+            "v": 0.0019,
+            "svg_x": 86.49,
+            "svg_y": 98.75,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.4569,
-            "v": 0.0038,
-            "svg_x": 92.85,
-            "svg_y": 100.0,
+            "u": 0.4605,
+            "v": 0.0019,
+            "svg_x": 93.01,
+            "svg_y": 98.75,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.5,
-            "v": 0.0038,
-            "svg_x": 100.0,
-            "svg_y": 100.0,
+            "u": 0.4972,
+            "v": 0.0019,
+            "svg_x": 99.5,
+            "svg_y": 98.75,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": true
           },
           {
-            "u": 0.5431,
-            "v": 0.0038,
-            "svg_x": 107.15,
-            "svg_y": 100.0,
+            "u": 0.5339,
+            "v": 0.0019,
+            "svg_x": 106.0,
+            "svg_y": 98.75,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.5861,
-            "v": 0.0038,
-            "svg_x": 114.29,
-            "svg_y": 100.0,
+            "u": 0.5706,
+            "v": 0.0019,
+            "svg_x": 112.5,
+            "svg_y": 98.75,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.2417,
-            "v": 0.1456,
-            "svg_x": 57.12,
-            "svg_y": 118.57,
+            "u": 0.2401,
+            "v": 0.1431,
+            "svg_x": 54.0,
+            "svg_y": 117.25,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.3701,
-            "v": 0.1456,
-            "svg_x": 78.44,
-            "svg_y": 118.57,
+            "u": 0.3686,
+            "v": 0.1431,
+            "svg_x": 76.74,
+            "svg_y": 117.25,
             "zone": "shoulders",
             "is_edge": false,
             "is_center": false
           },
           {
-            "u": 0.4985,
-            "v": 0.1456,
+            "u": 0.4972,
+            "v": 0.1431,
+            "svg_x": 99.5,
+            "svg_y": 117.25,
+            "zone": "shoulders",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.6257,
+            "v": 0.1431,
+            "svg_x": 122.25,
+            "svg_y": 117.25,
+            "zone": "shoulders",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.7542,
+            "v": 0.1431,
+            "svg_x": 144.99,
+            "svg_y": 117.25,
+            "zone": "shoulders",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.1864,
+            "v": 0.2882,
+            "svg_x": 44.49,
+            "svg_y": 136.25,
+            "zone": "chest",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.3425,
+            "v": 0.2882,
+            "svg_x": 72.12,
+            "svg_y": 136.25,
+            "zone": "chest",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.4986,
+            "v": 0.2882,
             "svg_x": 99.75,
-            "svg_y": 118.57,
-            "zone": "shoulders",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.6269,
-            "v": 0.1456,
-            "svg_x": 121.06,
-            "svg_y": 118.57,
-            "zone": "shoulders",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.7553,
-            "v": 0.1456,
-            "svg_x": 142.38,
-            "svg_y": 118.57,
-            "zone": "shoulders",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.1903,
-            "v": 0.2874,
-            "svg_x": 48.6,
-            "svg_y": 137.14,
-            "zone": "chest",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.3452,
-            "v": 0.2874,
-            "svg_x": 74.3,
-            "svg_y": 137.14,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5,
-            "v": 0.2874,
-            "svg_x": 100.0,
-            "svg_y": 137.14,
+            "svg_y": 136.25,
             "zone": "chest",
             "is_edge": false,
             "is_center": true
           },
           {
-            "u": 0.6548,
-            "v": 0.2874,
-            "svg_x": 125.7,
-            "svg_y": 137.14,
+            "u": 0.6547,
+            "v": 0.2882,
+            "svg_x": 127.38,
+            "svg_y": 136.25,
             "zone": "chest",
             "is_edge": false,
             "is_center": false
           },
           {
-            "u": 0.8097,
-            "v": 0.2874,
-            "svg_x": 151.4,
-            "svg_y": 137.14,
+            "u": 0.8107,
+            "v": 0.2882,
+            "svg_x": 154.99,
+            "svg_y": 136.25,
             "zone": "chest",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.139,
-            "v": 0.4291,
-            "svg_x": 40.07,
-            "svg_y": 155.71,
+            "u": 0.1525,
+            "v": 0.4294,
+            "svg_x": 38.49,
+            "svg_y": 154.75,
             "zone": "chest",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.3195,
-            "v": 0.4291,
-            "svg_x": 70.03,
-            "svg_y": 155.71,
+            "u": 0.3256,
+            "v": 0.4294,
+            "svg_x": 69.13,
+            "svg_y": 154.75,
             "zone": "chest",
             "is_edge": false,
             "is_center": false
           },
           {
-            "u": 0.5,
-            "v": 0.4291,
-            "svg_x": 100.0,
-            "svg_y": 155.71,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.6805,
-            "v": 0.4291,
-            "svg_x": 129.97,
-            "svg_y": 155.71,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.861,
-            "v": 0.4291,
-            "svg_x": 159.93,
-            "svg_y": 155.71,
-            "zone": "chest",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.0906,
-            "v": 0.5709,
-            "svg_x": 32.05,
-            "svg_y": 174.29,
-            "zone": "waist",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.2946,
-            "v": 0.5709,
-            "svg_x": 65.9,
-            "svg_y": 174.29,
-            "zone": "waist",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.4985,
-            "v": 0.5709,
+            "u": 0.4986,
+            "v": 0.4294,
             "svg_x": 99.75,
-            "svg_y": 174.29,
+            "svg_y": 154.75,
+            "zone": "chest",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.6716,
+            "v": 0.4294,
+            "svg_x": 130.37,
+            "svg_y": 154.75,
+            "zone": "chest",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.8446,
+            "v": 0.4294,
+            "svg_x": 160.99,
+            "svg_y": 154.75,
+            "zone": "chest",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.1017,
+            "v": 0.5706,
+            "svg_x": 29.5,
+            "svg_y": 173.25,
+            "zone": "waist",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.3001,
+            "v": 0.5706,
+            "svg_x": 64.62,
+            "svg_y": 173.25,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.4986,
+            "v": 0.5706,
+            "svg_x": 99.75,
+            "svg_y": 173.25,
             "zone": "waist",
             "is_edge": false,
             "is_center": true
           },
           {
-            "u": 0.7024,
-            "v": 0.5709,
-            "svg_x": 133.6,
-            "svg_y": 174.29,
+            "u": 0.697,
+            "v": 0.5706,
+            "svg_x": 134.87,
+            "svg_y": 173.25,
             "zone": "waist",
             "is_edge": false,
             "is_center": false
           },
           {
-            "u": 0.9063,
-            "v": 0.5709,
-            "svg_x": 167.45,
-            "svg_y": 174.29,
+            "u": 0.8955,
+            "v": 0.5706,
+            "svg_x": 170.0,
+            "svg_y": 173.25,
             "zone": "waist",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.0514,
-            "v": 0.7126,
-            "svg_x": 25.53,
-            "svg_y": 192.86,
+            "u": 0.0565,
+            "v": 0.7118,
+            "svg_x": 21.5,
+            "svg_y": 191.75,
             "zone": "waist",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.2757,
-            "v": 0.7126,
-            "svg_x": 62.76,
-            "svg_y": 192.86,
+            "u": 0.2775,
+            "v": 0.7118,
+            "svg_x": 60.62,
+            "svg_y": 191.75,
             "zone": "waist",
             "is_edge": false,
             "is_center": false
           },
           {
-            "u": 0.5,
-            "v": 0.7126,
-            "svg_x": 100.0,
-            "svg_y": 192.86,
+            "u": 0.4986,
+            "v": 0.7118,
+            "svg_x": 99.75,
+            "svg_y": 191.75,
             "zone": "waist",
             "is_edge": false,
             "is_center": true
           },
           {
-            "u": 0.7243,
-            "v": 0.7126,
-            "svg_x": 137.24,
-            "svg_y": 192.86,
+            "u": 0.7196,
+            "v": 0.7118,
+            "svg_x": 138.87,
+            "svg_y": 191.75,
             "zone": "waist",
             "is_edge": false,
             "is_center": false
           },
           {
-            "u": 0.9486,
-            "v": 0.7126,
-            "svg_x": 174.47,
-            "svg_y": 192.86,
+            "u": 0.9407,
+            "v": 0.7118,
+            "svg_x": 178.0,
+            "svg_y": 191.75,
             "zone": "waist",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.0181,
-            "v": 0.8544,
-            "svg_x": 20.01,
-            "svg_y": 211.43,
-            "zone": "hip",
+            "u": 0.0169,
+            "v": 0.8569,
+            "svg_x": 14.49,
+            "svg_y": 210.75,
+            "zone": "hips",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.2591,
-            "v": 0.8544,
-            "svg_x": 60.0,
-            "svg_y": 211.43,
-            "zone": "hip",
+            "u": 0.2578,
+            "v": 0.8569,
+            "svg_x": 57.13,
+            "svg_y": 210.75,
+            "zone": "hips",
             "is_edge": false,
             "is_center": false
           },
           {
-            "u": 0.5,
-            "v": 0.8544,
-            "svg_x": 100.0,
-            "svg_y": 211.43,
-            "zone": "hip",
+            "u": 0.4986,
+            "v": 0.8569,
+            "svg_x": 99.75,
+            "svg_y": 210.75,
+            "zone": "hips",
             "is_edge": false,
             "is_center": true
           },
           {
-            "u": 0.7409,
-            "v": 0.8544,
-            "svg_x": 140.0,
-            "svg_y": 211.43,
-            "zone": "hip",
+            "u": 0.7394,
+            "v": 0.8569,
+            "svg_x": 142.37,
+            "svg_y": 210.75,
+            "zone": "hips",
             "is_edge": false,
             "is_center": false
           },
           {
-            "u": 0.9819,
-            "v": 0.8544,
-            "svg_x": 179.99,
-            "svg_y": 211.43,
-            "zone": "hip",
+            "u": 0.9802,
+            "v": 0.8569,
+            "svg_x": 185.0,
+            "svg_y": 210.75,
+            "zone": "hips",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.0876,
-            "v": 0.9962,
-            "svg_x": 31.54,
-            "svg_y": 230.0,
-            "zone": "hip",
+            "u": 0.3955,
+            "v": 0.9981,
+            "svg_x": 81.5,
+            "svg_y": 229.25,
+            "zone": "hips",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.2938,
-            "v": 0.9962,
-            "svg_x": 65.77,
-            "svg_y": 230.0,
-            "zone": "hip",
+            "u": 0.447,
+            "v": 0.9981,
+            "svg_x": 90.62,
+            "svg_y": 229.25,
+            "zone": "hips",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.5,
-            "v": 0.9962,
-            "svg_x": 100.0,
-            "svg_y": 230.0,
-            "zone": "hip",
+            "u": 0.4986,
+            "v": 0.9981,
+            "svg_x": 99.75,
+            "svg_y": 229.25,
+            "zone": "hips",
             "is_edge": true,
             "is_center": true
           },
           {
-            "u": 0.7062,
-            "v": 0.9962,
-            "svg_x": 134.23,
-            "svg_y": 230.0,
-            "zone": "hip",
+            "u": 0.5501,
+            "v": 0.9981,
+            "svg_x": 108.87,
+            "svg_y": 229.25,
+            "zone": "hips",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.9124,
-            "v": 0.9962,
-            "svg_x": 168.46,
-            "svg_y": 230.0,
-            "zone": "hip",
+            "u": 0.6017,
+            "v": 0.9981,
+            "svg_x": 118.0,
+            "svg_y": 229.25,
+            "zone": "hips",
             "is_edge": true,
             "is_center": false
           }
@@ -10813,17 +10813,17 @@ export const ONBOARDING_STATIC_DATASET = [
       "collared"
     ],
     "image_url": "/assets/onboarding/w_blouse_stand_collar_cutout.png?v=nb2",
-    "avatar_overlay_url": "/assets/onboarding/w_blouse_stand_collar.png?v=nb2",
+    "avatar_overlay_url": "/assets/onboarding/w_blouse_stand_collar.png?v=nb3",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
-      "avatar_version": "nb_apose_v2",
+      "avatar_version": "nb_apose_v3",
       "fit_mode": "photo_contour",
       "default_sex": "female",
       "default_viewbox": {
-        "x": 16.0,
-        "y": 99.5,
-        "width": 168.0,
+        "x": 6.0,
+        "y": 98.5,
+        "width": 188.0,
         "height": 129.0
       },
       "point_cloud": {
@@ -10831,362 +10831,362 @@ export const ONBOARDING_STATIC_DATASET = [
         "cols": 5,
         "vertices": [
           {
-            "u": 0.4239,
-            "v": 0.0039,
-            "svg_x": 87.21,
-            "svg_y": 100.0,
+            "u": 0.4309,
+            "v": 0.0019,
+            "svg_x": 87.01,
+            "svg_y": 98.75,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.4619,
-            "v": 0.0039,
-            "svg_x": 93.61,
-            "svg_y": 100.0,
+            "u": 0.4648,
+            "v": 0.0019,
+            "svg_x": 93.38,
+            "svg_y": 98.75,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.5,
-            "v": 0.0039,
-            "svg_x": 100.0,
-            "svg_y": 100.0,
+            "u": 0.4987,
+            "v": 0.0019,
+            "svg_x": 99.76,
+            "svg_y": 98.75,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": true
           },
           {
-            "u": 0.5381,
-            "v": 0.0039,
-            "svg_x": 106.39,
-            "svg_y": 100.0,
+            "u": 0.5326,
+            "v": 0.0019,
+            "svg_x": 106.13,
+            "svg_y": 98.75,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.5761,
-            "v": 0.0039,
-            "svg_x": 112.79,
-            "svg_y": 100.0,
+            "u": 0.5665,
+            "v": 0.0019,
+            "svg_x": 112.5,
+            "svg_y": 98.75,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.2597,
-            "v": 0.144,
-            "svg_x": 59.63,
-            "svg_y": 118.07,
+            "u": 0.2447,
+            "v": 0.1453,
+            "svg_x": 52.0,
+            "svg_y": 117.24,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.3806,
-            "v": 0.144,
-            "svg_x": 79.94,
-            "svg_y": 118.07,
+            "u": 0.3723,
+            "v": 0.1453,
+            "svg_x": 75.99,
+            "svg_y": 117.24,
             "zone": "shoulders",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5015,
-            "v": 0.144,
-            "svg_x": 100.25,
-            "svg_y": 118.07,
-            "zone": "shoulders",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.6224,
-            "v": 0.144,
-            "svg_x": 120.56,
-            "svg_y": 118.07,
-            "zone": "shoulders",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.7433,
-            "v": 0.144,
-            "svg_x": 140.87,
-            "svg_y": 118.07,
-            "zone": "shoulders",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.2,
-            "v": 0.2879,
-            "svg_x": 49.6,
-            "svg_y": 136.64,
-            "zone": "chest",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.3507,
-            "v": 0.2879,
-            "svg_x": 74.93,
-            "svg_y": 136.64,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5015,
-            "v": 0.2879,
-            "svg_x": 100.25,
-            "svg_y": 136.64,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.6522,
-            "v": 0.2879,
-            "svg_x": 125.58,
-            "svg_y": 136.64,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.803,
-            "v": 0.2879,
-            "svg_x": 150.9,
-            "svg_y": 136.64,
-            "zone": "chest",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.1463,
-            "v": 0.428,
-            "svg_x": 40.57,
-            "svg_y": 154.71,
-            "zone": "chest",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.3239,
-            "v": 0.428,
-            "svg_x": 70.41,
-            "svg_y": 154.71,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5015,
-            "v": 0.428,
-            "svg_x": 100.25,
-            "svg_y": 154.71,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.6791,
-            "v": 0.428,
-            "svg_x": 130.09,
-            "svg_y": 154.71,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.8567,
-            "v": 0.428,
-            "svg_x": 159.93,
-            "svg_y": 154.71,
-            "zone": "chest",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.0955,
-            "v": 0.572,
-            "svg_x": 32.05,
-            "svg_y": 173.29,
-            "zone": "waist",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.2985,
-            "v": 0.572,
-            "svg_x": 66.15,
-            "svg_y": 173.29,
-            "zone": "waist",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5015,
-            "v": 0.572,
-            "svg_x": 100.25,
-            "svg_y": 173.29,
-            "zone": "waist",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.7045,
-            "v": 0.572,
-            "svg_x": 134.35,
-            "svg_y": 173.29,
-            "zone": "waist",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.9075,
-            "v": 0.572,
-            "svg_x": 168.45,
-            "svg_y": 173.29,
-            "zone": "waist",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.0507,
-            "v": 0.7121,
-            "svg_x": 24.53,
-            "svg_y": 191.36,
-            "zone": "waist",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.2754,
-            "v": 0.7121,
-            "svg_x": 62.26,
-            "svg_y": 191.36,
-            "zone": "waist",
             "is_edge": false,
             "is_center": false
           },
           {
             "u": 0.5,
-            "v": 0.7121,
+            "v": 0.1453,
             "svg_x": 100.0,
-            "svg_y": 191.36,
-            "zone": "waist",
+            "svg_y": 117.24,
+            "zone": "shoulders",
             "is_edge": false,
             "is_center": true
           },
           {
-            "u": 0.7246,
-            "v": 0.7121,
-            "svg_x": 137.74,
-            "svg_y": 191.36,
-            "zone": "waist",
+            "u": 0.6277,
+            "v": 0.1453,
+            "svg_x": 124.01,
+            "svg_y": 117.24,
+            "zone": "shoulders",
             "is_edge": false,
             "is_center": false
           },
           {
-            "u": 0.9493,
-            "v": 0.7121,
-            "svg_x": 175.47,
-            "svg_y": 191.36,
-            "zone": "waist",
+            "u": 0.7553,
+            "v": 0.1453,
+            "svg_x": 148.0,
+            "svg_y": 117.24,
+            "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.0149,
-            "v": 0.856,
-            "svg_x": 18.51,
-            "svg_y": 209.93,
-            "zone": "hip",
+            "u": 0.1915,
+            "v": 0.2849,
+            "svg_x": 42.0,
+            "svg_y": 135.25,
+            "zone": "chest",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.2575,
-            "v": 0.856,
-            "svg_x": 59.25,
-            "svg_y": 209.93,
-            "zone": "hip",
+            "u": 0.3457,
+            "v": 0.2849,
+            "svg_x": 70.99,
+            "svg_y": 135.25,
+            "zone": "chest",
             "is_edge": false,
             "is_center": false
           },
           {
             "u": 0.5,
-            "v": 0.856,
+            "v": 0.2849,
             "svg_x": 100.0,
-            "svg_y": 209.93,
-            "zone": "hip",
+            "svg_y": 135.25,
+            "zone": "chest",
             "is_edge": false,
             "is_center": true
           },
           {
-            "u": 0.7425,
-            "v": 0.856,
-            "svg_x": 140.75,
-            "svg_y": 209.93,
-            "zone": "hip",
+            "u": 0.6543,
+            "v": 0.2849,
+            "svg_x": 129.01,
+            "svg_y": 135.25,
+            "zone": "chest",
             "is_edge": false,
             "is_center": false
           },
           {
-            "u": 0.9851,
-            "v": 0.856,
-            "svg_x": 181.49,
-            "svg_y": 209.93,
-            "zone": "hip",
+            "u": 0.8085,
+            "v": 0.2849,
+            "svg_x": 158.0,
+            "svg_y": 135.25,
+            "zone": "chest",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.0806,
-            "v": 0.9961,
-            "svg_x": 29.54,
-            "svg_y": 228.0,
-            "zone": "hip",
+            "u": 0.1543,
+            "v": 0.4283,
+            "svg_x": 35.01,
+            "svg_y": 153.75,
+            "zone": "chest",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.2903,
-            "v": 0.9961,
-            "svg_x": 64.77,
-            "svg_y": 228.0,
-            "zone": "hip",
-            "is_edge": true,
+            "u": 0.3271,
+            "v": 0.4283,
+            "svg_x": 67.49,
+            "svg_y": 153.75,
+            "zone": "chest",
+            "is_edge": false,
             "is_center": false
           },
           {
             "u": 0.5,
-            "v": 0.9961,
+            "v": 0.4283,
             "svg_x": 100.0,
-            "svg_y": 228.0,
-            "zone": "hip",
-            "is_edge": true,
+            "svg_y": 153.75,
+            "zone": "chest",
+            "is_edge": false,
             "is_center": true
           },
           {
-            "u": 0.7097,
-            "v": 0.9961,
-            "svg_x": 135.23,
-            "svg_y": 228.0,
-            "zone": "hip",
+            "u": 0.6729,
+            "v": 0.4283,
+            "svg_x": 132.51,
+            "svg_y": 153.75,
+            "zone": "chest",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.8457,
+            "v": 0.4283,
+            "svg_x": 164.99,
+            "svg_y": 153.75,
+            "zone": "chest",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.9194,
-            "v": 0.9961,
-            "svg_x": 170.46,
-            "svg_y": 228.0,
-            "zone": "hip",
+            "u": 0.1011,
+            "v": 0.5717,
+            "svg_x": 25.01,
+            "svg_y": 172.25,
+            "zone": "waist",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.2999,
+            "v": 0.5717,
+            "svg_x": 62.38,
+            "svg_y": 172.25,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.4987,
+            "v": 0.5717,
+            "svg_x": 99.76,
+            "svg_y": 172.25,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.6975,
+            "v": 0.5717,
+            "svg_x": 137.13,
+            "svg_y": 172.25,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.8963,
+            "v": 0.5717,
+            "svg_x": 174.5,
+            "svg_y": 172.25,
+            "zone": "waist",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.0559,
+            "v": 0.7151,
+            "svg_x": 16.51,
+            "svg_y": 190.75,
+            "zone": "waist",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.2779,
+            "v": 0.7151,
+            "svg_x": 58.25,
+            "svg_y": 190.75,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.5,
+            "v": 0.7151,
+            "svg_x": 100.0,
+            "svg_y": 190.75,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.7221,
+            "v": 0.7151,
+            "svg_x": 141.75,
+            "svg_y": 190.75,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.9441,
+            "v": 0.7151,
+            "svg_x": 183.49,
+            "svg_y": 190.75,
+            "zone": "waist",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.0186,
+            "v": 0.8547,
+            "svg_x": 9.5,
+            "svg_y": 208.76,
+            "zone": "hips",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.2586,
+            "v": 0.8547,
+            "svg_x": 54.62,
+            "svg_y": 208.76,
+            "zone": "hips",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.4987,
+            "v": 0.8547,
+            "svg_x": 99.76,
+            "svg_y": 208.76,
+            "zone": "hips",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.7387,
+            "v": 0.8547,
+            "svg_x": 144.88,
+            "svg_y": 208.76,
+            "zone": "hips",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.9787,
+            "v": 0.8547,
+            "svg_x": 190.0,
+            "svg_y": 208.76,
+            "zone": "hips",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.3989,
+            "v": 0.9981,
+            "svg_x": 80.99,
+            "svg_y": 227.25,
+            "zone": "hips",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.4468,
+            "v": 0.9981,
+            "svg_x": 90.0,
+            "svg_y": 227.25,
+            "zone": "hips",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.4947,
+            "v": 0.9981,
+            "svg_x": 99.0,
+            "svg_y": 227.25,
+            "zone": "hips",
+            "is_edge": true,
+            "is_center": true
+          },
+          {
+            "u": 0.5426,
+            "v": 0.9981,
+            "svg_x": 108.01,
+            "svg_y": 227.25,
+            "zone": "hips",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.5904,
+            "v": 0.9981,
+            "svg_x": 117.0,
+            "svg_y": 227.25,
+            "zone": "hips",
             "is_edge": true,
             "is_center": false
           }
@@ -15109,17 +15109,17 @@ export const ONBOARDING_STATIC_DATASET = [
       "abbigliamento femminile"
     ],
     "image_url": "/assets/onboarding/w_cardigan_long_black_cutout.png?v=nb2",
-    "avatar_overlay_url": "/assets/onboarding/w_cardigan_long_black.png?v=nb2",
+    "avatar_overlay_url": "/assets/onboarding/w_cardigan_long_black.png?v=nb3",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
-      "avatar_version": "nb_apose_v2",
+      "avatar_version": "nb_apose_v3",
       "fit_mode": "photo_contour",
       "default_sex": "female",
       "default_viewbox": {
-        "x": 4.0,
-        "y": 99.0,
-        "width": 192.0,
+        "x": 2.0,
+        "y": 97.5,
+        "width": 196.0,
         "height": 232.5
       },
       "point_cloud": {
@@ -15127,362 +15127,362 @@ export const ONBOARDING_STATIC_DATASET = [
         "cols": 5,
         "vertices": [
           {
-            "u": 0.4439,
-            "v": 0.0022,
-            "svg_x": 89.22,
-            "svg_y": 99.5,
+            "u": 0.449,
+            "v": 0.0011,
+            "svg_x": 90.0,
+            "svg_y": 97.76,
             "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.4719,
-            "v": 0.0022,
-            "svg_x": 94.61,
-            "svg_y": 99.5,
+            "u": 0.4739,
+            "v": 0.0011,
+            "svg_x": 94.88,
+            "svg_y": 97.76,
             "zone": "shoulders",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.5,
-            "v": 0.0022,
-            "svg_x": 100.0,
-            "svg_y": 99.5,
-            "zone": "shoulders",
-            "is_edge": true,
-            "is_center": true
-          },
-          {
-            "u": 0.5281,
-            "v": 0.0022,
-            "svg_x": 105.39,
-            "svg_y": 99.5,
-            "zone": "shoulders",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.5561,
-            "v": 0.0022,
-            "svg_x": 110.78,
-            "svg_y": 99.5,
-            "zone": "shoulders",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.2507,
-            "v": 0.1444,
-            "svg_x": 52.13,
-            "svg_y": 132.57,
-            "zone": "chest",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.3753,
-            "v": 0.1444,
-            "svg_x": 76.06,
-            "svg_y": 132.57,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5,
-            "v": 0.1444,
-            "svg_x": 100.0,
-            "svg_y": 132.57,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.6247,
-            "v": 0.1444,
-            "svg_x": 123.94,
-            "svg_y": 132.57,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.7493,
-            "v": 0.1444,
-            "svg_x": 147.87,
-            "svg_y": 132.57,
-            "zone": "chest",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.1671,
-            "v": 0.2866,
-            "svg_x": 36.08,
-            "svg_y": 165.64,
-            "zone": "chest",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.3336,
-            "v": 0.2866,
-            "svg_x": 68.04,
-            "svg_y": 165.64,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5,
-            "v": 0.2866,
-            "svg_x": 100.0,
-            "svg_y": 165.64,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.6664,
-            "v": 0.2866,
-            "svg_x": 131.96,
-            "svg_y": 165.64,
-            "zone": "chest",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.8329,
-            "v": 0.2866,
-            "svg_x": 163.92,
-            "svg_y": 165.64,
-            "zone": "chest",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.094,
-            "v": 0.4289,
-            "svg_x": 22.05,
-            "svg_y": 198.71,
-            "zone": "waist",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.297,
-            "v": 0.4289,
-            "svg_x": 61.02,
-            "svg_y": 198.71,
-            "zone": "waist",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5,
-            "v": 0.4289,
-            "svg_x": 100.0,
-            "svg_y": 198.71,
-            "zone": "waist",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.703,
-            "v": 0.4289,
-            "svg_x": 138.98,
-            "svg_y": 198.71,
-            "zone": "waist",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.906,
-            "v": 0.4289,
-            "svg_x": 177.95,
-            "svg_y": 198.71,
-            "zone": "waist",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.0261,
-            "v": 0.5711,
-            "svg_x": 9.01,
-            "svg_y": 231.79,
-            "zone": "hip",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.2631,
-            "v": 0.5711,
-            "svg_x": 54.51,
-            "svg_y": 231.79,
-            "zone": "hip",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5,
-            "v": 0.5711,
-            "svg_x": 100.0,
-            "svg_y": 231.79,
-            "zone": "hip",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.7369,
-            "v": 0.5711,
-            "svg_x": 145.49,
-            "svg_y": 231.79,
-            "zone": "hip",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.9739,
-            "v": 0.5711,
-            "svg_x": 190.99,
-            "svg_y": 231.79,
-            "zone": "hip",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.0862,
-            "v": 0.7134,
-            "svg_x": 20.54,
-            "svg_y": 264.86,
-            "zone": "knee",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.2931,
-            "v": 0.7134,
-            "svg_x": 60.27,
-            "svg_y": 264.86,
-            "zone": "knee",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5,
-            "v": 0.7134,
-            "svg_x": 100.0,
-            "svg_y": 264.86,
-            "zone": "knee",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.7069,
-            "v": 0.7134,
-            "svg_x": 139.73,
-            "svg_y": 264.86,
-            "zone": "knee",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.9138,
-            "v": 0.7134,
-            "svg_x": 179.46,
-            "svg_y": 264.86,
-            "zone": "knee",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.2663,
-            "v": 0.8556,
-            "svg_x": 55.13,
-            "svg_y": 297.93,
-            "zone": "knee",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.3832,
-            "v": 0.8556,
-            "svg_x": 77.57,
-            "svg_y": 297.93,
-            "zone": "knee",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.5,
-            "v": 0.8556,
-            "svg_x": 100.0,
-            "svg_y": 297.93,
-            "zone": "knee",
-            "is_edge": false,
-            "is_center": true
-          },
-          {
-            "u": 0.6168,
-            "v": 0.8556,
-            "svg_x": 122.43,
-            "svg_y": 297.93,
-            "zone": "knee",
-            "is_edge": false,
-            "is_center": false
-          },
-          {
-            "u": 0.7337,
-            "v": 0.8556,
-            "svg_x": 144.87,
-            "svg_y": 297.93,
-            "zone": "knee",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.295,
-            "v": 0.9978,
-            "svg_x": 60.65,
-            "svg_y": 331.0,
-            "zone": "knee",
-            "is_edge": true,
-            "is_center": false
-          },
-          {
-            "u": 0.3969,
-            "v": 0.9978,
-            "svg_x": 80.2,
-            "svg_y": 331.0,
-            "zone": "knee",
             "is_edge": true,
             "is_center": false
           },
           {
             "u": 0.4987,
-            "v": 0.9978,
+            "v": 0.0011,
             "svg_x": 99.75,
-            "svg_y": 331.0,
-            "zone": "knee",
+            "svg_y": 97.76,
+            "zone": "shoulders",
             "is_edge": true,
             "is_center": true
           },
           {
-            "u": 0.6005,
-            "v": 0.9978,
-            "svg_x": 119.3,
-            "svg_y": 331.0,
-            "zone": "knee",
+            "u": 0.5236,
+            "v": 0.0011,
+            "svg_x": 104.63,
+            "svg_y": 97.76,
+            "zone": "shoulders",
             "is_edge": true,
             "is_center": false
           },
           {
-            "u": 0.7023,
-            "v": 0.9978,
-            "svg_x": 138.85,
-            "svg_y": 331.0,
-            "zone": "knee",
+            "u": 0.5485,
+            "v": 0.0011,
+            "svg_x": 109.51,
+            "svg_y": 97.76,
+            "zone": "shoulders",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.2092,
+            "v": 0.143,
+            "svg_x": 43.0,
+            "svg_y": 130.75,
+            "zone": "chest",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.354,
+            "v": 0.143,
+            "svg_x": 71.38,
+            "svg_y": 130.75,
+            "zone": "chest",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.4987,
+            "v": 0.143,
+            "svg_x": 99.75,
+            "svg_y": 130.75,
+            "zone": "chest",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.6435,
+            "v": 0.143,
+            "svg_x": 128.13,
+            "svg_y": 130.75,
+            "zone": "chest",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.7883,
+            "v": 0.143,
+            "svg_x": 156.51,
+            "svg_y": 130.75,
+            "zone": "chest",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.1276,
+            "v": 0.2871,
+            "svg_x": 27.01,
+            "svg_y": 164.25,
+            "zone": "waist",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.3138,
+            "v": 0.2871,
+            "svg_x": 63.5,
+            "svg_y": 164.25,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.5,
+            "v": 0.2871,
+            "svg_x": 100.0,
+            "svg_y": 164.25,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.6862,
+            "v": 0.2871,
+            "svg_x": 136.5,
+            "svg_y": 164.25,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.8724,
+            "v": 0.2871,
+            "svg_x": 172.99,
+            "svg_y": 164.25,
+            "zone": "waist",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.0714,
+            "v": 0.429,
+            "svg_x": 15.99,
+            "svg_y": 197.24,
+            "zone": "waist",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.2851,
+            "v": 0.429,
+            "svg_x": 57.88,
+            "svg_y": 197.24,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.4987,
+            "v": 0.429,
+            "svg_x": 99.75,
+            "svg_y": 197.24,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.7124,
+            "v": 0.429,
+            "svg_x": 141.63,
+            "svg_y": 197.24,
+            "zone": "waist",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.926,
+            "v": 0.429,
+            "svg_x": 183.5,
+            "svg_y": 197.24,
+            "zone": "waist",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.0,
+            "v": 0.571,
+            "svg_x": 2.0,
+            "svg_y": 230.26,
+            "zone": "hips",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.2494,
+            "v": 0.571,
+            "svg_x": 50.88,
+            "svg_y": 230.26,
+            "zone": "hips",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.4987,
+            "v": 0.571,
+            "svg_x": 99.75,
+            "svg_y": 230.26,
+            "zone": "hips",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.7481,
+            "v": 0.571,
+            "svg_x": 148.63,
+            "svg_y": 230.26,
+            "zone": "hips",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.9974,
+            "v": 0.571,
+            "svg_x": 197.49,
+            "svg_y": 230.26,
+            "zone": "hips",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.2628,
+            "v": 0.7129,
+            "svg_x": 53.51,
+            "svg_y": 263.25,
+            "zone": "hem",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.3807,
+            "v": 0.7129,
+            "svg_x": 76.62,
+            "svg_y": 263.25,
+            "zone": "hem",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.4987,
+            "v": 0.7129,
+            "svg_x": 99.75,
+            "svg_y": 263.25,
+            "zone": "hem",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.6167,
+            "v": 0.7129,
+            "svg_x": 122.87,
+            "svg_y": 263.25,
+            "zone": "hem",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.7347,
+            "v": 0.7129,
+            "svg_x": 146.0,
+            "svg_y": 263.25,
+            "zone": "hem",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.2526,
+            "v": 0.857,
+            "svg_x": 51.51,
+            "svg_y": 296.75,
+            "zone": "hem",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.3756,
+            "v": 0.857,
+            "svg_x": 75.62,
+            "svg_y": 296.75,
+            "zone": "hem",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.4987,
+            "v": 0.857,
+            "svg_x": 99.75,
+            "svg_y": 296.75,
+            "zone": "hem",
+            "is_edge": false,
+            "is_center": true
+          },
+          {
+            "u": 0.6218,
+            "v": 0.857,
+            "svg_x": 123.87,
+            "svg_y": 296.75,
+            "zone": "hem",
+            "is_edge": false,
+            "is_center": false
+          },
+          {
+            "u": 0.7449,
+            "v": 0.857,
+            "svg_x": 148.0,
+            "svg_y": 296.75,
+            "zone": "hem",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.3648,
+            "v": 0.9989,
+            "svg_x": 73.5,
+            "svg_y": 329.74,
+            "zone": "hem",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.4318,
+            "v": 0.9989,
+            "svg_x": 86.63,
+            "svg_y": 329.74,
+            "zone": "hem",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.4987,
+            "v": 0.9989,
+            "svg_x": 99.75,
+            "svg_y": 329.74,
+            "zone": "hem",
+            "is_edge": true,
+            "is_center": true
+          },
+          {
+            "u": 0.5657,
+            "v": 0.9989,
+            "svg_x": 112.88,
+            "svg_y": 329.74,
+            "zone": "hem",
+            "is_edge": true,
+            "is_center": false
+          },
+          {
+            "u": 0.6327,
+            "v": 0.9989,
+            "svg_x": 126.01,
+            "svg_y": 329.74,
+            "zone": "hem",
             "is_edge": true,
             "is_center": false
           }
