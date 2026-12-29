@@ -1,6 +1,7 @@
 import {
   detectGarmentInteriorOpening,
   applyInteriorOpeningAlphaMask,
+  buildCollarBackPanelCanvas,
   inpaintInteriorOpeningPixels,
 } from '../fabricPixelSynth';
 import { createRealisticTopGeometry } from '../garmentBuilder3D';
@@ -285,6 +286,16 @@ describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
     expect(ok).toBe(true);
     expect(buf[(5 * W + 10) * 4 + 3]).toBe(0);
     expect(buf[(10 * W + 10) * 4 + 3]).toBe(255);
+
+    // Also clears cavity pixels ABOVE bounds.y0 (top back-collar bridge on frontCanvas)
+    mask[1 * W + 10] = 1;
+    buf[(1 * W + 10) * 4 + 3] = 255;
+    applyInteriorOpeningAlphaMask(mockCanvas, {
+      hasInteriorOpening: true,
+      bounds: { x0: 10, y0: 5, x1: 11, y1: 6 },
+      cavityMask: mask,
+    }, 0);
+    expect(buf[(1 * W + 10) * 4 + 3]).toBe(0);
   });
 
   test('clears thin top back-collar rim bridge above detected blazer interior opening without touching outer shoulders', () => {
@@ -318,6 +329,40 @@ describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
     expect(opening.cavityMask[22 * W + 24]).toBe(0);
     expect(opening.cavityMask[22 * W + 96]).toBe(0);
     expect(opening.cavityMask[80 * W + 60]).toBe(0);
+
+    // Back-collar panel extractor keeps top collar pixels for rendering behind the avatar's neck
+    // while leaving chest/torso below the collar completely transparent (alpha = 0).
+    const origCreateElement = document.createElement.bind(document);
+    const makeMockCanvas = (initialBuf = null) => {
+      const store = initialBuf ? new Uint8ClampedArray(initialBuf) : new Uint8ClampedArray(W * H * 4);
+      const canvas = {
+        width: W,
+        height: H,
+        _buf: store,
+        getContext: () => ({
+          drawImage: (src) => {
+            if (src && src._buf) store.set(src._buf);
+          },
+          getImageData: () => ({ data: store, width: W, height: H }),
+          putImageData: (imgData) => {
+            if (imgData?.data && imgData.data !== store) store.set(imgData.data);
+          },
+        }),
+      };
+      return canvas;
+    };
+    const srcCanvas = makeMockCanvas(blazer);
+    document.createElement = (tag) => (tag === 'canvas' ? makeMockCanvas() : origCreateElement(tag));
+    try {
+      const backPanel = buildCollarBackPanelCanvas(srcCanvas, { ...opening, width: W, height: H });
+      expect(backPanel).not.toBeNull();
+      const bPx = backPanel._buf;
+      expect(bPx[(3 * W + 60) * 4 + 3]).toBeGreaterThan(200);
+      expect(bPx[(80 * W + 60) * 4 + 3]).toBe(0);
+      expect(bPx[(22 * W + 24) * 4 + 3]).toBe(0);
+    } finally {
+      document.createElement = origCreateElement;
+    }
   });
 
   test('does not erase a full-width dark navy horizontal Fair Isle stripe across a cream sweater', () => {

@@ -5184,7 +5184,9 @@ export function applyInteriorOpeningAlphaMask(canvas, opening, featherPx = 1.5) 
     const px = imgData.data;
     const b = opening.bounds || { x0: 0, y0: 0, x1: W - 1, y1: H - 1 };
     const x0 = Math.max(0, b.x0 - 2);
-    const y0 = Math.max(0, b.y0 - 2);
+    // Start at y = 0 so top back-collar bridge pixels cleared into cavityMask above bounds.y0
+    // are always masked out of the front layer (and rendered behind the neck via backCanvas).
+    const y0 = 0;
     const x1 = Math.min(W - 1, b.x1 + 2);
     const y1 = Math.min(H - 1, b.y1 + 2);
     const doFeather = featherPx >= 0.8;
@@ -5293,6 +5295,79 @@ export function buildOpenFrontBackPanelCanvas(sourceImgOrCanvas, opening) {
     }
 
     if (kept < 20) return null;
+    ctx.putImageData(imgData, 0, 0);
+    return outCanvas;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extracts a slightly shaded rear collar panel canvas for non-open-front collared/lapel/crew
+ * upper garments so 2D avatar views render the back collar BEHIND the avatar's neck
+ * (naturally obscured in the center while peeking out cleanly along both sides).
+ */
+export function buildCollarBackPanelCanvas(sourceImgOrCanvas, opening) {
+  if (
+    !sourceImgOrCanvas ||
+    !opening?.hasInteriorOpening ||
+    opening?.isFullHeightOpenFront ||
+    !opening?.cavityMask ||
+    typeof document === 'undefined'
+  ) {
+    return null;
+  }
+  const w = opening.width || sourceImgOrCanvas.naturalWidth || sourceImgOrCanvas.width || 0;
+  const h = opening.height || sourceImgOrCanvas.naturalHeight || sourceImgOrCanvas.height || 0;
+  const mask = opening.cavityMask;
+  if (w < 8 || h < 8 || mask.length !== w * h) return null;
+
+  try {
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = w;
+    outCanvas.height = h;
+    const ctx = outCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(sourceImgOrCanvas, 0, 0, w, h);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const px = imgData.data;
+
+    const b = opening.bounds || { x0: 0, y0: 0, x1: w - 1, y1: Math.round(h * 0.14) };
+    const yCollarEnd = Math.min(
+      h - 1,
+      b.y1,
+      Math.max(b.y0 + Math.round(h * 0.04), Math.round(h * 0.16))
+    );
+    const yFadeStart = Math.max(0, yCollarEnd - Math.max(3, Math.round(h * 0.02)));
+    const fadeDenom = Math.max(1, yCollarEnd - yFadeStart);
+    let kept = 0;
+
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      if (y > yCollarEnd) {
+        for (let x = 0; x < w; x++) {
+          px[(row + x) * 4 + 3] = 0;
+        }
+        continue;
+      }
+      const fade = y <= yFadeStart ? 1 : Math.max(0, (yCollarEnd - y) / fadeDenom);
+      for (let x = 0; x < w; x++) {
+        const idx = row + x;
+        const o = idx * 4;
+        const a = px[o + 3];
+        if (a <= 12 || !mask[idx]) {
+          px[o + 3] = 0;
+          continue;
+        }
+        px[o] = Math.round(px[o] * 0.86);
+        px[o + 1] = Math.round(px[o + 1] * 0.86);
+        px[o + 2] = Math.round(px[o + 2] * 0.86);
+        px[o + 3] = Math.round(a * fade);
+        kept++;
+      }
+    }
+
+    if (kept < 10) return null;
     ctx.putImageData(imgData, 0, 0);
     return outCanvas;
   } catch {

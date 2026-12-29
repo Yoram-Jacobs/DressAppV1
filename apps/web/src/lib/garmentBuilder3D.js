@@ -1391,10 +1391,12 @@ function appendArmSleevesToGeometry({
           const kCap = 0.018;
           const hCap = Math.max(0, kCap - Math.abs(vy - capCeilingY)) / kCap;
           vy = Math.min(vy, capCeilingY) - hCap * hCap * kCap * 0.25;
-        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.46 && vy > pos[1]) {
+        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.26 && vy > pos[1]) {
           // Keep the tight 0.028m local torso-roof ceiling (so sleeve roots never rise above
           // the adjacent shoulder slope) AND fall back smoothly to the nearest torso shoulder
           // vertex / `effectiveOuterRoofY` outside the torso edge (preventing coat/blazer bumps).
+          // Stop strictly at the shoulder cap (`t < 0.26`) so upper-bicep sleeves never crush
+          // into arm skin and open holes (`t >= 0.26` clears the avatar arm naturally).
           let localRoofY = -Infinity;
           let nearBestDist = Infinity;
           let nearRoofY = -Infinity;
@@ -5916,7 +5918,7 @@ export function createRealisticTopGeometry({
     // back silhouette and detached inward-pointing front lapel corners on coats.
     const nxLap = 40;
     const nyLap = 5; // 0: base seam | 1: mid outer | 2: top outer crest | 3: inner crest | 4: inner base
-    const gapFront = 0.38; // leaves open front V spanning |theta| < ~22° where lapels roll out
+    const gapFront = 0.72; // stops cleanly at side-neck/lapel roll seam (|theta| >= ~41°), no hanging front strips
     const lapStandH = isMale ? 0.042 : 0.038;
     const lapThick = 0.0085;
     const lapClear = 0.006 + effLayerOffset * 0.45;
@@ -5932,15 +5934,15 @@ export function createRealisticTopGeometry({
         const absSin = Math.abs(sinT);
         // Smooth taper down to 0 where standing collar meets front lapels (`s=0` and `s=1`)
         const endDist = Math.min(s, 1 - s);
-        const taper = smoothstep(0.0, 0.22, endDist);
+        const taper = smoothstep(0.0, 0.24, endDist);
         const backBoost = 0.85 + 0.15 * (1 - smoothstep(-0.35, 0.65, cosT));
         const hHere = lapStandH * taper * backBoost;
-        // Match torso top seam height right at the lapel opening edge
+        // Match torso top seam height cleanly along the side neck without plunging into front V
         const frontW = smoothstep(0.05, 0.90, cosT);
         const uLat = clamp(absSin / 0.56, 0, 1);
         const dip = Math.pow(1 - uLat * uLat, 2);
         const vD = isMale ? 0.145 : 0.138;
-        const yBase = yTop - dip * vD * frontW;
+        const yBase = yTop - dip * Math.min(vD, 0.018) * frontW;
         // Gentle outward roll toward top crest so tailored collar flares naturally off neck
         const rollOut = (isCoatOuter ? 0.007 : 0.005) * taper;
         const neckOut = sampleAnatomicalNeckRing(yBase + hHere, theta, isMale, lapClear + lapThick + rollOut);

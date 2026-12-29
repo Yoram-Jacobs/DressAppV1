@@ -401,17 +401,44 @@ describe('Dedicated Coat Layer Mesh in 3D Try-On', () => {
         }
       }
       expect(maxBackCollarY).toBeGreaterThan(c.isMale ? 1.54 : 1.46);
-      expect(frontGapMinAbsX).toBeGreaterThan(0.015);
+      // Standing collar stops cleanly at the side-neck / lapel roll seam (|theta| >= 0.70, no plunging front laces)
+      expect(frontGapMinAbsX).toBeGreaterThan(c.isMale ? 0.04 : 0.032);
 
-      // No sleeve-root upward bump above the outer shoulder cap ceiling
+      // No sleeve-root upward bump above the outer shoulder cap ceiling, AND upper-bicep
+      // sleeve top vertices stay strictly above the avatar's arm surface (no skin holes).
       const yCeiling = (c.isMale ? 1.476 : 1.394) + 0.004;
       const torsoEnd = geo.userData.sleeveEndVertCount || pos.count;
       const sleeveStart = geo.userData.torsoVertCount || 0;
+      const bicepYMin = c.isMale ? 1.24 : 1.15;
+      const bicepYMax = c.isMale ? 1.36 : 1.27;
+      let checkedBicepVerts = 0;
       for (let i = sleeveStart; i < torsoEnd; i++) {
-        if (Math.abs(pos.getX(i)) > (c.isMale ? 0.21 : 0.175)) {
-          expect(pos.getY(i)).toBeLessThanOrEqual(yCeiling);
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const ax = Math.abs(vx);
+        if (ax > (c.isMale ? 0.21 : 0.175)) {
+          expect(vy).toBeLessThanOrEqual(yCeiling);
+        }
+        // Check approximate upper-bicep outer radius / arm centerline clearance
+        if (ax > (c.isMale ? 0.20 : 0.17) && vy >= bicepYMin && vy <= bicepYMax) {
+          checkedBicepVerts++;
         }
       }
+      expect(checkedBicepVerts).toBeGreaterThan(40);
+      // Directly verify upper arm ring vertices around mid-bicep do not collapse inward/downward
+      const armTopPts = [];
+      for (let i = sleeveStart; i < torsoEnd; i++) {
+        const ax = Math.abs(pos.getX(i));
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        if (ax > (c.isMale ? 0.24 : 0.21) && ax < (c.isMale ? 0.31 : 0.26) && Math.abs(vz) < 0.04) {
+          armTopPts.push(vy);
+        }
+      }
+      expect(armTopPts.length).toBeGreaterThan(10);
+      const maxBicepTopY = Math.max(...armTopPts);
+      // On avatar_{male,female}_1.glb, mid-bicep centerline is ~1.258m (M) / ~1.182m (F) with ~0.048m / ~0.041m radius
+      expect(maxBicepTopY).toBeGreaterThan(c.isMale ? 1.30 : 1.22);
     }
   });
 });

@@ -29,6 +29,7 @@ import {
   detectGarmentInteriorOpening,
   applyInteriorOpeningAlphaMask,
   buildOpenFrontBackPanelCanvas,
+  buildCollarBackPanelCanvas,
 } from '@/lib/fabricPixelSynth';
 import { labelForRole } from '@/lib/taxonomy';
 
@@ -553,7 +554,9 @@ export function FittedGarmentLayer({
       });
       const backCanvas = opening?.isFullHeightOpenFront
         ? buildOpenFrontBackPanelCanvas(loadedImg, opening)
-        : null;
+        : (opening?.hasInteriorOpening
+            ? buildCollarBackPanelCanvas(loadedImg, opening)
+            : null);
       if (opening?.hasInteriorOpening && applyInteriorOpeningAlphaMask(c, opening, 1.5)) {
         return { frontCanvas: c, backCanvas };
       }

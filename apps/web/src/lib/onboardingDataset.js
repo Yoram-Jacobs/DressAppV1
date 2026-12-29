@@ -13672,18 +13672,18 @@ export const ONBOARDING_STATIC_DATASET = [
       "formal"
     ],
     "image_url": "/assets/onboarding/w_blazer_suit_black_cutout.png",
-    "avatar_overlay_url": "/assets/onboarding/w_blazer_suit_black.png?v=nb4",
+    "avatar_overlay_url": "/assets/onboarding/w_blazer_suit_black.png?v=nb5",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
-      "avatar_version": "nb_apose_v4",
+      "avatar_version": "nb_apose_v5",
       "fit_mode": "photo_contour",
       "default_sex": "female",
       "default_viewbox": {
         "x": 14.0,
-        "y": 100.0,
+        "y": 96.0,
         "width": 172.0,
-        "height": 128.0
+        "height": 132.0
       },
       "point_cloud": {
         "rows": 8,
@@ -13691,7 +13691,7 @@ export const ONBOARDING_STATIC_DATASET = [
         "vertices": [
           {
             "u": 0.3983,
-            "v": 0.0059,
+            "v": 0.036,
             "svg_x": 82.51,
             "svg_y": 100.76,
             "zone": "shoulders",
@@ -13700,7 +13700,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4484,
-            "v": 0.0059,
+            "v": 0.036,
             "svg_x": 91.12,
             "svg_y": 100.76,
             "zone": "shoulders",
@@ -13709,7 +13709,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4985,
-            "v": 0.0059,
+            "v": 0.036,
             "svg_x": 99.74,
             "svg_y": 100.76,
             "zone": "shoulders",
@@ -13718,7 +13718,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5487,
-            "v": 0.0059,
+            "v": 0.036,
             "svg_x": 108.38,
             "svg_y": 100.76,
             "zone": "shoulders",
@@ -13727,7 +13727,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5988,
-            "v": 0.0059,
+            "v": 0.036,
             "svg_x": 116.99,
             "svg_y": 100.76,
             "zone": "shoulders",
@@ -13736,7 +13736,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2267,
-            "v": 0.1465,
+            "v": 0.1724,
             "svg_x": 52.99,
             "svg_y": 118.75,
             "zone": "shoulders",
@@ -13745,7 +13745,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3626,
-            "v": 0.1465,
+            "v": 0.1724,
             "svg_x": 76.37,
             "svg_y": 118.75,
             "zone": "shoulders",
@@ -13754,7 +13754,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4985,
-            "v": 0.1465,
+            "v": 0.1724,
             "svg_x": 99.74,
             "svg_y": 118.75,
             "zone": "shoulders",
@@ -13763,7 +13763,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6344,
-            "v": 0.1465,
+            "v": 0.1724,
             "svg_x": 123.12,
             "svg_y": 118.75,
             "zone": "shoulders",
@@ -13772,7 +13772,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7703,
-            "v": 0.1465,
+            "v": 0.1724,
             "svg_x": 146.49,
             "svg_y": 118.75,
             "zone": "shoulders",
@@ -13781,7 +13781,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.1948,
-            "v": 0.2871,
+            "v": 0.3087,
             "svg_x": 47.51,
             "svg_y": 136.75,
             "zone": "chest",
@@ -13790,7 +13790,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3467,
-            "v": 0.2871,
+            "v": 0.3087,
             "svg_x": 73.63,
             "svg_y": 136.75,
             "zone": "chest",
@@ -13799,7 +13799,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4985,
-            "v": 0.2871,
+            "v": 0.3087,
             "svg_x": 99.74,
             "svg_y": 136.75,
             "zone": "chest",
@@ -13808,7 +13808,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6504,
-            "v": 0.2871,
+            "v": 0.3087,
             "svg_x": 125.87,
             "svg_y": 136.75,
             "zone": "chest",
@@ -13817,7 +13817,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8023,
-            "v": 0.2871,
+            "v": 0.3087,
             "svg_x": 152.0,
             "svg_y": 136.75,
             "zone": "chest",
@@ -13826,7 +13826,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.1541,
-            "v": 0.4277,
+            "v": 0.445,
             "svg_x": 40.51,
             "svg_y": 154.75,
             "zone": "chest",
@@ -13835,7 +13835,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3263,
-            "v": 0.4277,
+            "v": 0.445,
             "svg_x": 70.12,
             "svg_y": 154.75,
             "zone": "chest",
@@ -13844,7 +13844,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4985,
-            "v": 0.4277,
+            "v": 0.445,
             "svg_x": 99.74,
             "svg_y": 154.75,
             "zone": "chest",
@@ -13853,7 +13853,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6708,
-            "v": 0.4277,
+            "v": 0.445,
             "svg_x": 129.38,
             "svg_y": 154.75,
             "zone": "chest",
@@ -13862,7 +13862,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.843,
-            "v": 0.4277,
+            "v": 0.445,
             "svg_x": 159.0,
             "svg_y": 154.75,
             "zone": "chest",
@@ -13871,7 +13871,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.1105,
-            "v": 0.5723,
+            "v": 0.5853,
             "svg_x": 33.01,
             "svg_y": 173.25,
             "zone": "waist",
@@ -13880,7 +13880,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3045,
-            "v": 0.5723,
+            "v": 0.5853,
             "svg_x": 66.37,
             "svg_y": 173.25,
             "zone": "waist",
@@ -13889,7 +13889,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4985,
-            "v": 0.5723,
+            "v": 0.5853,
             "svg_x": 99.74,
             "svg_y": 173.25,
             "zone": "waist",
@@ -13898,7 +13898,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6926,
-            "v": 0.5723,
+            "v": 0.5853,
             "svg_x": 133.13,
             "svg_y": 173.25,
             "zone": "waist",
@@ -13907,7 +13907,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8866,
-            "v": 0.5723,
+            "v": 0.5853,
             "svg_x": 166.5,
             "svg_y": 173.25,
             "zone": "waist",
@@ -13916,7 +13916,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.064,
-            "v": 0.7129,
+            "v": 0.7216,
             "svg_x": 25.01,
             "svg_y": 191.25,
             "zone": "waist",
@@ -13925,7 +13925,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2805,
-            "v": 0.7129,
+            "v": 0.7216,
             "svg_x": 62.25,
             "svg_y": 191.25,
             "zone": "waist",
@@ -13934,7 +13934,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4971,
-            "v": 0.7129,
+            "v": 0.7216,
             "svg_x": 99.5,
             "svg_y": 191.25,
             "zone": "waist",
@@ -13943,7 +13943,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7137,
-            "v": 0.7129,
+            "v": 0.7216,
             "svg_x": 136.76,
             "svg_y": 191.25,
             "zone": "waist",
@@ -13952,7 +13952,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9302,
-            "v": 0.7129,
+            "v": 0.7216,
             "svg_x": 173.99,
             "svg_y": 191.25,
             "zone": "waist",
@@ -13961,7 +13961,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0233,
-            "v": 0.8535,
+            "v": 0.8579,
             "svg_x": 18.01,
             "svg_y": 209.25,
             "zone": "hips",
@@ -13970,7 +13970,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2609,
-            "v": 0.8535,
+            "v": 0.8579,
             "svg_x": 58.87,
             "svg_y": 209.25,
             "zone": "hips",
@@ -13979,7 +13979,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4985,
-            "v": 0.8535,
+            "v": 0.8579,
             "svg_x": 99.74,
             "svg_y": 209.25,
             "zone": "hips",
@@ -13988,7 +13988,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7362,
-            "v": 0.8535,
+            "v": 0.8579,
             "svg_x": 140.63,
             "svg_y": 209.25,
             "zone": "hips",
@@ -13997,7 +13997,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9738,
-            "v": 0.8535,
+            "v": 0.8579,
             "svg_x": 181.49,
             "svg_y": 209.25,
             "zone": "hips",
@@ -14006,7 +14006,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3547,
-            "v": 0.9941,
+            "v": 0.9943,
             "svg_x": 75.01,
             "svg_y": 227.24,
             "zone": "hips",
@@ -14015,7 +14015,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4281,
-            "v": 0.9941,
+            "v": 0.9943,
             "svg_x": 87.63,
             "svg_y": 227.24,
             "zone": "hips",
@@ -14024,7 +14024,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5015,
-            "v": 0.9941,
+            "v": 0.9943,
             "svg_x": 100.26,
             "svg_y": 227.24,
             "zone": "hips",
@@ -14033,7 +14033,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5749,
-            "v": 0.9941,
+            "v": 0.9943,
             "svg_x": 112.88,
             "svg_y": 227.24,
             "zone": "hips",
@@ -14042,7 +14042,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6483,
-            "v": 0.9941,
+            "v": 0.9943,
             "svg_x": 125.51,
             "svg_y": 227.24,
             "zone": "hips",
@@ -14387,18 +14387,18 @@ export const ONBOARDING_STATIC_DATASET = [
       "bovenkleding"
     ],
     "image_url": "/assets/onboarding/w_trench_coat_cream_cutout.png",
-    "avatar_overlay_url": "/assets/onboarding/w_trench_coat_cream.png?v=nb4",
+    "avatar_overlay_url": "/assets/onboarding/w_trench_coat_cream.png?v=nb5",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
-      "avatar_version": "nb_apose_v4",
+      "avatar_version": "nb_apose_v5",
       "fit_mode": "photo_contour",
       "default_sex": "female",
       "default_viewbox": {
         "x": 2.0,
-        "y": 98.5,
+        "y": 94.53,
         "width": 196.0,
-        "height": 223.0
+        "height": 226.97
       },
       "point_cloud": {
         "rows": 8,
@@ -14406,7 +14406,7 @@ export const ONBOARDING_STATIC_DATASET = [
         "vertices": [
           {
             "u": 0.401,
-            "v": 0.0033,
+            "v": 0.0207,
             "svg_x": 80.6,
             "svg_y": 99.24,
             "zone": "shoulders",
@@ -14415,7 +14415,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4486,
-            "v": 0.0033,
+            "v": 0.0207,
             "svg_x": 89.93,
             "svg_y": 99.24,
             "zone": "shoulders",
@@ -14424,7 +14424,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4963,
-            "v": 0.0033,
+            "v": 0.0207,
             "svg_x": 99.27,
             "svg_y": 99.24,
             "zone": "shoulders",
@@ -14433,7 +14433,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5439,
-            "v": 0.0033,
+            "v": 0.0207,
             "svg_x": 108.6,
             "svg_y": 99.24,
             "zone": "shoulders",
@@ -14442,7 +14442,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5916,
-            "v": 0.0033,
+            "v": 0.0207,
             "svg_x": 117.95,
             "svg_y": 99.24,
             "zone": "shoulders",
@@ -14451,7 +14451,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2599,
-            "v": 0.1459,
+            "v": 0.1609,
             "svg_x": 52.94,
             "svg_y": 131.04,
             "zone": "chest",
@@ -14460,7 +14460,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3793,
-            "v": 0.1459,
+            "v": 0.1609,
             "svg_x": 76.34,
             "svg_y": 131.04,
             "zone": "chest",
@@ -14469,7 +14469,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4988,
-            "v": 0.1459,
+            "v": 0.1609,
             "svg_x": 99.76,
             "svg_y": 131.04,
             "zone": "chest",
@@ -14478,7 +14478,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6182,
-            "v": 0.1459,
+            "v": 0.1609,
             "svg_x": 123.17,
             "svg_y": 131.04,
             "zone": "chest",
@@ -14487,7 +14487,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7376,
-            "v": 0.1459,
+            "v": 0.1609,
             "svg_x": 146.57,
             "svg_y": 131.04,
             "zone": "chest",
@@ -14496,7 +14496,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.203,
-            "v": 0.2862,
+            "v": 0.2987,
             "svg_x": 41.79,
             "svg_y": 162.32,
             "zone": "waist",
@@ -14505,7 +14505,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3502,
-            "v": 0.2862,
+            "v": 0.2987,
             "svg_x": 70.64,
             "svg_y": 162.32,
             "zone": "waist",
@@ -14514,7 +14514,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4975,
-            "v": 0.2862,
+            "v": 0.2987,
             "svg_x": 99.51,
             "svg_y": 162.32,
             "zone": "waist",
@@ -14523,7 +14523,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6448,
-            "v": 0.2862,
+            "v": 0.2987,
             "svg_x": 128.38,
             "svg_y": 162.32,
             "zone": "waist",
@@ -14532,7 +14532,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7921,
-            "v": 0.2862,
+            "v": 0.2987,
             "svg_x": 157.25,
             "svg_y": 162.32,
             "zone": "waist",
@@ -14541,7 +14541,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.1188,
-            "v": 0.4287,
+            "v": 0.4387,
             "svg_x": 25.28,
             "svg_y": 194.1,
             "zone": "waist",
@@ -14550,7 +14550,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3088,
-            "v": 0.4287,
+            "v": 0.4387,
             "svg_x": 62.52,
             "svg_y": 194.1,
             "zone": "waist",
@@ -14559,7 +14559,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4988,
-            "v": 0.4287,
+            "v": 0.4387,
             "svg_x": 99.76,
             "svg_y": 194.1,
             "zone": "waist",
@@ -14568,7 +14568,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6887,
-            "v": 0.4287,
+            "v": 0.4387,
             "svg_x": 136.99,
             "svg_y": 194.1,
             "zone": "waist",
@@ -14577,7 +14577,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8787,
-            "v": 0.4287,
+            "v": 0.4387,
             "svg_x": 174.23,
             "svg_y": 194.1,
             "zone": "waist",
@@ -14586,7 +14586,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0297,
-            "v": 0.5713,
+            "v": 0.5788,
             "svg_x": 7.82,
             "svg_y": 225.9,
             "zone": "hips",
@@ -14595,7 +14595,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2642,
-            "v": 0.5713,
+            "v": 0.5788,
             "svg_x": 53.78,
             "svg_y": 225.9,
             "zone": "hips",
@@ -14604,7 +14604,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4988,
-            "v": 0.5713,
+            "v": 0.5788,
             "svg_x": 99.76,
             "svg_y": 225.9,
             "zone": "hips",
@@ -14613,7 +14613,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7333,
-            "v": 0.5713,
+            "v": 0.5788,
             "svg_x": 145.73,
             "svg_y": 225.9,
             "zone": "hips",
@@ -14622,7 +14622,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9678,
-            "v": 0.5713,
+            "v": 0.5788,
             "svg_x": 191.69,
             "svg_y": 225.9,
             "zone": "hips",
@@ -14631,7 +14631,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2723,
-            "v": 0.7138,
+            "v": 0.7188,
             "svg_x": 55.37,
             "svg_y": 257.68,
             "zone": "hem",
@@ -14640,7 +14640,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3861,
-            "v": 0.7138,
+            "v": 0.7188,
             "svg_x": 77.68,
             "svg_y": 257.68,
             "zone": "hem",
@@ -14649,7 +14649,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5,
-            "v": 0.7138,
+            "v": 0.7188,
             "svg_x": 100.0,
             "svg_y": 257.68,
             "zone": "hem",
@@ -14658,7 +14658,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6139,
-            "v": 0.7138,
+            "v": 0.7188,
             "svg_x": 122.32,
             "svg_y": 257.68,
             "zone": "hem",
@@ -14667,7 +14667,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7277,
-            "v": 0.7138,
+            "v": 0.7188,
             "svg_x": 144.63,
             "svg_y": 257.68,
             "zone": "hem",
@@ -14676,7 +14676,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2302,
-            "v": 0.8541,
+            "v": 0.8567,
             "svg_x": 47.12,
             "svg_y": 288.96,
             "zone": "hem",
@@ -14685,7 +14685,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3657,
-            "v": 0.8541,
+            "v": 0.8567,
             "svg_x": 73.68,
             "svg_y": 288.96,
             "zone": "hem",
@@ -14694,7 +14694,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5012,
-            "v": 0.8541,
+            "v": 0.8567,
             "svg_x": 100.24,
             "svg_y": 288.96,
             "zone": "hem",
@@ -14703,7 +14703,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6368,
-            "v": 0.8541,
+            "v": 0.8567,
             "svg_x": 126.81,
             "svg_y": 288.96,
             "zone": "hem",
@@ -14712,7 +14712,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7723,
-            "v": 0.8541,
+            "v": 0.8567,
             "svg_x": 153.37,
             "svg_y": 288.96,
             "zone": "hem",
@@ -14721,7 +14721,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4703,
-            "v": 0.9967,
+            "v": 0.9968,
             "svg_x": 94.18,
             "svg_y": 320.76,
             "zone": "hem",
@@ -14730,7 +14730,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4932,
-            "v": 0.9967,
+            "v": 0.9968,
             "svg_x": 98.67,
             "svg_y": 320.76,
             "zone": "hem",
@@ -14739,7 +14739,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5161,
-            "v": 0.9967,
+            "v": 0.9968,
             "svg_x": 103.16,
             "svg_y": 320.76,
             "zone": "hem",
@@ -14748,7 +14748,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.539,
-            "v": 0.9967,
+            "v": 0.9968,
             "svg_x": 107.64,
             "svg_y": 320.76,
             "zone": "hem",
@@ -14757,7 +14757,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5619,
-            "v": 0.9967,
+            "v": 0.9968,
             "svg_x": 112.13,
             "svg_y": 320.76,
             "zone": "hem",
@@ -18767,18 +18767,18 @@ export const ONBOARDING_STATIC_DATASET = [
       "herrenmode"
     ],
     "image_url": "/assets/onboarding/m_suit_navy_three_piece_cutout.png",
-    "avatar_overlay_url": "/assets/onboarding/m_suit_navy_three_piece.png?v=nb4",
+    "avatar_overlay_url": "/assets/onboarding/m_suit_navy_three_piece.png?v=nb5",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
-      "avatar_version": "nb_apose_v4",
+      "avatar_version": "nb_apose_v5",
       "fit_mode": "photo_contour",
       "default_sex": "male",
       "default_viewbox": {
         "x": 2.0,
-        "y": 92.0,
+        "y": 89.0,
         "width": 196.0,
-        "height": 309.0
+        "height": 312.0
       },
       "point_cloud": {
         "rows": 8,
@@ -18786,7 +18786,7 @@ export const ONBOARDING_STATIC_DATASET = [
         "vertices": [
           {
             "u": 0.43,
-            "v": 0.0024,
+            "v": 0.012,
             "svg_x": 86.28,
             "svg_y": 92.74,
             "zone": "shoulders",
@@ -18795,7 +18795,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4313,
-            "v": 0.0024,
+            "v": 0.012,
             "svg_x": 86.53,
             "svg_y": 92.74,
             "zone": "shoulders",
@@ -18804,7 +18804,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4326,
-            "v": 0.0024,
+            "v": 0.012,
             "svg_x": 86.79,
             "svg_y": 92.74,
             "zone": "shoulders",
@@ -18813,7 +18813,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4338,
-            "v": 0.0024,
+            "v": 0.012,
             "svg_x": 87.02,
             "svg_y": 92.74,
             "zone": "shoulders",
@@ -18822,7 +18822,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4351,
-            "v": 0.0024,
+            "v": 0.012,
             "svg_x": 87.28,
             "svg_y": 92.74,
             "zone": "shoulders",
@@ -18831,7 +18831,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2061,
-            "v": 0.1448,
+            "v": 0.153,
             "svg_x": 42.4,
             "svg_y": 136.74,
             "zone": "chest",
@@ -18840,7 +18840,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3518,
-            "v": 0.1448,
+            "v": 0.153,
             "svg_x": 70.95,
             "svg_y": 136.74,
             "zone": "chest",
@@ -18849,7 +18849,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4975,
-            "v": 0.1448,
+            "v": 0.153,
             "svg_x": 99.51,
             "svg_y": 136.74,
             "zone": "chest",
@@ -18858,7 +18858,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6431,
-            "v": 0.1448,
+            "v": 0.153,
             "svg_x": 128.05,
             "svg_y": 136.74,
             "zone": "chest",
@@ -18867,7 +18867,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7888,
-            "v": 0.1448,
+            "v": 0.153,
             "svg_x": 156.6,
             "svg_y": 136.74,
             "zone": "chest",
@@ -18876,7 +18876,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.117,
-            "v": 0.2872,
+            "v": 0.2941,
             "svg_x": 24.93,
             "svg_y": 180.74,
             "zone": "waist",
@@ -18885,7 +18885,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3079,
-            "v": 0.2872,
+            "v": 0.2941,
             "svg_x": 62.35,
             "svg_y": 180.74,
             "zone": "waist",
@@ -18894,7 +18894,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4987,
-            "v": 0.2872,
+            "v": 0.2941,
             "svg_x": 99.75,
             "svg_y": 180.74,
             "zone": "waist",
@@ -18903,7 +18903,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6896,
-            "v": 0.2872,
+            "v": 0.2941,
             "svg_x": 137.16,
             "svg_y": 180.74,
             "zone": "waist",
@@ -18912,7 +18912,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8804,
-            "v": 0.2872,
+            "v": 0.2941,
             "svg_x": 174.56,
             "svg_y": 180.74,
             "zone": "waist",
@@ -18921,7 +18921,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0382,
-            "v": 0.4296,
+            "v": 0.4351,
             "svg_x": 9.49,
             "svg_y": 224.75,
             "zone": "hips",
@@ -18930,7 +18930,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2684,
-            "v": 0.4296,
+            "v": 0.4351,
             "svg_x": 54.61,
             "svg_y": 224.75,
             "zone": "hips",
@@ -18939,7 +18939,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4987,
-            "v": 0.4296,
+            "v": 0.4351,
             "svg_x": 99.75,
             "svg_y": 224.75,
             "zone": "hips",
@@ -18948,7 +18948,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.729,
-            "v": 0.4296,
+            "v": 0.4351,
             "svg_x": 144.88,
             "svg_y": 224.75,
             "zone": "hips",
@@ -18957,7 +18957,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9593,
-            "v": 0.4296,
+            "v": 0.4351,
             "svg_x": 190.02,
             "svg_y": 224.75,
             "zone": "hips",
@@ -18966,7 +18966,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2366,
-            "v": 0.5704,
+            "v": 0.5745,
             "svg_x": 48.37,
             "svg_y": 268.25,
             "zone": "hem",
@@ -18975,7 +18975,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3677,
-            "v": 0.5704,
+            "v": 0.5745,
             "svg_x": 74.07,
             "svg_y": 268.25,
             "zone": "hem",
@@ -18984,7 +18984,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4987,
-            "v": 0.5704,
+            "v": 0.5745,
             "svg_x": 99.75,
             "svg_y": 268.25,
             "zone": "hem",
@@ -18993,7 +18993,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6298,
-            "v": 0.5704,
+            "v": 0.5745,
             "svg_x": 125.44,
             "svg_y": 268.25,
             "zone": "hem",
@@ -19002,7 +19002,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7608,
-            "v": 0.5704,
+            "v": 0.5745,
             "svg_x": 151.12,
             "svg_y": 268.25,
             "zone": "hem",
@@ -19011,7 +19011,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3206,
-            "v": 0.7128,
+            "v": 0.7156,
             "svg_x": 64.84,
             "svg_y": 312.26,
             "zone": "hem",
@@ -19020,7 +19020,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4078,
-            "v": 0.7128,
+            "v": 0.7156,
             "svg_x": 81.93,
             "svg_y": 312.26,
             "zone": "hem",
@@ -19029,7 +19029,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4949,
-            "v": 0.7128,
+            "v": 0.7156,
             "svg_x": 99.0,
             "svg_y": 312.26,
             "zone": "hem",
@@ -19038,7 +19038,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5821,
-            "v": 0.7128,
+            "v": 0.7156,
             "svg_x": 116.09,
             "svg_y": 312.26,
             "zone": "hem",
@@ -19047,7 +19047,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6692,
-            "v": 0.7128,
+            "v": 0.7156,
             "svg_x": 133.16,
             "svg_y": 312.26,
             "zone": "hem",
@@ -19056,7 +19056,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3232,
-            "v": 0.8552,
+            "v": 0.8566,
             "svg_x": 65.35,
             "svg_y": 356.26,
             "zone": "hem",
@@ -19065,7 +19065,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4097,
-            "v": 0.8552,
+            "v": 0.8566,
             "svg_x": 82.3,
             "svg_y": 356.26,
             "zone": "hem",
@@ -19074,7 +19074,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4962,
-            "v": 0.8552,
+            "v": 0.8566,
             "svg_x": 99.26,
             "svg_y": 356.26,
             "zone": "hem",
@@ -19083,7 +19083,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5827,
-            "v": 0.8552,
+            "v": 0.8566,
             "svg_x": 116.21,
             "svg_y": 356.26,
             "zone": "hem",
@@ -19092,7 +19092,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6692,
-            "v": 0.8552,
+            "v": 0.8566,
             "svg_x": 133.16,
             "svg_y": 356.26,
             "zone": "hem",
@@ -20908,18 +20908,18 @@ export const ONBOARDING_STATIC_DATASET = [
       "tailored"
     ],
     "image_url": "/assets/onboarding/m_blazer_suit_charcoal_cutout.png",
-    "avatar_overlay_url": "/assets/onboarding/m_blazer_suit_charcoal.png?v=nb4",
+    "avatar_overlay_url": "/assets/onboarding/m_blazer_suit_charcoal.png?v=nb5",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
-      "avatar_version": "nb_apose_v4",
+      "avatar_version": "nb_apose_v5",
       "fit_mode": "photo_contour",
       "default_sex": "male",
       "default_viewbox": {
         "x": 15.5,
-        "y": 92.0,
+        "y": 91.0,
         "width": 169.0,
-        "height": 141.0
+        "height": 142.0
       },
       "point_cloud": {
         "rows": 8,
@@ -20927,7 +20927,7 @@ export const ONBOARDING_STATIC_DATASET = [
         "vertices": [
           {
             "u": 0.3994,
-            "v": 0.0089,
+            "v": 0.0159,
             "svg_x": 83.0,
             "svg_y": 93.25,
             "zone": "shoulders",
@@ -20936,7 +20936,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4016,
-            "v": 0.0089,
+            "v": 0.0159,
             "svg_x": 83.37,
             "svg_y": 93.25,
             "zone": "shoulders",
@@ -20945,7 +20945,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4038,
-            "v": 0.0089,
+            "v": 0.0159,
             "svg_x": 83.74,
             "svg_y": 93.25,
             "zone": "shoulders",
@@ -20954,7 +20954,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4061,
-            "v": 0.0089,
+            "v": 0.0159,
             "svg_x": 84.13,
             "svg_y": 93.25,
             "zone": "shoulders",
@@ -20963,7 +20963,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4083,
-            "v": 0.0089,
+            "v": 0.0159,
             "svg_x": 84.5,
             "svg_y": 93.25,
             "zone": "shoulders",
@@ -20972,7 +20972,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.1686,
-            "v": 0.1507,
+            "v": 0.1567,
             "svg_x": 43.99,
             "svg_y": 113.25,
             "zone": "shoulders",
@@ -20981,7 +20981,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3277,
-            "v": 0.1507,
+            "v": 0.1567,
             "svg_x": 70.88,
             "svg_y": 113.25,
             "zone": "shoulders",
@@ -20990,7 +20990,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4867,
-            "v": 0.1507,
+            "v": 0.1567,
             "svg_x": 97.75,
             "svg_y": 113.25,
             "zone": "shoulders",
@@ -20999,7 +20999,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6457,
-            "v": 0.1507,
+            "v": 0.1567,
             "svg_x": 124.62,
             "svg_y": 113.25,
             "zone": "shoulders",
@@ -21008,7 +21008,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8047,
-            "v": 0.1507,
+            "v": 0.1567,
             "svg_x": 151.49,
             "svg_y": 113.25,
             "zone": "shoulders",
@@ -21017,7 +21017,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.1154,
-            "v": 0.289,
+            "v": 0.294,
             "svg_x": 35.0,
             "svg_y": 132.75,
             "zone": "chest",
@@ -21026,7 +21026,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2988,
-            "v": 0.289,
+            "v": 0.294,
             "svg_x": 66.0,
             "svg_y": 132.75,
             "zone": "chest",
@@ -21035,7 +21035,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4822,
-            "v": 0.289,
+            "v": 0.294,
             "svg_x": 96.99,
             "svg_y": 132.75,
             "zone": "chest",
@@ -21044,7 +21044,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6657,
-            "v": 0.289,
+            "v": 0.294,
             "svg_x": 128.0,
             "svg_y": 132.75,
             "zone": "chest",
@@ -21053,7 +21053,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8491,
-            "v": 0.289,
+            "v": 0.294,
             "svg_x": 159.0,
             "svg_y": 132.75,
             "zone": "chest",
@@ -21062,7 +21062,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0769,
-            "v": 0.4309,
+            "v": 0.4349,
             "svg_x": 28.5,
             "svg_y": 152.76,
             "zone": "chest",
@@ -21071,7 +21071,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2811,
-            "v": 0.4309,
+            "v": 0.4349,
             "svg_x": 63.01,
             "svg_y": 152.76,
             "zone": "chest",
@@ -21080,7 +21080,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4852,
-            "v": 0.4309,
+            "v": 0.4349,
             "svg_x": 97.5,
             "svg_y": 152.76,
             "zone": "chest",
@@ -21089,7 +21089,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6893,
-            "v": 0.4309,
+            "v": 0.4349,
             "svg_x": 131.99,
             "svg_y": 152.76,
             "zone": "chest",
@@ -21098,7 +21098,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8935,
-            "v": 0.4309,
+            "v": 0.4349,
             "svg_x": 166.5,
             "svg_y": 152.76,
             "zone": "chest",
@@ -21107,7 +21107,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0444,
-            "v": 0.5727,
+            "v": 0.5757,
             "svg_x": 23.0,
             "svg_y": 172.75,
             "zone": "waist",
@@ -21116,7 +21116,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2655,
-            "v": 0.5727,
+            "v": 0.5757,
             "svg_x": 60.37,
             "svg_y": 172.75,
             "zone": "waist",
@@ -21125,7 +21125,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4867,
-            "v": 0.5727,
+            "v": 0.5757,
             "svg_x": 97.75,
             "svg_y": 172.75,
             "zone": "waist",
@@ -21134,7 +21134,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7078,
-            "v": 0.5727,
+            "v": 0.5757,
             "svg_x": 135.12,
             "svg_y": 172.75,
             "zone": "waist",
@@ -21143,7 +21143,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.929,
-            "v": 0.5727,
+            "v": 0.5757,
             "svg_x": 172.5,
             "svg_y": 172.75,
             "zone": "waist",
@@ -21152,7 +21152,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0237,
-            "v": 0.7145,
+            "v": 0.7165,
             "svg_x": 19.51,
             "svg_y": 192.74,
             "zone": "waist",
@@ -21161,7 +21161,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2559,
-            "v": 0.7145,
+            "v": 0.7165,
             "svg_x": 58.75,
             "svg_y": 192.74,
             "zone": "waist",
@@ -21170,7 +21170,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4882,
-            "v": 0.7145,
+            "v": 0.7165,
             "svg_x": 98.01,
             "svg_y": 192.74,
             "zone": "waist",
@@ -21179,7 +21179,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7204,
-            "v": 0.7145,
+            "v": 0.7165,
             "svg_x": 137.25,
             "svg_y": 192.74,
             "zone": "waist",
@@ -21188,7 +21188,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9527,
-            "v": 0.7145,
+            "v": 0.7165,
             "svg_x": 176.51,
             "svg_y": 192.74,
             "zone": "waist",
@@ -21197,7 +21197,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.003,
-            "v": 0.8528,
+            "v": 0.8538,
             "svg_x": 16.01,
             "svg_y": 212.24,
             "zone": "hips",
@@ -21206,7 +21206,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2478,
-            "v": 0.8528,
+            "v": 0.8538,
             "svg_x": 57.38,
             "svg_y": 212.24,
             "zone": "hips",
@@ -21215,7 +21215,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4926,
-            "v": 0.8528,
+            "v": 0.8538,
             "svg_x": 98.75,
             "svg_y": 212.24,
             "zone": "hips",
@@ -21224,7 +21224,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7374,
-            "v": 0.8528,
+            "v": 0.8538,
             "svg_x": 140.12,
             "svg_y": 212.24,
             "zone": "hips",
@@ -21233,7 +21233,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9822,
-            "v": 0.8528,
+            "v": 0.8538,
             "svg_x": 181.49,
             "svg_y": 212.24,
             "zone": "hips",
@@ -21622,18 +21622,18 @@ export const ONBOARDING_STATIC_DATASET = [
       "stijlvol"
     ],
     "image_url": "/assets/onboarding/m_blazer_smart_lightblue_cutout.png",
-    "avatar_overlay_url": "/assets/onboarding/m_blazer_smart_lightblue.png?v=nb4",
+    "avatar_overlay_url": "/assets/onboarding/m_blazer_smart_lightblue.png?v=nb5",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
-      "avatar_version": "nb_apose_v4",
+      "avatar_version": "nb_apose_v5",
       "fit_mode": "photo_contour",
       "default_sex": "male",
       "default_viewbox": {
         "x": 15.5,
-        "y": 92.0,
+        "y": 90.0,
         "width": 169.0,
-        "height": 140.0
+        "height": 142.0
       },
       "point_cloud": {
         "rows": 8,
@@ -21641,7 +21641,7 @@ export const ONBOARDING_STATIC_DATASET = [
         "vertices": [
           {
             "u": 0.3876,
-            "v": 0.0054,
+            "v": 0.0194,
             "svg_x": 81.0,
             "svg_y": 92.76,
             "zone": "shoulders",
@@ -21650,7 +21650,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4445,
-            "v": 0.0054,
+            "v": 0.0194,
             "svg_x": 90.62,
             "svg_y": 92.76,
             "zone": "shoulders",
@@ -21659,7 +21659,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5015,
-            "v": 0.0054,
+            "v": 0.0194,
             "svg_x": 100.25,
             "svg_y": 92.76,
             "zone": "shoulders",
@@ -21668,7 +21668,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5584,
-            "v": 0.0054,
+            "v": 0.0194,
             "svg_x": 109.87,
             "svg_y": 92.76,
             "zone": "shoulders",
@@ -21677,7 +21677,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6154,
-            "v": 0.0054,
+            "v": 0.0194,
             "svg_x": 119.5,
             "svg_y": 92.76,
             "zone": "shoulders",
@@ -21686,7 +21686,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.1213,
-            "v": 0.1482,
+            "v": 0.1602,
             "svg_x": 36.0,
             "svg_y": 112.75,
             "zone": "shoulders",
@@ -21695,7 +21695,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3114,
-            "v": 0.1482,
+            "v": 0.1602,
             "svg_x": 68.13,
             "svg_y": 112.75,
             "zone": "shoulders",
@@ -21704,7 +21704,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5015,
-            "v": 0.1482,
+            "v": 0.1602,
             "svg_x": 100.25,
             "svg_y": 112.75,
             "zone": "shoulders",
@@ -21713,7 +21713,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6916,
-            "v": 0.1482,
+            "v": 0.1602,
             "svg_x": 132.38,
             "svg_y": 112.75,
             "zone": "shoulders",
@@ -21722,7 +21722,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8817,
-            "v": 0.1482,
+            "v": 0.1602,
             "svg_x": 164.51,
             "svg_y": 112.75,
             "zone": "shoulders",
@@ -21731,7 +21731,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0592,
-            "v": 0.2875,
+            "v": 0.2975,
             "svg_x": 25.5,
             "svg_y": 132.25,
             "zone": "chest",
@@ -21740,7 +21740,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2796,
-            "v": 0.2875,
+            "v": 0.2975,
             "svg_x": 62.75,
             "svg_y": 132.25,
             "zone": "chest",
@@ -21749,7 +21749,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5,
-            "v": 0.2875,
+            "v": 0.2975,
             "svg_x": 100.0,
             "svg_y": 132.25,
             "zone": "chest",
@@ -21758,7 +21758,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7204,
-            "v": 0.2875,
+            "v": 0.2975,
             "svg_x": 137.25,
             "svg_y": 132.25,
             "zone": "chest",
@@ -21767,7 +21767,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9408,
-            "v": 0.2875,
+            "v": 0.2975,
             "svg_x": 174.5,
             "svg_y": 132.25,
             "zone": "chest",
@@ -21776,7 +21776,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0178,
-            "v": 0.4304,
+            "v": 0.4384,
             "svg_x": 18.51,
             "svg_y": 152.26,
             "zone": "chest",
@@ -21785,7 +21785,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2589,
-            "v": 0.4304,
+            "v": 0.4384,
             "svg_x": 59.25,
             "svg_y": 152.26,
             "zone": "chest",
@@ -21794,7 +21794,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5,
-            "v": 0.4304,
+            "v": 0.4384,
             "svg_x": 100.0,
             "svg_y": 152.26,
             "zone": "chest",
@@ -21803,7 +21803,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7411,
-            "v": 0.4304,
+            "v": 0.4384,
             "svg_x": 140.75,
             "svg_y": 152.26,
             "zone": "chest",
@@ -21812,7 +21812,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9822,
-            "v": 0.4304,
+            "v": 0.4384,
             "svg_x": 181.49,
             "svg_y": 152.26,
             "zone": "chest",
@@ -21821,7 +21821,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0089,
-            "v": 0.5696,
+            "v": 0.5757,
             "svg_x": 17.0,
             "svg_y": 171.74,
             "zone": "waist",
@@ -21830,7 +21830,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2537,
-            "v": 0.5696,
+            "v": 0.5757,
             "svg_x": 58.38,
             "svg_y": 171.74,
             "zone": "waist",
@@ -21839,7 +21839,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4985,
-            "v": 0.5696,
+            "v": 0.5757,
             "svg_x": 99.75,
             "svg_y": 171.74,
             "zone": "waist",
@@ -21848,7 +21848,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7433,
-            "v": 0.5696,
+            "v": 0.5757,
             "svg_x": 141.12,
             "svg_y": 171.74,
             "zone": "waist",
@@ -21857,7 +21857,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9882,
-            "v": 0.5696,
+            "v": 0.5757,
             "svg_x": 182.51,
             "svg_y": 171.74,
             "zone": "waist",
@@ -21866,7 +21866,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0592,
-            "v": 0.7125,
+            "v": 0.7165,
             "svg_x": 25.5,
             "svg_y": 191.75,
             "zone": "waist",
@@ -21875,7 +21875,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2796,
-            "v": 0.7125,
+            "v": 0.7165,
             "svg_x": 62.75,
             "svg_y": 191.75,
             "zone": "waist",
@@ -21884,7 +21884,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5,
-            "v": 0.7125,
+            "v": 0.7165,
             "svg_x": 100.0,
             "svg_y": 191.75,
             "zone": "waist",
@@ -21893,7 +21893,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7204,
-            "v": 0.7125,
+            "v": 0.7165,
             "svg_x": 137.25,
             "svg_y": 191.75,
             "zone": "waist",
@@ -21902,7 +21902,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9408,
-            "v": 0.7125,
+            "v": 0.7165,
             "svg_x": 174.5,
             "svg_y": 191.75,
             "zone": "waist",
@@ -21911,7 +21911,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.1183,
-            "v": 0.8518,
+            "v": 0.8539,
             "svg_x": 35.49,
             "svg_y": 211.25,
             "zone": "hips",
@@ -21920,7 +21920,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3084,
-            "v": 0.8518,
+            "v": 0.8539,
             "svg_x": 67.62,
             "svg_y": 211.25,
             "zone": "hips",
@@ -21929,7 +21929,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4985,
-            "v": 0.8518,
+            "v": 0.8539,
             "svg_x": 99.75,
             "svg_y": 211.25,
             "zone": "hips",
@@ -21938,7 +21938,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6886,
-            "v": 0.8518,
+            "v": 0.8539,
             "svg_x": 131.87,
             "svg_y": 211.25,
             "zone": "hips",
@@ -21947,7 +21947,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8787,
-            "v": 0.8518,
+            "v": 0.8539,
             "svg_x": 164.0,
             "svg_y": 211.25,
             "zone": "hips",
@@ -21956,7 +21956,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3314,
-            "v": 0.9946,
+            "v": 0.9947,
             "svg_x": 71.51,
             "svg_y": 231.24,
             "zone": "hips",
@@ -21965,7 +21965,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4268,
-            "v": 0.9946,
+            "v": 0.9947,
             "svg_x": 87.63,
             "svg_y": 231.24,
             "zone": "hips",
@@ -21974,7 +21974,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5222,
-            "v": 0.9946,
+            "v": 0.9947,
             "svg_x": 103.75,
             "svg_y": 231.24,
             "zone": "hips",
@@ -21983,7 +21983,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6176,
-            "v": 0.9946,
+            "v": 0.9947,
             "svg_x": 119.87,
             "svg_y": 231.24,
             "zone": "hips",
@@ -21992,7 +21992,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.713,
-            "v": 0.9946,
+            "v": 0.9947,
             "svg_x": 136.0,
             "svg_y": 231.24,
             "zone": "hips",
@@ -23767,18 +23767,18 @@ export const ONBOARDING_STATIC_DATASET = [
       "overgangsjas"
     ],
     "image_url": "/assets/onboarding/m_trench_coat_khaki_cutout.png",
-    "avatar_overlay_url": "/assets/onboarding/m_trench_coat_khaki.png?v=nb4",
+    "avatar_overlay_url": "/assets/onboarding/m_trench_coat_khaki.png?v=nb5",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
-      "avatar_version": "nb_apose_v4",
+      "avatar_version": "nb_apose_v5",
       "fit_mode": "photo_contour",
       "default_sex": "male",
       "default_viewbox": {
         "x": 15.5,
-        "y": 92.5,
+        "y": 90.0,
         "width": 169.0,
-        "height": 238.5
+        "height": 241.0
       },
       "point_cloud": {
         "rows": 8,
@@ -23786,7 +23786,7 @@ export const ONBOARDING_STATIC_DATASET = [
         "vertices": [
           {
             "u": 0.4112,
-            "v": 0.0052,
+            "v": 0.0155,
             "svg_x": 84.99,
             "svg_y": 93.74,
             "zone": "shoulders",
@@ -23795,7 +23795,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.412,
-            "v": 0.0052,
+            "v": 0.0155,
             "svg_x": 85.13,
             "svg_y": 93.74,
             "zone": "shoulders",
@@ -23804,7 +23804,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4127,
-            "v": 0.0052,
+            "v": 0.0155,
             "svg_x": 85.25,
             "svg_y": 93.74,
             "zone": "shoulders",
@@ -23813,7 +23813,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4135,
-            "v": 0.0052,
+            "v": 0.0155,
             "svg_x": 85.38,
             "svg_y": 93.74,
             "zone": "shoulders",
@@ -23822,7 +23822,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4142,
-            "v": 0.0052,
+            "v": 0.0155,
             "svg_x": 85.5,
             "svg_y": 93.74,
             "zone": "shoulders",
@@ -23831,7 +23831,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.1657,
-            "v": 0.1478,
+            "v": 0.1566,
             "svg_x": 43.5,
             "svg_y": 127.75,
             "zone": "chest",
@@ -23840,7 +23840,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.3284,
-            "v": 0.1478,
+            "v": 0.1566,
             "svg_x": 71.0,
             "svg_y": 127.75,
             "zone": "chest",
@@ -23849,7 +23849,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4911,
-            "v": 0.1478,
+            "v": 0.1566,
             "svg_x": 98.5,
             "svg_y": 127.75,
             "zone": "chest",
@@ -23858,7 +23858,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6538,
-            "v": 0.1478,
+            "v": 0.1566,
             "svg_x": 125.99,
             "svg_y": 127.75,
             "zone": "chest",
@@ -23867,7 +23867,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8166,
-            "v": 0.1478,
+            "v": 0.1566,
             "svg_x": 153.51,
             "svg_y": 127.75,
             "zone": "chest",
@@ -23876,7 +23876,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0355,
-            "v": 0.2883,
+            "v": 0.2957,
             "svg_x": 21.5,
             "svg_y": 161.26,
             "zone": "waist",
@@ -23885,7 +23885,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2633,
-            "v": 0.2883,
+            "v": 0.2957,
             "svg_x": 60.0,
             "svg_y": 161.26,
             "zone": "waist",
@@ -23894,7 +23894,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4911,
-            "v": 0.2883,
+            "v": 0.2957,
             "svg_x": 98.5,
             "svg_y": 161.26,
             "zone": "waist",
@@ -23903,7 +23903,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7189,
-            "v": 0.2883,
+            "v": 0.2957,
             "svg_x": 136.99,
             "svg_y": 161.26,
             "zone": "waist",
@@ -23912,7 +23912,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9467,
-            "v": 0.2883,
+            "v": 0.2957,
             "svg_x": 175.49,
             "svg_y": 161.26,
             "zone": "waist",
@@ -23921,7 +23921,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0118,
-            "v": 0.4308,
+            "v": 0.4367,
             "svg_x": 17.49,
             "svg_y": 195.25,
             "zone": "waist",
@@ -23930,7 +23930,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2559,
-            "v": 0.4308,
+            "v": 0.4367,
             "svg_x": 58.75,
             "svg_y": 195.25,
             "zone": "waist",
@@ -23939,7 +23939,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5,
-            "v": 0.4308,
+            "v": 0.4367,
             "svg_x": 100.0,
             "svg_y": 195.25,
             "zone": "waist",
@@ -23948,7 +23948,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7441,
-            "v": 0.4308,
+            "v": 0.4367,
             "svg_x": 141.25,
             "svg_y": 195.25,
             "zone": "waist",
@@ -23957,7 +23957,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9882,
-            "v": 0.4308,
+            "v": 0.4367,
             "svg_x": 182.51,
             "svg_y": 195.25,
             "zone": "waist",
@@ -23966,7 +23966,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0059,
-            "v": 0.5713,
+            "v": 0.5757,
             "svg_x": 16.5,
             "svg_y": 228.76,
             "zone": "hips",
@@ -23975,7 +23975,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2522,
-            "v": 0.5713,
+            "v": 0.5757,
             "svg_x": 58.12,
             "svg_y": 228.76,
             "zone": "hips",
@@ -23984,7 +23984,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.4985,
-            "v": 0.5713,
+            "v": 0.5757,
             "svg_x": 99.75,
             "svg_y": 228.76,
             "zone": "hips",
@@ -23993,7 +23993,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7448,
-            "v": 0.5713,
+            "v": 0.5757,
             "svg_x": 141.37,
             "svg_y": 228.76,
             "zone": "hips",
@@ -24002,7 +24002,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9911,
-            "v": 0.5713,
+            "v": 0.5757,
             "svg_x": 183.0,
             "svg_y": 228.76,
             "zone": "hips",
@@ -24011,7 +24011,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.0769,
-            "v": 0.7138,
+            "v": 0.7168,
             "svg_x": 28.5,
             "svg_y": 262.74,
             "zone": "hem",
@@ -24020,7 +24020,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2951,
-            "v": 0.7138,
+            "v": 0.7168,
             "svg_x": 65.37,
             "svg_y": 262.74,
             "zone": "hem",
@@ -24029,7 +24029,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5133,
-            "v": 0.7138,
+            "v": 0.7168,
             "svg_x": 102.25,
             "svg_y": 262.74,
             "zone": "hem",
@@ -24038,7 +24038,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.7315,
-            "v": 0.7138,
+            "v": 0.7168,
             "svg_x": 139.12,
             "svg_y": 262.74,
             "zone": "hem",
@@ -24047,7 +24047,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.9497,
-            "v": 0.7138,
+            "v": 0.7168,
             "svg_x": 176.0,
             "svg_y": 262.74,
             "zone": "hem",
@@ -24056,7 +24056,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.2041,
-            "v": 0.8543,
+            "v": 0.8558,
             "svg_x": 49.99,
             "svg_y": 296.25,
             "zone": "hem",
@@ -24065,7 +24065,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.358,
-            "v": 0.8543,
+            "v": 0.8558,
             "svg_x": 76.0,
             "svg_y": 296.25,
             "zone": "hem",
@@ -24074,7 +24074,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.5118,
-            "v": 0.8543,
+            "v": 0.8558,
             "svg_x": 101.99,
             "svg_y": 296.25,
             "zone": "hem",
@@ -24083,7 +24083,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.6657,
-            "v": 0.8543,
+            "v": 0.8558,
             "svg_x": 128.0,
             "svg_y": 296.25,
             "zone": "hem",
@@ -24092,7 +24092,7 @@ export const ONBOARDING_STATIC_DATASET = [
           },
           {
             "u": 0.8195,
-            "v": 0.8543,
+            "v": 0.8558,
             "svg_x": 154.0,
             "svg_y": 296.25,
             "zone": "hem",
