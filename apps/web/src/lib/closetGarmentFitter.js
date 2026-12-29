@@ -2961,11 +2961,10 @@ function warpRealGarmentPhotoToDefaultCanvas(
           /\b(?:spaghetti\s*straps?|thin\s*straps?)\b/iu.test(dressText);
         const isExcludedFormal2d =
           /(?:ball\s*gown|ballgown|cap\s*sleeves?|off[\s_-]*(?:the[\s_-]*)?shoulder|halter|one[\s_-]*shoulder)/iu.test(dressText) ||
-          (!isExplicitThinStrap2d && /(?:embroider|beaded|sequin|rhinestone|flutter)/iu.test(dressText));
+          (!isExplicitThinStrap2d && /(?:evening\s*(?:gown|dress)|formal\s*gown|wedding\s*dress|bridal\s*gown|embroider|beaded|sequin|rhinestone|flutter)/iu.test(dressText));
         const thinStrapInfo2d =
           !g.isMale &&
           !env.isStrapless &&
-          !isFloorLengthGown &&
           gaStrapStyle2d !== 'strapless' &&
           gaStrapStyle2d !== 'cap' &&
           gaStrapStyle2d !== 'wide' &&
@@ -4438,7 +4437,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v22::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v23::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
