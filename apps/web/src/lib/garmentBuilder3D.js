@@ -1092,6 +1092,7 @@ function appendArmSleevesToGeometry({
   shoulderAcromionRx,
   effLayerOffset: _effLayerOffset,
   isOuterwear = false,
+  isCoatSleeve = false,
   torsoCzAtArmscye = null,
   shellMask = null,
   sleeveCutStyle = 'standard',
@@ -1393,11 +1394,12 @@ function appendArmSleevesToGeometry({
           const kCap = 0.018;
           const hCap = Math.max(0, kCap - Math.abs(vy - capCeilingY)) / kCap;
           vy = Math.min(vy, capCeilingY) - hCap * hCap * kCap * 0.25;
-        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.30 && vy > pos[1]) {
-          // Keep the tight 0.028m local torso-roof ceiling across the shoulder root (t <= 0.20)
-          // AND smoothly blend out over the outer deltoid (t = 0.20..0.30) via `capClampW`
-          // so there is never a hard step/fold tearing open an armpit/bicep skin slit.
-          const capClampW = 1 - smoothstep(0.20, 0.30, t);
+        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < (isCoatSleeve ? 0.22 : 0.30) && vy > pos[1]) {
+          // Keep the tight 0.028m local torso-roof ceiling at the shoulder root
+          // AND smoothly blend out over the outer deltoid so there is no step/fold tearing
+          // open an armpit/bicep skin slit; coats use a gentler slope (`0.58 / 1.8`) so maxX
+          // progresses smoothly with zero +38mm outer-bicep cliff or base-shirt poke-through.
+          const capClampW = 1 - smoothstep(isCoatSleeve ? 0.12 : 0.20, isCoatSleeve ? 0.22 : 0.30, t);
           let clampedVy = vy;
           let localRoofY = -Infinity;
           let nearBestDist = Infinity;
@@ -1426,7 +1428,9 @@ function appendArmSleevesToGeometry({
             }
           }
           const dxOut = Math.max(0, Math.abs(vx) - shoulderAcromionRx);
-          const deltoidCeiling = effectiveOuterRoofY - dxOut * 0.96 - dxOut * dxOut * 3.8;
+          const dSlope = isCoatSleeve ? 0.58 : 0.96;
+          const dCurve = isCoatSleeve ? 1.8 : 3.8;
+          const deltoidCeiling = effectiveOuterRoofY - dxOut * dSlope - dxOut * dxOut * dCurve;
           if (clampedVy > deltoidCeiling) {
             clampedVy = Math.min(clampedVy, deltoidCeiling);
           }
@@ -5104,6 +5108,7 @@ export function createRealisticTopGeometry({
       shoulderAcromionRx: topShoulderRx,
       effLayerOffset: sleeveShoulderOff,
       isOuterwear,
+      isCoatSleeve: Boolean(isCoatOuter),
       torsoCzAtArmscye: torsoAt(yShoulder - 0.04, isMale).cz,
       shellMask,
       sleeveCutStyle: effSleeveCutStyle,
@@ -5950,8 +5955,8 @@ export function createRealisticTopGeometry({
         const seamZ = bz + (bz / rLen) * 0.0012;
         // Smooth diagonal ramp down to 0 where standing collar meets front lapels (no vertical cliff)
         const endDist = Math.min(s, 1 - s);
-        const tDiag = clamp(endDist / 0.34, 0, 1);
-        const taper = tDiag * 0.75 + smoothstep(0.0, 1.0, tDiag) * 0.25;
+        const tDiag = clamp(endDist / 0.38, 0, 1);
+        const taper = Math.pow(tDiag, 1.15);
         const backBoost = 0.85 + 0.15 * (1 - smoothstep(-0.35, 0.65, cosT));
         const hHere = lapStandH * taper * backBoost;
         // Gentle outward roll toward top crest so tailored collar hugs & flares cleanly off neck
