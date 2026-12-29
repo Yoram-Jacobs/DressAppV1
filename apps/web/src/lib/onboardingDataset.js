@@ -14387,11 +14387,11 @@ export const ONBOARDING_STATIC_DATASET = [
       "bovenkleding"
     ],
     "image_url": "/assets/onboarding/w_trench_coat_cream_cutout.png",
-    "avatar_overlay_url": "/assets/onboarding/w_trench_coat_cream.png?v=nb5",
+    "avatar_overlay_url": "/assets/onboarding/w_trench_coat_cream.png?v=nb6",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
-      "avatar_version": "nb_apose_v5",
+      "avatar_version": "nb_apose_v6",
       "fit_mode": "photo_contour",
       "default_sex": "female",
       "default_viewbox": {

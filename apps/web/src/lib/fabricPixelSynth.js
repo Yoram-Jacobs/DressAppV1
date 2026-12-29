@@ -5359,9 +5359,10 @@ export function buildCollarBackPanelCanvas(sourceImgOrCanvas, opening) {
           px[o + 3] = 0;
           continue;
         }
-        px[o] = Math.round(px[o] * 0.86);
-        px[o + 1] = Math.round(px[o + 1] * 0.86);
-        px[o + 2] = Math.round(px[o + 2] * 0.86);
+        // Keep RGB color matched to the front collar (no heavy darkening that turns cream/light collars gray)
+        px[o] = Math.round(px[o] * 0.98);
+        px[o + 1] = Math.round(px[o + 1] * 0.98);
+        px[o + 2] = Math.round(px[o + 2] * 0.98);
         px[o + 3] = Math.round(a * fade);
         kept++;
       }

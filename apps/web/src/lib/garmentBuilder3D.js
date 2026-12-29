@@ -1323,9 +1323,12 @@ function appendArmSleevesToGeometry({
       // Flush anatomical shoulder cap: match anterior/posterior Z fullness across armscye
       // so the sleeve merges continuously into the torso without a recessed shoulder step.
       const capBlend = 1 - smoothstep(0.0, 0.30, t);
+      const isOuterCoatSleeve = Number.isFinite(_effLayerOffset) && _effLayerOffset >= 0.012;
       const rootTuck = cutStyle === 'cold_shoulder'
         ? 1.0
-        : (0.82 + 0.18 * smoothstep(0.0, 0.26, t));
+        : isOuterCoatSleeve
+          ? (0.94 + 0.06 * smoothstep(0.0, 0.22, t))
+          : (0.82 + 0.18 * smoothstep(0.0, 0.26, t));
       let cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
       let cutRadiusAdd = 0;
       let raglanLiftY = 0;
@@ -1391,12 +1394,12 @@ function appendArmSleevesToGeometry({
           const kCap = 0.018;
           const hCap = Math.max(0, kCap - Math.abs(vy - capCeilingY)) / kCap;
           vy = Math.min(vy, capCeilingY) - hCap * hCap * kCap * 0.25;
-        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.26 && vy > pos[1]) {
-          // Keep the tight 0.028m local torso-roof ceiling (so sleeve roots never rise above
-          // the adjacent shoulder slope) AND fall back smoothly to the nearest torso shoulder
-          // vertex / `effectiveOuterRoofY` outside the torso edge (preventing coat/blazer bumps).
-          // Stop strictly at the shoulder cap (`t < 0.26`) so upper-bicep sleeves never crush
-          // into arm skin and open holes (`t >= 0.26` clears the avatar arm naturally).
+        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.30 && vy > pos[1]) {
+          // Keep the tight 0.028m local torso-roof ceiling across the shoulder root (t <= 0.20)
+          // AND smoothly blend out over the outer deltoid (t = 0.20..0.30) via `capClampW`
+          // so there is never a hard step/fold tearing open an armpit/bicep skin slit.
+          const capClampW = 1 - smoothstep(0.20, 0.30, t);
+          let clampedVy = vy;
           let localRoofY = -Infinity;
           let nearBestDist = Infinity;
           let nearRoofY = -Infinity;
@@ -1412,22 +1415,23 @@ function appendArmSleevesToGeometry({
             }
           }
           if (localRoofY > -Infinity) {
-            if (vy > localRoofY - 0.0006) {
-              vy = localRoofY - 0.0006;
+            if (clampedVy > localRoofY - 0.0006) {
+              clampedVy = localRoofY - 0.0006;
             }
           } else {
             const outerCeil = nearBestDist < 0.075
               ? Math.min(nearRoofY, effectiveOuterRoofY)
               : effectiveOuterRoofY;
-            if (vy > outerCeil - 0.0006) {
-              vy = outerCeil - 0.0006;
+            if (clampedVy > outerCeil - 0.0006) {
+              clampedVy = outerCeil - 0.0006;
             }
           }
           const dxOut = Math.max(0, Math.abs(vx) - shoulderAcromionRx);
           const deltoidCeiling = effectiveOuterRoofY - dxOut * 0.96 - dxOut * dxOut * 3.8;
-          if (vy > deltoidCeiling) {
-            vy = Math.min(vy, deltoidCeiling);
+          if (clampedVy > deltoidCeiling) {
+            clampedVy = Math.min(clampedVy, deltoidCeiling);
           }
+          vy = vy * (1 - capClampW) + clampedVy * capClampW;
         }
         if (t < 0.40 && sinT * side < -0.45 && vy < pos[1] - 0.025) {
           const underPushW = (1 - smoothstep(0.18, 0.40, t)) * smoothstep(0.45, 0.85, -sinT * side);
@@ -5929,39 +5933,55 @@ export function createRealisticTopGeometry({
         const s = j / nxLap;
         // Sweep around back/sides from left lapel gorge (+gapFront) through back (PI) to right (2*PI - gapFront)
         const theta = gapFront + s * (2 * Math.PI - 2 * gapFront);
-        const cosT = Math.cos(theta);
         const sinT = Math.sin(theta);
-        const absSin = Math.abs(sinT);
+        const cosT = Math.cos(theta);
+        // Sample the exact welded torso neckline row (i=0) so the collar base NEVER floats above
+        // the back/side coat shoulders or leaves a tear/gap from any camera angle.
+        const wrapped = ((theta + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+        const jF = (wrapped / (2 * Math.PI)) * nx;
+        const j0 = Math.floor(jF);
+        const j1 = Math.min(nx, j0 + 1);
+        const jf = jF - j0;
+        const bx = verts[j0 * 3] * (1 - jf) + verts[j1 * 3] * jf;
+        const by = verts[j0 * 3 + 1] * (1 - jf) + verts[j1 * 3 + 1] * jf;
+        const bz = verts[j0 * 3 + 2] * (1 - jf) + verts[j1 * 3 + 2] * jf;
+        const rLen = Math.hypot(bx, bz) || 1;
+        const seamX = bx + (bx / rLen) * 0.0012;
+        const seamZ = bz + (bz / rLen) * 0.0012;
         // Smooth taper down to 0 where standing collar meets front lapels (`s=0` and `s=1`)
         const endDist = Math.min(s, 1 - s);
-        const taper = smoothstep(0.0, 0.24, endDist);
+        const taper = smoothstep(0.0, 0.26, endDist);
         const backBoost = 0.85 + 0.15 * (1 - smoothstep(-0.35, 0.65, cosT));
         const hHere = lapStandH * taper * backBoost;
-        // Match torso top seam height cleanly along the side neck without plunging into front V
-        const frontW = smoothstep(0.05, 0.90, cosT);
-        const uLat = clamp(absSin / 0.56, 0, 1);
-        const dip = Math.pow(1 - uLat * uLat, 2);
-        const vD = isMale ? 0.145 : 0.138;
-        const yBase = yTop - dip * Math.min(vD, 0.018) * frontW;
-        // Gentle outward roll toward top crest so tailored collar flares naturally off neck
-        const rollOut = (isCoatOuter ? 0.007 : 0.005) * taper;
-        const neckOut = sampleAnatomicalNeckRing(yBase + hHere, theta, isMale, lapClear + lapThick + rollOut);
-        const neckIn = sampleAnatomicalNeckRing(yBase + hHere, theta, isMale, lapClear);
-        const neckBaseOut = sampleAnatomicalNeckRing(yBase, theta, isMale, lapClear + lapThick * 0.85);
-        const neckBaseIn = sampleAnatomicalNeckRing(yBase + 0.001, theta, isMale, Math.max(0.002, lapClear - 0.002));
+        // Gentle outward roll toward top crest so tailored collar hugs & flares cleanly off neck
+        const rollOut = (isCoatOuter ? 0.006 : 0.004) * taper;
+        const neckOut = sampleAnatomicalNeckRing(by + hHere, theta, isMale, lapClear + lapThick + rollOut);
+        const neckIn = sampleAnatomicalNeckRing(by + hHere, theta, isMale, lapClear);
+        const neckBaseIn = sampleAnatomicalNeckRing(by + 0.002, theta, isMale, Math.max(0.002, lapClear - 0.002));
+        // Collapse ALL rows smoothly into the torso lapel seam at s=0 / s=1 (zero sticking-out notch!)
         let px, py, pz;
         if (r === 0) {
-          px = neckBaseOut.x; py = yBase - 0.002; pz = neckBaseOut.z;
+          px = seamX;
+          py = by;
+          pz = seamZ;
         } else if (r === 1) {
-          px = neckBaseOut.x * 0.35 + neckOut.x * 0.65;
-          py = yBase + hHere * 0.54;
-          pz = neckBaseOut.z * 0.35 + neckOut.z * 0.65;
+          const tx = bx * 0.28 + neckOut.x * 0.72;
+          const tz = bz * 0.28 + neckOut.z * 0.72;
+          px = seamX * (1 - taper) + tx * taper;
+          py = by + hHere * 0.54;
+          pz = seamZ * (1 - taper) + tz * taper;
         } else if (r === 2) {
-          px = neckOut.x; py = yBase + hHere; pz = neckOut.z;
+          px = seamX * (1 - taper) + neckOut.x * taper;
+          py = by + hHere;
+          pz = seamZ * (1 - taper) + neckOut.z * taper;
         } else if (r === 3) {
-          px = neckIn.x; py = yBase + hHere * 0.94; pz = neckIn.z;
+          px = seamX * (1 - taper) + neckIn.x * taper;
+          py = by + hHere * 0.94;
+          pz = seamZ * (1 - taper) + neckIn.z * taper;
         } else {
-          px = neckBaseIn.x; py = yBase + 0.001; pz = neckBaseIn.z;
+          px = seamX * (1 - taper) + neckBaseIn.x * taper;
+          py = by + 0.002 * taper;
+          pz = seamZ * (1 - taper) + neckBaseIn.z * taper;
         }
         verts.push(px, py, pz);
         uvs.push(clamp(0.18 + s * 0.64, 0.04, 0.96), clamp(topVTop - 0.02 - vLap * 0.06, 0.04, 0.96));
