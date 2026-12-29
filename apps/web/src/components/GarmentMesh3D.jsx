@@ -905,7 +905,7 @@ export function GarmentMeshCore({
         (sleeveStyle.source === 'anatomy' || sleeveStyle.source === 'explicit');
       const pullHoodOverOuterwear = Boolean(itemIsHooded && hasOuterwear);
       const outerLayerClearance = hasCoatLayer ? 0.036 : 0.026;
-      const topShoulderOffset = (hasOuterwear || isTucked || !hasBottom ? LAYER_COLLISION_OFFSETS.base_top : 0.0032) + Math.max(0, renderOrderOffset) * 0.0035;
+      const topShoulderOffset = (hasOuterwear ? 0.0025 : (isTucked || !hasBottom ? LAYER_COLLISION_OFFSETS.base_top : 0.0032)) + Math.max(0, renderOrderOffset) * 0.0035;
       const topGeo = createRealisticTopGeometry({
         isMale,
         isOuterwear: false,
@@ -985,7 +985,7 @@ export function GarmentMeshCore({
       const owShoulderLayersUnder = (hasInnerUpper ? 1 : 0) + (isOverCoat ? Math.max(1, renderOrderOffset) : Math.max(0, renderOrderOffset));
       const owShoulderOffset = owShoulderLayersUnder === 0
         ? (isOuterwearMidLayer(garmentText) ? 0.0040 : 0.0045)
-        : (0.0040 + owShoulderLayersUnder * 0.0038);
+        : (0.0060 + owShoulderLayersUnder * 0.0050);
       return createRealisticTopGeometry({
         isMale,
         isOuterwear: true,
@@ -1228,9 +1228,9 @@ export function GarmentMeshCore({
     const owLayersUnder = (hasInnerUpper ? 1 : 0) + (isOverCoat ? Math.max(1, renderOrderOffset) : Math.max(0, renderOrderOffset));
     const shoulderClearance =
       rawSlot === 'outerwear'
-        ? (owLayersUnder === 0 ? 0.0035 : (0.0030 + owLayersUnder * 0.0035))
+        ? (owLayersUnder === 0 ? 0.0035 : (0.0055 + owLayersUnder * 0.0045))
         : (rawSlot === 'top' || rawSlot === 'dress' || isJumpsuitArchetype || isSwimwearArchetype)
-          ? (0.0025 + Math.max(0, renderOrderOffset) * 0.0035)
+          ? ((rawSlot === 'top' && hasOuterwear ? 0.0020 : 0.0025) + Math.max(0, renderOrderOffset) * 0.0035)
           : undefined;
     const morphed = isStandalone
       ? baseGeometry
@@ -1258,7 +1258,7 @@ export function GarmentMeshCore({
         });
     // Footwear follows the heeled foot pose applied to the avatar
     return rawSlot === 'shoes' ? poseGeometry(morphed, footPose) : morphed;
-  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, garmentText, aspect, garment, isOverCoat, hasOverCoat, hasTop, hasDress, hasJumpsuit, renderOrderOffset, archetypeSubtype, isSocksArchetype, isGarterArchetype, isJumpsuitArchetype, isSwimwearArchetype]);
+  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, garmentText, aspect, garment, isOverCoat, hasOverCoat, hasOuterwear, hasTop, hasDress, hasJumpsuit, renderOrderOffset, archetypeSubtype, isSocksArchetype, isGarterArchetype, isJumpsuitArchetype, isSwimwearArchetype]);
 
   const heelGeometry = useMemo(
     () => (rawSlot === 'shoes' && visible && footwearSpec && footwearSpec.heelHeight >= 0.02

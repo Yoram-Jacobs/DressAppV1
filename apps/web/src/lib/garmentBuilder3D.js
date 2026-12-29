@@ -1091,6 +1091,7 @@ function appendArmSleevesToGeometry({
   yShoulder,
   shoulderAcromionRx,
   effLayerOffset: _effLayerOffset,
+  isOuterwear = false,
   torsoCzAtArmscye = null,
   shellMask = null,
   sleeveCutStyle = 'standard',
@@ -1323,12 +1324,10 @@ function appendArmSleevesToGeometry({
       // Flush anatomical shoulder cap: match anterior/posterior Z fullness across armscye
       // so the sleeve merges continuously into the torso without a recessed shoulder step.
       const capBlend = 1 - smoothstep(0.0, 0.30, t);
-      const isOuterCoatSleeve = Number.isFinite(_effLayerOffset) && _effLayerOffset >= 0.012;
-      const rootTuck = cutStyle === 'cold_shoulder'
+      const isOuterCoatSleeve = Boolean(isOuterwear) || (Number.isFinite(_effLayerOffset) && _effLayerOffset >= 0.012);
+      const rootTuck = cutStyle === 'cold_shoulder' || isOuterCoatSleeve
         ? 1.0
-        : isOuterCoatSleeve
-          ? (0.94 + 0.06 * smoothstep(0.0, 0.22, t))
-          : (0.82 + 0.18 * smoothstep(0.0, 0.26, t));
+        : (0.82 + 0.18 * smoothstep(0.0, 0.26, t));
       let cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
       let cutRadiusAdd = 0;
       let raglanLiftY = 0;
@@ -5104,6 +5103,7 @@ export function createRealisticTopGeometry({
       yShoulder,
       shoulderAcromionRx: topShoulderRx,
       effLayerOffset: sleeveShoulderOff,
+      isOuterwear,
       torsoCzAtArmscye: torsoAt(yShoulder - 0.04, isMale).cz,
       shellMask,
       sleeveCutStyle: effSleeveCutStyle,
@@ -5922,7 +5922,7 @@ export function createRealisticTopGeometry({
     // back silhouette and detached inward-pointing front lapel corners on coats.
     const nxLap = 40;
     const nyLap = 5; // 0: base seam | 1: mid outer | 2: top outer crest | 3: inner crest | 4: inner base
-    const gapFront = 0.72; // stops cleanly at side-neck/lapel roll seam (|theta| >= ~41°), no hanging front strips
+    const gapFront = 0.88; // stops cleanly at side-neck/lapel roll (|theta| >= ~50°), matching diagonal lapel slope
     const lapStandH = isMale ? 0.042 : 0.038;
     const lapThick = 0.0085;
     const lapClear = 0.006 + effLayerOffset * 0.45;
@@ -5948,9 +5948,10 @@ export function createRealisticTopGeometry({
         const rLen = Math.hypot(bx, bz) || 1;
         const seamX = bx + (bx / rLen) * 0.0012;
         const seamZ = bz + (bz / rLen) * 0.0012;
-        // Smooth taper down to 0 where standing collar meets front lapels (`s=0` and `s=1`)
+        // Smooth diagonal ramp down to 0 where standing collar meets front lapels (no vertical cliff)
         const endDist = Math.min(s, 1 - s);
-        const taper = smoothstep(0.0, 0.26, endDist);
+        const tDiag = clamp(endDist / 0.34, 0, 1);
+        const taper = tDiag * 0.75 + smoothstep(0.0, 1.0, tDiag) * 0.25;
         const backBoost = 0.85 + 0.15 * (1 - smoothstep(-0.35, 0.65, cosT));
         const hHere = lapStandH * taper * backBoost;
         // Gentle outward roll toward top crest so tailored collar hugs & flares cleanly off neck
