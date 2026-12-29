@@ -1,11 +1,13 @@
 import styles from './content.css?inline';
 
-// Inject compiled CSS styles into the document head
+// Inject compiled CSS styles into the document head (idempotent)
 try {
-  const styleEl = document.createElement('style');
-  styleEl.id = 'dressapp-mobile-styles';
-  styleEl.textContent = styles;
-  document.head.appendChild(styleEl);
+  if (!document.getElementById('dressapp-mobile-styles')) {
+    const styleEl = document.createElement('style');
+    styleEl.id = 'dressapp-mobile-styles';
+    styleEl.textContent = styles;
+    document.head.appendChild(styleEl);
+  }
 } catch (e) {
   console.error('[DressApp/Mobile] Failed to inject styles:', e);
 }

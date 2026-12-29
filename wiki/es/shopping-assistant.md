@@ -25,9 +25,7 @@ Ambas opciones leen tablas de tallas en sitios de tiendas, las comparan con tus 
 
 ### Cómo usarla
 1. **Visita cualquier tienda compatible** (SHEIN, AliExpress, Zara, ASOS, H&M, etc.)
-2. **Busca el botón de DressApp**, que aparece como:
-   - Un botón flotante en la esquina inferior izquierda (`* DressApp`)
-   - O un botón integrado junto al selector de tallas (`* DressApp size`)
+2. **Busca el botón flotante de DressApp** en la esquina inferior izquierda (`* DressApp`)
 3. **Haz clic en el botón** y la extensión automáticamente:
    - Escanea la página buscando tablas de tallas
    - Lee y compara las medidas

@@ -25,9 +25,7 @@ Beide Optionen lesen Größentabellen auf Shopping-Websites aus, vergleichen sie
 
 ### Verwendung
 1. **Besuchen Sie einen unterstützten Shop** (SHEIN, AliExpress, Zara, ASOS, H&M usw.)
-2. **Suchen Sie nach der DressApp-Schaltfläche**, die entweder erscheint als:
-   - Schwebende Schaltfläche unten links (`* DressApp`)
-   - ODER Inline-Schaltfläche neben der Größenauswahl (`* DressApp size`)
+2. **Suchen Sie nach der schwebenden DressApp-Schaltfläche** unten links (`* DressApp`)
 3. **Klicken Sie auf die Schaltfläche** – die Erweiterung erledigt den Rest automatisch:
    - Sie durchsucht die Seite nach Größentabellen
    - Sie liest und vergleicht die Maße

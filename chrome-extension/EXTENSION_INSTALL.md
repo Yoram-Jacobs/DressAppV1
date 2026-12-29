@@ -2,7 +2,7 @@
 
 This is a short walkthrough for testing the unpacked Chrome extension end-to-end on your own browser, before we ship to the Chrome Web Store.
 
-> **TL;DR:** Connect the popup once at `https://dressapp.co/extension/connect`, then click the **DressApp size** pill that appears next to the size picker on supported stores. The recommendation pops up bottom-right.
+> **TL;DR:** Connect the popup once at `https://dressapp.co/extension/connect`, then click the floating **DressApp** button in the bottom-left corner on supported stores. The recommendation pops up bottom-right.
 
 ---
 
@@ -75,8 +75,8 @@ Supported sites (Manifest V3 host matches):
 **Flow on each store:**
 
 1. Open a product page (any garment).
-2. Look for a black pill button labelled **● DressApp size** next to the size selector or "Size" label. (If your size picker is inside a modal, open the modal first — the button anchors to whichever size control is visible.)
-3. Click the pill.
+2. Look for the floating **DressApp** button in the bottom-left corner of the page.
+3. Click the button.
 4. The bottom-right corner shows a card:
    * a spinner while reading the chart, then
    * **DressApp recommends size *M*** (with a confidence chip and "Matched on: chest · waist" line), or
@@ -100,7 +100,7 @@ The backend tries Gemma (Eyes provider) first, falls back to Gemini 2.5 Flash, a
 |---|---|---|
 | Popup spins forever | Service worker was killed and the popup can't reach it | Close + reopen the popup. If still broken, click **Reload** on the extension card. |
 | Popup shows **Couldn't load extension state** | Token expired / revoked | Click **Sign out of extension**, then **Connect to DressApp** again. |
-| **DressApp size** button never appears | The store's size picker uses a non-standard DOM that our adapters didn't pick up | Open the size selector / size guide modal, then *click the page once*. The MutationObserver will retry the mount. If still missing, enable debug logs (see below) and report the page URL. |
+| **DressApp** button never appears | The widget toggle is disabled, the store isn't in `manifest.json`, or the page hasn't finished loading | Open the extension popup to confirm the widget is enabled, refresh the page, or enable debug logs (see below) and report the page URL. |
 | Overlay says **No size chart found** | The chart is hidden behind a click-to-open modal, or this product simply has no size table | Open the size-guide modal, then click DressApp again. The image/screenshot fallback will fire. |
 | Overlay says **Add your measurements** | Your DressApp profile has no chest/waist/hip values | Click the link to **Open profile**, fill in measurements, then retry. |
 | Connect tab opens but never closes | The handoff content script wasn't injected (manifest URL pattern mismatch) | Make sure the URL is exactly `https://dressapp.co/extension/connect` or your preview origin (`*.preview.emergentagent.com`). Other origins are rejected on purpose. |
@@ -153,4 +153,4 @@ chrome-extension/
 
 ---
 
-Found a bug or DOM mismatch on a specific product page? Note the store URL and DOM selector that the **DressApp size** button *should* have anchored to — that's the fastest path to a follow-up adapter tweak.
+Found a bug or chart-detection mismatch on a specific product page? Note the store URL and describe the size chart layout — that's the fastest path to a follow-up adapter tweak.

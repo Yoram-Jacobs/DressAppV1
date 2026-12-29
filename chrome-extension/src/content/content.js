@@ -3,13 +3,12 @@
  *
  * UX (in order of preference, falling through automatically):
  *
- *   1. Inline anchor button next to the size picker (best-effort).
- *   2. Persistent FAB at bottom-left.
- *   3. On FAB click → AUTO detection (HTML chart → image chart).
- *   4. If AUTO finds nothing → automatically enter PICK MODE: a
+ *   1. Single persistent floating button (FAB) at bottom-left.
+ *   2. On FAB click → AUTO detection (HTML chart → image chart).
+ *   3. If AUTO finds nothing → automatically enter PICK MODE: a
  *      hover-highlight overlay invites the user to click the chart
  *      directly. We then use exactly that element.
- *   5. As a final last resort, the user can grant the optional
+ *   4. As a final last resort, the user can grant the optional
  *      `<all_urls>` permission to enable a full-viewport screenshot.
  *
  * Pick mode is the reliability win for sites where the chart lives
@@ -27,6 +26,7 @@ const HOST = location.hostname;
 const adapter = getAdapter(HOST);
 const ANCHOR_MOUNTED_ATTR = 'data-dressapp-mounted';
 const FAB_ID = 'dressapp-fab';
+const INIT_FLAG = '__dressappContentInitialized';
 const LOG_PREFIX = `[DressApp/${adapter.name}]`;
 const isTopFrame = window === window.top;
 
@@ -35,29 +35,13 @@ function log(...args) {
 }
 
 // ---------------------------------------------------------------------
-// Anchor button (inline, next to the size picker)
+// Legacy anchor button cleanup (keep only the single floating FAB)
 // ---------------------------------------------------------------------
-function createAnchorButton() {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'dressapp-anchor-btn';
-  btn.setAttribute('aria-label', i18n.t('buttonSizeGuideAria', { defaultValue: 'DressApp size recommendation' }));
-  btn.setAttribute('data-testid', 'dressapp-anchor-btn');
-  btn.innerHTML = `<span class="dressapp-dot" aria-hidden="true"></span>${i18n.t('buttonSizeGuide', { defaultValue: 'DressApp size' })}`;
-  btn.addEventListener('click', onAnalyze);
-  return btn;
-}
-
-function mountAnchorButton() {
-  if (!isTopFrame) return false;
-  const anchor = adapter.detectAnchor?.(document) || generic.detectAnchor(document);
-  if (!anchor) return false;
-  if (anchor.hasAttribute(ANCHOR_MOUNTED_ATTR)) return true;
-  anchor.setAttribute(ANCHOR_MOUNTED_ATTR, '1');
-  const btn = createAnchorButton();
-  anchor.parentNode?.insertBefore(btn, anchor.nextSibling);
-  log('anchor mounted next to', anchor);
-  return true;
+function removeLegacyAnchorButtons() {
+  document.querySelectorAll('.dressapp-anchor-btn').forEach((btn) => btn.remove());
+  document.querySelectorAll(`[${ANCHOR_MOUNTED_ATTR}]`).forEach((el) => {
+    el.removeAttribute(ANCHOR_MOUNTED_ATTR);
+  });
 }
 
 // ---------------------------------------------------------------------
@@ -65,9 +49,15 @@ function mountAnchorButton() {
 // ---------------------------------------------------------------------
 function ensureFab() {
   if (!isTopFrame) return null;
-  let fab = document.getElementById(FAB_ID);
-  if (fab) return fab;
-  fab = document.createElement('button');
+  removeLegacyAnchorButtons();
+  const existingFabs = document.querySelectorAll(`#${FAB_ID}, .dressapp-fab`);
+  if (existingFabs.length > 0) {
+    for (let i = 1; i < existingFabs.length; i += 1) {
+      existingFabs[i].remove();
+    }
+    return existingFabs[0];
+  }
+  const fab = document.createElement('button');
   fab.id = FAB_ID;
   fab.type = 'button';
   fab.className = 'dressapp-fab';
@@ -833,88 +823,104 @@ async function checkEnabledState() {
 }
 
 function removeWidget() {
-  const fab = document.getElementById(FAB_ID);
-  if (fab) fab.remove();
-  document.querySelectorAll('.dressapp-anchor-btn').forEach((btn) => btn.remove());
-  document.querySelectorAll(`[${ANCHOR_MOUNTED_ATTR}]`).forEach((el) => {
-    el.removeAttribute(ANCHOR_MOUNTED_ATTR);
-  });
+  document.querySelectorAll(`#${FAB_ID}, .dressapp-fab`).forEach((el) => el.remove());
+  removeLegacyAnchorButtons();
   dismissOverlay();
 }
 
 let pending = false;
+let mounting = false;
+let rerunMount = false;
 async function scheduleMount() {
   if (pending) return;
+  if (mounting) {
+    rerunMount = true;
+    return;
+  }
   pending = true;
   requestAnimationFrame(async () => {
     pending = false;
-    await checkEnabledState();
-    if (!widgetEnabled) {
-      removeWidget();
-      return;
+    mounting = true;
+    try {
+      await checkEnabledState();
+      if (!widgetEnabled) {
+        removeWidget();
+        return;
+      }
+      ensureFab();
+    } finally {
+      mounting = false;
+      if (rerunMount) {
+        rerunMount = false;
+        void scheduleMount();
+      }
     }
-    mountAnchorButton();
-    ensureFab();
   });
 }
 
-// Watch for storage changes in extension environment
-if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
-  chrome.storage.onChanged.addListener((changes) => {
-    if (changes.widget_enabled) {
-      widgetEnabled = changes.widget_enabled.newValue !== false;
+if (!window[INIT_FLAG]) {
+  window[INIT_FLAG] = true;
+
+  // Watch for storage changes in extension environment
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+    chrome.storage.onChanged.addListener((changes) => {
+      if (changes.widget_enabled) {
+        widgetEnabled = changes.widget_enabled.newValue !== false;
+        if (widgetEnabled) {
+          void scheduleMount();
+        } else {
+          removeWidget();
+        }
+      }
+    });
+  }
+
+  // Watch for postMessage changes in mobile/webview/bookmarklet environment
+  window.addEventListener('message', async (e) => {
+    if (!e.data) return;
+
+    if (e.data.type === 'DRESSAPP_WIDGET_TOGGLE') {
+      widgetEnabled = e.data.enabled !== false;
       if (widgetEnabled) {
         void scheduleMount();
       } else {
         removeWidget();
       }
     }
-  });
-}
 
-// Watch for postMessage changes in mobile/webview/bookmarklet environment
-window.addEventListener('message', async (e) => {
-  if (!e.data) return;
-
-  if (e.data.type === 'DRESSAPP_WIDGET_TOGGLE') {
-    widgetEnabled = e.data.enabled !== false;
-    if (widgetEnabled) {
+    if (e.data.type === 'DRESSAPP_EXT_TOKEN') {
+      const isBookmarklet = typeof chrome === 'undefined' || !chrome.runtime?.sendMessage;
+      if (isBookmarklet || e.data.ext_id === 'bookmarklet') {
+        await sendToBackground({
+          type: messages.RECEIVE_HANDOFF,
+          payload: e.data
+        });
+      }
       void scheduleMount();
-    } else {
-      removeWidget();
     }
-  }
+  });
 
-  if (e.data.type === 'DRESSAPP_EXT_TOKEN') {
-    const isBookmarklet = typeof chrome === 'undefined' || !chrome.runtime?.sendMessage;
-    if (isBookmarklet || e.data.ext_id === 'bookmarklet') {
-      await sendToBackground({
-        type: messages.RECEIVE_HANDOFF,
-        payload: e.data
-      });
+  const observer = new MutationObserver(scheduleMount);
+  observer.observe(document.documentElement, { subtree: true, childList: true });
+  void scheduleMount();
+
+  // Support dynamic SPA transitions (e.g. user navigating between products on Shein, Zara, ASOS)
+  window.addEventListener('popstate', scheduleMount);
+  window.addEventListener('hashchange', scheduleMount);
+  let _lastUrl = location.href;
+  setInterval(() => {
+    if (location.href !== _lastUrl) {
+      _lastUrl = location.href;
+      scheduleMount();
     }
-    void scheduleMount();
-  }
-});
+  }, 1000);
 
-const observer = new MutationObserver(scheduleMount);
-observer.observe(document.documentElement, { subtree: true, childList: true });
-void scheduleMount();
-
-// Support dynamic SPA transitions (e.g. user navigating between products on Shein, Zara, ASOS)
-window.addEventListener('popstate', scheduleMount);
-window.addEventListener('hashchange', scheduleMount);
-let _lastUrl = location.href;
-setInterval(() => {
-  if (location.href !== _lastUrl) {
-    _lastUrl = location.href;
-    scheduleMount();
-  }
-}, 1000);
-
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !_cropActive) {
-    dismissOverlay();
-    if (widgetEnabled) showFab();
-  }
-}, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !_cropActive) {
+      dismissOverlay();
+      if (widgetEnabled) showFab();
+    }
+  }, true);
+} else {
+  void scheduleMount();
+}

@@ -25,9 +25,7 @@ Les deux options lisent les guides des tailles sur les sites marchands, les comp
 
 ### Comment l'utiliser
 1. **Visitez n'importe quelle boutique compatible** (SHEIN, AliExpress, Zara, Asos, H&M, etc.)
-2. **Repérez le bouton DressApp**, qui apparaît soit comme :
-   - Un bouton flottant en bas à gauche (`* DressApp`)
-   - OU un bouton intégré à côté du sélecteur de taille (`* DressApp size`)
+2. **Repérez le bouton flottant DressApp** en bas à gauche (`* DressApp`)
 3. **Cliquez sur le bouton**, et l'extension va automatiquement :
    - Analyser la page pour trouver les guides des tailles
    - Lire et comparer les mesures

@@ -25,9 +25,7 @@ Entrambe le opzioni leggono le tabelle taglie sui siti di vendita, le confrontan
 
 ### Come usarla
 1. **Visita qualsiasi negozio supportato** (SHEIN, AliExpress, Zara, Asos, H&M, ecc.)
-2. **Cerca il pulsante DressApp**, che appare come:
-   - Un pulsante fluttuante nell'angolo in basso a sinistra (`* DressApp`)
-   - OPPURE un pulsante in linea accanto al selettore taglie (`* DressApp size`)
+2. **Cerca il pulsante fluttuante DressApp** nell'angolo in basso a sinistra (`* DressApp`)
 3. **Fai clic sul pulsante**, e l'estensione automaticamente:
    - Scansiona la pagina alla ricerca di tabelle taglie
    - Legge e confronta le misure

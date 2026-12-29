@@ -25,9 +25,7 @@ Both options read size charts on retail sites, compare them with your saved body
 
 ### How to Use
 1. **Visit any supported store** (SHEIN, AliExpress, Zara, Asos, H&M, etc.)
-2. **Look for the DressApp button**, which appears as either:
-   - A floating button in the bottom-left corner (`* DressApp`)
-   - OR an inline button next to the size selector (`* DressApp size`)
+2. **Look for the floating DressApp button** in the bottom-left corner (`* DressApp`)
 3. **Click the button**, and the extension automatically:
    - Scans the page for size charts
    - Reads and compares the measurements

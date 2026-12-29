@@ -25,9 +25,7 @@ Beide opties lezen maattabellen op winkelsites, vergelijken ze met je opgeslagen
 
 ### Gebruik
 1. **Bezoek een ondersteunde winkel** (SHEIN, AliExpress, Zara, ASOS, H&M, enz.)
-2. **Zoek de DressApp-knop**, die verschijnt als:
-   - Een zwevende knop linksonder (`* DressApp`)
-   - OF een inline-knop naast de maatkiezer (`* DressApp size`)
+2. **Zoek de zwevende DressApp-knop** linksonder (`* DressApp`)
 3. **Klik op de knop**, en de extensie doet automatisch het volgende:
    - Scant de pagina op maattabellen
    - Leest en vergelijkt de afmetingen
