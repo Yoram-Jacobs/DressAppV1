@@ -4825,10 +4825,11 @@ export function createRealisticTopGeometry({
         yLocalTop = openFrontCollarRimY(cosT);
       } else if (isLapelOuterwear) {
         // C1-smooth tailored lapel opening unified across blazers, tailored jackets, trench coats,
-        // and overcoats (deep lapel V in front, smoothly joining the standing back collar band).
+        // and overcoats. On coats, extend the diagonal V-line to |sinT|=0.78 (~51°) so it flows
+        // directly into the standing coat collar (`gapFront = 0.88`, 50°) with no vertical corner.
         const frontW = smoothstep(0.05, 0.90, cosT);
-        const uLat = clamp(absSin / 0.56, 0, 1);
-        const dip = Math.pow(1 - uLat * uLat, 2);
+        const uLat = clamp(absSin / (isCoatOuter ? 0.78 : 0.56), 0, 1);
+        const dip = isCoatOuter ? Math.pow(1 - uLat, 1.45) : Math.pow(1 - uLat * uLat, 2);
         const vDepth = (isTailoredBlazer || isCoatOuter) ? (isMale ? 0.145 : 0.138) : (isMale ? 0.088 : 0.082);
         yLocalTop = yTop - dip * vDepth * frontW;
       }
