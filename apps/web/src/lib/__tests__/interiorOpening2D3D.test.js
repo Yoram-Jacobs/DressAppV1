@@ -310,8 +310,10 @@ describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
     });
 
     expect(opening.hasInteriorOpening).toBe(true);
-    // Top center horizontal back-collar bridge (y = 2..4, x = 60) must be cleared
+    // Top center horizontal back-collar bridge AND upper corner tabs (y = 2..4) must be cleared
     expect(opening.cavityMask[3 * W + 60]).toBe(1);
+    expect(opening.cavityMask[3 * W + (opening.bounds.x0 + 1)]).toBe(1);
+    expect(opening.cavityMask[3 * W + (opening.bounds.x1 - 1)]).toBe(1);
     // Outer shoulders and chest below opening must remain untouched
     expect(opening.cavityMask[22 * W + 24]).toBe(0);
     expect(opening.cavityMask[22 * W + 96]).toBe(0);

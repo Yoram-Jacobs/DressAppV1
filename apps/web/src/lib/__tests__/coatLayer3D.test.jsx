@@ -363,4 +363,55 @@ describe('Dedicated Coat Layer Mesh in 3D Try-On', () => {
     expect(notice).toHaveTextContent('Outfit Needs Attention');
     expect(notice).toHaveTextContent('Brown Satin Bomber Jacket');
   });
+
+  test('ALL lapel coats (cream trench, black trench, men trench) build Group 3 standing tailored collar and keep sleeve roots strictly below shoulder roof', () => {
+    const cases = [
+      { title: 'Classic Belted Cream Trench Coat', isMale: false },
+      { title: 'Black Belted Trench Coat', isMale: false },
+      { title: 'Khaki Trench Coat', isMale: true },
+      { title: 'Charcoal Wool Overcoat', isMale: true },
+    ];
+    for (const c of cases) {
+      const geo = createRealisticTopGeometry({
+        isMale: c.isMale,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        garment: { title: c.title, category: 'Outerwear', sub_category: 'Trench Coat' },
+        garmentText: c.title,
+      });
+      const collarGrp = geo.groups.find((g) => g.materialIndex === 3);
+      expect(collarGrp).toBeDefined();
+      expect(collarGrp.count).toBeGreaterThan(200);
+
+      // Standing collar rises behind the nape (z < 0, y higher than base rim) and stays open in front V
+      const pos = geo.attributes.position;
+      const idx = geo.index;
+      let maxBackCollarY = -Infinity;
+      let frontGapMinAbsX = Infinity;
+      const yBaseBack = c.isMale ? 1.49 : 1.41;
+      for (let k = collarGrp.start; k < collarGrp.start + collarGrp.count; k++) {
+        const vi = idx.getX(k);
+        const vx = pos.getX(vi);
+        const vy = pos.getY(vi);
+        const vz = pos.getZ(vi);
+        if (vz < -0.02 && vy > maxBackCollarY) maxBackCollarY = vy;
+        if (vz > 0.04 && vy > yBaseBack) {
+          frontGapMinAbsX = Math.min(frontGapMinAbsX, Math.abs(vx));
+        }
+      }
+      expect(maxBackCollarY).toBeGreaterThan(c.isMale ? 1.54 : 1.46);
+      expect(frontGapMinAbsX).toBeGreaterThan(0.015);
+
+      // No sleeve-root upward bump above the outer shoulder cap ceiling
+      const yCeiling = (c.isMale ? 1.476 : 1.394) + 0.004;
+      const torsoEnd = geo.userData.sleeveEndVertCount || pos.count;
+      const sleeveStart = geo.userData.torsoVertCount || 0;
+      for (let i = sleeveStart; i < torsoEnd; i++) {
+        if (Math.abs(pos.getX(i)) > (c.isMale ? 0.21 : 0.175)) {
+          expect(pos.getY(i)).toBeLessThanOrEqual(yCeiling);
+        }
+      }
+    }
+  });
 });
