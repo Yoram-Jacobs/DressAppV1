@@ -3022,7 +3022,10 @@ function warpRealGarmentPhotoToDefaultCanvas(
           // anchored cleanly from the avatar's shoulder slope down into the real opaque bra-cup edge.
           const strapOffsetSvg = Math.max(g.wNeck + 8.0, g.wShoulders * 0.54);
           const strapWPx = Math.round(Math.max(5.5, Math.min(7.5, g.wShoulders * 0.17)) * 1);
-          const yStrapTopPx = Math.round((g.yShoulders + 1.8) * SCALE);
+          // Anchor top of each strap flush on the avatar's rendered shoulder/trapezius ridge
+          // (~0.57 * neckHeight above the shoulder-joint landmark yShoulders in the 2D snapshot).
+          const shoulderRidgeLift = Math.min(10.5, Math.max(8.5, (g.neckHeight || 16.6) * 0.57));
+          const yStrapTopPx = Math.round((g.yShoulders - shoulderRidgeLift) * SCALE);
           const maxScanYPx = Math.min(CANVAS_H - 1, Math.round((g.yChest + 22) * SCALE));
           let outDataForStraps = null;
           try {
@@ -4437,7 +4440,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v23::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v24::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
