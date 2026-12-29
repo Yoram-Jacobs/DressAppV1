@@ -247,7 +247,22 @@ async function onAnalyze(ev) {
   hideFab();
   mountSpinner();
   try {
+    const isExtContext = typeof chrome !== 'undefined' && !!chrome.runtime?.sendMessage;
     const status = await sendToBackground({ type: messages.AUTH_STATUS });
+    const statusErr = status?.error || '';
+    if (
+      (isExtContext && !chrome.runtime?.id) ||
+      /extension context invalidated|message port closed|receiving end does not exist/i.test(statusErr)
+    ) {
+      mountOverlay({
+        kind: 'warn',
+        title: 'DressApp was just updated',
+        message: 'Reload this tab (press F5 / ⌘R) so DressApp can re-attach to the page, then try again.',
+        retry: () => { try { location.reload(); } catch { /* noop */ } },
+        onDismiss: showFab,
+      });
+      return;
+    }
     if (!status?.ok || !status.token) {
       mountOverlay({
         kind: 'auth',
