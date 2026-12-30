@@ -12,10 +12,10 @@ import * as THREE from 'three';
  */
 
 const HAIR_ADDON_SEGMENTS = {
-  ponytailU: 28,
-  ponytailV: 14,
-  strandU: 20,
-  strandV: 8,
+  ponytailU: 16,
+  ponytailV: 8,
+  strandU: 12,
+  strandV: 5,
 };
 
 function createHairMaterial({ color, roughness, metalness }) {
@@ -279,9 +279,7 @@ function buildBraidIntoGroup(group, { hairMat, tieMat, lengthBucket, isMale, sca
         const sx = Math.sin(t * Math.PI * 2 * plaitFreq + (sideSign > 0 ? 0 : Math.PI)) * 0.011 * taper * scale;
         const sz = Math.cos(t * Math.PI * 2 * plaitFreq + (sideSign > 0 ? 0 : Math.PI)) * 0.008 * taper * scale;
         out.set(sx, dropY, -archOut + sz);
-      },
-      32,
-      8,
+      }, HAIR_ADDON_SEGMENTS.strandU, HAIR_ADDON_SEGMENTS.strandV,
       (t) => {
         const r = (0.0155 * (1 - t * 0.56)) * scale;
         return { rx: Math.max(0.003, r), rz: Math.max(0.003, r * 0.88) };
@@ -302,7 +300,7 @@ function buildBraidIntoGroup(group, { hairMat, tieMat, lengthBucket, isMale, sca
       out.set(0, tipY - t * 0.055 * scale, tipZ - Math.sin(t * Math.PI) * 0.004 * scale);
     },
     10,
-    8,
+    HAIR_ADDON_SEGMENTS.ponytailV,
     (t) => {
       const r = 0.013 * (1 - t * 0.82) * scale;
       return { rx: Math.max(0.002, r), rz: Math.max(0.002, r * 0.8) };
@@ -328,8 +326,8 @@ function buildLongBackDrapeIntoGroup(group, { hairMat, textureType, scale }) {
         const wZ = Math.sin(t * Math.PI * 2 * wave.freq + idx * 0.7) * wave.ampZ * 0.55 * scale * t;
         out.set(xSpread, 0.020 * scale - t * localLen, zWrap + wZ);
       },
-      18,
-      8,
+      HAIR_ADDON_SEGMENTS.ponytailU,
+      HAIR_ADDON_SEGMENTS.ponytailV,
       (t) => {
         const r = (0.019 + 0.006 * Math.sin(t * Math.PI)) * (1 - Math.pow(t, 2.6) * 0.62) * wave.volumeMult;
         return {
@@ -445,3 +443,5 @@ export function disposeHairStyleAddonGroup(group) {
     }
   });
 }
+
+/***

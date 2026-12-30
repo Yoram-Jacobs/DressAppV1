@@ -277,6 +277,29 @@ function ResponsiveOrthoCamera() {
     syncCamera();
   }, [camera, syncCamera]);
 
+  // Listen for window resize events to recalculate camera bounds
+  useEffect(() => {
+    const handleResize = () => {
+      if (camera?.isOrthographicCamera) {
+        // Reset manual flag to allow bounds recalculation
+        camera.manual = false;
+        // Force sync with new window dimensions
+        syncCamera();
+      }
+    };
+
+    window.addEventListener('resize', handleResize);
+    // Initial sync
+    handleResize();
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (camera?.isOrthographicCamera) {
+        camera.manual = false;
+      }
+    };
+  }, [camera, syncCamera]);
+
   useFrame(() => {
     syncCamera();
   });
@@ -581,6 +604,10 @@ function Realistic3DAvatarMesh({
   }, [signature]);
 
   useFrame(() => {
+    // Throttle to ~5fps (skip 4 of every 5 frames) to reduce CPU overhead on CPU-only VPS
+    frameCountRef.current += 1;
+    if (frameCountRef.current % 5 !== 0) return;
+
     if (
       camera?.isOrthographicCamera &&
       (!camera?.projectionMatrix?.elements ||
@@ -597,16 +624,11 @@ function Realistic3DAvatarMesh({
     }
     // Snapshots are NEVER captured while interactive (user is actively interacting with the live 3D avatar)
     if (interactive || !signature || rendered3DAvatarSnapshotCache.has(signature)) return;
-    frameCountRef.current += 1;
-    if (frameCountRef.current >= 2 && frameCountRef.current <= 40) {
-      try {
-        if (isCanvasFrameRendered(gl)) {
-          const dataUrl = gl.domElement?.toDataURL?.('image/png');
-          if (dataUrl && dataUrl.length > 8000) {
-            notifySnapshotSubscribers(signature, dataUrl);
-          }
-        }
-      } catch {}
+    if (isCanvasFrameRendered(gl)) {
+      const dataUrl = gl.domElement?.toDataURL?.('image/png');
+      if (dataUrl && dataUrl.length > 8000) {
+        notifySnapshotSubscribers(signature, dataUrl);
+      }
     }
   });
 
