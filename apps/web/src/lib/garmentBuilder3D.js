@@ -1376,6 +1376,14 @@ function appendArmSleevesToGeometry({
           vx = pos[0] + effRFwdHere * puffBoost * cosT * nFwd[0] + effRLat * puffBoost * sinT * nLatRaw[0];
           vy = pos[1] + raglanLiftY + effRFwdHere * puffBoost * cosT * nFwd[1] + effRLat * puffBoost * sinT * nLatRaw[1];
           vz = pos[2] + effRFwdHere * puffBoost * cosT * nFwd[2] + effRLat * puffBoost * sinT * nLatRaw[2];
+          // Embed the upper shoulder arc of the open sleeve root ring (`t = 0`, `vy > pos[1]`)
+          // deeply inside the torso shell so the open mouth of the sleeve tube NEVER floats
+          // outside the sloping shoulder wall and opens a horizontal slit/hole.
+          if (cutStyle !== 'cold_shoulder' && t < 0.14) {
+            const topCapW = smoothstep(pos[1] + 0.005, pos[1] + 0.035, vy);
+            const inwardEmbed = (isMale ? 0.032 : 0.028) * Math.pow(1 - smoothstep(0.0, 0.14, t), 1.4) * topCapW;
+            vx -= side * inwardEmbed;
+          }
           if (isShortFittedSleeve && t <= 0.40 && sinT * side < -0.15) {
             const underArmW = smoothstep(-0.15, -0.85, sinT * side) * (1 - smoothstep(0.18, 0.40, t));
             vy += 0.007 * underArmW;
@@ -1394,38 +1402,30 @@ function appendArmSleevesToGeometry({
           const kCap = 0.018;
           const hCap = Math.max(0, kCap - Math.abs(vy - capCeilingY)) / kCap;
           vy = Math.min(vy, capCeilingY) - hCap * hCap * kCap * 0.25;
-        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < (isCoatSleeve ? 0.22 : 0.30) && vy > pos[1]) {
-          // Keep the tight 0.028m local torso-roof ceiling at the shoulder root
-          // AND smoothly blend out over the outer deltoid so there is no step/fold tearing
-          // open an armpit/bicep skin slit; coats use a gentler slope (`0.58 / 1.8`) so maxX
-          // progresses smoothly with zero +38mm outer-bicep cliff or base-shirt poke-through.
+        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < (isCoatSleeve ? 0.22 : 0.30) && (vy > pos[1] || (t < 0.12 && vy > pos[1] - 0.020))) {
+          // Keep the tight 0.028m local torso-roof ceiling at the shoulder root (so sleeve roots
+          // never poke above adjacent torso vertices) AND smoothly blend out over the outer
+          // deltoid using the analytic `effectiveOuterRoofY` + `deltoidCeiling` (never grabbing
+          // distant bust/chest rows via nearRoofY that tear a 25mm crater on the upper arm).
           const capClampW = 1 - smoothstep(isCoatSleeve ? 0.12 : 0.20, isCoatSleeve ? 0.22 : 0.30, t);
           let clampedVy = vy;
           let localRoofY = -Infinity;
-          let nearBestDist = Infinity;
-          let nearRoofY = -Infinity;
-          for (let ri = 0; ri < torsoRoofPts.length; ri++) {
-            const tp = torsoRoofPts[ri];
-            const dist = Math.hypot(tp[0] - vx, tp[2] - vz);
-            if (dist < 0.028 && tp[1] > localRoofY) {
-              localRoofY = tp[1];
-            }
-            if (dist < nearBestDist) {
-              nearBestDist = dist;
-              nearRoofY = tp[1];
+          const checkLocalRoof = !isCoatSleeve || Math.abs(vx) <= shoulderAcromionRx + 0.010;
+          if (checkLocalRoof) {
+            for (let ri = 0; ri < torsoRoofPts.length; ri++) {
+              const tp = torsoRoofPts[ri];
+              const dist = Math.hypot(tp[0] - vx, tp[2] - vz);
+              if (dist < 0.028 && tp[1] > localRoofY) {
+                localRoofY = tp[1];
+              }
             }
           }
           if (localRoofY > -Infinity) {
             if (clampedVy > localRoofY - 0.0006) {
               clampedVy = localRoofY - 0.0006;
             }
-          } else {
-            const outerCeil = nearBestDist < 0.075
-              ? Math.min(nearRoofY, effectiveOuterRoofY)
-              : effectiveOuterRoofY;
-            if (clampedVy > outerCeil - 0.0006) {
-              clampedVy = outerCeil - 0.0006;
-            }
+          } else if (clampedVy > effectiveOuterRoofY - 0.0006) {
+            clampedVy = effectiveOuterRoofY - 0.0006;
           }
           const dxOut = Math.max(0, Math.abs(vx) - shoulderAcromionRx);
           const dSlope = isCoatSleeve ? 0.58 : 0.96;
@@ -4590,6 +4590,16 @@ export function createRealisticTopGeometry({
           const neckClearOuter = Math.max(0.0035, shoulderClear);
           neckSample = sampleAnatomicalNeckRing(Math.max(yShoulder, y), theta, isMale, neckClearOuter);
           targetRx = Math.max(torso.rx + neckClearOuter, neckSample.rx);
+        } else if (isLapelOuterwear) {
+          const tCollar = smoothstep(yShoulder, yTop, y);
+          const anatAtY = sampleAnatomicalNeckRing(Math.max(yShoulder, y), theta, isMale, Math.max(0.0035, shoulderClear));
+          const neckRx = (isMale ? 0.094 : 0.078) + shoulderClear;
+          // Monotonic collar floor: prevents front-half `anatAtY.rx` from pinching inward below
+          // `neckRx` and creating inward-jutting triangular protrusions along the side of the neck.
+          const collarFloorRx = Math.max(anatAtY.rx, neckRx);
+          targetRx = Math.max(torso.rx + shoulderClear, collarFloorRx);
+          neckBlend = tCollar;
+          roundCollarZ = anatAtY.z;
         } else {
           const tCollar = smoothstep(yShoulder, yTop, y);
           const anatAtY = sampleAnatomicalNeckRing(Math.max(yShoulder, y), theta, isMale, Math.max(0.0035, shoulderClear));
@@ -4691,7 +4701,7 @@ export function createRealisticTopGeometry({
         ? (bodyZ * (1 - neckBlend) + roundCollarZ * neckBlend)
         : bodyZ;
     const z = zBase + zTrapPad;
-    const yTrapLift = ((isCollaredShirt || isRoundNeckTop || isSoftKnitOuter || isExplicitOpenFront) && y >= yShoulder && (neckSample || roundCollarZ !== null))
+    const yTrapLift = ((isCollaredShirt || isRoundNeckTop || isSoftKnitOuter || isExplicitOpenFront || isLapelOuterwear) && y >= yShoulder && (neckSample || roundCollarZ !== null))
       ? Math.sin(neckBlend * Math.PI) * (isMale ? 0.005 : 0.003) * smoothstep(0.35, 0.90, absSin)
       : 0;
 
@@ -4711,8 +4721,10 @@ export function createRealisticTopGeometry({
     return 0.35;
   };
 
+  const useDenseShoulderRows = Boolean(isOuterwear && !isStraplessTop && (yTop - yBottom) > 0.72);
   for (let i = 0; i <= ny; i++) {
-    const vNorm = i / ny; // 0 = top edge, 1 = bottom hem
+    const vLinear = i / ny; // 0 = top edge, 1 = bottom hem
+    const vNorm = useDenseShoulderRows ? Math.pow(vLinear, 1.18) : vLinear;
     const vTex = topVTop - vNorm * topVSpan;
     const isLowerTuck = isTucked && (yTop - vNorm * (yTop - yBottom)) <= (yWaist + 0.034);
 
@@ -4824,14 +4836,13 @@ export function createRealisticTopGeometry({
         // and flowing continuously into the vertical open-front placket edges.
         yLocalTop = openFrontCollarRimY(cosT);
       } else if (isLapelOuterwear) {
-        // C1-smooth tailored lapel opening unified across blazers, tailored jackets, trench coats,
-        // and overcoats: align the diagonal V-line to |sinT|=0.63 (~39°) so it hugs
-        // the sides of the neck and meets the standing collar (`gapFront = 0.68`, ~39°).
-        const frontW = smoothstep(0.05, 0.90, cosT);
-        const uLat = clamp(absSin / 0.63, 0, 1);
-        const dip = Math.pow(1 - uLat, 1.35);
+        // C1-smooth tailored lapel V-opening flowing continuously from center chest (theta=0)
+        // straight back to the side-neck standing collar seam (|theta| = 1.15 rad, ~66°),
+        // keeping the front-to-collar contour strictly monotonic with zero side-neck protrusions.
+        const uOpen = clamp(Math.abs(theta) / 1.15, 0, 1);
+        const dip = Math.pow(1 - uOpen, 1.45);
         const vDepth = (isTailoredBlazer || isCoatOuter) ? (isMale ? 0.145 : 0.138) : (isMale ? 0.088 : 0.082);
-        yLocalTop = yTop - dip * vDepth * frontW;
+        yLocalTop = yTop - dip * vDepth;
       }
 
       // Local bottom hem contour (preserves pointed corset basque tips, cropped/curved shirt hems)
@@ -4846,7 +4857,28 @@ export function createRealisticTopGeometry({
       }
 
       const y = yLocalTop - vNorm * (yLocalTop - yLocalBot);
-      const surfPt = evalTorsoSurfaceAt(theta, y, {
+      // For lapel outerwear (trench coats, overcoats, blazers, tailored jackets), smoothly solve
+      // the front-opening rim angle `thetaSurf` near the neckline (`vNorm < 0.14`) so the V-neck
+      // edge runs in a straight, monotonic diagonal from center chest `(x=0, y=yTop-vDepth)`
+      // directly to the side-neck standing collar seam `(|theta|=1.15, y=yTop)` — eliminating
+      // inward triangular side-neck protrusions without disturbing outer chest/shoulder rows.
+      let thetaSurf = theta;
+      if (isLapelOuterwear && Math.abs(theta) > 1e-4 && Math.abs(theta) < 1.15 && vNorm < 0.14) {
+        const lapelSideTheta = 1.15;
+        const sLap = clamp(Math.abs(theta) / lapelSideTheta, 0, 1);
+        const rimBlend = 1 - smoothstep(0.0, 0.14, vNorm);
+        const collarFloorRx = (isMale ? 0.094 : 0.078) + (effShoulderOffset ?? effLayerOffset);
+        const xSideNeck = collarFloorRx * Math.sin(lapelSideTheta);
+        const xDesired = xSideNeck * Math.pow(sLap, 0.62);
+        const probeRx = evalTorsoSurfaceAt(theta, y, {
+          lowerTuckFlag: isLowerTuck,
+          hemMaskWidthScale: maskWidthScale,
+        }).rx;
+        const thetaTarget = Math.sign(theta) * Math.asin(clamp(xDesired / Math.max(0.04, probeRx), 0, Math.sin(lapelSideTheta)));
+        const edgeFade = 1 - smoothstep(0.86, 1.0, sLap);
+        thetaSurf = theta + (thetaTarget - theta) * rimBlend * edgeFade;
+      }
+      const surfPt = evalTorsoSurfaceAt(thetaSurf, y, {
         lowerTuckFlag: isLowerTuck,
         hemMaskWidthScale: maskWidthScale,
       });
@@ -5927,7 +5959,7 @@ export function createRealisticTopGeometry({
     // Eliminates flat crew-neck back silhouettes and detached inward-pointing front lapel corners.
     const nxLap = 40;
     const nyLap = 5; // 0: base seam | 1: mid outer | 2: top outer crest | 3: inner crest | 4: inner base
-    const gapFront = 0.68; // matches coat front V contour (|sinT|=0.63, ~39°), hugging side neck cleanly
+    const gapFront = 1.15; // ~66° side-neck: continues the front V-opening smoothly into the back collar with zero protrusions
     const lapStandH = isMale ? 0.042 : 0.038;
     const lapThick = 0.0085;
     const lapClear = 0.006 + effLayerOffset * 0.45;
@@ -5936,7 +5968,7 @@ export function createRealisticTopGeometry({
       const vLap = r === 0 ? 0.06 : (r === 1 ? 0.30 : (r === 2 ? 0.50 : (r === 3 ? 0.64 : 0.90)));
       for (let j = 0; j <= nxLap; j++) {
         const s = j / nxLap;
-        // Sweep around back/sides from left lapel gorge (+gapFront) through back (PI) to right (2*PI - gapFront)
+        // Sweep around back/sides from left side-neck (+gapFront) through back (PI) to right (2*PI - gapFront)
         const theta = gapFront + s * (2 * Math.PI - 2 * gapFront);
         const sinT = Math.sin(theta);
         const cosT = Math.cos(theta);
@@ -5953,10 +5985,10 @@ export function createRealisticTopGeometry({
         const rLen = Math.hypot(bx, bz) || 1;
         const seamX = bx + (bx / rLen) * 0.0012;
         const seamZ = bz + (bz / rLen) * 0.0012;
-        // Smooth diagonal ramp down to 0 where standing collar meets front lapels (no vertical cliff)
+        // Slope-matched ramp from 0 at side-neck (s=0 / s=1) continuing the front V-opening slope into the nape
         const endDist = Math.min(s, 1 - s);
-        const tDiag = clamp(endDist / 0.38, 0, 1);
-        const taper = Math.pow(tDiag, 1.15);
+        const tLin = clamp(endDist / 0.36, 0, 1);
+        const taper = tLin * 0.65 + smoothstep(0.0, 1.0, tLin) * 0.35;
         const backBoost = 0.85 + 0.15 * (1 - smoothstep(-0.35, 0.65, cosT));
         const hHere = lapStandH * taper * backBoost;
         // Gentle outward roll toward top crest so tailored collar hugs & flares cleanly off neck

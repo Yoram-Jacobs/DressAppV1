@@ -439,6 +439,46 @@ describe('Dedicated Coat Layer Mesh in 3D Try-On', () => {
       const maxBicepTopY = Math.max(...armTopPts);
       // On avatar_{male,female}_1.glb, mid-bicep centerline is ~1.258m (M) / ~1.182m (F) with ~0.048m / ~0.041m radius
       expect(maxBicepTopY).toBeGreaterThan(c.isMale ? 1.30 : 1.22);
+
+      // Front V-opening rim (theta = 0..90deg, j = 22..33) must increase monotonically in X and Y
+      // with zero inward triangular protrusions at the side of the neck.
+      const nx = 44;
+      let prevRimX = -Infinity;
+      let prevRimY = -Infinity;
+      for (let j = 22; j <= 33; j++) {
+        const rx = pos.getX(j);
+        const ry = pos.getY(j);
+        expect(rx).toBeGreaterThanOrEqual(prevRimX - 0.0005);
+        expect(ry).toBeGreaterThanOrEqual(prevRimY - 0.0005);
+        prevRimX = rx;
+        prevRimY = ry;
+      }
+
+      // Open sleeve root ring (i = 0) must stay buried strictly inside the torso shoulder wall
+      // so no horizontal shoulder hole/slit opens between the sleeve mouth and torso slope.
+      const { torsoVertCount, sleeveEndVertCount } = geo.userData.armscyeMeta;
+      const slvPerSide = (sleeveEndVertCount - torsoVertCount) / 2;
+      const sidePlusStart = torsoVertCount + slvPerSide;
+      const torsoSidePts = [];
+      for (let i = 0; i <= 10; i++) {
+        const vi = i * (nx + 1) + 33;
+        torsoSidePts.push([pos.getY(vi), pos.getX(vi)]);
+      }
+      const torsoXAtY = (y) => {
+        for (let k = 0; k < torsoSidePts.length - 1; k++) {
+          const [y0, x0] = torsoSidePts[k];
+          const [y1, x1] = torsoSidePts[k + 1];
+          if (y <= y0 + 0.002 && y >= y1 - 0.002) {
+            const f = Math.max(0, Math.min(1, (y0 - y) / Math.max(1e-5, y0 - y1)));
+            return x0 + (x1 - x0) * f;
+          }
+        }
+        return torsoSidePts[torsoSidePts.length - 1][1];
+      };
+      for (let j = 0; j <= 20; j++) {
+        const vi = sidePlusStart + j;
+        expect(pos.getX(vi)).toBeLessThan(torsoXAtY(pos.getY(vi)) - 0.010);
+      }
     }
   });
 });
