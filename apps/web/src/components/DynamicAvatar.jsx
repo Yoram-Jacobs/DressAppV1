@@ -72,6 +72,20 @@ export const snapshotSubscribers = new Set();
 const slotReleaseSubscribers = new Set();
 let activeWebGLCanvasCount = 0;
 const MAX_CONCURRENT_WEBGL_CANVASES = 2;
+let openStudioOverlayCount = 0;
+const studioOverlaySubscribers = new Set();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('dressapp:3d-studio-state', (e) => {
+    const isOpen = Boolean(e?.detail?.open);
+    openStudioOverlayCount = Math.max(0, openStudioOverlayCount + (isOpen ? 1 : -1));
+    studioOverlaySubscribers.forEach((cb) => {
+      try {
+        cb(openStudioOverlayCount > 0);
+      } catch {}
+    });
+  });
+}
 
 /**
  * Checks if the WebGL canvas has drawn non-transparent pixels at the center of the frame.
@@ -221,8 +235,15 @@ function notifySlotReleased() {
  * Locks the Three.js OrthographicCamera to the 200:450 anatomical coordinate frame
  * regardless of the DOM canvas container's aspect ratio, preventing horizontal or vertical distortion.
  */
-function ResponsiveOrthoCamera() {
-  const { camera, size } = useThree();
+function ResponsiveOrthoCamera({ invalidateRef }) {
+  const { camera, size, invalidate } = useThree();
+
+  useEffect(() => {
+    if (invalidateRef) invalidateRef.current = invalidate || null;
+    return () => {
+      if (invalidateRef) invalidateRef.current = null;
+    };
+  }, [invalidateRef, invalidate]);
 
   const syncCamera = useCallback(() => {
     if (!camera || !camera.isOrthographicCamera) return;
@@ -284,7 +305,8 @@ function ResponsiveOrthoCamera() {
       camera.manual = true;
     }
     syncCamera();
-  }, [camera, size?.width, size?.height, syncCamera]);
+    invalidate?.();
+  }, [camera, size?.width, size?.height, syncCamera, invalidate]);
 
   useFrame(() => {
     // Only touch the camera in the frame loop if its projection matrix became invalid
@@ -465,7 +487,7 @@ function Realistic3DAvatarMesh({
 }) {
   const modelUrl = isMale ? MALE_GLB_URL : FEMALE_GLB_URL;
   const { scene } = useGLTF(modelUrl);
-  const { gl, scene: threeScene, camera } = useThree();
+  const { gl, scene: threeScene, camera, invalidate } = useThree();
   const groupRef = useRef(null);
   const frameReadyNotifiedRef = useRef(false);
   const originalGeomMapRef = useRef(new WeakMap());
@@ -589,6 +611,7 @@ function Realistic3DAvatarMesh({
   // avoiding a redundant `mat.needsUpdate = true` pass on all 11 materials.
   useEffect(() => {
     if (!clonedScene) return;
+    invalidate?.();
 
     if (
       camera?.isOrthographicCamera &&
@@ -662,7 +685,7 @@ function Realistic3DAvatarMesh({
         if (rafId) cancelAnimationFrame(rafId);
       };
     }
-  }, [clonedScene, skinColor, hairProps, isMale, morphInfluences, signature, gl, threeScene, camera, transform, interactive, onFrameReady]);
+  }, [clonedScene, skinColor, hairProps, isMale, morphInfluences, signature, gl, threeScene, camera, transform, interactive, onFrameReady, invalidate]);
 
   const frameCountRef = useRef(0);
   useEffect(() => {
@@ -701,9 +724,13 @@ function Realistic3DAvatarMesh({
           const dataUrl = gl.domElement?.toDataURL?.('image/png');
           if (dataUrl && dataUrl.length > 8000) {
             notifySnapshotSubscribers(signature, dataUrl);
+            return;
           }
         }
       } catch {}
+      invalidate?.();
+    } else if (frameCountRef.current < 2) {
+      invalidate?.();
     }
   });
 
@@ -845,10 +872,25 @@ export default function DynamicAvatar({
   const acquiredSlotRef = useRef(false);
 
   const [isAvatarRotated, setIsAvatarRotated] = useState(false);
+  const [isStudioOverlayOpen, setIsStudioOverlayOpen] = useState(() => openStudioOverlayCount > 0);
   const avatarRotationRef = useRef(0);
+  const invalidateRef = useRef(null);
   const isDraggingRef = useRef(false);
   const startXRef = useRef(0);
   const startRotRef = useRef(0);
+
+  useEffect(() => {
+    const onStudioChange = (open) => {
+      setIsStudioOverlayOpen(Boolean(open));
+      if (!open) {
+        invalidateRef.current?.();
+      }
+    };
+    studioOverlaySubscribers.add(onStudioChange);
+    return () => {
+      studioOverlaySubscribers.delete(onStudioChange);
+    };
+  }, []);
 
   const canvasDpr = useMemo(
     () => [1, typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1],
@@ -897,6 +939,7 @@ export default function DynamicAvatar({
     // Map ~220px horizontal drag across avatar card to 360° (2*PI) rotation
     const newRot = startRotRef.current + (deltaX / 220) * Math.PI * 2;
     avatarRotationRef.current = newRot;
+    invalidateRef.current?.();
     const rotatedNow = Math.abs(newRot) > 0.05;
     setIsAvatarRotated((prev) => (prev === rotatedNow ? prev : rotatedNow));
   }, [interactive]);
@@ -924,6 +967,7 @@ export default function DynamicAvatar({
     const deltaX = clientX - startXRef.current;
     const newRot = startRotRef.current + (deltaX / 220) * Math.PI * 2;
     avatarRotationRef.current = newRot;
+    invalidateRef.current?.();
     const rotatedNow = Math.abs(newRot) > 0.05;
     setIsAvatarRotated((prev) => (prev === rotatedNow ? prev : rotatedNow));
   }, [interactive]);
@@ -936,6 +980,7 @@ export default function DynamicAvatar({
   const handleResetRotation = useCallback((e) => {
     e?.stopPropagation?.();
     avatarRotationRef.current = 0;
+    invalidateRef.current?.();
     setIsAvatarRotated(false);
   }, []);
 
@@ -1125,6 +1170,7 @@ export default function DynamicAvatar({
         >
           <Canvas
             orthographic
+            frameloop={isStudioOverlayOpen ? 'never' : 'demand'}
             dpr={canvasDpr}
             camera={canvasCameraProps}
             gl={canvasGlProps}
@@ -1145,7 +1191,7 @@ export default function DynamicAvatar({
               }
             }}
           >
-            <ResponsiveOrthoCamera />
+            <ResponsiveOrthoCamera invalidateRef={invalidateRef} />
             <ambientLight intensity={1.15} />
             <hemisphereLight args={['#ffffff', '#cbd5e1', 0.85]} />
             <directionalLight position={[120, 180, 260]} intensity={1.35} />

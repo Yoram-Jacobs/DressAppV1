@@ -287,8 +287,8 @@ function StudioPedestal({ shadowBakeKey = 'init', ready = true }) {
         <meshStandardMaterial color="#FAF7F2" roughness={0.88} />
       </mesh>
 
-      {/* Subtle warm rear cyclorama studio wall */}
-      <mesh position={[0, 2.5, -2.5]} receiveShadow>
+      {/* Subtle warm rear cyclorama studio wall (no shadow receiving — avoids PCF sampling across background wall) */}
+      <mesh position={[0, 2.5, -2.5]}>
         <planeGeometry args={[14, 8]} />
         <meshStandardMaterial color="#FAF8F5" roughness={0.95} />
       </mesh>
@@ -340,6 +340,7 @@ function CameraController({
   const targetCamPos = useRef(new THREE.Vector3(0, 1.05, 2.5));
   const targetLookAt = useRef(new THREE.Vector3(...(initialTarget || [0, 0.95, 0])));
   const frameCount = useRef(0);
+  const smoothDeltaRef = useRef(1 / 60);
 
   // Initialize controls target once on mount
   useEffect(() => {
@@ -430,20 +431,26 @@ function CameraController({
     }
     if (!cameraPreset) {
       if (autoRotate && controlsRef?.current) {
-        const safeDelta = Math.min(Math.max(0, delta), 0.2);
+        // Clamp spikes to 0.05s and EMA-smooth delta so minor frame jitter never causes jerky jumps.
+        const rawDelta = Math.min(Math.max(0, delta), 0.05);
+        smoothDeltaRef.current = smoothDeltaRef.current * 0.78 + rawDelta * 0.22;
+        const stepDelta = smoothDeltaRef.current;
         // Constant angular velocity matching OrbitControls autoRotateSpeed=10.0 at 60 FPS
-        // (6.0s per full 360° orbit), independent of WebView/device frame rate.
+        // (6.0s per full 360° orbit), smoothly paced across frame-rate fluctuations.
         const AUTO_ROTATE_RAD_PER_SEC = (2 * Math.PI) / 6;
         const t = controlsRef.current.target;
         const dx = camera.position.x - t.x;
         const dz = camera.position.z - t.z;
         const radius = Math.hypot(dx, dz);
         if (radius > 1e-4 && Number.isFinite(radius)) {
-          const nextAngle = Math.atan2(dx, dz) - AUTO_ROTATE_RAD_PER_SEC * safeDelta;
+          const nextAngle = Math.atan2(dx, dz) - AUTO_ROTATE_RAD_PER_SEC * stepDelta;
           camera.position.x = t.x + Math.sin(nextAngle) * radius;
           camera.position.z = t.z + Math.cos(nextAngle) * radius;
-          controlsRef.current.update();
+          // OrbitControls runs its own damping update every frame; avoid calling controls.update() twice.
+          camera.lookAt(t);
         }
+      } else {
+        smoothDeltaRef.current = 1 / 60;
       }
       return;
     }
@@ -550,6 +557,14 @@ export default function DressingRoom3D({
     },
     [onOpenChange, onClose]
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isDialogOpen) return undefined;
+    window.dispatchEvent(new CustomEvent('dressapp:3d-studio-state', { detail: { open: true } }));
+    return () => {
+      window.dispatchEvent(new CustomEvent('dressapp:3d-studio-state', { detail: { open: false } }));
+    };
+  }, [isDialogOpen]);
 
   useEffect(() => {
     return () => {
