@@ -2,12 +2,15 @@ import {
   detectTopTorsoAndSleeves,
   estimateTargetSleeveArmFrac,
   buildSleeveRetargetQuads,
+  buildVerticalSleeveRetargetQuads,
   computeTorsoHalfBounds,
   compute2DShoeYTop,
   stripProtrudingHoodFromCrop,
   getDefaultAvatarFitterGeometry,
   getGarmentAnatomicalEnvelope,
+  fitClosetGarmentToDefaultAvatar,
 } from '../closetGarmentFitter';
+import { getBottomTopography, getDressTopography } from '../avatarViewer2DMath';
 
 /**
  * Helper to fill a horizontal span [x0, x1] in row y of an alpha mask.
@@ -380,5 +383,241 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
     }
     const res = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
     expect(res.needsSleeveRetarget).toBe(false);
+    expect(res.needsVerticalSleeveRetarget).toBe(true);
+    expect(res.verticalLeftSleeve.rows.length).toBeGreaterThanOrEqual(20);
+    expect(res.verticalRightSleeve.rows.length).toBeGreaterThanOrEqual(20);
+  });
+
+  test('vertical-hanging long-sleeve top (lower V-gap like half-zip top) retargets sleeves smoothly onto A-pose arms', () => {
+    const W = 200;
+    const H = 200;
+    const alpha = new Uint8ClampedArray(W * H);
+    for (let y = 0; y < H; y++) {
+      const f = y / (H - 1);
+      if (f < 0.08) continue;
+      if (f < 0.52) {
+        // Upper yoke & upper sleeves pressed close to torso without gap yet
+        fillRowSpan(alpha, W, H, y, 22, 178);
+      } else if (f < 0.94) {
+        // Lower forearms separate slightly from torso with narrow V-gaps on both sides
+        const u = (f - 0.52) / 0.42;
+        const lOut = Math.round(22 - u * 10);
+        const lIn = Math.round(52 - u * 8);
+        const rIn = Math.round(148 + u * 8);
+        const rOut = Math.round(178 + u * 10);
+        fillRowSpan(alpha, W, H, y, lOut, lIn);
+        fillRowSpan(alpha, W, H, y, 60, 140);
+        fillRowSpan(alpha, W, H, y, rIn, rOut);
+      }
+    }
+
+    const res = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
+    expect(res.needsSleeveRetarget).toBe(false);
+    expect(res.needsVerticalSleeveRetarget).toBe(true);
+
+    const garment = { category: 'Top', name: 'White Long Sleeve Half-Zip Top' };
+    const armFrac = estimateTargetSleeveArmFrac(garment, res);
+    expect(armFrac).toBeCloseTo(0.95, 2);
+
+    const femEnv = getGarmentAnatomicalEnvelope(garment, 'top', 'female');
+    const femG = getDefaultAvatarFitterGeometry('female');
+    const leftQuads = buildVerticalSleeveRetargetQuads(res.verticalLeftSleeve, -1, femG, femEnv.yTop0, armFrac, false);
+    const rightQuads = buildVerticalSleeveRetargetQuads(res.verticalRightSleeve, 1, femG, femEnv.yTop0, armFrac, false);
+
+    expect(leftQuads.length).toBeGreaterThanOrEqual(12);
+    expect(rightQuads.length).toBeGreaterThanOrEqual(12);
+
+    // Cuff centers reach canonical female wrists (~x = 23 and ~x = 177, y ~ 207)
+    const lastL = leftQuads[leftQuads.length - 1];
+    const lastR = rightQuads[rightQuads.length - 1];
+    const lCuffX = 0.5 * (lastL.dTop1.x + lastL.dBot1.x);
+    const rCuffX = 0.5 * (lastR.dTop1.x + lastR.dBot1.x);
+    const lCuffY = 0.5 * (lastL.dTop1.y + lastL.dBot1.y);
+    const rCuffY = 0.5 * (lastR.dTop1.y + lastR.dBot1.y);
+
+    expect(Math.abs(lCuffX - 23.0)).toBeLessThanOrEqual(5);
+    expect(Math.abs(rCuffX - 177.0)).toBeLessThanOrEqual(5);
+    expect(Math.abs(lCuffY - 207)).toBeLessThanOrEqual(5);
+    expect(Math.abs(lCuffY - rCuffY)).toBeLessThan(1.0);
+
+    // Medial edge stays strictly on the inner/torso side of the outer edge along the full arm
+    for (const q of leftQuads) {
+      expect(q.dBot1.x).toBeGreaterThan(q.dTop1.x);
+    }
+    for (const q of rightQuads) {
+      expect(q.dBot1.x).toBeLessThan(q.dTop1.x);
+    }
+  });
+
+  test('straight midi skirt covers full canonical female hip, thigh, and calf silhouette (no bare side skin)', () => {
+    const skirt = { category: 'Bottom', sub_category: 'Midi Skirt', name: 'Burgundy Velvet Midi Skirt' };
+    const env = getGarmentAnatomicalEnvelope(skirt, 'bottom', 'female');
+    const g = env.g;
+
+    // Canonical avatar_female_canonical.png outer half-widths:
+    // hip (y=225): 36.8, upper thigh (y=245): 39.8, knees/calves (y=335): 44.3
+    expect(env.halfWidthAtY(g.yHip)).toBeGreaterThanOrEqual(40.5);
+    expect(env.halfWidthAtY(g.yCrotch + 8)).toBeGreaterThanOrEqual(41.5);
+    expect(env.halfWidthAtY(g.yKnees + 15)).toBeGreaterThanOrEqual(45.0);
+  });
+
+  test('straight column dress covers full canonical female hips and thighs via per-slice fitting', () => {
+    const W = 120;
+    const H = 200;
+    const srcRgba = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      const v = y / (H - 1);
+      // Realistic straight column dress silhouette (scoop neckline + gentle hem taper)
+      let halfW = 36;
+      if (v < 0.08) halfW = 22 + (v / 0.08) * 14;
+      else if (v > 0.95) halfW = 36 - ((v - 0.95) / 0.05) * 6;
+      const x0 = Math.round(W * 0.5 - halfW);
+      const x1 = Math.round(W * 0.5 + halfW);
+      for (let x = x0; x <= x1; x++) {
+        // Scoop neckline dip in upper center
+        if (v < 0.07 && Math.abs(x - W * 0.5) < 12) continue;
+        const idx = (y * W + x) * 4;
+        srcRgba[idx] = 120;
+        srcRgba[idx + 1] = 20;
+        srcRgba[idx + 2] = 35;
+        srcRgba[idx + 3] = 255;
+      }
+    }
+
+    const drawnSlices = [];
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origCreateEl = document.createElement.bind(document);
+    const makeMockCtx = (c) => ({
+      clearRect: () => {},
+      save: () => {},
+      restore: () => {},
+      beginPath: () => {},
+      closePath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      rect: () => {},
+      clip: () => {},
+      fill: () => {},
+      stroke: () => {},
+      fillRect: () => {},
+      putImageData: (id, px = 0, py = 0) => {
+        if (!c.__buf || c.__buf.length !== c.width * c.height * 4) {
+          c.__buf = new Uint8ClampedArray(c.width * c.height * 4);
+        }
+        const iw = id.width || c.width;
+        const ih = id.height || c.height;
+        for (let r = 0; r < ih; r++) {
+          const dy = py + r;
+          if (dy < 0 || dy >= c.height) continue;
+          for (let col = 0; col < iw; col++) {
+            const dx = px + col;
+            if (dx < 0 || dx >= c.width) continue;
+            const si = (r * iw + col) * 4;
+            const di = (dy * c.width + dx) * 4;
+            c.__buf[di] = id.data[si];
+            c.__buf[di + 1] = id.data[si + 1];
+            c.__buf[di + 2] = id.data[si + 2];
+            c.__buf[di + 3] = id.data[si + 3];
+          }
+        }
+      },
+      getImageData: (gx = 0, gy = 0, gw, gh) => {
+        const wOut = gw || c.width || W;
+        const hOut = gh || c.height || H;
+        const out = new Uint8ClampedArray(wOut * hOut * 4);
+        const src = c.__buf || ((c.width === W && c.height === H) ? srcRgba : null);
+        if (src) {
+          const sw = c.width || W;
+          for (let r = 0; r < hOut; r++) {
+            const sy = gy + r;
+            if (sy < 0 || sy >= (c.height || H)) continue;
+            for (let col = 0; col < wOut; col++) {
+              const sx = gx + col;
+              if (sx < 0 || sx >= sw) continue;
+              const si = (sy * sw + sx) * 4;
+              const di = (r * wOut + col) * 4;
+              out[di] = src[si];
+              out[di + 1] = src[si + 1];
+              out[di + 2] = src[si + 2];
+              out[di + 3] = src[si + 3];
+            }
+          }
+        }
+        return { width: wOut, height: hOut, data: out };
+      },
+      drawImage: (srcEl, a1, a2, a3, a4, a5, a6, a7, a8) => {
+        if (a7 !== undefined) {
+          drawnSlices.push({ sx: a1, sy: a2, sw: a3, sh: a4, dx: a5, dy: a6, dw: a7, dh: a8, cw: c.width, ch: c.height });
+        }
+        const sBuf = srcEl === fakeImg ? srcRgba : srcEl?.__buf;
+        if (sBuf && c.width > 0 && c.height > 0) {
+          if (!c.__buf || c.__buf.length !== c.width * c.height * 4) {
+            c.__buf = new Uint8ClampedArray(c.width * c.height * 4);
+          }
+          const srcW = srcEl.naturalWidth || srcEl.width || W;
+          const srcH = srcEl.naturalHeight || srcEl.height || H;
+          const sx = a3 !== undefined ? a1 : 0;
+          const sy = a3 !== undefined ? a2 : 0;
+          const sw = a7 !== undefined ? a3 : srcW;
+          const sh = a7 !== undefined ? a4 : srcH;
+          const dx0 = a7 !== undefined ? Math.round(a5) : Math.round(a1 || 0);
+          const dy0 = a7 !== undefined ? Math.round(a6) : Math.round(a2 || 0);
+          const dw = a7 !== undefined ? Math.round(a7) : Math.round(a3 || c.width);
+          const dh = a7 !== undefined ? Math.round(a8) : Math.round(a4 || c.height);
+          for (let r = 0; r < Math.max(1, dh); r++) {
+            const dstY = dy0 + r;
+            if (dstY < 0 || dstY >= c.height) continue;
+            const sY = Math.max(0, Math.min(srcH - 1, Math.floor(sy + (r / Math.max(1, dh)) * sh)));
+            for (let col = 0; col < Math.max(1, dw); col++) {
+              const dstX = dx0 + col;
+              if (dstX < 0 || dstX >= c.width) continue;
+              const sX = Math.max(0, Math.min(srcW - 1, Math.floor(sx + (col / Math.max(1, dw)) * sw)));
+              const si = (sY * srcW + sX) * 4;
+              const di = (dstY * c.width + dstX) * 4;
+              c.__buf[di] = sBuf[si];
+              c.__buf[di + 1] = sBuf[si + 1];
+              c.__buf[di + 2] = sBuf[si + 2];
+              c.__buf[di + 3] = sBuf[si + 3];
+            }
+          }
+        }
+      },
+    });
+    HTMLCanvasElement.prototype.getContext = function mock2d(type) {
+      return type === '2d' ? makeMockCtx(this) : (origGetContext ? origGetContext.call(this, type) : null);
+    };
+    const fakeImg = origCreateEl('canvas');
+    fakeImg.width = W;
+    fakeImg.height = H;
+    fakeImg.naturalWidth = W;
+    fakeImg.naturalHeight = H;
+
+    try {
+      const dress = { id: 'straight-column-dress-test', category: 'Dress', name: 'Burgundy Straight Midi Dress' };
+      const res = fitClosetGarmentToDefaultAvatar(dress, fakeImg, 'dress', 'female');
+      expect(res?.avatarFit?.fit_mode).toBe('photo_contour');
+      const g = getDefaultAvatarFitterGeometry('female');
+      const outCanvasDraws = drawnSlices.filter((d) => d.cw === 400 && d.ch === 900 && d.dh < 30);
+      const hipDraws = outCanvasDraws.filter((d) => Math.abs(d.dy / 2 - g.yHip) < 6);
+      expect(hipDraws.length).toBeGreaterThanOrEqual(2);
+      const minLeftSvg = Math.min(...hipDraws.map((d) => d.dx / 2));
+      const maxRightSvg = Math.max(...hipDraws.map((d) => (d.dx + d.dw) / 2));
+      // Must cover canonical female hip width [60..140] (>= 80 SVG units)
+      expect(maxRightSvg - minLeftSvg).toBeGreaterThanOrEqual(80);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+    }
+  });
+
+  test('bottom garments and dresses render above boots/shoes (z-index > 10) so tall boots show underneath', () => {
+    const extractZ = (cls) => {
+      const m = String(cls || '').match(/\bz-\[(\d+)\]/);
+      return m ? Number(m[1]) : 0;
+    };
+    const shoesZ = 10;
+    expect(extractZ(getBottomTopography({ name: 'Burgundy Midi Skirt' }).classes)).toBeGreaterThan(shoesZ);
+    expect(extractZ(getBottomTopography({ name: 'Mini Skirt' }).classes)).toBeGreaterThan(shoesZ);
+    expect(extractZ(getBottomTopography({ name: 'Classic Straight Jeans' }).classes)).toBeGreaterThan(shoesZ);
+    expect(extractZ(getDressTopography({ name: 'Midi Dress' }).classes)).toBeGreaterThan(shoesZ);
   });
 });

@@ -17,7 +17,7 @@ export function isSleevelessVestGarment(garment) {
 
 // ─── Dynamic Anatomical Topography Helpers ───
 export function getBottomTopography(garment) {
-  if (!garment) return { classes: 'top-[40.0%] left-1/2 w-[68%] h-[53%] z-[10]', align: 'object-top' };
+  if (!garment) return { classes: 'top-[40.0%] left-1/2 w-[68%] h-[53%] z-[14]', align: 'object-top' };
   const text = `${garment.sub_category || ''} ${garment.item_type || ''} ${garment.name || ''} ${garment.category || ''}`.toLowerCase();
 
   // 1. Bikini bottom / Swim briefs / Underwear
@@ -32,7 +32,7 @@ export function getBottomTopography(garment) {
     (text.includes('ים') && text.includes('תחתון'))
   ) {
     return {
-      classes: 'top-[41.0%] left-1/2 w-[54%] h-[16%] z-[10]',
+      classes: 'top-[41.0%] left-1/2 w-[54%] h-[16%] z-[14]',
       align: 'object-top'
     };
   }
@@ -47,7 +47,7 @@ export function getBottomTopography(garment) {
     text.includes('חצאית_מיני')
   ) {
     return {
-      classes: 'top-[40.0%] left-1/2 w-[66%] h-[20%] z-[10]',
+      classes: 'top-[40.0%] left-1/2 w-[66%] h-[20%] z-[14]',
       align: 'object-top'
     };
   }
@@ -55,7 +55,7 @@ export function getBottomTopography(garment) {
   // 2b. Biker shorts
   if (text.includes('biker short') || text.includes('bike short') || text.includes('cycling short') || text.includes('טייץ קצר')) {
     return {
-      classes: 'top-[40.0%] left-1/2 w-[60%] h-[24%] z-[10]',
+      classes: 'top-[40.0%] left-1/2 w-[60%] h-[24%] z-[14]',
       align: 'object-top'
     };
   }
@@ -63,7 +63,7 @@ export function getBottomTopography(garment) {
   // 2c. Palazzo pants (wide floor-sweeping)
   if (text.includes('palazzo') || text.includes('פלאצו')) {
     return {
-      classes: 'top-[40.0%] left-1/2 w-[78%] h-[55%] z-[10]',
+      classes: 'top-[40.0%] left-1/2 w-[78%] h-[55%] z-[14]',
       align: 'object-top'
     };
   }
@@ -81,12 +81,12 @@ export function getBottomTopography(garment) {
   ) {
     if (text.includes('bermuda') || text.includes('ברמודה') || text.includes('knee')) {
       return {
-        classes: 'top-[40.0%] left-1/2 w-[64%] h-[32%] z-[10]',
+        classes: 'top-[40.0%] left-1/2 w-[64%] h-[32%] z-[14]',
         align: 'object-top'
       };
     }
     return {
-      classes: 'top-[40.0%] left-1/2 w-[64%] h-[25%] z-[10]',
+      classes: 'top-[40.0%] left-1/2 w-[64%] h-[25%] z-[14]',
       align: 'object-top'
     };
   }
@@ -100,7 +100,7 @@ export function getBottomTopography(garment) {
     text.includes('חצאית ארוכה')
   ) {
     return {
-      classes: 'top-[40.0%] left-1/2 w-[74%] h-[52%] z-[10]',
+      classes: 'top-[40.0%] left-1/2 w-[74%] h-[52%] z-[14]',
       align: 'object-top'
     };
   }
@@ -115,7 +115,7 @@ export function getBottomTopography(garment) {
     text.includes('jupe')
   ) {
     return {
-      classes: 'top-[40.0%] left-1/2 w-[70%] h-[36%] z-[10]',
+      classes: 'top-[40.0%] left-1/2 w-[70%] h-[36%] z-[14]',
       align: 'object-top'
     };
   }
@@ -130,7 +130,7 @@ export function getBottomTopography(garment) {
     text.includes('שבע שמיניות')
   ) {
     return {
-      classes: 'top-[40.0%] left-1/2 w-[66%] h-[42%] z-[10]',
+      classes: 'top-[40.0%] left-1/2 w-[66%] h-[42%] z-[14]',
       align: 'object-top'
     };
   }
@@ -138,7 +138,7 @@ export function getBottomTopography(garment) {
   // 7. Full Pants / Trousers / Jeans / Leggings / Sweatpants (Default)
   // Waistband locked at natural waistline (top-[40.0%]) with object-top
   return {
-    classes: 'top-[40.0%] left-1/2 w-[68%] h-[53%] z-[10]',
+    classes: 'top-[40.0%] left-1/2 w-[68%] h-[53%] z-[14]',
     align: 'object-top'
   };
 }
