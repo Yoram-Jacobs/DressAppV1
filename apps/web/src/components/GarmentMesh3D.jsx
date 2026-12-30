@@ -222,14 +222,14 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
       .then(async (res) => {
         if (!mounted) return;
         if (!res) throw new Error('fetchAndCropTexture returned null');
-        setData({
+        setData((prev) => (prev.ready && prev.texture === res.texture ? prev : {
           ...res,
           headwearAtlasTexture: null,
           multiViewBeltStrapTexture: null,
           backTexture: res.backTexture || null,
           backSource: 'front-aligned',
           ready: true,
-        });
+        }));
 
         // ── Item group: inspect all additional POV images (back, leftSide, rightSide, top) ──
         if (!res.canvas || !res.shellMask) return;

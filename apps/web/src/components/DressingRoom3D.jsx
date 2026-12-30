@@ -242,10 +242,10 @@ function StaticShadowMapController({ shadowKey }) {
 function StudioPedestal({ shadowBakeKey = 'init', ready = true }) {
   return (
     <group position={[0, 0, 0]}>
-      {/* Soft warm contact shadow baked once per outfit/avatar change (not every orbit frame) */}
+      {/* Soft warm contact shadow baked cleanly once avatar & garments are ready (requires gl alpha: true so empty pixels stay transparent) */}
       <SafeShadowWrapper>
         <ContactShadows
-          key={shadowBakeKey}
+          key={`${shadowBakeKey}-${ready ? 1 : 0}`}
           frames={ready ? 2 : 1}
           opacity={0.42}
           scale={2.6}
@@ -281,8 +281,8 @@ function StudioPedestal({ shadowBakeKey = 'init', ready = true }) {
         />
       </mesh>
 
-      {/* Gentle studio cyclorama floor plane */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.027, 0]} receiveShadow>
+      {/* Gentle studio cyclorama floor plane (outer floor skips PCF shadow lookup — dais + ContactShadows ground the avatar) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.027, 0]}>
         <planeGeometry args={[14, 14]} />
         <meshStandardMaterial color="#FAF7F2" roughness={0.88} />
       </mesh>
@@ -1024,10 +1024,6 @@ export default function DressingRoom3D({
 
   const [studioGarmentsReady, setStudioGarmentsReady] = useState(false);
   const hasRevealedStudioRef = useRef(false);
-  const [avatarShadowTick, setAvatarShadowTick] = useState(0);
-  const handleAvatarSceneUpdated = useCallback(() => {
-    setAvatarShadowTick((n) => n + 1);
-  }, []);
 
   useEffect(() => {
     if (!isDialogOpen) {
@@ -1053,14 +1049,14 @@ export default function DressingRoom3D({
       setStudioGarmentsReady(true);
     };
     const safetyTimer = setTimeout(reveal, 3500);
-    preloadGarmentTextures(preloadTargets).then(reveal, reveal);
+    preloadGarmentTextures(preloadTargets, { isMale }).then(reveal, reveal);
 
     return () => {
       cancelled = true;
       clearTimeout(safetyTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDialogOpen, itemsSignature]);
+  }, [isDialogOpen, itemsSignature, isMale]);
 
   const activeShoe = useMemo(
     () => activeGarments.find((g) => g.slot === 'shoes' && isGarmentVisible(g)),
@@ -1314,26 +1310,22 @@ export default function DressingRoom3D({
       .map(([k, v]) => `${k}:${Number(v || 0).toFixed(3)}`)
       .join(',');
     return [
-      studioGarmentsReady ? 1 : 0,
       showAvatar ? 1 : 0,
       isMale ? 1 : 0,
       hoodMode || 'off',
       effectiveCollarMode || 'open',
       effectiveBandanaStyle || 'none',
       Number(footPose?.groupLift || 0).toFixed(3),
-      avatarShadowTick,
       garmentsSig,
       morphSig,
     ].join(';');
   }, [
-    studioGarmentsReady,
     showAvatar,
     isMale,
     hoodMode,
     effectiveCollarMode,
     effectiveBandanaStyle,
     footPose?.groupLift,
-    avatarShadowTick,
     activeGarments,
     isGarmentVisible,
     morphInfluences,
@@ -1458,7 +1450,7 @@ export default function DressingRoom3D({
 
   const glProps = useMemo(() => ({
     antialias: true,
-    alpha: false,
+    alpha: true,
     powerPreference: 'high-performance',
     preserveDrawingBuffer: false,
     failIfMajorPerformanceCaveat: false,
@@ -1538,7 +1530,7 @@ export default function DressingRoom3D({
           <Canvas
             key={`dressing-room-canvas-${canvasKey}`}
             shadows={{ type: THREE.PCFShadowMap }}
-            dpr={[1, typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1]}
+            dpr={[1, typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.25) : 1]}
             camera={cameraProps}
             gl={glProps}
             className="w-full h-full cursor-grab active:cursor-grabbing touch-none"
@@ -1561,8 +1553,8 @@ export default function DressingRoom3D({
               intensity={1.35}
               color="#FFFFFF"
               castShadow
-              shadow-mapSize-width={1024}
-              shadow-mapSize-height={1024}
+              shadow-mapSize-width={512}
+              shadow-mapSize-height={512}
               shadow-bias={-0.0001}
               shadow-normalBias={0.02}
             />
@@ -1630,7 +1622,6 @@ export default function DressingRoom3D({
                         meterScale={false}
                         castShadow={true}
                         receiveShadow={true}
-                        onSceneUpdated={handleAvatarSceneUpdated}
                       />
                     </Suspense>
                   </SafeAvatarWrapper>

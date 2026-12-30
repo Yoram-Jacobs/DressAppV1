@@ -1300,7 +1300,7 @@ export async function fetchAndCropTexture(url, patterned = false, backSynthOptio
  * Pre-warm garment cutout & texture caches before revealing the 3D dressing room
  * so the avatar and all active garments appear together on the first visible frame.
  */
-export async function preloadGarmentTextures(items = []) {
+export async function preloadGarmentTextures(items = [], options = {}) {
   if (!Array.isArray(items) || items.length === 0 || typeof document === 'undefined') {
     return;
   }
@@ -1311,7 +1311,11 @@ export async function preloadGarmentTextures(items = []) {
     const rawSlot = resolveGarmentSlot(garment, slot);
     const garmentText = resolveGarmentMetadataText(garment);
     const patternLabel = String(garment?.pattern || garment?.rawItem?.pattern || '').toLowerCase().trim();
-    const backSynthProfile = resolveBackSynthesisProfile({ garmentText, rawSlot, patternLabel });
+    const backSynthProfile = {
+      ...resolveBackSynthesisProfile({ garmentText, rawSlot, patternLabel }),
+      garmentText,
+      ...(typeof options?.isMale === 'boolean' ? { isMale: options.isMale } : {}),
+    };
     const reqs = [fetchAndCropTexture(garment.url, backSynthProfile.isExplicitPattern, backSynthProfile)];
     if (Array.isArray(garment.extraViews)) {
       for (const extraUrl of garment.extraViews.slice(0, 4)) {
