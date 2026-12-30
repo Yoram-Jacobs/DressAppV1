@@ -1873,10 +1873,32 @@ export function buildSleeveRetargetQuads(
     const photoRatio = (sThick / Math.max(4, wing.rootThickness)) / Math.max(0.4, expTaper);
     const rMod = sp.r * Math.max(0.95, Math.min(1.22, photoRatio));
 
+    // Top point: outer (superior) normal following the arm's outer contour
     let dTopX = sp.cx + sp.nxTop * rMod;
     let dTopY = sp.cy + sp.nyTop * rMod;
-    const dBotX = Math.max(1.2, Math.min(SVG_W - 1.2, sp.cx - sp.nxTop * rMod));
-    const dBotY = Math.max(yTop0, Math.min(SVG_H - 2, sp.cy - sp.nyTop * rMod));
+
+    // Medial normal: inward toward the arm's inner/medial surface
+    // This follows the arm's anatomical contour rather than a simple mirror
+    const armDirX = sp.nxTop;  // Already has the outer normal X component
+    const armDirY = sp.nyTop;  // Already has the outer normal Y component
+    // Perpendicular to arm direction, pointing medially (inward toward body center)
+    // For left arm (side=-1): medial is toward +x (body center)
+    // For right arm (side=+1): medial is toward -x (body center)
+    const medialSign = side;  // -1 for left, +1 for right
+    const nxMedial = -armDirY * medialSign;  // Perpendicular: flip Y and adjust sign
+    const nyMedial = armDirX * medialSign;  // Perpendicular: swap X/Y with sign
+    // Normalize the medial vector
+    const medLen = Math.hypot(nxMedial, nyMedial);
+    const medNorm = medLen > 0 ? 1 / medLen : 1;
+    nxMedial *= medNorm;
+    nyMedial *= medNorm;
+
+    // Apply medial offset: the inner sleeve edge follows the arm's medial contour
+    // Use a fraction of the sleeve thickness for the medial offset
+    const medialOffsetFactor = 0.4;  // 40% of sleeve thickness toward medial
+    const medialOffset = rMod * medialOffsetFactor;
+    const dBotX = Math.max(1.2, Math.min(SVG_W - 1.2, sp.cx + nxMedial * medialOffset));
+    const dBotY = Math.max(yTop0, Math.min(SVG_H - 2, sp.cy + nyMedial * medialOffset));
 
     if (u < 0.18) {
       const wCap = Math.pow(1 - u / 0.18, 2);
