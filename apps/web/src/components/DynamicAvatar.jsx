@@ -235,15 +235,8 @@ function notifySlotReleased() {
  * Locks the Three.js OrthographicCamera to the 200:450 anatomical coordinate frame
  * regardless of the DOM canvas container's aspect ratio, preventing horizontal or vertical distortion.
  */
-function ResponsiveOrthoCamera({ invalidateRef }) {
-  const { camera, size, invalidate } = useThree();
-
-  useEffect(() => {
-    if (invalidateRef) invalidateRef.current = invalidate || null;
-    return () => {
-      if (invalidateRef) invalidateRef.current = null;
-    };
-  }, [invalidateRef, invalidate]);
+function ResponsiveOrthoCamera() {
+  const { camera, size } = useThree();
 
   const syncCamera = useCallback(() => {
     if (!camera || !camera.isOrthographicCamera) return;
@@ -305,8 +298,7 @@ function ResponsiveOrthoCamera({ invalidateRef }) {
       camera.manual = true;
     }
     syncCamera();
-    invalidate?.();
-  }, [camera, size?.width, size?.height, syncCamera, invalidate]);
+  }, [camera, size?.width, size?.height, syncCamera]);
 
   useFrame(() => {
     // Only touch the camera in the frame loop if its projection matrix became invalid
@@ -487,7 +479,7 @@ function Realistic3DAvatarMesh({
 }) {
   const modelUrl = isMale ? MALE_GLB_URL : FEMALE_GLB_URL;
   const { scene } = useGLTF(modelUrl);
-  const { gl, scene: threeScene, camera, invalidate } = useThree();
+  const { gl, scene: threeScene, camera } = useThree();
   const groupRef = useRef(null);
   const frameReadyNotifiedRef = useRef(false);
   const originalGeomMapRef = useRef(new WeakMap());
@@ -611,7 +603,6 @@ function Realistic3DAvatarMesh({
   // avoiding a redundant `mat.needsUpdate = true` pass on all 11 materials.
   useEffect(() => {
     if (!clonedScene) return;
-    invalidate?.();
 
     if (
       camera?.isOrthographicCamera &&
@@ -624,7 +615,7 @@ function Realistic3DAvatarMesh({
       }
     }
 
-    if (gl && threeScene && camera && isCanvasFrameRendered(gl) && !frameReadyNotifiedRef.current) {
+    if (!interactive && gl && threeScene && camera && isCanvasFrameRendered(gl) && !frameReadyNotifiedRef.current) {
       frameReadyNotifiedRef.current = true;
       onFrameReady?.();
     }
@@ -685,9 +676,10 @@ function Realistic3DAvatarMesh({
         if (rafId) cancelAnimationFrame(rafId);
       };
     }
-  }, [clonedScene, skinColor, hairProps, isMale, morphInfluences, signature, gl, threeScene, camera, transform, interactive, onFrameReady, invalidate]);
+  }, [clonedScene, skinColor, hairProps, isMale, morphInfluences, signature, gl, threeScene, camera, transform, interactive, onFrameReady]);
 
   const frameCountRef = useRef(0);
+  const interactiveFramesRef = useRef(0);
   useEffect(() => {
     frameCountRef.current = 0;
   }, [signature]);
@@ -711,9 +703,19 @@ function Realistic3DAvatarMesh({
         camera.updateProjectionMatrix();
       }
     }
-    if (!frameReadyNotifiedRef.current && isCanvasFrameRendered(gl)) {
-      frameReadyNotifiedRef.current = true;
-      onFrameReady?.();
+    if (!frameReadyNotifiedRef.current) {
+      if (interactive) {
+        // Never call gl.readPixels() in interactive mode: preserveDrawingBuffer is false,
+        // so Firefox returns alpha=0 forever and stalls the shared GPU process 5x/frame.
+        interactiveFramesRef.current += 1;
+        if (interactiveFramesRef.current >= 2) {
+          frameReadyNotifiedRef.current = true;
+          onFrameReady?.();
+        }
+      } else if (isCanvasFrameRendered(gl)) {
+        frameReadyNotifiedRef.current = true;
+        onFrameReady?.();
+      }
     }
     // Snapshots are NEVER captured while interactive (user is actively interacting with the live 3D avatar)
     if (interactive || !signature || rendered3DAvatarSnapshotCache.has(signature)) return;
@@ -724,13 +726,9 @@ function Realistic3DAvatarMesh({
           const dataUrl = gl.domElement?.toDataURL?.('image/png');
           if (dataUrl && dataUrl.length > 8000) {
             notifySnapshotSubscribers(signature, dataUrl);
-            return;
           }
         }
       } catch {}
-      invalidate?.();
-    } else if (frameCountRef.current < 2) {
-      invalidate?.();
     }
   });
 
@@ -874,7 +872,6 @@ export default function DynamicAvatar({
   const [isAvatarRotated, setIsAvatarRotated] = useState(false);
   const [isStudioOverlayOpen, setIsStudioOverlayOpen] = useState(() => openStudioOverlayCount > 0);
   const avatarRotationRef = useRef(0);
-  const invalidateRef = useRef(null);
   const isDraggingRef = useRef(false);
   const startXRef = useRef(0);
   const startRotRef = useRef(0);
@@ -882,9 +879,6 @@ export default function DynamicAvatar({
   useEffect(() => {
     const onStudioChange = (open) => {
       setIsStudioOverlayOpen(Boolean(open));
-      if (!open) {
-        invalidateRef.current?.();
-      }
     };
     studioOverlaySubscribers.add(onStudioChange);
     return () => {
@@ -939,7 +933,6 @@ export default function DynamicAvatar({
     // Map ~220px horizontal drag across avatar card to 360° (2*PI) rotation
     const newRot = startRotRef.current + (deltaX / 220) * Math.PI * 2;
     avatarRotationRef.current = newRot;
-    invalidateRef.current?.();
     const rotatedNow = Math.abs(newRot) > 0.05;
     setIsAvatarRotated((prev) => (prev === rotatedNow ? prev : rotatedNow));
   }, [interactive]);
@@ -967,7 +960,6 @@ export default function DynamicAvatar({
     const deltaX = clientX - startXRef.current;
     const newRot = startRotRef.current + (deltaX / 220) * Math.PI * 2;
     avatarRotationRef.current = newRot;
-    invalidateRef.current?.();
     const rotatedNow = Math.abs(newRot) > 0.05;
     setIsAvatarRotated((prev) => (prev === rotatedNow ? prev : rotatedNow));
   }, [interactive]);
@@ -980,7 +972,6 @@ export default function DynamicAvatar({
   const handleResetRotation = useCallback((e) => {
     e?.stopPropagation?.();
     avatarRotationRef.current = 0;
-    invalidateRef.current?.();
     setIsAvatarRotated(false);
   }, []);
 
@@ -1170,7 +1161,7 @@ export default function DynamicAvatar({
         >
           <Canvas
             orthographic
-            frameloop={isStudioOverlayOpen ? 'never' : 'demand'}
+            frameloop={isStudioOverlayOpen ? 'demand' : 'always'}
             dpr={canvasDpr}
             camera={canvasCameraProps}
             gl={canvasGlProps}
@@ -1191,7 +1182,7 @@ export default function DynamicAvatar({
               }
             }}
           >
-            <ResponsiveOrthoCamera invalidateRef={invalidateRef} />
+            <ResponsiveOrthoCamera />
             <ambientLight intensity={1.15} />
             <hemisphereLight args={['#ffffff', '#cbd5e1', 0.85]} />
             <directionalLight position={[120, 180, 260]} intensity={1.35} />
@@ -1262,7 +1253,7 @@ export default function DynamicAvatar({
 
       {/* Loading spinner while 3D mesh is preparing in interactive mode */}
       {interactive && canUseWebGL && canMountWebGL && !isWebGLFrameReady && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-[3] gap-2 bg-black/5 dark:bg-white/5 backdrop-blur-[1px]">
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-[3] gap-2 bg-black/5 dark:bg-white/5">
           <div className="w-8 h-8 rounded-full border-2 border-primary-brand/30 border-t-primary-brand animate-spin" />
         </div>
       )}
