@@ -42,6 +42,7 @@ import {
   getTopTopography,
   getOuterwearTopography,
   calculateGarmentShoulderLine,
+  computeEyewearLevelTransform,
 } from '@/lib/avatarViewer2DMath';
 export {
   FITTED_AVATAR_SLOTS,
@@ -65,9 +66,11 @@ function AutoTrimmedGarmentImage({
   alt,
   objectFitMode = 'contain',
   imgAlignClass = 'object-top',
+  autoLevelEyewear = false,
   onMetricsReady
 }) {
-  const [activeSrc, setActiveSrc] = useState(() => (src && trimmedImageCache.has(src) ? trimmedImageCache.get(src) : src));
+  const cacheKey = src ? (autoLevelEyewear ? `eyewear_lvl::${src}` : src) : src;
+  const [activeSrc, setActiveSrc] = useState(() => (cacheKey && trimmedImageCache.has(cacheKey) ? trimmedImageCache.get(cacheKey) : src));
 
   useEffect(() => {
     if (!src || typeof src !== 'string' || src.startsWith('data:image/svg')) {
@@ -75,10 +78,10 @@ function AutoTrimmedGarmentImage({
       return;
     }
 
-    if (trimmedImageCache.has(src)) {
-      setActiveSrc(trimmedImageCache.get(src));
-      if (onMetricsReady && trimmedImageMetricsCache.has(src)) {
-        onMetricsReady(trimmedImageMetricsCache.get(src));
+    if (trimmedImageCache.has(cacheKey)) {
+      setActiveSrc(trimmedImageCache.get(cacheKey));
+      if (onMetricsReady && trimmedImageMetricsCache.has(cacheKey)) {
+        onMetricsReady(trimmedImageMetricsCache.get(cacheKey));
       }
       return;
     }
@@ -122,26 +125,82 @@ function AutoTrimmedGarmentImage({
         }
 
         if (!hasAlpha) {
-          trimmedImageCache.set(src, src);
+          trimmedImageCache.set(cacheKey, src);
           if (isMounted) setActiveSrc(src);
           return;
         }
 
-        const cropW = Math.max(1, maxX - minX + 1);
-        const cropH = Math.max(1, maxY - minY + 1);
+        let cropW = Math.max(1, maxX - minX + 1);
+        let cropH = Math.max(1, maxY - minY + 1);
 
-        const cropCanvas = document.createElement('canvas');
+        let cropCanvas = document.createElement('canvas');
         cropCanvas.width = cropW;
         cropCanvas.height = cropH;
         const cropCtx = cropCanvas.getContext('2d', { willReadFrequently: true });
         cropCtx.drawImage(canvas, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
 
-        // Analyze alpha channel on cropped garment to calculate shoulder line
-        const croppedImgData = cropCtx.getImageData(0, 0, cropW, cropH);
-        const croppedData = croppedImgData.data;
-        const croppedAlpha = new Uint8ClampedArray(cropW * cropH);
+        // Analyze alpha channel on cropped garment to calculate shoulder line / eyewear orientation
+        let croppedImgData = cropCtx.getImageData(0, 0, cropW, cropH);
+        let croppedData = croppedImgData.data;
+        let croppedAlpha = new Uint8ClampedArray(cropW * cropH);
         for (let i = 0; i < cropW * cropH; i++) {
           croppedAlpha[i] = croppedData[i * 4 + 3];
+        }
+
+        let eyewearCenterXRatio = 0.5;
+        let eyewearCenterYRatio = 0.5;
+        let didRotateEyewear = false;
+        if (autoLevelEyewear) {
+          const lvl = computeEyewearLevelTransform(croppedAlpha, cropW, cropH);
+          eyewearCenterXRatio = lvl.centerXRatio;
+          eyewearCenterYRatio = lvl.centerYRatio;
+          if (lvl.shouldRotate) {
+            const diag = Math.ceil(Math.hypot(cropW, cropH)) + 4;
+            const rotCanvas = document.createElement('canvas');
+            rotCanvas.width = diag;
+            rotCanvas.height = diag;
+            const rotCtx = rotCanvas.getContext('2d', { willReadFrequently: true });
+            if (rotCtx) {
+              rotCtx.translate(diag * 0.5, diag * 0.5);
+              rotCtx.rotate(-lvl.angleRad);
+              rotCtx.drawImage(cropCanvas, -cropW * 0.5, -cropH * 0.5);
+              const rotData = rotCtx.getImageData(0, 0, diag, diag).data;
+              let rMinX = diag, rMinY = diag, rMaxX = 0, rMaxY = 0;
+              for (let y = 0; y < diag; y++) {
+                const rowOff = y * diag;
+                for (let x = 0; x < diag; x++) {
+                  if (rotData[(rowOff + x) * 4 + 3] > 25) {
+                    if (x < rMinX) rMinX = x;
+                    if (x > rMaxX) rMaxX = x;
+                    if (y < rMinY) rMinY = y;
+                    if (y > rMaxY) rMaxY = y;
+                  }
+                }
+              }
+              if (rMaxX > rMinX && rMaxY > rMinY) {
+                cropW = rMaxX - rMinX + 1;
+                cropH = rMaxY - rMinY + 1;
+                const tightCanvas = document.createElement('canvas');
+                tightCanvas.width = cropW;
+                tightCanvas.height = cropH;
+                const tightCtx = tightCanvas.getContext('2d', { willReadFrequently: true });
+                if (tightCtx) {
+                  tightCtx.drawImage(rotCanvas, rMinX, rMinY, cropW, cropH, 0, 0, cropW, cropH);
+                  cropCanvas = tightCanvas;
+                  croppedImgData = tightCtx.getImageData(0, 0, cropW, cropH);
+                  croppedData = croppedImgData.data;
+                  croppedAlpha = new Uint8ClampedArray(cropW * cropH);
+                  for (let i = 0; i < cropW * cropH; i++) {
+                    croppedAlpha[i] = croppedData[i * 4 + 3];
+                  }
+                  const postLvl = computeEyewearLevelTransform(croppedAlpha, cropW, cropH);
+                  eyewearCenterXRatio = postLvl.centerXRatio;
+                  eyewearCenterYRatio = postLvl.centerYRatio;
+                  didRotateEyewear = true;
+                }
+              }
+            }
+          }
         }
 
         const shoulderMetrics = calculateGarmentShoulderLine(croppedAlpha, cropW, cropH);
@@ -149,24 +208,26 @@ function AutoTrimmedGarmentImage({
           ...shoulderMetrics,
           aspectRatio: cropW / cropH,
           naturalWidth: cropW,
-          naturalHeight: cropH
+          naturalHeight: cropH,
+          centerXRatio: eyewearCenterXRatio,
+          centerYRatio: eyewearCenterYRatio,
         };
-        trimmedImageMetricsCache.set(src, fullMetrics);
+        trimmedImageMetricsCache.set(cacheKey, fullMetrics);
         if (onMetricsReady) onMetricsReady(fullMetrics);
 
-        // If no significant padding (padding <= 3px on all sides), keep original url
-        if (minX <= 3 && minY <= 3 && maxX >= w - 4 && maxY >= h - 4) {
-          trimmedImageCache.set(src, src);
+        // If no significant padding (padding <= 3px on all sides) and not rotated, keep original url
+        if (!didRotateEyewear && minX <= 3 && minY <= 3 && maxX >= w - 4 && maxY >= h - 4) {
+          trimmedImageCache.set(cacheKey, src);
           if (isMounted) setActiveSrc(src);
           return;
         }
 
         const resultDataUrl = cropCanvas.toDataURL('image/png');
-        trimmedImageCache.set(src, resultDataUrl);
+        trimmedImageCache.set(cacheKey, resultDataUrl);
         if (isMounted) setActiveSrc(resultDataUrl);
       } catch {
         // Fallback to src on any canvas/CORS error
-        trimmedImageCache.set(src, src);
+        trimmedImageCache.set(cacheKey, src);
         if (isMounted) setActiveSrc(src);
       }
     };
@@ -180,7 +241,7 @@ function AutoTrimmedGarmentImage({
     return () => {
       isMounted = false;
     };
-  }, [src, onMetricsReady]);
+  }, [src, cacheKey, autoLevelEyewear, onMetricsReady]);
 
   return (
     <ImageWithPlaceholder
@@ -1595,7 +1656,8 @@ export default function AvatarViewer2D({
         : headH * (liveAnatomy.isMale ? 0.695 : 0.675);
       const cx = typeof liveAnatomy.centerXAtY === 'function' ? liveAnatomy.centerXAtY(liveAnatomy.yWaist) : (liveAnatomy.X0 || 100);
       const leftPct = `${((cx / W) * 100).toFixed(2)}%`;
-      const mRole = garmentMetrics[roleKey] || (garment?.url && trimmedImageMetricsCache.get(garment.url)) || null;
+      const glassesMetricKey = roleKey === 'glasses' && garment?.url ? `eyewear_lvl::${garment.url}` : garment?.url;
+      const mRole = garmentMetrics[roleKey] || (glassesMetricKey && trimmedImageMetricsCache.get(glassesMetricKey)) || null;
       const imgAspect = Number.isFinite(mRole?.aspectRatio) && mRole.aspectRatio > 0.15 ? mRole.aspectRatio : null;
       const aspectRatioToHPct = (wPct, ar) => (wPct / ar) * (W / H);
 
@@ -1608,13 +1670,17 @@ export default function AvatarViewer2D({
           height: hw.box.heightPct,
         };
       } else if (roleKey === 'glasses') {
-        const yEyes = (liveAnatomy.yHeadTop || 52) + headH * 0.48;
-        const wGlassesPct = Math.max(12, Math.min(28, ((headW * 1.04) / W) * 100));
+        // Calibrated directly to canonical avatar eye rows (female y=80.5 -> 0.515, male y=70.0 -> 0.48)
+        const yEyes = (liveAnatomy.yHeadTop || 52) + headH * (liveAnatomy.isMale ? 0.48 : 0.515);
+        const wGlassesPct = Math.max(11.5, Math.min(23.5, ((headW * (liveAnatomy.isMale ? 1.00 : 0.96)) / W) * 100));
         const effAr = imgAspect || 2.5;
-        const boxH = Math.max(3.0, Math.min(6.4, aspectRatioToHPct(wGlassesPct, effAr)));
+        const boxH = Math.max(2.6, Math.min(5.6, aspectRatioToHPct(wGlassesPct, effAr)));
+        const cyRatio = Number.isFinite(mRole?.centerYRatio) ? Math.max(0.32, Math.min(0.68, mRole.centerYRatio)) : 0.5;
+        const cxRatio = Number.isFinite(mRole?.centerXRatio) ? Math.max(0.35, Math.min(0.65, mRole.centerXRatio)) : 0.5;
+        const leftGlassesPct = ((cx / W) * 100) + (0.5 - cxRatio) * wGlassesPct;
         dynamicStyle = {
-          top: `${(((yEyes / H) * 100) - boxH * 0.5).toFixed(2)}%`,
-          left: leftPct,
+          top: `${(((yEyes / H) * 100) - boxH * cyRatio).toFixed(2)}%`,
+          left: `${leftGlassesPct.toFixed(2)}%`,
           width: `${wGlassesPct.toFixed(2)}%`,
           height: `${boxH.toFixed(2)}%`,
         };
@@ -1710,6 +1776,7 @@ export default function AvatarViewer2D({
           alt={altText}
           objectFitMode={objectFitMode}
           imgAlignClass={imgAlignClass}
+          autoLevelEyewear={roleKey === 'glasses'}
           onMetricsReady={(metrics) => handleMetricsReady(roleKey, metrics)}
         />
       </motion.div>

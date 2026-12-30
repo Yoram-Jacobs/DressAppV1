@@ -406,6 +406,65 @@ export function getOuterwearTopography(garment) {
   };
 }
 
+export function computeEyewearLevelTransform(alpha, width, height) {
+  if (!alpha || width < 8 || height < 8) {
+    return { shouldRotate: false, angleRad: 0, centerXRatio: 0.5, centerYRatio: 0.5 };
+  }
+  let count = 0;
+  let sumX = 0;
+  let sumY = 0;
+  for (let y = 0; y < height; y++) {
+    const rowOff = y * width;
+    for (let x = 0; x < width; x++) {
+      if (alpha[rowOff + x] > 40) {
+        sumX += x;
+        sumY += y;
+        count += 1;
+      }
+    }
+  }
+  if (count < 16) {
+    return { shouldRotate: false, angleRad: 0, centerXRatio: 0.5, centerYRatio: 0.5 };
+  }
+  const cx = sumX / count;
+  const cy = sumY / count;
+  let mu20 = 0;
+  let mu02 = 0;
+  let mu11 = 0;
+  for (let y = 0; y < height; y++) {
+    const rowOff = y * width;
+    const dy = y - cy;
+    for (let x = 0; x < width; x++) {
+      if (alpha[rowOff + x] > 40) {
+        const dx = x - cx;
+        mu20 += dx * dx;
+        mu02 += dy * dy;
+        mu11 += dx * dy;
+      }
+    }
+  }
+  mu20 /= count;
+  mu02 /= count;
+  mu11 /= count;
+
+  const trace = mu20 + mu02;
+  const diff = mu20 - mu02;
+  const disc = Math.sqrt(Math.max(0, diff * diff + 4 * mu11 * mu11));
+  const lamMax = 0.5 * (trace + disc);
+  const lamMin = Math.max(1e-6, 0.5 * (trace - disc));
+  const elongation = lamMax / lamMin;
+  const angleRad = 0.5 * Math.atan2(2 * mu11, diff);
+  const absAngle = Math.abs(angleRad);
+  const shouldRotate = elongation >= 1.30 && absAngle >= 0.045 && absAngle <= 0.65;
+
+  return {
+    shouldRotate,
+    angleRad: shouldRotate ? angleRad : 0,
+    centerXRatio: Math.max(0.25, Math.min(0.75, cx / Math.max(1, width - 1))),
+    centerYRatio: Math.max(0.25, Math.min(0.75, cy / Math.max(1, height - 1))),
+  };
+}
+
 // ─── Garment Shoulder Line Detection & Metrics Calculation ───
 export function calculateGarmentShoulderLine(alphaArray, w, h) {
   let topY = -1;

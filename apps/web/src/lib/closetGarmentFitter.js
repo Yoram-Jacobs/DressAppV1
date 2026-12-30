@@ -516,11 +516,11 @@ export function getGarmentAnatomicalEnvelope(
       const t = Math.max(0, Math.min(1, (v - a) / Math.max(1e-5, b - a)));
       return t * t * (3 - 2 * t);
     };
-    const wWaistMin = g.wWaist + 2.4;
-    const wHipMin = Math.max(g.wHip + 7.2, g.isMale ? 40.8 : 41.2);
-    const wThighMin = Math.max(g.wHip + 8.4, g.isMale ? 42.2 : 42.5);
-    const wCalfMin = Math.max(g.wOuterKnee + 4.2, g.isMale ? 45.2 : 46.2);
-    const wAnkleMin = Math.max(g.wOuterAnkle + 3.2, g.isMale ? 42.0 : 45.2);
+    const wWaistMin = g.wWaist + 2.0;
+    const wHipMin = Math.max(g.wHip + 5.6, g.isMale ? 39.6 : 38.6);
+    const wThighMin = Math.max(g.wHip + 7.8, g.isMale ? 41.2 : 41.2);
+    const wCalfMin = Math.max(g.wOuterKnee + 3.8, g.isMale ? 44.8 : 45.4);
+    const wAnkleMin = Math.max(g.wOuterAnkle + 2.6, g.isMale ? 41.5 : 44.6);
 
     if (y <= g.yWaist) return wWaistMin;
     if (y <= g.yHip) {
@@ -2006,11 +2006,11 @@ export function getCanonicalArmSpine(g, isLooseOrOuterwear = false) {
     ];
   }
   return [
-    { t: 0.00, dx: 29.0, y: g.yShoulders + 8.0 * armSpanScale, r: 12.2 * ease },
-    { t: 0.30, dx: 44.5, y: g.yShoulders + 35.0 * armSpanScale, r: 10.6 * ease },
-    { t: 0.55, dx: 58.0, y: g.yShoulders + 55.5 * armSpanScale, r: 10.6 * ease },
-    { t: 0.80, dx: 70.5, y: g.yShoulders + 76.0 * armSpanScale, r: 9.0 * ease },
-    { t: 1.00, dx: 79.0, y: g.yShoulders + 90.0 * armSpanScale, r: 6.8 * ease },
+    { t: 0.00, dx: 29.0, y: g.yShoulders + 4.5 * armSpanScale, r: 12.6 * ease },
+    { t: 0.28, dx: 45.0, y: g.yShoulders + 33.0 * armSpanScale, r: 11.0 * ease },
+    { t: 0.55, dx: 58.5, y: g.yShoulders + 55.5 * armSpanScale, r: 10.8 * ease },
+    { t: 0.80, dx: 71.5, y: g.yShoulders + 76.5 * armSpanScale, r: 9.2 * ease },
+    { t: 1.00, dx: 82.0, y: g.yShoulders + 95.5 * armSpanScale, r: 7.0 * ease },
   ];
 }
 
@@ -2067,8 +2067,16 @@ export function buildSleeveRetargetQuads(
 
   const waypoints = getCanonicalArmSpine(g, isLooseOrOuterwear);
   const stations = [];
-  const capX = g.x0 + side * (g.wShoulders * 0.64);
-  const capY = yTop0 + (g.yShoulders - yTop0) * 0.38;
+  const capX = g.x0 + side * (g.wShoulders * 0.72);
+  const capY = yTop0 + 0.8;
+  const shoulderArcFrac = 0.32;
+  const spJoin = sampleCanonicalArmSpine(waypoints, Math.min(1, shoulderArcFrac * targetArmFrac), side, g.x0);
+  const p2X = spJoin.cx + spJoin.nxTop * spJoin.r;
+  const p2Y = spJoin.cy + spJoin.nyTop * spJoin.r;
+  // High outer deltoid control point so the sleeve flows continuously over the shoulder top
+  // from the torso seam without any dip or bare-skin triangular indentation.
+  const ctrlX = g.x0 + side * Math.max(g.wShoulders * (isLooseOrOuterwear ? 1.22 : 1.10), Math.abs(p2X - g.x0) * 0.96);
+  const ctrlY = yTop0 + 1.4;
 
   for (let k = 0; k <= segments; k++) {
     const u = k / segments;
@@ -2102,14 +2110,18 @@ export function buildSleeveRetargetQuads(
     let dBotX = sp.cx - sp.nxTop * rInner;
     let dBotY = sp.cy - sp.nyTop * rInner;
 
-    if (u < 0.18) {
-      const wCap = Math.pow(1 - u / 0.18, 2);
-      dTopX = dTopX * (1 - wCap) + capX * wCap;
-      dTopY = dTopY * (1 - wCap) + capY * wCap;
-      const armpitX = g.x0 + side * (g.wChest * 0.84);
-      const armpitY = g.yChest + 4.0;
-      dBotX = dBotX * (1 - wCap * 0.55) + armpitX * (wCap * 0.55);
-      dBotY = dBotY * (1 - wCap * 0.55) + armpitY * (wCap * 0.55);
+    if (u < shoulderArcFrac) {
+      const s = u / shoulderArcFrac;
+      const omt = 1 - s;
+      dTopX = omt * omt * capX + 2 * omt * s * ctrlX + s * s * p2X;
+      dTopY = Math.min(dTopY, omt * omt * capY + 2 * omt * s * ctrlY + s * s * p2Y);
+    }
+    if (u < 0.24) {
+      const wPit = Math.pow(1 - u / 0.24, 2);
+      const armpitX = g.x0 + side * (g.wChest * 0.78);
+      const armpitY = g.yChest + 5.0;
+      dBotX = dBotX * (1 - wPit * 0.65) + armpitX * (wPit * 0.65);
+      dBotY = dBotY * (1 - wPit * 0.65) + armpitY * (wPit * 0.65);
     }
 
     dTopX = Math.max(1.2, Math.min(SVG_W - 1.2, dTopX));
@@ -2164,10 +2176,16 @@ export function buildVerticalSleeveRetargetQuads(
 
   const waypoints = getCanonicalArmSpine(g, isLooseOrOuterwear);
   const stations = [];
-  const capX = g.x0 + side * (g.wShoulders * 0.66);
-  const capY = yTop0 + (g.yShoulders - yTop0) * 0.40;
-  const armpitX = g.x0 + side * (g.wChest * 0.84);
-  const armpitY = g.yChest + 5.0;
+  const capX = g.x0 + side * (g.wShoulders * 0.72);
+  const capY = yTop0 + 0.8;
+  const armpitX = g.x0 + side * (g.wChest * 0.78);
+  const armpitY = g.yChest + 6.0;
+  const shoulderArcFrac = 0.34;
+  const spJoin = sampleCanonicalArmSpine(waypoints, Math.min(1, shoulderArcFrac * targetArmFrac), side, g.x0);
+  const p2X = spJoin.cx + spJoin.nxTop * spJoin.r;
+  const p2Y = spJoin.cy + spJoin.nyTop * spJoin.r;
+  const ctrlX = g.x0 + side * Math.max(g.wShoulders * (isLooseOrOuterwear ? 1.24 : 1.12), Math.abs(p2X - g.x0) * 0.96);
+  const ctrlY = yTop0 + 1.4;
 
   for (let k = 0; k <= segments; k++) {
     const u = k / segments;
@@ -2196,12 +2214,16 @@ export function buildVerticalSleeveRetargetQuads(
     let dBotX = sp.cx - sp.nxTop * rInner;
     let dBotY = sp.cy - sp.nyTop * rInner;
 
-    if (u < 0.20) {
-      const wCap = Math.pow(1 - u / 0.20, 2);
-      dTopX = dTopX * (1 - wCap) + capX * wCap;
-      dTopY = dTopY * (1 - wCap) + capY * wCap;
-      dBotX = dBotX * (1 - wCap * 0.60) + armpitX * (wCap * 0.60);
-      dBotY = dBotY * (1 - wCap * 0.60) + armpitY * (wCap * 0.60);
+    if (u < shoulderArcFrac) {
+      const s = u / shoulderArcFrac;
+      const omt = 1 - s;
+      dTopX = omt * omt * capX + 2 * omt * s * ctrlX + s * s * p2X;
+      dTopY = Math.min(dTopY, omt * omt * capY + 2 * omt * s * ctrlY + s * s * p2Y);
+    }
+    if (u < 0.24) {
+      const wPit = Math.pow(1 - u / 0.24, 2);
+      dBotX = dBotX * (1 - wPit * 0.65) + armpitX * (wPit * 0.65);
+      dBotY = dBotY * (1 - wPit * 0.65) + armpitY * (wPit * 0.65);
     }
 
     dTopX = Math.max(1.2, Math.min(SVG_W - 1.2, dTopX));
@@ -3790,8 +3812,17 @@ function warpRealGarmentPhotoToDefaultCanvas(
         torsoMidX,
         sleeveInfo.torsoRightX
       );
-      const torsoTargetHalfW =
-        Math.max(g.wChest + 6.5, g.wHip + 4.5, g.wShoulders * 0.84) * env.easeMult;
+      const isOuterShell = roleKey === 'outerwear';
+      const isMidLayerShell =
+        roleKey === 'mid_layer' ||
+        (!isOuterShell && (isHoodieGarment(garment) || isClosedOuterwear(garment)));
+      // Give mid-layers (hoodies, fleeces, sweaters) and outerwear visibly fuller torso
+      // volume so they overhang skirts/bottoms naturally instead of forming a flat box.
+      const torsoTargetHalfW = isOuterShell
+        ? Math.max(g.wChest + 11.5, g.wHip + 10.5, g.wShoulders * 1.05) * env.easeMult
+        : isMidLayerShell
+          ? Math.max(g.wChest + 9.5, g.wHip + 8.5, g.wShoulders * 0.98) * env.easeMult
+          : Math.max(g.wChest + 6.0, g.wHip + 3.8, g.wShoulders * 0.84) * env.easeMult;
       const torsoHalfDestPx = torsoTargetHalfW * SCALE;
 
       for (let s = 0; s < SLICES; s++) {
@@ -4125,6 +4156,15 @@ function warpRealGarmentPhotoToDefaultCanvas(
     }
   }
 
+  const skirtHemRefSpans = [];
+  if (bottomMetrics?.isSkirt) {
+    for (let s = Math.max(0, SLICES - 10); s <= Math.max(0, SLICES - 5); s++) {
+      const sp = smoothU1[s] - smoothU0[s];
+      if (sp > 0.20) skirtHemRefSpans.push(sp);
+    }
+  }
+  const refSkirtHemSpanU = medianNumber(skirtHemRefSpans, 0);
+
   for (let s = 0; s < SLICES; s++) {
     const t0 = s / SLICES;
     const t1 = (s + 1) / SLICES;
@@ -4220,7 +4260,12 @@ function warpRealGarmentPhotoToDefaultCanvas(
       }
     }
 
-    const sliceSpanU = Math.max(0.22, smoothU1[s] - smoothU0[s]);
+    let sliceSpanU = Math.max(0.22, smoothU1[s] - smoothU0[s]);
+    // On rounded skirt hems, prevent the last 5 tapering slices from dividing by a tiny
+    // tip span and flaring outward into horizontal corner spikes.
+    if (bottomMetrics?.isSkirt && s >= SLICES - 5 && refSkirtHemSpanU > 0.22) {
+      sliceSpanU = Math.max(sliceSpanU, refSkirtHemSpanU * 0.90);
+    }
     const sliceCenterU = 0.5 * (smoothU0[s] + smoothU1[s]);
     let targetHalfW = halfWidthAtY(ySvgMid);
     // Scale lower-leg/hem flare proportionally from the cutout's measured hemPx / waistPx ratio.
@@ -4947,7 +4992,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v25::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v26::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }

@@ -10,7 +10,11 @@ import {
   getGarmentAnatomicalEnvelope,
   fitClosetGarmentToDefaultAvatar,
 } from '../closetGarmentFitter';
-import { getBottomTopography, getDressTopography } from '../avatarViewer2DMath';
+import {
+  getBottomTopography,
+  getDressTopography,
+  computeEyewearLevelTransform,
+} from '../avatarViewer2DMath';
 
 /**
  * Helper to fill a horizontal span [x0, x1] in row y of an alpha mask.
@@ -456,9 +460,61 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
 
     // Canonical avatar_female_canonical.png outer half-widths:
     // hip (y=225): 36.8, upper thigh (y=245): 39.8, knees/calves (y=335): 44.3
-    expect(env.halfWidthAtY(g.yHip)).toBeGreaterThanOrEqual(40.5);
-    expect(env.halfWidthAtY(g.yCrotch + 8)).toBeGreaterThanOrEqual(41.5);
-    expect(env.halfWidthAtY(g.yKnees + 15)).toBeGreaterThanOrEqual(45.0);
+    expect(env.halfWidthAtY(g.yHip)).toBeGreaterThanOrEqual(38.4);
+    expect(env.halfWidthAtY(g.yCrotch + 8)).toBeGreaterThanOrEqual(41.0);
+    expect(env.halfWidthAtY(g.yKnees + 15)).toBeGreaterThanOrEqual(44.8);
+  });
+
+  test('vertical sleeve shoulder cap stays high over deltoid with no bare-skin indentation', () => {
+    const W = 200;
+    const H = 200;
+    const alpha = new Uint8ClampedArray(W * H);
+    for (let y = 0; y < H; y++) {
+      const f = y / (H - 1);
+      if (f < 0.22) {
+        fillRowSpan(alpha, W, H, y, 24, 176);
+      } else {
+        fillRowSpan(alpha, W, H, y, 18, 48);
+        fillRowSpan(alpha, W, H, y, 60, 140);
+        fillRowSpan(alpha, W, H, y, 152, 182);
+      }
+    }
+    const res = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
+    expect(res.needsVerticalSleeveRetarget).toBe(true);
+    const femG = getDefaultAvatarFitterGeometry('female');
+    const yTop0 = femG.yShoulders - femG.neckHeight * 0.56;
+    const leftQuads = buildVerticalSleeveRetargetQuads(res.verticalLeftSleeve, -1, femG, yTop0, 0.95, true);
+    // At shoulder junction (quads 0..2), outer top edge must sit well above canonical deltoid (y=125 at dx=41)
+    expect(leftQuads[0].dTop0.y).toBeLessThanOrEqual(yTop0 + 2.0);
+    expect(leftQuads[1].dTop1.y).toBeLessThanOrEqual(118.0);
+    expect(leftQuads[2].dTop1.y).toBeLessThanOrEqual(124.0);
+  });
+
+  test('computeEyewearLevelTransform detects diagonal tilt on 3/4 sunglasses and computes lens centroid', () => {
+    const W = 120;
+    const H = 100;
+    const alpha = new Uint8ClampedArray(W * H);
+    const angleDeg = -18;
+    const rad = (angleDeg * Math.PI) / 180;
+    const cosA = Math.cos(rad);
+    const sinA = Math.sin(rad);
+    // Draw a tilted pair of sunglasses centered at (60, 52), 70px wide x 18px tall
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const dx = x - 60;
+        const dy = y - 52;
+        const lx = dx * cosA + dy * sinA;
+        const ly = -dx * sinA + dy * cosA;
+        if (Math.abs(lx) <= 35 && Math.abs(ly) <= 9) {
+          alpha[y * W + x] = 255;
+        }
+      }
+    }
+    const lvl = computeEyewearLevelTransform(alpha, W, H);
+    expect(lvl.shouldRotate).toBe(true);
+    expect(Math.abs((lvl.angleRad * 180) / Math.PI - angleDeg)).toBeLessThan(2.5);
+    expect(lvl.centerXRatio).toBeCloseTo(60 / (W - 1), 1);
+    expect(lvl.centerYRatio).toBeCloseTo(52 / (H - 1), 1);
   });
 
   test('straight column dress covers full canonical female hips and thighs via per-slice fitting', () => {
@@ -602,8 +658,8 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
       expect(hipDraws.length).toBeGreaterThanOrEqual(2);
       const minLeftSvg = Math.min(...hipDraws.map((d) => d.dx / 2));
       const maxRightSvg = Math.max(...hipDraws.map((d) => (d.dx + d.dw) / 2));
-      // Must cover canonical female hip width [60..140] (>= 80 SVG units)
-      expect(maxRightSvg - minLeftSvg).toBeGreaterThanOrEqual(80);
+      // Must cover canonical female hip width [63..137] (~74 SVG units) cleanly
+      expect(maxRightSvg - minLeftSvg).toBeGreaterThanOrEqual(76);
     } finally {
       HTMLCanvasElement.prototype.getContext = origGetContext;
     }
