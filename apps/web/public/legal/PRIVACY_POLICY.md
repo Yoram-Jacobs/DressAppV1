@@ -1,8 +1,8 @@
 # DressApp Privacy Policy
 
 **Effective Date:** September 23, 2026  
-**Last Updated:** October 16, 2026  
-**App Version:** 1.0.8  
+**Last Updated:** December 30, 2026  
+**App Version:** 1.0.14  
 **Official Website:** [https://dressapp.co](https://dressapp.co)  
 **Dedicated Privacy URL:** [https://dressapp.co/privacy](https://dressapp.co/privacy)  
 
@@ -48,15 +48,15 @@ DressApp provides optional integrations with Google to facilitate user sign-in a
 |---|---|---|
 | `openid`<br>`userinfo.email`<br>`userinfo.profile` | Google user ID, primary email address, full name, and profile picture avatar URL. | To authenticate your identity, create and secure your DressApp user account, and display your name and profile avatar in your personal closet dashboard. |
 | `https://www.googleapis.com/auth/calendar.events.readonly` | Google Calendar event summaries, event start/end timestamps, locations, and event descriptions. | Read-only access utilized exclusively by the AI Stylist feature to ground outfit suggestions in your real-life schedule (e.g., suggesting professional business attire for scheduled meetings, athletic gear for workouts, or formal wear for evening events). |
-| `https://www.googleapis.com/auth/user.birthday.read`<br>`https://www.googleapis.com/auth/user.gender.read` | Date of birth and gender (if populated in your Google profile and explicitly granted). | Used to calibrate body avatar sizing algorithms, age-appropriate style advice, and fit recommendations. |
-| `https://www.googleapis.com/auth/user.phonenumbers.read`<br>`https://www.googleapis.com/auth/user.addresses.read` | Phone number and address (if populated in your Google profile and explicitly granted). | Used only to pre-fill shipping addresses for marketplace transactions and account recovery, upon explicit user confirmation. |
+
+*Note: DressApp does not request any write, edit, delete, or full calendar management scopes, nor any Google Restricted scopes. All Google API access is strictly limited to the four scopes listed above.*
 
 ### 2.2 How We Use Google User Data
 - Google user data is used **strictly to provide and enhance user-facing features** of the DressApp application (authentication, user profile setup, and schedule-grounded outfit recommendations).
 - We process Google Calendar event titles and timestamps in transient memory to generate daily wardrobe recommendations and packing lists.
 
 ### 2.3 Strict Prohibitions and Protections on Google User Data
-- **No Model Training:** Google user data and Google Workspace API data are **NOT** used to develop, improve, or train generalized or non-personalized Artificial Intelligence (AI) or Machine Learning (ML) models.
+- **No Model Training:** Google user data and Google Workspace API data are **NOT** used to develop, improve, or train generalized or non-personalized Artificial Intelligence (AI) or Machine Learning (ML) models. Where calendar context is processed to generate personalized outfit recommendations, requests are sent directly to the **Google Gemini API (Paid Tier 2, native `google-genai` SDK)** — never via third-party AI aggregators or model hubs — under Google's paid API terms that prohibit using API prompts to train generalized models.
 - **No Advertising:** We do **NOT** use, transfer, or disclose Google user data for serving advertisements, including targeted, personalized, re-targeted, or interest-based advertising.
 - **No Data Brokers / Resale:** We do **NOT** sell, rent, license, or trade Google user data to third parties, data brokers, or information resellers under any circumstances.
 - **No Credit or Lending Evaluation:** Google user data is never used to determine credit-worthiness or for lending purposes.
@@ -101,13 +101,13 @@ We implement robust administrative, technical, and physical security measures de
 - Google OAuth access tokens and calendar cache are retained only while the Google integration remains active and authorized by you.
 
 ### 5.2 Disconnecting Google Integrations
-- You can disconnect your Google account or Google Calendar integration at any time directly in the app via **Settings → Integrations → Disconnect Google**.
+- You can disconnect your Google account or Google Calendar integration at any time directly in the app via **Profile & settings → Google Calendar Sync → Disconnect**.
 - You can also revoke DressApp's permissions directly via your [Google Account Security Settings](https://myaccount.google.com/permissions).
 - Upon disconnection, stored Google OAuth tokens and cached calendar event records are immediately purged from our active systems.
 
 ### 5.3 Account Deletion & Right to Erasure
 You have the absolute right to delete your account and all associated data at any time:
-- **In-App One-Click Deletion:** Navigate to **Settings → Account → Delete Account**.
+- **In-App One-Click Deletion:** Navigate to **Profile & settings → Delete my Account**.
 - **Via Email Request:** Send an email from your registered email address to [dev@dressapp.co](mailto:dev@dressapp.co) with the subject "Delete My Account".
 
 Account deletion executes an immediate, irreversible cascade deletion across all databases, permanently wiping:
@@ -123,12 +123,12 @@ All data is completely destroyed within 30 days of the deletion request.
 
 ## 6. Data Sharing, Disclosures, and Third Parties
 
-We do not sell, rent, or trade your personal data. Core database storage and baseline computer vision ("The Eyes") are operated directly by DressApp on our isolated, self-managed on-premises server infrastructure without third-party database SaaS intermediaries. We disclose information only to vetted infrastructure and service providers who assist us in operating our platform, strictly bound by data processing agreements:
+We do not sell, rent, or trade your personal data. Core database storage and local garment segmentation/background matting are operated directly by DressApp on our isolated, self-managed on-premises server infrastructure without third-party database SaaS intermediaries. We disclose information only to vetted infrastructure and service providers who assist us in operating our platform, strictly bound by data processing agreements:
 
 | Service Provider | Data Disclosed | Purpose |
 |---|---|---|
-| **Hetzner Online GmbH (EU Infrastructure)** | Encrypted server volumes hosting DressApp's self-managed on-premises MongoDB database, wardrobe media, and on-premises AI inference | Dedicated European virtual private server (VPS) and NVMe storage infrastructure (GDPR-compliant EU data center) |
-| **Google Cloud Platform / Google APIs** | OAuth authentication tokens, styling query prompts | User authentication and Gemini AI styling analysis |
+| **Hetzner Online GmbH (EU Infrastructure)** | Encrypted server volumes hosting DressApp's self-managed on-premises MongoDB database, wardrobe media, and local image preprocessing | Dedicated European virtual private server (VPS) and NVMe storage infrastructure (GDPR-compliant EU data center) |
+| **Google LLC — Google Cloud Platform & Gemini API (Paid Tier 2, native `google-genai` SDK)** | OAuth authentication tokens; garment analysis and styling query prompts (including transient upcoming calendar event context when Calendar Sync is enabled) | User authentication, Google Calendar read-only sync, and AI garment vision / styling analysis (`gemini-3.5-flash-lite`) under paid API terms with no generalized model training |
 | **Stripe / PayPal** | Payment transaction tokens, billing metadata | PCI-compliant payment processing (card numbers never touch our servers) |
 | **Resend / Transactional Mailer** | Email address, user display name | Delivery of critical system notices and password resets |
 
