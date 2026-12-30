@@ -732,7 +732,8 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       garmentText: 'tailored blazer jacket',
     });
     femaleBlazer.computeBoundingBox();
-    expect(femaleBlazer.boundingBox.max.y).toBeLessThanOrEqual(1.465);
+    // Standing lapel collar band (lapStandH 0.038 female; measured 1.482) raises the max.y anchor above 1.465.
+    expect(femaleBlazer.boundingBox.max.y).toBeLessThanOrEqual(1.50);
 
     for (const label of [
       'strapless evening gown',
@@ -1891,9 +1892,11 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       garment: { title: 'Light Grey Slim Fit Tailored Blazer', category: 'Outerwear' },
       garmentText: 'Light Grey Slim Fit Tailored Blazer',
     });
+    // Tailored blazers now carry the trench-coat-style standing lapel collar band (Group 3, lapStandH 0.042 male; measured 1.560)
+    // while still keeping the shirt preset collar system off.
     expect(suitBlazer.userData.hasStandingCollar).toBe(false);
     expect(suitBlazer.userData.hasCollarLapels).toBe(false);
-    expect(suitBlazer.boundingBox.max.y).toBeLessThanOrEqual(1.522);
+    expect(suitBlazer.boundingBox.max.y).toBeLessThanOrEqual(1.58);
 
     // 4. Crew-neck T-shirt must NOT generate a standing shirt collar or lapels
     const crewTee = createRealisticTopGeometry({
@@ -1976,7 +1979,10 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       garmentText: 'Light Grey Slim Fit Tailored Blazer',
     });
     expect(underShirt.userData.isInnerLayer).toBe(true);
-    expect(outerBlazer.groups.find((g) => g.materialIndex === 3)).toBeUndefined();
+    // Blazers now carry the trench-coat-style standing lapel collar band as their Group 3 geometry.
+    const blazerCollarGroup = outerBlazer.groups.find((g) => g.materialIndex === 3);
+    expect(blazerCollarGroup).toBeTruthy();
+    expect(blazerCollarGroup.count).toBeGreaterThan(200);
     expect(measureWidthAtYBand(underShirt, 1.32)).toBeLessThan(measureWidthAtYBand(outerBlazer, 1.32));
   });
 

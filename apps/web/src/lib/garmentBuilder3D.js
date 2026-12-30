@@ -4825,11 +4825,11 @@ export function createRealisticTopGeometry({
         yLocalTop = openFrontCollarRimY(cosT);
       } else if (isLapelOuterwear) {
         // C1-smooth tailored lapel opening unified across blazers, tailored jackets, trench coats,
-        // and overcoats. On coats, align the diagonal V-line to |sinT|=0.63 (~39°) so it hugs
-        // the sides of the neck and meets the standing coat collar (`gapFront = 0.68`, ~39°).
+        // and overcoats: align the diagonal V-line to |sinT|=0.63 (~39°) so it hugs
+        // the sides of the neck and meets the standing collar (`gapFront = 0.68`, ~39°).
         const frontW = smoothstep(0.05, 0.90, cosT);
-        const uLat = clamp(absSin / (isCoatOuter ? 0.63 : 0.56), 0, 1);
-        const dip = isCoatOuter ? Math.pow(1 - uLat, 1.35) : Math.pow(1 - uLat * uLat, 2);
+        const uLat = clamp(absSin / 0.63, 0, 1);
+        const dip = Math.pow(1 - uLat, 1.35);
         const vDepth = (isTailoredBlazer || isCoatOuter) ? (isMale ? 0.145 : 0.138) : (isMale ? 0.088 : 0.082);
         yLocalTop = yTop - dip * vDepth * frontW;
       }
@@ -5921,11 +5921,10 @@ export function createRealisticTopGeometry({
         collarIndices.push(a, b, c, b, d, c);
       }
     }
-  } else if (isCoatOuter && isLapelOuterwear && collarIndices.length === 0) {
-    // Physical 3D tailored standing collar band for ALL lapel coats (trench coats, overcoats,
-    // peacoats — both women & men, all colors, onboarding + Closet uploads).
-    // Preserves tailored blazer Group 3 & max.y contracts while eliminating the flat crew-neck
-    // back silhouette and detached inward-pointing front lapel corners on coats.
+  } else if (isLapelOuterwear && collarIndices.length === 0) {
+    // Physical 3D tailored standing collar band for ALL lapel outerwear (trench coats, overcoats,
+    // peacoats, blazers, and tailored jackets — both women & men, all colors, onboarding + Closet).
+    // Eliminates flat crew-neck back silhouettes and detached inward-pointing front lapel corners.
     const nxLap = 40;
     const nyLap = 5; // 0: base seam | 1: mid outer | 2: top outer crest | 3: inner crest | 4: inner base
     const gapFront = 0.68; // matches coat front V contour (|sinT|=0.63, ~39°), hugging side neck cleanly
