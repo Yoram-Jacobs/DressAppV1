@@ -443,5 +443,3 @@ export function disposeHairStyleAddonGroup(group) {
     }
   });
 }
-
-/***
