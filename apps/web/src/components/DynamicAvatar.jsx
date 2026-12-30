@@ -26,6 +26,7 @@ import {
   resolveHairProperties,
   computeMorphInfluences,
 } from '@/lib/avatarAnatomyHelpers';
+import { bakeAvatarMorphTargets } from '@/lib/avatarAnatomyMath';
 export {
   CANONICAL_MALE_SNAPSHOT_URL,
   CANONICAL_FEMALE_SNAPSHOT_URL,
@@ -277,31 +278,24 @@ function ResponsiveOrthoCamera() {
     syncCamera();
   }, [camera, syncCamera]);
 
-  // Listen for window resize events to recalculate camera bounds
+  // Recalculate orthographic bounds when the container size changes
   useEffect(() => {
-    const handleResize = () => {
-      if (camera?.isOrthographicCamera) {
-        // Reset manual flag to allow bounds recalculation
-        camera.manual = false;
-        // Force sync with new window dimensions
-        syncCamera();
-      }
-    };
-
-    window.addEventListener('resize', handleResize);
-    // Initial sync
-    handleResize();
-
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      if (camera?.isOrthographicCamera) {
-        camera.manual = false;
-      }
-    };
-  }, [camera, syncCamera]);
+    if (camera?.isOrthographicCamera) {
+      camera.manual = true;
+    }
+    syncCamera();
+  }, [camera, size?.width, size?.height, syncCamera]);
 
   useFrame(() => {
-    syncCamera();
+    // Only touch the camera in the frame loop if its projection matrix became invalid
+    if (
+      camera?.isOrthographicCamera &&
+      (!camera?.projectionMatrix?.elements ||
+        !Number.isFinite(camera.projectionMatrix.elements[0]) ||
+        !Number.isFinite(camera.projectionMatrix.elements[5]))
+    ) {
+      syncCamera();
+    }
   });
 
   return null;
@@ -336,6 +330,8 @@ export function applyAvatarAppearance(scene, {
     node.receiveShadow = receiveShadow;
 
     const mats = Array.isArray(node.material) ? node.material : (node.material ? [node.material] : []);
+    let nodeCastsShadow = false;
+    let nodeReceivesShadow = false;
     mats.forEach((mat) => {
       if (!mat) return;
       if ('transmission' in mat && mat.transmission > 0) {
@@ -351,12 +347,16 @@ export function applyAvatarAppearance(scene, {
         mat.color.copy(skinThreeColor);
         mat.roughness = 0.52;
         mat.metalness = 0.04;
+        mat.side = THREE.FrontSide;
+        nodeCastsShadow = castShadow;
+        nodeReceivesShadow = receiveShadow;
         attachModernUnderwearShader(mat, { isMale });
         mat.needsUpdate = true;
       } else if (matName.includes('nails')) {
         mat.color.copy(nailColor);
         mat.roughness = 0.35;
         mat.metalness = 0.05;
+        mat.side = THREE.FrontSide;
         mat.needsUpdate = true;
       } else if (matName.includes('generic')) {
         if (node.geometry?.attributes?.position && !node.geometry.attributes.aRestPosition) {
@@ -367,6 +367,9 @@ export function applyAvatarAppearance(scene, {
         mat.color.copy(skinThreeColor);
         mat.roughness = 0.52;
         mat.metalness = 0.04;
+        mat.side = THREE.FrontSide;
+        nodeCastsShadow = castShadow;
+        nodeReceivesShadow = receiveShadow;
         attachModernUnderwearShader(mat, { isMale });
         mat.needsUpdate = true;
       } else if (matName.includes('cornea')) {
@@ -374,25 +377,30 @@ export function applyAvatarAppearance(scene, {
         mat.opacity = 0.18;
         mat.roughness = 0.05;
         mat.depthWrite = false;
+        mat.side = THREE.FrontSide;
         if ('transmission' in mat) mat.transmission = 0;
         if ('thickness' in mat) mat.thickness = 0;
         mat.needsUpdate = true;
       } else if (matName.includes('iris')) {
         mat.color.set('#4A6B82');
         mat.roughness = 0.15;
+        mat.side = THREE.FrontSide;
         mat.needsUpdate = true;
       } else if (matName.includes('pupil')) {
         mat.color.set('#090A0F');
         mat.roughness = 0.1;
+        mat.side = THREE.FrontSide;
         mat.needsUpdate = true;
       } else if (matName.includes('human_eyes')) {
         mat.color.set('#F8FAFC');
         mat.roughness = 0.15;
+        mat.side = THREE.FrontSide;
         mat.needsUpdate = true;
       } else if (matName.includes('eyelash')) {
         mat.color.set('#1E1B18');
         mat.transparent = true;
         mat.opacity = 0.85;
+        mat.side = THREE.DoubleSide;
         mat.needsUpdate = true;
       } else if (matName.includes('hair')) {
         mat.color.set(activeHairColor);
@@ -407,17 +415,25 @@ export function applyAvatarAppearance(scene, {
         mat.polygonOffset = true;
         mat.polygonOffsetFactor = -2;
         mat.polygonOffsetUnits = -2;
+        nodeCastsShadow = castShadow;
         mat.needsUpdate = true;
       } else if (matName.includes('teeth')) {
         mat.color.set('#F8F5F0');
         mat.roughness = 0.2;
+        mat.side = THREE.FrontSide;
         mat.needsUpdate = true;
       } else if (matName.includes('tongue')) {
         mat.color.set('#B85D65');
         mat.roughness = 0.5;
+        mat.side = THREE.FrontSide;
         mat.needsUpdate = true;
+      } else {
+        nodeCastsShadow = castShadow;
+        nodeReceivesShadow = receiveShadow;
       }
     });
+    node.castShadow = nodeCastsShadow;
+    node.receiveShadow = nodeReceivesShadow;
 
     // Apply body + hair morph target influences (resetting inactive targets to 0)
     const dict = node.morphTargetDictionary;
@@ -444,7 +460,7 @@ function Realistic3DAvatarMesh({
   height,
   signature,
   interactive = false,
-  rotationY = 0,
+  rotationRef,
   onFrameReady,
 }) {
   const modelUrl = isMale ? MALE_GLB_URL : FEMALE_GLB_URL;
@@ -452,6 +468,8 @@ function Realistic3DAvatarMesh({
   const { gl, scene: threeScene, camera } = useThree();
   const groupRef = useRef(null);
   const frameReadyNotifiedRef = useRef(false);
+  const originalGeomMapRef = useRef(new WeakMap());
+  const originalMorphDictMapRef = useRef(new WeakMap());
 
   const clonedScene = useMemo(() => {
     if (!scene) return null;
@@ -459,6 +477,8 @@ function Realistic3DAvatarMesh({
       normalizeMaleAvatarScene(scene, true);
     }
     const clone = scene.clone(true);
+    const origGeomMap = originalGeomMapRef.current;
+    const origMorphDictMap = originalMorphDictMapRef.current;
     clone.traverse((node) => {
       if (node.isMesh && node.material) {
         if (Array.isArray(node.material)) {
@@ -466,6 +486,13 @@ function Realistic3DAvatarMesh({
         } else {
           node.material = node.material.clone();
         }
+      }
+      if (node.isMesh && node.geometry) {
+        origGeomMap.set(node, node.geometry);
+        origMorphDictMap.set(
+          node,
+          node.morphTargetDictionary ? { ...node.morphTargetDictionary } : null
+        );
       }
     });
 
@@ -475,10 +502,54 @@ function Realistic3DAvatarMesh({
       hairProps,
       isMale,
       morphInfluences,
+      castShadow: false,
+      receiveShadow: false,
+    });
+
+    // Bake active morph target deltas directly into static buffers and strip `morphAttributes`
+    // so Three.js uses the lightweight non-morphed vertex shader every frame during 360° rotation.
+    clone.traverse((node) => {
+      const original = origGeomMap.get(node);
+      if (!node.isMesh || !original?.attributes?.position) return;
+      const hasMorphAttributes = Boolean(
+        original.morphAttributes &&
+        ((original.morphAttributes.position?.length || 0) > 0 ||
+          (original.morphAttributes.normal?.length || 0) > 0)
+      );
+      if (!hasMorphAttributes) return;
+      const savedDict = origMorphDictMap.get(node);
+      const bakedGeo = bakeAvatarMorphTargets(original, savedDict, morphInfluences);
+      if (bakedGeo) {
+        node.geometry = bakedGeo;
+        node.morphTargetInfluences = undefined;
+        node.morphTargetDictionary = undefined;
+      }
     });
 
     return clone;
   }, [scene, skinColor, hairProps, isMale, morphInfluences]);
+
+  // Dispose cloned materials and baked geometries when rebuilt or unmounted
+  useEffect(() => {
+    const origGeomMap = originalGeomMapRef.current;
+    return () => {
+      if (!clonedScene) return;
+      clonedScene.traverse((node) => {
+        if (!node.isMesh) return;
+        const original = origGeomMap.get(node);
+        if (node.geometry && original && node.geometry !== original) {
+          node.geometry.dispose?.();
+        }
+        if (node.material) {
+          if (Array.isArray(node.material)) {
+            node.material.forEach((m) => m?.dispose?.());
+          } else {
+            node.material?.dispose?.();
+          }
+        }
+      });
+    };
+  }, [clonedScene]);
 
   // Position & scale model in the [-100..100, -225..225] orthographic frustum (matching 200x450 SVG viewBox)
   const transform = useMemo(() => {
@@ -513,16 +584,11 @@ function Realistic3DAvatarMesh({
     };
   }, [height, isMale, morphInfluences]);
 
-  // Update skin tone, hair properties, anatomical materials, morph target influences, and capture snapshot
+  // Ensure projection matrix validity, notify frame readiness, and capture non-interactive snapshot.
+  // Appearance & morph baking are already applied synchronously inside the `clonedScene` useMemo,
+  // avoiding a redundant `mat.needsUpdate = true` pass on all 11 materials.
   useEffect(() => {
     if (!clonedScene) return;
-
-    applyAvatarAppearance(clonedScene, {
-      skinColor,
-      hairProps,
-      isMale,
-      morphInfluences,
-    });
 
     if (
       camera?.isOrthographicCamera &&
@@ -604,9 +670,13 @@ function Realistic3DAvatarMesh({
   }, [signature]);
 
   useFrame(() => {
-    // Throttle to ~5fps (skip 4 of every 5 frames) to reduce CPU overhead on CPU-only VPS
-    frameCountRef.current += 1;
-    if (frameCountRef.current % 5 !== 0) return;
+    // Apply live interactive drag rotation directly via ref — zero React re-renders during drag
+    if (groupRef.current && rotationRef) {
+      const targetRot = rotationRef.current || 0;
+      if (Math.abs(groupRef.current.rotation.y - targetRot) > 1e-5) {
+        groupRef.current.rotation.y = targetRot;
+      }
+    }
 
     if (
       camera?.isOrthographicCamera &&
@@ -624,11 +694,16 @@ function Realistic3DAvatarMesh({
     }
     // Snapshots are NEVER captured while interactive (user is actively interacting with the live 3D avatar)
     if (interactive || !signature || rendered3DAvatarSnapshotCache.has(signature)) return;
-    if (isCanvasFrameRendered(gl)) {
-      const dataUrl = gl.domElement?.toDataURL?.('image/png');
-      if (dataUrl && dataUrl.length > 8000) {
-        notifySnapshotSubscribers(signature, dataUrl);
-      }
+    frameCountRef.current += 1;
+    if (frameCountRef.current >= 2 && frameCountRef.current <= 40) {
+      try {
+        if (isCanvasFrameRendered(gl)) {
+          const dataUrl = gl.domElement?.toDataURL?.('image/png');
+          if (dataUrl && dataUrl.length > 8000) {
+            notifySnapshotSubscribers(signature, dataUrl);
+          }
+        }
+      } catch {}
     }
   });
 
@@ -673,7 +748,7 @@ function Realistic3DAvatarMesh({
       ref={groupRef}
       position={transform.position}
       scale={transform.scale}
-      rotation={[0, rotationY, 0]}
+      rotation={[0, rotationRef?.current || 0, 0]}
     >
       <primitive object={clonedScene} />
       {hairAddonGroup ? <primitive object={hairAddonGroup} /> : null}
@@ -769,22 +844,51 @@ export default function DynamicAvatar({
   const [hasWebGLError, setHasWebGLError] = useState(false);
   const acquiredSlotRef = useRef(false);
 
-  const [avatarRotationY, setAvatarRotationY] = useState(0);
+  const [isAvatarRotated, setIsAvatarRotated] = useState(false);
+  const avatarRotationRef = useRef(0);
   const isDraggingRef = useRef(false);
   const startXRef = useRef(0);
   const startRotRef = useRef(0);
+
+  const canvasDpr = useMemo(
+    () => [1, typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1],
+    []
+  );
+  const canvasCameraProps = useMemo(
+    () => ({
+      manual: true,
+      left: -100,
+      right: 100,
+      top: 225,
+      bottom: -225,
+      near: 0.1,
+      far: 1000,
+      position: [0, 0, 300],
+      zoom: 1,
+    }),
+    []
+  );
+  const canvasGlProps = useMemo(
+    () => ({
+      alpha: true,
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: !interactive,
+    }),
+    [interactive]
+  );
 
   const handleAvatarPointerDown = useCallback((e) => {
     if (!interactive) return;
     isDraggingRef.current = true;
     startXRef.current = e.clientX ?? 0;
-    startRotRef.current = avatarRotationY;
+    startRotRef.current = avatarRotationRef.current;
     if (e.currentTarget?.setPointerCapture && e.pointerId !== undefined) {
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {}
     }
-  }, [interactive, avatarRotationY]);
+  }, [interactive]);
 
   const handleAvatarPointerMove = useCallback((e) => {
     if (!interactive || !isDraggingRef.current) return;
@@ -792,7 +896,9 @@ export default function DynamicAvatar({
     const deltaX = clientX - startXRef.current;
     // Map ~220px horizontal drag across avatar card to 360° (2*PI) rotation
     const newRot = startRotRef.current + (deltaX / 220) * Math.PI * 2;
-    setAvatarRotationY(newRot);
+    avatarRotationRef.current = newRot;
+    const rotatedNow = Math.abs(newRot) > 0.05;
+    setIsAvatarRotated((prev) => (prev === rotatedNow ? prev : rotatedNow));
   }, [interactive]);
 
   const handleAvatarPointerUp = useCallback((e) => {
@@ -809,15 +915,17 @@ export default function DynamicAvatar({
     if (!interactive || !e.touches || !e.touches[0]) return;
     isDraggingRef.current = true;
     startXRef.current = e.touches[0].clientX;
-    startRotRef.current = avatarRotationY;
-  }, [interactive, avatarRotationY]);
+    startRotRef.current = avatarRotationRef.current;
+  }, [interactive]);
 
   const handleTouchMove = useCallback((e) => {
     if (!interactive || !isDraggingRef.current || !e.touches || !e.touches[0]) return;
     const clientX = e.touches[0].clientX;
     const deltaX = clientX - startXRef.current;
     const newRot = startRotRef.current + (deltaX / 220) * Math.PI * 2;
-    setAvatarRotationY(newRot);
+    avatarRotationRef.current = newRot;
+    const rotatedNow = Math.abs(newRot) > 0.05;
+    setIsAvatarRotated((prev) => (prev === rotatedNow ? prev : rotatedNow));
   }, [interactive]);
 
   const handleTouchEnd = useCallback(() => {
@@ -827,7 +935,8 @@ export default function DynamicAvatar({
 
   const handleResetRotation = useCallback((e) => {
     e?.stopPropagation?.();
-    setAvatarRotationY(0);
+    avatarRotationRef.current = 0;
+    setIsAvatarRotated(false);
   }, []);
 
   const handleContextLost = useCallback((e) => {
@@ -1016,19 +1125,9 @@ export default function DynamicAvatar({
         >
           <Canvas
             orthographic
-            dpr={[1, typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1]}
-            camera={{
-              manual: true,
-              left: -100,
-              right: 100,
-              top: 225,
-              bottom: -225,
-              near: 0.1,
-              far: 1000,
-              position: [0, 0, 300],
-              zoom: 1,
-            }}
-            gl={{ alpha: true, antialias: true, preserveDrawingBuffer: true }}
+            dpr={canvasDpr}
+            camera={canvasCameraProps}
+            gl={canvasGlProps}
             onCreated={({ gl, camera: createdCam }) => {
               if (createdCam?.isOrthographicCamera) {
                 createdCam.left = -100;
@@ -1062,7 +1161,7 @@ export default function DynamicAvatar({
                   height={height}
                   signature={avatarSignature}
                   interactive={interactive}
-                  rotationY={avatarRotationY}
+                  rotationRef={avatarRotationRef}
                   onFrameReady={handleFrameReady}
                 />
               </Suspense>
@@ -1072,7 +1171,7 @@ export default function DynamicAvatar({
       )}
 
       {/* Floating Reset Rotation Button when interactive and rotated */}
-      {interactive && Math.abs(avatarRotationY) > 0.05 && (
+      {interactive && isAvatarRotated && (
         <button
           type="button"
           onClick={handleResetRotation}

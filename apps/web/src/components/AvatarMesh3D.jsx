@@ -47,6 +47,7 @@ export default function AvatarMesh3D({
   const originalGeomMap = useRef(new WeakMap());
   const originalMorphDictMap = useRef(new WeakMap());
   const lastNotifiedSceneSigRef = useRef('');
+  const lastAppliedAppearanceRef = useRef({ scene: null, sig: '' });
   const [bakedHairBox, setBakedHairBox] = useState(null);
 
   const hairProps = useMemo(() => {
@@ -100,6 +101,10 @@ export default function AvatarMesh3D({
       castShadow,
       receiveShadow,
     });
+    lastAppliedAppearanceRef.current = {
+      scene: clone,
+      sig: JSON.stringify([skinColor, hairProps?.color, hairProps?.roughness, hairProps?.metalness, isMale, castShadow, receiveShadow]),
+    };
 
     return clone;
   }, [scene, skinColor, hairProps, isMale, effectiveMorphs, castShadow, receiveShadow]);
@@ -295,9 +300,17 @@ export default function AvatarMesh3D({
     return getAvatarMetricTransform({ isMale, height, morphInfluences });
   }, [height, isMale, morphInfluences, meterScale]);
 
-  // Reactive updates for prop changes (ensures re-rendering when colors or morphs update)
+  // Reactive updates for prop changes (skips redundant needsUpdate pass when clonedScene just applied identical appearance)
   useEffect(() => {
     if (!clonedScene) return;
+    const appearanceSig = JSON.stringify([skinColor, hairProps?.color, hairProps?.roughness, hairProps?.metalness, isMale, castShadow, receiveShadow]);
+    if (
+      lastAppliedAppearanceRef.current.scene === clonedScene &&
+      lastAppliedAppearanceRef.current.sig === appearanceSig
+    ) {
+      return;
+    }
+    lastAppliedAppearanceRef.current = { scene: clonedScene, sig: appearanceSig };
     applyAvatarAppearance(clonedScene, {
       skinColor,
       hairProps,

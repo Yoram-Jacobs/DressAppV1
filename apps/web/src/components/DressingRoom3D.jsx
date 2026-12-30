@@ -430,7 +430,7 @@ function CameraController({
     }
     if (!cameraPreset) {
       if (autoRotate && controlsRef?.current) {
-        const safeDelta = Math.min(Math.max(0, delta), 0.1);
+        const safeDelta = Math.min(Math.max(0, delta), 0.2);
         // Constant angular velocity matching OrbitControls autoRotateSpeed=10.0 at 60 FPS
         // (6.0s per full 360° orbit), independent of WebView/device frame rate.
         const AUTO_ROTATE_RAD_PER_SEC = (2 * Math.PI) / 6;
@@ -1450,9 +1450,9 @@ export default function DressingRoom3D({
 
   const glProps = useMemo(() => ({
     antialias: true,
-    alpha: true,
+    alpha: false,
     powerPreference: 'high-performance',
-    preserveDrawingBuffer: true,
+    preserveDrawingBuffer: false,
     failIfMajorPerformanceCaveat: false,
     toneMapping: THREE.NeutralToneMapping,
     toneMappingExposure: 1.08,
@@ -1465,10 +1465,10 @@ export default function DressingRoom3D({
   const studioContent = (
     <>
       {/* ─── Top Studio Header Bar (Creamy Luxury Boutique) ─── */}
-      <header className="relative z-20 flex items-center justify-between gap-2 px-3 sm:px-5 py-3 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E8E1D5]">
+      <header className="relative z-20 flex items-center justify-between gap-2 px-3 sm:px-5 py-3 bg-[#FAF8F5] border-b border-[#E8E1D5]">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
           <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-primary-brand/10 border border-primary-brand/30 flex items-center justify-center text-primary-brand shadow-sm">
-            <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 animate-pulse" />
+            <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0 flex-1 overflow-hidden">
             <div className="flex items-center gap-2 min-w-0">
@@ -1530,7 +1530,7 @@ export default function DressingRoom3D({
           <Canvas
             key={`dressing-room-canvas-${canvasKey}`}
             shadows={{ type: THREE.PCFShadowMap }}
-            dpr={[1, typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1]}
+            dpr={[1, typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1]}
             camera={cameraProps}
             gl={glProps}
             className="w-full h-full cursor-grab active:cursor-grabbing touch-none"
@@ -1713,7 +1713,7 @@ export default function DressingRoom3D({
 
           {/* ─── Atomic Studio Reveal Overlay (prevents naked-avatar flash while garment textures warm) ─── */}
           {!studioGarmentsReady && !isContextLost && (
-            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none bg-[#F9F8F6]/85 backdrop-blur-sm">
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none bg-[#F9F8F6]/92">
               <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-white/95 border border-[#E5DFD5] shadow-md text-xs font-medium text-[#1F2937]">
                 <RefreshCw className="w-3.5 h-3.5 animate-spin text-primary-brand" />
                 <span>{t('dressing_room_3d.loading', { defaultValue: 'Preparing your 3D studio…' })}</span>
@@ -1724,7 +1724,7 @@ export default function DressingRoom3D({
           {/* ─── WebGL Context Restoring Banner ─── */}
           {isContextLost && (
             <div className="absolute top-16 inset-x-0 z-30 flex justify-center pointer-events-none px-4">
-              <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/90 text-white text-xs font-medium shadow-lg backdrop-blur-md">
+              <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/95 text-white text-xs font-medium shadow-lg">
                 <RefreshCw className="w-3.5 h-3.5 animate-spin text-primary-brand" />
                 <span>{t('dressing_room_3d.restoring_context', { defaultValue: 'Restoring 3D Studio…' })}</span>
               </div>
@@ -1733,7 +1733,7 @@ export default function DressingRoom3D({
 
           {/* ─── Floating Interaction & Drag Hint ─── */}
           <div className="absolute top-4 start-4 z-10 pointer-events-none">
-            <span className="text-[11px] font-medium text-[#4B5563] bg-white/85 backdrop-blur-md px-3 py-1.5 rounded-full border border-[#E5DFD5] shadow-sm flex items-center gap-1.5">
+            <span className="text-[11px] font-medium text-[#4B5563] bg-white/95 px-3 py-1.5 rounded-full border border-[#E5DFD5] shadow-sm flex items-center gap-1.5">
               <RotateCw className="w-3.5 h-3.5 text-primary-brand" />
               {t('dressing_room_3d.drag_hint', { defaultValue: 'Drag to rotate 360° • Scroll / pinch to zoom' })}
             </span>
@@ -1741,7 +1741,7 @@ export default function DressingRoom3D({
 
           {/* ─── Bottom Floating Camera Toolbar (Creamy Design) ─── */}
           <div className="absolute bottom-3 sm:bottom-5 inset-x-0 z-10 flex justify-center pointer-events-none px-2 sm:px-4">
-            <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 p-1.5 px-2 bg-white/92 backdrop-blur-md rounded-2xl border border-[#E5DFD5] shadow-xl max-w-[calc(100vw-1rem)] sm:max-w-none overflow-x-auto scrollbar-none">
+            <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 p-1.5 px-2 bg-white/95 rounded-2xl border border-[#E5DFD5] shadow-xl max-w-[calc(100vw-1rem)] sm:max-w-none overflow-x-auto scrollbar-none">
               <Button
                 variant={cameraPreset === 'full' ? 'default' : 'ghost'}
                 size="sm"
@@ -2089,7 +2089,7 @@ export default function DressingRoom3D({
                 showRack ? 'w-64 sm:w-72 max-h-[calc(100%-100px)]' : 'w-auto'
               }`}
             >
-              <div className="bg-white/92 backdrop-blur-md rounded-2xl border border-[#E5DFD5] shadow-xl p-3 flex flex-col gap-2.5 overflow-hidden">
+              <div className="bg-white/95 rounded-2xl border border-[#E5DFD5] shadow-xl p-3 flex flex-col gap-2.5 overflow-hidden">
                 <div className="flex items-center justify-between pb-1 border-b border-[#EAE3D6]">
                   <button
                     type="button"
