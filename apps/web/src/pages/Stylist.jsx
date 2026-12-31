@@ -345,6 +345,8 @@ export default function Stylist() {
   const [editOutfitName, setEditOutfitName] = useStoreState(stylistUIStore, 'editOutfitName');
   const [editOutfitDescription, setEditOutfitDescription] = useStoreState(stylistUIStore, 'editOutfitDescription');
   const [canvasSearchQuery, setCanvasSearchQuery] = useState('');
+  const [visibleCanvasCount, setVisibleCanvasCount] = useState(12);
+  const canvasSentinelRef = useRef(null);
 
   const CANVAS_GRID_CLASSES = {
     1: "grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl mx-auto w-full",
@@ -601,6 +603,26 @@ export default function Stylist() {
       return searchTokens.every((token) => allText.includes(token));
     });
   }, [outfits, canvasSearchQuery, closetItems]);
+
+  useEffect(() => {
+    setVisibleCanvasCount(12);
+  }, [canvasSearchQuery]);
+
+  useEffect(() => {
+    const node = canvasSentinelRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    if (visibleCanvasCount >= filteredCanvasOutfits.length) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCanvasCount((prev) => Math.min(filteredCanvasOutfits.length, prev + 12));
+        }
+      },
+      { rootMargin: '400px 0px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visibleCanvasCount, filteredCanvasOutfits.length]);
   const { canAccessScheduler } = useTierLimits();
   const { notifications: cachedNotifications, dailyProposal, proposals, generate: generateDailyProposalAction, prewarm: prewarmDaily, act: actDailyProposal, update: updateDailyProposalAction } = useDailySuggestionsStore();
   const [generatingDaily, setGeneratingDaily] = useState(false);
@@ -3458,6 +3480,7 @@ export default function Stylist() {
                                 </CardContent>
                               </Card>
                             ) : (
+                              <>
                               <div className={`grid transition-all duration-200 ${canvasGridClass}`} {...canvasPinchProps}>
                                 <PinchFeedbackBadge
                                   activeDensity={canvasFeedback}
@@ -3468,7 +3491,7 @@ export default function Stylist() {
                                     4: t("closet.view4Cols", { defaultValue: "4 Columns (Dense)" }),
                                   }}
                                 />
-                                {filteredCanvasOutfits.map((o) => (
+                                {filteredCanvasOutfits.slice(0, visibleCanvasCount).map((o) => (
                                   <Card
                                     key={o.id}
                                     role="button"
@@ -3499,6 +3522,8 @@ export default function Stylist() {
                                         skinColor={user?.skin_tone}
                                         measurements={user?.body_measurements || user?.measurements}
                                         hair={user?.hair}
+                                        thumbnailMode={true}
+                                        showAestheticNotice={false}
                                       />
                                     </div>
                                     <div className="p-2">
@@ -3507,6 +3532,23 @@ export default function Stylist() {
                                   </Card>
                                 ))}
                               </div>
+                              {visibleCanvasCount < filteredCanvasOutfits.length && (
+                                <div ref={canvasSentinelRef} className="mt-4 flex justify-center">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setVisibleCanvasCount((prev) => Math.min(filteredCanvasOutfits.length, prev + 12))}
+                                    className="rounded-full px-6"
+                                  >
+                                    {t('stylist.loadMoreOutfits', {
+                                      count: filteredCanvasOutfits.length - visibleCanvasCount,
+                                      defaultValue: `Load more outfits (${filteredCanvasOutfits.length - visibleCanvasCount} remaining)`,
+                                    })}
+                                  </Button>
+                                </div>
+                              )}
+                              </>
                             )}
                           </>
                         )}

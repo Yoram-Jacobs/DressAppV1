@@ -493,6 +493,7 @@ export function FittedGarmentLayer({
   zIndexClass = 'z-[20]',
   altText = 'Garment',
   redrawTick = 0,
+  thumbnailMode = false,
 }) {
   const canvasRef = useRef(null);
   const backCanvasRef = useRef(null);
@@ -694,10 +695,10 @@ export function FittedGarmentLayer({
     }
     if (!ctx) return;
 
-    const SCALE = 3; // 600 x 1350 supersampled canvas for 200 x 450 SVG viewBox
+    const SCALE = thumbnailMode ? 1 : 3; // 200x450 for grid thumbnails (9x less RAM) vs 600x1350 supersampled
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    const backCanvas = backCanvasRef.current;
+    const backCanvas = thumbnailMode ? null : backCanvasRef.current;
     let backCtx = null;
     if (backCanvas) {
       try {
@@ -859,7 +860,7 @@ export function FittedGarmentLayer({
     } catch {
       // Keep direct sibling <canvas> visible in tainted or JSDOM environments
     }
-  }, [drawableSource, activeBackImageSource, activeAvatarFit, defaultAnatomy, liveAnatomy, layerEaseMultiplier, roleKey, hasOuterwear, hasSleevedOuterwear, tightOverLooseConflict, redrawCounter, effectiveUrl, garment?.id, layerRenderSig]);
+  }, [drawableSource, activeBackImageSource, activeAvatarFit, defaultAnatomy, liveAnatomy, layerEaseMultiplier, roleKey, hasOuterwear, hasSleevedOuterwear, tightOverLooseConflict, redrawCounter, effectiveUrl, garment?.id, layerRenderSig, thumbnailMode]);
 
   const fallbackBox = useMemo(() => {
     const vb = activeAvatarFit?.default_viewbox || { x: 55, y: 75, width: 90, height: 150 };
@@ -879,10 +880,13 @@ export function FittedGarmentLayer({
   }, [activeAvatarFit, defaultAnatomy, liveAnatomy]);
 
   const activeBakedUrl = bakedLayerEntry.sig === layerRenderSig ? bakedLayerEntry.url : null;
+  const imgAlt = thumbnailMode ? '' : (altText || '');
+  const canvasW = thumbnailMode ? (activeBakedUrl ? 1 : 200) : 600;
+  const canvasH = thumbnailMode ? (activeBakedUrl ? 1 : 450) : 1350;
 
   return (
     <>
-      {activeBackImageSource && (
+      {!thumbnailMode && activeBackImageSource && (
         <canvas
           ref={backCanvasRef}
           width={600}
@@ -907,7 +911,7 @@ export function FittedGarmentLayer({
       {effectiveUrl && (
         <img
           src={effectiveUrl}
-          alt={altText || ''}
+          alt={imgAlt}
           loading="lazy"
           className="sr-only pointer-events-none"
         />
@@ -916,15 +920,16 @@ export function FittedGarmentLayer({
           from evicting/blanking the 2D surface when a second WebGL 3D modal opens & closes. */}
       <canvas
         ref={canvasRef}
-        width={600}
-        height={1350}
-        aria-label={altText}
+        width={canvasW}
+        height={canvasH}
+        aria-label={imgAlt || undefined}
+        aria-hidden={!imgAlt || undefined}
         className={`absolute inset-0 w-full h-full pointer-events-none block ${activeBakedUrl ? 'opacity-0' : 'opacity-100'}`}
       />
       {activeBakedUrl && (
         <img
           src={activeBakedUrl}
-          alt={altText || ''}
+          alt={imgAlt}
           data-testid={`fitted-garment-baked-${roleKey}`}
           className="absolute inset-0 w-full h-full pointer-events-none block"
           onError={() => {

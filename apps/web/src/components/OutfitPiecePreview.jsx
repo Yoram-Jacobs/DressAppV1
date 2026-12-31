@@ -44,6 +44,7 @@ export default function OutfitPiecePreview({
   showAestheticNotice = true,
   initialEvaluation = null,
   onEvaluationChange = null,
+  thumbnailMode = false,
 }) {
   // User profile resolution with instant local fallback
   const { user } = useAuth?.() || {};
@@ -154,6 +155,7 @@ export default function OutfitPiecePreview({
     targetDate: outfit?.usage?.date || null,
     closetItems: evalClosetItems,
     initialEvaluation: initialEvaluation || outfit?.aesthetic_evaluation || null,
+    enabled: !thumbnailMode && showAestheticNotice !== false,
   });
   const aestheticEval = useMemo(() => {
     const serverGap = outfit?.aesthetic_evaluation?.wardrobe_gap_note || null;
@@ -252,6 +254,7 @@ export default function OutfitPiecePreview({
             }
             zIndexClass="z-[10]"
             altText={slots.bottom.title || slots.bottom.name || 'Bottom'}
+            thumbnailMode={thumbnailMode}
           />
         )}
 
@@ -274,6 +277,7 @@ export default function OutfitPiecePreview({
             }
             zIndexClass="z-[15]"
             altText={slots.shoes.title || slots.shoes.name || 'Shoes'}
+            thumbnailMode={thumbnailMode}
           />
         )}
 
@@ -299,6 +303,7 @@ export default function OutfitPiecePreview({
             }
             zIndexClass="z-[20]"
             altText={slots.dress.title || slots.dress.name || 'Dress'}
+            thumbnailMode={thumbnailMode}
           />
         )}
 
@@ -324,6 +329,7 @@ export default function OutfitPiecePreview({
             }
             zIndexClass="z-[20]"
             altText={slots.top.title || slots.top.name || 'Top'}
+            thumbnailMode={thumbnailMode}
           />
         )}
 
@@ -363,6 +369,7 @@ export default function OutfitPiecePreview({
             }
             zIndexClass="z-[30]"
             altText={slots.outerwear.title || slots.outerwear.name || 'Outerwear'}
+            thumbnailMode={thumbnailMode}
           />
         )}
 
@@ -411,7 +418,7 @@ export default function OutfitPiecePreview({
         )}
 
       </div>
-      {showAestheticNotice && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
+      {!thumbnailMode && showAestheticNotice && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
         <div
           className="absolute bottom-2 start-2 end-2 z-[60] max-h-[85%] overflow-y-auto pointer-events-auto"
           onPointerDown={(e) => e.stopPropagation()}
