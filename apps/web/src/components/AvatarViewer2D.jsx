@@ -687,6 +687,7 @@ export function FittedGarmentLayer({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !drawableSource || !activeAvatarFit?.default_viewbox) return;
+    if (canvas.width < 10 || canvas.height < 10) return;
     let ctx = null;
     try {
       ctx = canvas.getContext('2d');
@@ -854,7 +855,7 @@ export function FittedGarmentLayer({
 
     try {
       const bakedUrl = canvas.toDataURL('image/png');
-      if (typeof bakedUrl === 'string' && bakedUrl.startsWith('data:image/') && bakedUrl.length > 100) {
+      if (typeof bakedUrl === 'string' && bakedUrl.startsWith('data:image/') && bakedUrl.length > 250) {
         setBakedLayerEntry((prev) => (prev.sig === layerRenderSig && prev.url === bakedUrl ? prev : { sig: layerRenderSig, url: bakedUrl }));
       }
     } catch {
@@ -881,8 +882,9 @@ export function FittedGarmentLayer({
 
   const activeBakedUrl = bakedLayerEntry.sig === layerRenderSig ? bakedLayerEntry.url : null;
   const imgAlt = thumbnailMode ? '' : (altText || '');
-  const canvasW = thumbnailMode ? (activeBakedUrl ? 1 : 200) : 600;
-  const canvasH = thumbnailMode ? (activeBakedUrl ? 1 : 450) : 1350;
+  // Keep full 200x450 bitmap in thumbnailMode (never shrink to 1x1, which blanks redraws/focus paints).
+  const canvasW = thumbnailMode ? 200 : 600;
+  const canvasH = thumbnailMode ? 450 : 1350;
 
   return (
     <>

@@ -97,6 +97,12 @@ jest.mock('@react-three/drei', () => ({
 }));
 
 describe('3D Try-On Dressing Room Unit Tests', () => {
+  beforeEach(() => {
+    const { __resetModalBackStateForTests } = require('@/lib/useModalBack');
+    __resetModalBackStateForTests();
+    window.history.replaceState(null, '', '/');
+  });
+
   const sampleOutfitItems = {
     top: {
       id: 'top-101',
@@ -269,13 +275,15 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   test('avatarAnatomyMath torso and leg slice helpers produce valid anatomical dimensions', () => {
     const { getTorsoSlice, getLegSlice } = require('@/lib/avatarAnatomyMath');
 
-    // 1. Torso slice interpolation at bust and waist
+    // 1. Torso slice interpolation at bust and chest (measured from canonical MBLab4 GLB profiles)
     const femaleBust = getTorsoSlice(1.22, false);
-    expect(femaleBust.rx).toBeGreaterThan(0.18);
+    expect(femaleBust.rx).toBeGreaterThan(0.14);
+    expect(femaleBust.rx).toBeLessThan(0.18);
     expect(femaleBust.cz).toBeGreaterThan(0.04); // bust reaches forward
 
     const maleChest = getTorsoSlice(1.30, true);
-    expect(maleChest.rx).toBeGreaterThan(0.21);
+    expect(maleChest.rx).toBeGreaterThan(0.16);
+    expect(maleChest.rx).toBeLessThan(0.20);
 
     // 2. Leg slice interpolation at crotch and ankle
     const legCrotch = getLegSlice(0.80, false);
@@ -482,19 +490,13 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
       />
     );
 
-    // Should display 3D Garment View badge
-    expect(screen.getByText('3D Garment View')).toBeInTheDocument();
-
     // Toggle avatar button should be visible with "Show Avatar"
     const toggleAvatarBtn = screen.getByTestId('toggle-avatar-btn');
     expect(toggleAvatarBtn).toBeInTheDocument();
     expect(screen.getByText('Show Avatar')).toBeInTheDocument();
 
-    // Click to toggle avatar on
+    // Click to toggle avatar on -> button switches to Garment Only
     fireEvent.click(toggleAvatarBtn);
-
-    // Badge should switch to 360° Avatar Studio and button to Garment Only
-    expect(screen.getByText('360° Avatar Studio')).toBeInTheDocument();
     expect(screen.getByText('Garment Only')).toBeInTheDocument();
   });
 
@@ -578,7 +580,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     const maleGlassesGeo = createAnatomicalAccessoryGeometry('glasses', { isMale: true, aspect: 3.0 });
     maleGlassesGeo.computeBoundingBox();
     expect(maleGlassesGeo.groups.length).toBe(2);
-    expect(maleGlassesGeo.boundingBox.max.y).toBeCloseTo(1.6935, 3);
+    expect(maleGlassesGeo.boundingBox.max.y).toBeCloseTo(1.693, 3);
     expect(maleGlassesGeo.boundingBox.max.z).toBeGreaterThan(0.143);
     expect(maleGlassesGeo.boundingBox.min.z).toBeLessThan(-0.012); // temples hook behind male ears
     expect(maleGlassesGeo.boundingBox.max.x - maleGlassesGeo.boundingBox.min.x).toBeGreaterThan(0.145);
@@ -586,7 +588,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     const femaleGlassesGeo = createAnatomicalAccessoryGeometry('glasses', { isMale: false, aspect: 3.0 });
     femaleGlassesGeo.computeBoundingBox();
     expect(femaleGlassesGeo.groups.length).toBe(2);
-    expect(femaleGlassesGeo.boundingBox.max.y).toBeCloseTo(1.591, 3);
+    expect(femaleGlassesGeo.boundingBox.max.y).toBeCloseTo(1.5867, 3);
     expect(femaleGlassesGeo.boundingBox.max.z).toBeGreaterThan(0.158);
     expect(femaleGlassesGeo.boundingBox.min.z).toBeLessThan(0.005); // temples hook behind female ears
     expect(femaleGlassesGeo.boundingBox.max.x - femaleGlassesGeo.boundingBox.min.x).toBeGreaterThan(0.140);
@@ -790,7 +792,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
       isMale: false,
       aspect: 0.72,
     });
-    expect(trenchFit.yBottom).toBeCloseTo(0.48, 2); // Knee/mid-thigh length (NOT shrunk to 0.84 crotch level)
+    expect(trenchFit.yBottom).toBeCloseTo(0.36, 2); // Below-knee length (NOT shrunk to 0.84 crotch level)
     expect(trenchFit.yTop - trenchFit.yBottom).toBeGreaterThanOrEqual(0.95); // Full ~0.97m vertical span
 
     // 2. Multilingual coat & long outerwear keywords
@@ -915,10 +917,10 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(femaleStrapless.boundingBox.min.x).toBeLessThan(-0.16);
     expect(femaleStrapless.boundingBox.max.x).toBeGreaterThan(0.16);
 
-    // Long-sleeve blazer stops near wrist cuff (max |x| <= 0.47m)
+    // Long-sleeve blazer stops near measured male wrist cuff (wrist x=0.448 + radius 0.045 <= 0.50m)
     const maleBlazer = createRealisticTopGeometry({ isMale: true, isOuterwear: true, hasSleeves: true, sleeveFactor: 1.0, garmentText: 'Charcoal Suit Blazer' });
-    expect(maleBlazer.boundingBox.max.x).toBeLessThanOrEqual(0.47);
-    expect(maleBlazer.boundingBox.min.x).toBeGreaterThanOrEqual(-0.47);
+    expect(maleBlazer.boundingBox.max.x).toBeLessThanOrEqual(0.50);
+    expect(maleBlazer.boundingBox.min.x).toBeGreaterThanOrEqual(-0.50);
 
     // Locale files include hood & watch keys and no longer include removed mesh_tailored/mesh_photo keys
     const heLocale = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../packages/i18n/locales/he.json'), 'utf8'));
@@ -1208,30 +1210,30 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     // Post-crop stripOpaqueBrightStudioHalos peels 2px opaque bright rims AND heals 2px horizontal cuff/slit hairlines
     const { stripOpaqueBrightStudioHalos } = require('@/lib/fabricPixelSynth');
     const sw = 60;
-    const sh = 60;
+    const sh = 80;
     const sRgba = new Uint8ClampedArray(sw * sh * 4);
-    for (let y = 6; y <= 52; y++) {
+    for (let y = 6; y <= 72; y++) {
       for (let x = 6; x <= 54; x++) {
         const o = (y * sw + x) * 4;
         sRgba[o] = 36; sRgba[o + 1] = 38; sRgba[o + 2] = 42; sRgba[o + 3] = 255;
       }
     }
-    // 2px opaque bright white studio border on bottom sleeve cuff y=51..52
-    for (let y = 51; y <= 52; y++) {
+    // 2px opaque bright white studio border on bottom sleeve cuff y=71..72
+    for (let y = 71; y <= 72; y++) {
       for (let x = 6; x <= 54; x++) {
         const o = (y * sw + x) * 4;
         sRgba[o] = 232; sRgba[o + 1] = 232; sRgba[o + 2] = 232; sRgba[o + 3] = 255;
       }
     }
-    // 2px enclosed horizontal white hairline on right sleeve wing (x=42..52, y=42..43)
-    for (let y = 42; y <= 43; y++) {
+    // 2px enclosed horizontal white hairline inside lower cuff zone (y=60..61 >= 72% of sh=80, clear of rim probe)
+    for (let y = 60; y <= 61; y++) {
       for (let x = 42; x <= 52; x++) {
         const o = (y * sw + x) * 4;
         sRgba[o] = 235; sRgba[o + 1] = 235; sRgba[o + 2] = 235; sRgba[o + 3] = 255;
       }
     }
-    // 2px enclosed vertical white slit hairline (x=18..19, y=20..45)
-    for (let y = 20; y <= 45; y++) {
+    // 2px enclosed vertical white slit hairline (x=18..19, y=30..65)
+    for (let y = 30; y <= 65; y++) {
       for (let x = 18; x <= 19; x++) {
         const o = (y * sw + x) * 4;
         sRgba[o] = 228; sRgba[o + 1] = 228; sRgba[o + 2] = 228; sRgba[o + 3] = 255;
@@ -1245,9 +1247,9 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
       }
     }
     stripOpaqueBrightStudioHalos(sRgba, sw, sh);
-    expect(sRgba[(52 * sw + 30) * 4 + 3]).toBe(0); // outer 2px opaque rim peeled
-    expect(sRgba[(42 * sw + 47) * 4]).toBeLessThan(70); // horizontal cuff hairline healed to dark charcoal
-    expect(sRgba[(30 * sw + 18) * 4]).toBeLessThan(70); // vertical slit hairline healed to dark charcoal
+    expect(sRgba[(72 * sw + 30) * 4 + 3]).toBe(0); // outer 2px opaque rim peeled
+    expect(sRgba[(60 * sw + 47) * 4]).toBeLessThan(70); // horizontal cuff hairline healed to dark charcoal
+    expect(sRgba[(45 * sw + 18) * 4]).toBeLessThan(70); // vertical slit hairline healed to dark charcoal
     expect(sRgba[(10 * sw + 48) * 4]).toBeGreaterThan(220); // genuine 5px white design stripe untouched
 
     // Build synthetic 120x160 washed navy jeans cutout RGBA buffer

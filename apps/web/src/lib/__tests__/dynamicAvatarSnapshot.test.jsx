@@ -56,6 +56,7 @@ jest.mock('@react-three/drei', () => ({
 import DynamicAvatar, {
   CANONICAL_MALE_SNAPSHOT_URL,
   CANONICAL_FEMALE_SNAPSHOT_URL,
+  SNAPSHOT_STORAGE_PREFIX,
   getCachedSnapshot,
   applyAvatarAppearance,
 } from '@/components/DynamicAvatar';
@@ -76,7 +77,7 @@ describe('DynamicAvatar immediate custom snapshot & un-shrunk pelvis protection'
     expect(getCachedSnapshot(sig, true)).toBeNull();
 
     const fakePng = 'data:image/png;base64,' + 'X'.repeat(9000);
-    window.localStorage.setItem(`avatar_snap_v14_${sig}`, fakePng);
+    window.localStorage.setItem(`${SNAPSHOT_STORAGE_PREFIX}${sig}`, fakePng);
     expect(getCachedSnapshot(sig, true)).toBe(fakePng);
   });
 
