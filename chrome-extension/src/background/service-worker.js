@@ -73,7 +73,7 @@ async function handleFetchImageB64(msg) {
       binary += String.fromCharCode(bytes[i]);
     }
     const b64 = btoa(binary);
-    return { ok: true, image_b64: b64 };
+    return { ok: true, image_b64: b64, mime: blob.type || 'image/jpeg' };
   } catch (e) {
     return { ok: false, error: e?.message || 'failed to fetch image' };
   }

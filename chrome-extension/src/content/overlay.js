@@ -45,13 +45,20 @@ function _dismissAndCallback() {
   _runOnDismiss();
 }
 
-export function mountSpinner() {
+export function mountSpinner(message) {
   dismissOverlay();
   const el = document.createElement('div');
   el.id = SPINNER_ID;
   el.className = 'dressapp-overlay-spinner';
   el.setAttribute('data-testid', 'dressapp-overlay-spinner');
-  el.innerHTML = `<div class="dressapp-spinner" aria-hidden="true"></div><span>${i18n.t('spinnerLoading', { defaultValue: 'DressApp is reading the size chart…' })}</span>`;
+  const label = message || i18n.t('spinnerLoading', { defaultValue: 'DressApp is reading the size chart…' });
+  const spin = document.createElement('div');
+  spin.className = 'dressapp-spinner';
+  spin.setAttribute('aria-hidden', 'true');
+  const span = document.createElement('span');
+  span.textContent = label;
+  el.appendChild(spin);
+  el.appendChild(span);
   document.body.appendChild(el);
 }
 

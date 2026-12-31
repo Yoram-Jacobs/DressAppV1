@@ -624,6 +624,60 @@ def _parse_cell_range(cell: str) -> tuple[float, float] | None:
     return None
 
 
+_UNITS_PREFIX_RE = re.compile(r"^\s*units?\s*[:=-]\s*(cm|cms|centimeters?|in|inch|inches)\s*$", re.IGNORECASE)
+_EXPLICIT_IN_RE = re.compile(
+    r"(?:\(\s*(?:in|inch|inches)\s*\)|\binch(?:es)?\b|\bunits?\s*[:=-]\s*(?:in|inch|inches)\b|\d+(?:\.\d+)?\s*(?:\"|in\.?(?![a-zA-Z])))",
+    re.IGNORECASE,
+)
+_EXPLICIT_CM_RE = re.compile(
+    r"(?:\(\s*(?:cm|cms)\s*\)|\b(?:cm|cms|centimeters?)\b|ס\"מ|\bunits?\s*[:=-]\s*(?:cm|cms|centimeters?)\b)",
+    re.IGNORECASE,
+)
+_IN_TO_CM = 2.54
+
+
+def _detect_chart_units(chart_text: str, sizes: list[dict[str, Any]] | None = None) -> str:
+    """Detect whether chart measurements are in inches ('in') or centimeters ('cm')."""
+    txt = chart_text or ""
+    # Priority 1: Explicit metadata line prepended by extension (`Units: in` / `Units: cm`)
+    for ln in txt.splitlines()[:3]:
+        m = _UNITS_PREFIX_RE.match(ln.strip())
+        if m:
+            tok = m.group(1).lower()
+            return "in" if tok.startswith("in") else "cm"
+
+    # Priority 2: Explicit unit markers in chart text
+    has_in = bool(_EXPLICIT_IN_RE.search(txt))
+    has_cm = bool(_EXPLICIT_CM_RE.search(txt))
+    if has_in and not has_cm:
+        return "in"
+    if has_cm and not has_in:
+        return "cm"
+
+    # Priority 3: Numeric signature fallback when no explicit unit label is present.
+    # Inch body charts (e.g. AliExpress converted to IN) have waist/hip <= 58,
+    # garment lengths/inseams <= 52 (29"-42" instead of 70-108 cm), and often
+    # 2-decimal values (xx.xx) produced by dividing cm by 2.54.
+    if sizes:
+        circ_vals: list[float] = []
+        len_vals: list[float] = []
+        for s in sizes:
+            for f in ("chest", "waist", "hip"):
+                if f in s["measurements"]:
+                    circ_vals.append(s["measurements"][f][1])
+            for f in ("length", "inseam"):
+                if f in s["measurements"]:
+                    len_vals.append(s["measurements"][f][1])
+        two_decimal_hits = len(re.findall(r"\b\d{1,3}\.\d{2}\b", txt))
+        if circ_vals and all(v <= 58.0 for v in circ_vals):
+            if len_vals and max(len_vals) <= 52.0:
+                return "in"
+            if two_decimal_hits >= 3 and (not len_vals or max(len_vals) <= 58.0):
+                return "in"
+
+    return "cm"
+
+
 def _parse_table_grid(text_or_html: str) -> list[list[str]]:
     """Parse HTML table or delimited text into a clean 2D string grid."""
     if not text_or_html:
@@ -643,7 +697,11 @@ def _parse_table_grid(text_or_html: str) -> list[list[str]]:
         except Exception:
             pass
 
-    lines = [ln.strip() for ln in text_or_html.splitlines() if ln.strip()]
+    lines = [
+        ln.strip()
+        for ln in text_or_html.splitlines()
+        if ln.strip() and not _UNITS_PREFIX_RE.match(ln.strip())
+    ]
     grid = []
     for ln in lines:
         if "\t" in ln:
@@ -692,8 +750,12 @@ def _classify_table_axes(grid: list[list[str]]) -> str:
     return "UNKNOWN"
 
 
-def _canonicalize_matrix_chart(grid: list[list[str]], orientation: str) -> list[dict[str, Any]]:
-    """Transform 2D grid into standard size list with area measurements."""
+def _canonicalize_matrix_chart(
+    grid: list[list[str]],
+    orientation: str,
+    chart_text: str = "",
+) -> tuple[list[dict[str, Any]], str]:
+    """Transform 2D grid into standard size list with measurements normalized to cm."""
     sizes: list[dict[str, Any]] = []
     if orientation == "HORIZONTAL_SIZES":
         # Columns are sizes (top_headers = grid[0][1:])
@@ -736,7 +798,14 @@ def _canonicalize_matrix_chart(grid: list[list[str]], orientation: str) -> list[
             if meas:
                 sizes.append({"label": label, "measurements": meas, "raw": label})
 
-    # Flat garment measurement detection (half circumference):
+    detected_units = _detect_chart_units(chart_text, sizes)
+    if detected_units == "in":
+        for s in sizes:
+            for f, (lo, hi) in list(s["measurements"].items()):
+                s["measurements"][f] = (lo * _IN_TO_CM, hi * _IN_TO_CM)
+        return sizes, "in"
+
+    # Flat garment measurement detection (half circumference, cm only):
     # In retail apparel (Zara, Shein, etc.), "Product measurements" table cells
     # for chest/waist/hip around 25-55 cm represent half-circumferences.
     all_circ_vals = []
@@ -752,13 +821,14 @@ def _canonicalize_matrix_chart(grid: list[list[str]], orientation: str) -> list[
                     lo, hi = s["measurements"][f]
                     s["measurements"][f] = (lo * 2.0, hi * 2.0)
 
-    return sizes
+    return sizes, "cm"
 
 
 def _match_canonical_sizes(
     sizes: list[dict[str, Any]],
     user_measurements: dict[str, Any],
     garment_type: str | None = None,
+    chart_units: str = "cm",
 ) -> dict[str, Any] | None:
     if not sizes or not user_measurements:
         return None
@@ -925,7 +995,7 @@ def _match_canonical_sizes(
         "recommended_size": chosen["label"].upper(),
         "confidence": 0.65,
         "garment_type": garment_type or ("shirt" if category == "upper" else ("pants" if category == "lower" else "dress")),
-        "size_chart_units": "cm",
+        "size_chart_units": chart_units,
         "matched_columns": matched_cols,
         "reasoning": reason,
         "alternatives": alts,
@@ -949,12 +1019,13 @@ def _heuristic_match(
     if len(grid) >= 2 and len(grid[0]) >= 2:
         orientation = _classify_table_axes(grid)
         if orientation in ("HORIZONTAL_SIZES", "VERTICAL_SIZES"):
-            canonical_sizes = _canonicalize_matrix_chart(grid, orientation)
+            canonical_sizes, chart_units = _canonicalize_matrix_chart(grid, orientation, chart_text)
             if canonical_sizes:
-                rec = _match_canonical_sizes(canonical_sizes, measurements, garment_type)
+                rec = _match_canonical_sizes(canonical_sizes, measurements, garment_type, chart_units=chart_units)
                 if rec is not None:
                     return rec
 
+    phase2_units = _detect_chart_units(chart_text)
     category = _detect_category(garment_type, chart_text)
 
     label_re = re.compile(r"^\s*([A-Za-z0-9./-]{1,12})\b")
@@ -966,7 +1037,7 @@ def _heuristic_match(
 
     for ln in chart_text.splitlines():
         ln = ln.strip()
-        if not ln:
+        if not ln or _UNITS_PREFIX_RE.match(ln):
             continue
         if not _RANGE_RE.search(ln) and not re.search(r"\d{2,}", ln):
             tokens = [
@@ -998,10 +1069,11 @@ def _heuristic_match(
         ):
             continue
         ranges: list[tuple[float, float]] = []
+        scale = _IN_TO_CM if phase2_units == "in" else 1.0
         for lo_s, hi_s in _RANGE_RE.findall(ln):
             try:
-                lo_f = float(lo_s.replace(",", "."))
-                hi_f = float(hi_s.replace(",", "."))
+                lo_f = float(lo_s.replace(",", ".")) * scale
+                hi_f = float(hi_s.replace(",", ".")) * scale
                 if hi_f >= lo_f:
                     ranges.append((lo_f, hi_f))
             except ValueError:
@@ -1010,7 +1082,7 @@ def _heuristic_match(
             tail = ln[m.end():]
             for n_s in _SINGLE_NUM_RE.findall(tail):
                 try:
-                    n_f = float(n_s.replace(",", "."))
+                    n_f = float(n_s.replace(",", ".")) * scale
                     ranges.append((n_f, n_f))
                 except ValueError:
                     continue
@@ -1325,7 +1397,7 @@ def _heuristic_match(
         "recommended_size": chosen["label"].upper(),
         "confidence": 0.55,
         "garment_type": garment_type or ("shirt" if category == "upper" else ("pants" if category == "lower" else "unknown")),
-        "size_chart_units": "cm",
+        "size_chart_units": phase2_units,
         "matched_columns": matched_cols,
         "reasoning": reason,
         "alternatives": alternatives,

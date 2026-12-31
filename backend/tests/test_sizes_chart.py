@@ -371,3 +371,41 @@ def test_shein_tracksuit_pants_tab_with_jacket_title_never_returns_xxl_zero_cm()
     assert result is not None
     assert result["recommended_size"] == "M"
     assert "0 cm" not in result["reasoning"]
+
+
+def test_aliexpress_inches_chart_explicit_units_picks_m_not_2xl():
+    """AliExpress Size Guide modal in IN with explicit 'Units: in' header must convert in→cm and recommend M."""
+    chart = """Units: in
+    Size | UK Size | Waist Size | Hip Size | Length(Bottoms)
+    M | 10 | 29.13 | 42.52 | 40.16
+    L | 12 | 30.71 | 44.49 | 40.94
+    1XL | 14 | 32.28 | 46.46 | 41.73
+    2XL | 16 | 33.86 | 48.43 | 42.52
+    """
+    result = _heuristic_match(
+        chart_text=chart,
+        measurements={"waist": 69, "hip": 94.8, "chest": 88},
+        garment_type="pants",
+    )
+    assert result is not None
+    assert result["recommended_size"] == "M"
+    assert result["size_chart_units"] == "in"
+
+
+def test_aliexpress_inches_chart_without_label_picks_m_not_2xl():
+    """AliExpress Size Guide modal in IN with no unit text must infer inches (length<=52, 2-dec values), not flat cm."""
+    chart = """
+    Size | UK Size | Waist Size | Hip Size | Length(Bottoms)
+    M | 10 | 29.13 | 42.52 | 40.16
+    L | 12 | 30.71 | 44.49 | 40.94
+    1XL | 14 | 32.28 | 46.46 | 41.73
+    2XL | 16 | 33.86 | 48.43 | 42.52
+    """
+    result = _heuristic_match(
+        chart_text=chart,
+        measurements={"waist": 69, "hip": 94.8, "chest": 88},
+        garment_type="pants",
+    )
+    assert result is not None
+    assert result["recommended_size"] == "M"
+    assert result["size_chart_units"] == "in"

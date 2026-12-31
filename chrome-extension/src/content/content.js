@@ -18,9 +18,12 @@
  */
 import { getAdapter } from './adapters/sites.js';
 import generic from './adapters/generic.js';
+import { autoFindSizeChart } from './autoChartExtractor.js';
 import { messages, sendToBackground } from '@/lib/messages.js';
 import { mountOverlay, mountSpinner, dismissOverlay } from './overlay.js';
 import i18n, { isRtl } from '@/lib/i18n.js';
+
+let _preferredUnits = 'cm';
 
 const HOST = location.hostname;
 const adapter = getAdapter(HOST);
@@ -89,21 +92,25 @@ function showFab() {
 // ---------------------------------------------------------------------
 // Image -> base64 helpers
 // ---------------------------------------------------------------------
-async function imageToB64Jpeg(img) {
+async function _fetchImageWithMime(img) {
   const src = img.currentSrc || img.src || img.dataset?.src || img.getAttribute('data-src');
   if (!src) return null;
+  if (/^data:image\//i.test(src)) {
+    const mimeMatch = src.match(/^data:(image\/[^;]+);base64,/i);
+    return { b64: _stripDataPrefix(src), mime: mimeMatch?.[1] || 'image/jpeg' };
+  }
   // First try background service worker fetch to bypass page CORS restrictions (e.g. alicdn, shein, cdn)
   try {
     const bgRes = await sendToBackground({ type: messages.FETCH_IMAGE_B64, url: src });
     if (bgRes?.ok && bgRes.image_b64) {
-      return bgRes.image_b64;
+      return { b64: bgRes.image_b64, mime: bgRes.mime || 'image/jpeg' };
     }
   } catch (_) { /* fallback to fetch / canvas */ }
   try {
     const resp = await fetch(src, { credentials: 'omit', cache: 'force-cache' });
     if (resp.ok) {
       const blob = await resp.blob();
-      return await blobToB64(blob);
+      return { b64: await blobToB64(blob), mime: blob.type || 'image/jpeg' };
     }
   } catch (_) { /* try canvas */ }
   try {
@@ -113,8 +120,104 @@ async function imageToB64Jpeg(img) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return _stripDataPrefix(canvas.toDataURL('image/jpeg', 0.85));
+    return { b64: _stripDataPrefix(canvas.toDataURL('image/jpeg', 0.85)), mime: 'image/jpeg' };
   } catch (_) { return null; }
+}
+
+async function imageToB64Jpeg(img) {
+  const res = await _fetchImageWithMime(img);
+  return res?.b64 || null;
+}
+
+/**
+ * Find the best <img> overlapping a viewport-coordinate crop rectangle
+ * (including images inside same-origin iframes). Scores by coverage of
+ * the user's crop rect so tall seller description images containing a
+ * size chart at the top still match cleanly.
+ */
+function _findBestOverlappingImage(cropRect) {
+  const cropArea = Math.max(1, cropRect.w * cropRect.h);
+  const candidates = [];
+
+  function collect(doc, offsetX, offsetY) {
+    let imgs;
+    try {
+      imgs = doc.querySelectorAll('img');
+    } catch (_) {
+      return;
+    }
+    imgs.forEach((img) => {
+      if (!_isVisible(img)) return;
+      const r = img.getBoundingClientRect();
+      const left = r.left + offsetX;
+      const top = r.top + offsetY;
+      const right = left + r.width;
+      const bottom = top + r.height;
+      const ix = Math.max(cropRect.x, left);
+      const iy = Math.max(cropRect.y, top);
+      const iw = Math.min(cropRect.x + cropRect.w, right) - ix;
+      const ih = Math.min(cropRect.y + cropRect.h, bottom) - iy;
+      if (iw <= 0 || ih <= 0) return;
+      const interArea = iw * ih;
+      const coverage = interArea / cropArea;
+      const imgArea = Math.max(1, r.width * r.height);
+      if (coverage >= 0.5) {
+        candidates.push({ img, rect: { left, top, width: r.width, height: r.height }, coverage, imgArea });
+      }
+    });
+
+    let iframes;
+    try {
+      iframes = doc.querySelectorAll('iframe');
+    } catch (_) {
+      return;
+    }
+    iframes.forEach((frame) => {
+      if (!_isVisible(frame)) return;
+      try {
+        if (frame.contentDocument) {
+          const fr = frame.getBoundingClientRect();
+          collect(frame.contentDocument, offsetX + fr.left, offsetY + fr.top);
+        }
+      } catch (_) { /* cross-origin iframe */ }
+    });
+  }
+
+  collect(document, 0, 0);
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => {
+    if (Math.abs(b.coverage - a.coverage) > 0.05) return b.coverage - a.coverage;
+    return a.imgArea - b.imgArea;
+  });
+  return candidates[0];
+}
+
+async function _cropImageElement(match, cropRect) {
+  const { img, rect: imgRect } = match;
+  const fetched = await _fetchImageWithMime(img);
+  if (!fetched?.b64) return null;
+  const loaded = await _loadImage(`data:${fetched.mime};base64,${fetched.b64}`);
+  const scaleX = loaded.width / Math.max(1, imgRect.width);
+  const scaleY = loaded.height / Math.max(1, imgRect.height);
+
+  const ix = Math.max(cropRect.x, imgRect.left);
+  const iy = Math.max(cropRect.y, imgRect.top);
+  const iw = Math.min(cropRect.x + cropRect.w, imgRect.left + imgRect.width) - ix;
+  const ih = Math.min(cropRect.y + cropRect.h, imgRect.top + imgRect.height) - iy;
+  if (iw < 8 || ih < 8) return fetched.b64;
+
+  const sx = Math.max(0, Math.round((ix - imgRect.left) * scaleX));
+  const sy = Math.max(0, Math.round((iy - imgRect.top) * scaleY));
+  const sw = Math.min(loaded.width - sx, Math.max(8, Math.round(iw * scaleX)));
+  const sh = Math.min(loaded.height - sy, Math.max(8, Math.round(ih * scaleY)));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = sw;
+  canvas.height = sh;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return fetched.b64;
+  ctx.drawImage(loaded, sx, sy, sw, sh, 0, 0, sw, sh);
+  return _stripDataPrefix(canvas.toDataURL('image/jpeg', 0.88));
 }
 
 async function blobToB64(blob) {
@@ -157,22 +260,11 @@ async function _captureViewportWithPermission() {
   }
 
   if (cap?.needs_permission || /<all_urls>|activeTab|host permission/i.test(errMsg)) {
-    try {
-      const granted = await chrome.permissions.request({ origins: ['<all_urls>'] });
-      if (granted) {
-        cap = await sendToBackground({ type: messages.CAPTURE_VISIBLE_TAB });
-        if (cap?.ok && cap.image_b64) return cap.image_b64;
-      } else {
-        log('user denied <all_urls> permission');
-        return { error: 'denied', needs_permission: true };
-      }
-    } catch (e) {
-      log('permissions.request failed', e);
-      return {
-        error: e?.message || 'permission request failed',
-        needs_permission: true,
-      };
-    }
+    // Note: chrome.permissions.request is unavailable inside content scripts.
+    // Return needs_permission so cropAndAnalyze falls back to direct image
+    // fetching (via the service worker) or DOM table extraction.
+    log('captureVisibleTab requires activeTab/<all_urls>; falling back', errMsg);
+    return { error: errMsg || 'permission required', needs_permission: true };
   }
   log('captureVisibleTab unavailable', cap?.error);
   return {
@@ -273,6 +365,58 @@ async function onAnalyze(ev) {
       return;
     }
 
+    _preferredUnits = status.user?.profile?.preferred_units === 'in' ? 'in' : 'cm';
+
+    // Stage 1 & 2 (ported from mobile StoreWebViewBrowser): detect any open
+    // chart (HTML table, ARIA/div grid, or size-chart <img>) — and if none is
+    // open yet, automatically click the page's Size Guide / Size Chart link
+    // across 11 languages, switch units, and poll for the modal to render.
+    const auto = await autoFindSizeChart({
+      preferredUnits: _preferredUnits,
+      onStatus: (stage, label) => {
+        if (stage === 'opening' && label) {
+          mountSpinner(`Opening "${label}"…`);
+        } else if (stage === 'reading') {
+          mountSpinner(i18n.t('spinnerLoading', { defaultValue: 'DressApp is reading the size chart…' }));
+        }
+      },
+    });
+    log('autoFindSizeChart result', {
+      found: auto.found,
+      autoOpened: auto.autoOpened,
+      triggerLabel: auto.triggerLabel,
+      textLen: auto.text?.length || 0,
+      imageCount: auto.imageEls?.length || 0,
+      garmentType: auto.garmentType,
+    });
+
+    if (auto.text && auto.text.trim().length > 20) {
+      const unitHeader = auto.chartUnits ? `Units: ${auto.chartUnits}\n` : '';
+      await _sendForAnalysis({
+        chart_text: `${unitHeader}${auto.text.trim()}`,
+        garment_type: auto.garmentType || generic.detectGarmentType(document),
+      });
+      return;
+    }
+
+    if (auto.imageEls && auto.imageEls.length > 0) {
+      for (const imgEl of auto.imageEls) {
+        try {
+          const b64 = await imageToB64Jpeg(imgEl);
+          if (b64) {
+            await _sendForAnalysis({
+              chart_screenshot_b64: b64,
+              garment_type: auto.garmentType || generic.detectGarmentType(document),
+            });
+            return;
+          }
+        } catch (e) {
+          log('auto image fetch failed', e);
+        }
+      }
+    }
+
+    // Legacy site-adapter / generic fallback before entering manual crop mode
     let chartEl = findInScopes((doc) => adapter.detectChart(doc) || generic.detectChart(doc));
     let chartImg = chartEl ? null : findInScopes((doc) => generic.detectChartImage(doc));
 
@@ -370,10 +514,13 @@ async function _sendForAnalysis({ chart_screenshot_b64, chart_html, chart_text, 
     store: HOST.replace(/^www\./, ''),
     page_url: location.href,
     page_title: document.title,
+    user_preferred_units: _preferredUnits,
   };
   log('analyze payload (preview)', {
     chart_screenshot_len: payload.chart_screenshot_b64?.length || 0,
+    chart_text_len: payload.chart_text?.length || 0,
     garment_type: payload.garment_type,
+    user_preferred_units: payload.user_preferred_units,
   });
   const r = await sendToBackground({ type: messages.ANALYZE_CHART, payload });
   if (!r?.ok) {
@@ -705,45 +852,62 @@ async function cropAndAnalyze(rect, targetEl = null) {
         log('crop canvas failed', e);
       }
     } else {
+      // Fallback 1: If the user cropped an <img> size chart, fetch that image
+      // directly via the service worker (bypasses CORS and works without
+      // captureVisibleTab / <all_urls> permission) and crop to their box.
       try {
-        let container = targetEl;
-        if (!container) {
-          let allEls = document.body.getElementsByTagName('*');
-          let bestEl = document.body;
-          let bestIou = 0;
-          for (let i = 0; i < allEls.length; i++) {
-            let el = allEls[i];
-            let r = el.getBoundingClientRect();
-            if (r.width === 0 || r.height === 0) continue;
-            let ix = Math.max(rect.x, r.left);
-            let iy = Math.max(rect.y, r.top);
-            let iw = Math.min(rect.x + rect.w, r.right) - ix;
-            let ih = Math.min(rect.y + rect.h, r.bottom) - iy;
-            if (iw > 0 && ih > 0) {
-              let intersectionArea = iw * ih;
-              let unionArea = (rect.w * rect.h) + (r.width * r.height) - intersectionArea;
-              let iou = intersectionArea / unionArea;
-              if (iou > bestIou) {
-                bestIou = iou;
-                bestEl = el;
-              }
-            }
-          }
-          container = bestEl;
-          if (container && container.tagName && container.tagName.toLowerCase() === 'iframe') {
-            try {
-              if (container.contentDocument && container.contentDocument.body) {
-                container = container.contentDocument.body;
-              }
-            } catch (e) { /* cross-origin */ }
-          }
-        }
-        if (container) {
-          fallbackHtml = container.outerHTML;
-          fallbackText = container.innerText || container.textContent;
+        const directImg = targetEl?.tagName?.toLowerCase() === 'img'
+          ? { img: targetEl, rect: targetEl.getBoundingClientRect() }
+          : _findBestOverlappingImage(rect);
+        if (directImg) {
+          cropped = await _cropImageElement(directImg, rect);
         }
       } catch (e) {
-        log('DOM extraction fallback failed', e);
+        log('direct image crop fallback failed', e);
+      }
+
+      // Fallback 2: Extract HTML/text from the best matching DOM element
+      if (!cropped) {
+        try {
+          let container = targetEl;
+          if (!container) {
+            let allEls = document.body.getElementsByTagName('*');
+            let bestEl = document.body;
+            let bestIou = 0;
+            for (let i = 0; i < allEls.length; i++) {
+              let el = allEls[i];
+              let r = el.getBoundingClientRect();
+              if (r.width === 0 || r.height === 0) continue;
+              let ix = Math.max(rect.x, r.left);
+              let iy = Math.max(rect.y, r.top);
+              let iw = Math.min(rect.x + rect.w, r.right) - ix;
+              let ih = Math.min(rect.y + rect.h, r.bottom) - iy;
+              if (iw > 0 && ih > 0) {
+                let intersectionArea = iw * ih;
+                let unionArea = (rect.w * rect.h) + (r.width * r.height) - intersectionArea;
+                let iou = intersectionArea / unionArea;
+                if (iou > bestIou) {
+                  bestIou = iou;
+                  bestEl = el;
+                }
+              }
+            }
+            container = bestEl;
+            if (container && container.tagName && container.tagName.toLowerCase() === 'iframe') {
+              try {
+                if (container.contentDocument && container.contentDocument.body) {
+                  container = container.contentDocument.body;
+                }
+              } catch (e) { /* cross-origin */ }
+            }
+          }
+          if (container) {
+            fallbackHtml = container.outerHTML;
+            fallbackText = container.innerText || container.textContent;
+          }
+        } catch (e) {
+          log('DOM extraction fallback failed', e);
+        }
       }
     }
 
@@ -751,7 +915,7 @@ async function cropAndAnalyze(rect, targetEl = null) {
       // Surface the actual underlying error so we can debug what's
       // blocking captureVisibleTab. Three known causes:
       //   1. Extension was reloaded → orphaned content script (stale_context).
-      //   2. User denied the <all_urls> permission prompt.
+      //   2. Tab screenshot needs activeTab/<all_urls> and no image/table was found.
       //   3. SW lifecycle issue / privileged content blocking capture.
       let title = 'Couldn\'t capture this region';
       let explainer;
@@ -763,7 +927,7 @@ async function cropAndAnalyze(rect, targetEl = null) {
         // an orphaned content script isn't possible from inside it.
         retry = () => { try { location.reload(); } catch { /* noop */ } };
       } else if (needsPermission) {
-        explainer = 'Click the DressApp toolbar icon, approve the optional "all sites" permission, then try again.';
+        explainer = 'Chrome blocked the viewport screenshot on this site, and we could not read the chart image or table directly. Try drawing the box tightly over just the size chart image or table, then click Apply.';
       } else {
         explainer = `Browser blocked the screenshot: ${captureError}. Try reloading the tab and re-running the crop.`;
       }
