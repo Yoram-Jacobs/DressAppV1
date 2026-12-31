@@ -254,7 +254,7 @@ class AuthenticatedUser(dict):
         raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
 
 
-async def _fetch_user(user_id: str) -> dict[str, Any] | None:
+async def _fetch_user(user_id: str, *, header_tz: str | None = None) -> dict[str, Any] | None:
     db = get_db()
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
     if not user:
@@ -278,6 +278,14 @@ async def _fetch_user(user_id: str) -> dict[str, Any] | None:
         patch["subscription"] = new_sub
         user["roles"] = new_roles
         user["subscription"] = new_sub
+
+    # Sync validated browser/client IANA timezone when missing or changed
+    if header_tz:
+        from app.services.credit_manager import normalize_timezone_name
+        valid_tz = normalize_timezone_name(header_tz)
+        if valid_tz and user.get("timezone") != valid_tz:
+            patch["timezone"] = valid_tz
+            user["timezone"] = valid_tz
 
     if patch:
         patch["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -332,7 +340,8 @@ async def _authenticate_request(
     user_id = payload.get("sub")
     if not user_id:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Malformed token")
-    user = await _fetch_user(user_id)
+    header_tz = request.headers.get("x-timezone") if request is not None else None
+    user = await _fetch_user(user_id, header_tz=header_tz)
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
     return AuthenticatedUser.from_doc(user)

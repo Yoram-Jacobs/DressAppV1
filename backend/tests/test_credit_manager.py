@@ -267,6 +267,47 @@ def test_compute_onprem_credit_state_resets_on_first_of_month():
     assert state["onprem_credits_balance"] == state["onprem_credits_accrued"]
 
 
+def test_compute_onprem_credit_state_respects_user_local_midnight():
+    # 2026-12-31 22:30 UTC == 2027-01-01 00:30 in Asia/Jerusalem (UTC+2)
+    # and 2026-12-31 17:30 in America/New_York (UTC-5)
+    now_utc = datetime(2026, 12, 31, 22, 30, tzinfo=timezone.utc)
+    base_doc = {
+        "ai_configuration": {
+            "onprem_cycle_start": "2026-12-01",
+            "onprem_credits_used": 40,
+        }
+    }
+
+    il_state = credit_manager.compute_onprem_credit_state(
+        {**base_doc, "timezone": "Asia/Jerusalem"}, now_utc=now_utc
+    )
+    assert il_state["onprem_timezone"] == "Asia/Jerusalem"
+    assert il_state["needs_cycle_reset"] is True
+    assert il_state["onprem_cycle_start"] == "2027-01-01"
+    assert il_state["onprem_days_in_cycle"] == 1
+    assert il_state["onprem_credits_accrued"] == 10
+    assert il_state["onprem_credits_used"] == 0
+    assert il_state["onprem_credits_balance"] == 10
+
+    ny_state = credit_manager.compute_onprem_credit_state(
+        {**base_doc, "timezone": "America/New_York"}, now_utc=now_utc
+    )
+    assert ny_state["onprem_timezone"] == "America/New_York"
+    assert ny_state["needs_cycle_reset"] is False
+    assert ny_state["onprem_cycle_start"] == "2026-12-01"
+    assert ny_state["onprem_days_in_cycle"] == 31
+    assert ny_state["onprem_credits_accrued"] == 300
+    assert ny_state["onprem_credits_used"] == 40
+    assert ny_state["onprem_credits_balance"] == 260
+
+    fallback_state = credit_manager.compute_onprem_credit_state(
+        {**base_doc, "timezone": "Invalid/NotAZone"}, now_utc=now_utc
+    )
+    assert fallback_state["onprem_timezone"] == "UTC"
+    assert fallback_state["onprem_cycle_start"] == "2026-12-01"
+    assert fallback_state["onprem_days_in_cycle"] == 31
+
+
 @pytest.mark.anyio
 async def test_charge_credits_subscription_unlimited_and_refund_noop():
     fake_db = _LedgerFakeDB(users=[{

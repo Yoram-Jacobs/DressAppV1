@@ -16,6 +16,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from enum import Enum
 from typing import Any, Optional, Dict, List, Tuple
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import HTTPException, status
 from pydantic import BaseModel
 
@@ -276,13 +277,50 @@ ONPREM_CYCLE_DAYS = 30
 ONPREM_MAX_CREDITS = ONPREM_DAILY_GRANT * ONPREM_CYCLE_DAYS  # 300
 
 
-def compute_onprem_credit_state(user_record: dict) -> Dict[str, Any]:
+def normalize_timezone_name(tz_name: str | None) -> str | None:
+    """Validate an IANA timezone name (e.g. 'Asia/Jerusalem') and return it, or None."""
+    if not isinstance(tz_name, str):
+        return None
+    cleaned = tz_name.strip()
+    if not cleaned or len(cleaned) > 64:
+        return None
+    try:
+        ZoneInfo(cleaned)
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        return None
+    return cleaned
+
+
+def resolve_user_timezone(
+    user_record: dict | None = None,
+    tz_name: str | None = None,
+) -> tuple[Any, str]:
+    """Return (tzinfo, canonical_name) for the user's local timezone, falling back to UTC."""
+    for candidate in (tz_name, (user_record or {}).get("timezone")):
+        valid = normalize_timezone_name(candidate)
+        if valid:
+            return ZoneInfo(valid), valid
+    return timezone.utc, "UTC"
+
+
+def compute_onprem_credit_state(
+    user_record: dict,
+    *,
+    tz_name: str | None = None,
+    now_utc: datetime | None = None,
+) -> Dict[str, Any]:
     """Compute the calendar-month regular AI credit state for Free users.
 
     Free users accrue 10 regular AI credits per day (up to 300 max) within each
-    calendar month, and the cycle resets on the 1st of every month (YYYY-MM-01).
+    calendar month, resetting on the 1st of every month at 00:00 in the user's
+    local timezone (captured from Intl.DateTimeFormat().resolvedOptions().timeZone).
+    Falls back to UTC when no valid timezone is stored.
     """
-    today_dt = datetime.now(timezone.utc).date()
+    tz, tz_key = resolve_user_timezone(user_record, tz_name)
+    now_ref = now_utc if now_utc is not None else datetime.now(timezone.utc)
+    if now_ref.tzinfo is None:
+        now_ref = now_ref.replace(tzinfo=timezone.utc)
+    today_dt = now_ref.astimezone(tz).date()
     month_start = today_dt.replace(day=1)
     if today_dt.month == 12:
         next_month_start = today_dt.replace(year=today_dt.year + 1, month=1, day=1)
@@ -297,7 +335,10 @@ def compute_onprem_credit_state(user_record: dict) -> Dict[str, Any]:
         try:
             clean_str = raw_start.strip().replace("Z", "+00:00")
             if "T" in clean_str or " " in clean_str:
-                cycle_start_date = datetime.fromisoformat(clean_str).astimezone(timezone.utc).date()
+                parsed_dt = datetime.fromisoformat(clean_str)
+                if parsed_dt.tzinfo is None:
+                    parsed_dt = parsed_dt.replace(tzinfo=timezone.utc)
+                cycle_start_date = parsed_dt.astimezone(tz).date()
             else:
                 cycle_start_date = datetime.fromisoformat(clean_str).date()
         except Exception:
@@ -341,6 +382,7 @@ def compute_onprem_credit_state(user_record: dict) -> Dict[str, Any]:
         "onprem_days_in_cycle": days_in_cycle,
         "onprem_days_until_reset": days_until_reset,
         "onprem_cycle_start": cycle_start_date.isoformat(),
+        "onprem_timezone": tz_key,
         "needs_cycle_reset": needs_cycle_reset,
     }
 

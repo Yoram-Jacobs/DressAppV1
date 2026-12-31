@@ -12,6 +12,7 @@ import {
   _isBrowser,
   _setHeader,
   _attachCsrfHeader,
+  _attachTimezoneHeader,
 } from './_singleton.js';
 import { syncManager } from './sync.js';
 
@@ -73,7 +74,7 @@ export function createApiClient({
     if (t) {
       _setHeader(cfg.headers, 'Authorization', `Bearer ${t}`);
     }
-    return _attachCsrfHeader(cfg);
+    return _attachTimezoneHeader(_attachCsrfHeader(cfg));
   });
 
   client.interceptors.response.use(

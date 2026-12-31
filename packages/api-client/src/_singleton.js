@@ -26,6 +26,24 @@ export function _setHeader(headers, name, value) {
   }
 }
 
+export function _getBrowserTimezone() {
+  try {
+    const tz = Intl?.DateTimeFormat?.().resolvedOptions?.().timeZone;
+    return typeof tz === 'string' && tz.trim() ? tz.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function _attachTimezoneHeader(cfg) {
+  const tz = _getBrowserTimezone();
+  if (tz) {
+    cfg.headers = cfg.headers || {};
+    _setHeader(cfg.headers, 'X-Timezone', tz);
+  }
+  return cfg;
+}
+
 export function _attachCsrfHeader(cfg) {
   const method = (cfg.method || 'get').toUpperCase();
   if (_isBrowser && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
@@ -44,7 +62,7 @@ export let client = axios.create({
   timeout: 180000,
   withCredentials: _isBrowser,
 });
-client.interceptors.request.use((cfg) => _attachCsrfHeader(cfg));
+client.interceptors.request.use((cfg) => _attachTimezoneHeader(_attachCsrfHeader(cfg)));
 export let API_BASE = '/api/v1';
 export let tokenStore = {
   get: () => null,
