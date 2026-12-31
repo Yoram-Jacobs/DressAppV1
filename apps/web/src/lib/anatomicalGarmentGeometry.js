@@ -394,16 +394,16 @@ export function createAnatomicalAccessoryGeometry(
       }
     }
   } else if (type === 'glasses') {
-    // Align center of glasses directly to measured pupil/eyelash height (`1.6705 m` M / `1.566 m` F)
-    // matching the 2D outfit view, keeping lateral width & temple hinges locked to the avatar's exact
-    // ear/temple landmarks while scaling frameHalfH proportionally from 1 / aspect (0.014..0.028 m).
-    const yEye = isMale ? 1.6705 : 1.566;
+    // Align optical center of glasses directly to measured pupil/nose-bridge height
+    // (`1.670 m` M / `1.565 m` F) and clear the measured nose bridge & brow Z (`0.175 m` M / `0.164 m` F)
+    // while keeping lateral width & temple hinges locked to exact ear/temple landmarks.
+    const yEye = isMale ? 1.670 : 1.565;
     const frameW = isMale ? 0.138 : 0.130;
     const safeAspect = Number.isFinite(aspect) && aspect > 0.4 ? aspect : 3.0;
-    const frameHalfH = Math.max(0.014, Math.min(0.028, (frameW * 0.5) / safeAspect));
+    const frameHalfH = Math.max(0.014, Math.min(0.024, (frameW * 0.5) / safeAspect));
     const frameH = frameHalfH * 2;
-    const zFront = isMale ? 0.143 : 0.155;
-    const zCurveDrop = 0.029;
+    const zFront = isMale ? 0.175 : 0.164;
+    const zCurveDrop = 0.025;
     const nxG = 16;
     const nyG = 4;
     for (let i = 0; i <= nyG; i++) {
@@ -429,14 +429,14 @@ export function createAnatomicalAccessoryGeometry(
     // 2. Sculpted 3D Temple Arms / Handles (Group 1): connect seamlessly into the outer frame
     // hinges, clear the lateral temples, rest directly atop the superior ear crease, and curve
     // cleanly behind the ears on both male and female GLBs.
-    const yHinge = yEye + frameH * 0.18;
+    const yHinge = yEye + frameH * 0.16;
     const zOuter = zFront - zCurveDrop;
     const templeStations = isMale
       ? [
           [frameW * 0.455, yHinge, zOuter + 0.004, 0.0030, 0.0014],
           [frameW * 0.495, yHinge, zOuter - 0.003, 0.0033, 0.0015],
-          [0.0725, yHinge - 0.002, 0.080, 0.0029, 0.0014],
-          [0.0755, yHinge - 0.005, 0.045, 0.0025, 0.0013],
+          [0.0730, yHinge - 0.002, 0.095, 0.0029, 0.0014],
+          [0.0755, yHinge - 0.004, 0.052, 0.0025, 0.0013],
           [0.0772, 1.671, 0.018, 0.0023, 0.0013], // superior ear crease (front)
           [0.0778, 1.669, 0.002, 0.0022, 0.0013], // resting atop ear crest
           [0.0762, 1.660, -0.010, 0.0024, 0.0014], // curving down behind ear helix
@@ -445,8 +445,8 @@ export function createAnatomicalAccessoryGeometry(
       : [
           [frameW * 0.455, yHinge, zOuter + 0.004, 0.0028, 0.0013],
           [frameW * 0.495, yHinge, zOuter - 0.003, 0.0031, 0.0014],
-          [0.0695, yHinge - 0.001, 0.095, 0.0027, 0.0013],
-          [0.0725, yHinge - 0.001, 0.062, 0.0024, 0.0012],
+          [0.0695, yHinge - 0.001, 0.102, 0.0027, 0.0013],
+          [0.0725, yHinge - 0.001, 0.066, 0.0024, 0.0012],
           [0.0742, 1.575, 0.038, 0.0022, 0.0012], // superior ear crease (front)
           [0.0748, 1.574, 0.022, 0.0021, 0.0012], // resting atop ear crest
           [0.0728, 1.564, 0.010, 0.0023, 0.0013], // curving down behind ear helix

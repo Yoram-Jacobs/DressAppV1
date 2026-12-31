@@ -324,4 +324,46 @@ describe('jewelryAndNeckwear3D & createAnatomicalAccessoryGeometry', () => {
     const belt = createAnatomicalAccessoryGeometry('belt', { isMale: true });
     expect(belt.attributes.position.count).toBeGreaterThan(50);
   });
+
+  test('3D glasses clear female and male nose bridges & brows while centering on measured eye height', () => {
+    const fs = require('fs');
+    const path = require('path');
+    for (const [isMale, file, matName, expectedEyeY] of [
+      [false, 'avatar_female_1.glb', 'MBLab_skin3.001', 1.565],
+      [true, 'avatar_male_1.glb', 'MBLab_skin3', 1.67],
+    ]) {
+      const glbPath = path.resolve(__dirname, '../../../public/models', file);
+      const buf = fs.readFileSync(glbPath);
+      const jl = buf.readUInt32LE(12);
+      const gltf = JSON.parse(buf.toString('utf8', 20, 20 + jl));
+      const binStart = 20 + jl + 8;
+      const skin = [];
+      for (const m of gltf.meshes || []) {
+        for (const pr of m.primitives || []) {
+          const mat = pr.material !== undefined ? (gltf.materials?.[pr.material]?.name || '') : '';
+          if (mat !== matName) continue;
+          const acc = gltf.accessors[pr.attributes.POSITION];
+          const bv = gltf.bufferViews[acc.bufferView];
+          const off = binStart + (bv.byteOffset || 0) + (acc.byteOffset || 0);
+          const st = bv.byteStride || 12;
+          for (let i = 0; i < acc.count; i++) {
+            skin.push(buf.readFloatLE(off + i * st), buf.readFloatLE(off + i * st + 4), buf.readFloatLE(off + i * st + 8));
+          }
+        }
+      }
+      const gGeo = createAnatomicalAccessoryGeometry('glasses', { isMale, aspect: 2.6 });
+      expect(gGeo.userData.yEye).toBeCloseTo(expectedEyeY, 3);
+      const gp = gGeo.attributes.position.array;
+      let minZClear = Infinity;
+      for (let i = 0; i < 85; i++) {
+        const gx = gp[i * 3], gy = gp[i * 3 + 1], gz = gp[i * 3 + 2];
+        for (let k = 0; k < skin.length; k += 3) {
+          if (Math.abs(skin[k] - gx) < 0.008 && Math.abs(skin[k + 1] - gy) < 0.008) {
+            minZClear = Math.min(minZClear, gz - skin[k + 2]);
+          }
+        }
+      }
+      expect(minZClear).toBeGreaterThan(0.001);
+    }
+  });
 });

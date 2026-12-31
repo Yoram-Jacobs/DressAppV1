@@ -1896,12 +1896,127 @@ export function healCutoutDetailNotches(rgba, w, h) {
 }
 
 /**
- * Strips 1-3px opaque bright neutral studio cutout halos along outer borders/slits
- * AND 1-3px white cutout hairline creases on dark non-patterned garments (sleeves & hems)
- * while preserving genuine >= 4px white cuffs, trims, or stripes.
+ * Peels 1-5px studio white-blended cutout halos along ANY silhouette boundary
+ * (straight, curved armpits, angled sleeves, tapered skirt edges, bottom hems & slits)
+ * on both neutral/grey AND chromatic garments (e.g. burgundy -> pink/white rim),
+ * while strictly preserving genuine >= 6px white cuffs, sleeve stripes, trims, or collars.
  */
-export function stripOpaqueBrightStudioHalos(rgba, w, h) {
+function peelWhiteBlendedSilhouetteHalo(rgba, w, h, coreLum, { maxPasses = 5, alphaFloor = 32, bgAlphaCut = 64 } = {}) {
+  if (!rgba || w < 12 || h < 12 || coreLum >= 195) return;
+  const maxInwardLum = Math.min(202, coreLum + 48);
+
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const toZero = [];
+    const deepPass = pass >= 3;
+    const minDLum = deepPass ? 30 : 22;
+    const minTWhite = deepPass ? 0.30 : 0.20;
+    const maxPerp = deepPass ? 32 : 40;
+
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const p = row + x;
+        const alpha = rgba[p * 4 + 3];
+        if (alpha < alphaFloor) continue;
+
+        const bgL = x === 0 || rgba[(p - 1) * 4 + 3] < bgAlphaCut;
+        const bgR = x === w - 1 || rgba[(p + 1) * 4 + 3] < bgAlphaCut;
+        const bgU = y === 0 || rgba[(p - w) * 4 + 3] < bgAlphaCut;
+        const bgD = y === h - 1 || rgba[(p + w) * 4 + 3] < bgAlphaCut;
+        if (!bgL && !bgR && !bgU && !bgD) continue;
+
+        // Compute 8-neighbor inward normal pointing away from transparent cutout background
+        let nx = 0;
+        let ny = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const sy = y + dy;
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const sx = x + dx;
+            const isTrans = sx < 0 || sx >= w || sy < 0 || sy >= h || rgba[(sy * w + sx) * 4 + 3] < bgAlphaCut;
+            if (isTrans) {
+              nx -= dx;
+              ny -= dy;
+            }
+          }
+        }
+        const nLen = Math.hypot(nx, ny);
+        if (nLen < 1e-4) continue;
+        nx /= nLen;
+        ny /= nLen;
+
+        // Sample genuine interior cloth 6px inward along the silhouette normal (3x3 opaque patch)
+        let inR = 0, inG = 0, inB = 0, inN = 0;
+        const sampleDist = pass >= 2 ? 5 : 6;
+        const cxIn = Math.max(0, Math.min(w - 1, Math.round(x + nx * sampleDist)));
+        const cyIn = Math.max(0, Math.min(h - 1, Math.round(y + ny * sampleDist)));
+        for (let oy = -1; oy <= 1; oy++) {
+          const iy = cyIn + oy;
+          if (iy < 0 || iy >= h) continue;
+          const iRow = iy * w;
+          for (let ox = -1; ox <= 1; ox++) {
+            const ix = cxIn + ox;
+            if (ix < 0 || ix >= w) continue;
+            const io = (iRow + ix) * 4;
+            if (rgba[io + 3] >= 180) {
+              inR += rgba[io];
+              inG += rgba[io + 1];
+              inB += rgba[io + 2];
+              inN++;
+            }
+          }
+        }
+        if (inN < 2) continue;
+        inR /= inN;
+        inG /= inN;
+        inB /= inN;
+        const inLum = 0.299 * inR + 0.587 * inG + 0.114 * inB;
+        // Protect genuine thick white cuffs, white stripes, white collars, and white color-blocked panels
+        if (inLum > maxInwardLum) continue;
+
+        const r = rgba[p * 4];
+        const g = rgba[p * 4 + 1];
+        const b = rgba[p * 4 + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const dLum = lum - inLum;
+        const isSemi = alpha < 205;
+        if (dLum < (isSemi ? 15 : minDLum)) continue;
+
+        // Collinearity check along segment from interior cloth (inR,inG,inB) toward studio white (255,255,255):
+        // catches both neutral grey-to-white halos AND chromatic burgundy-to-pink-to-white halos!
+        const dr = 255 - inR;
+        const dg = 255 - inG;
+        const db = 255 - inB;
+        const d2 = dr * dr + dg * dg + db * db;
+        if (d2 < 900) continue;
+        const tWhite = ((r - inR) * dr + (g - inG) * dg + (b - inB) * db) / d2;
+        const pr = inR + tWhite * dr;
+        const pg = inG + tWhite * dg;
+        const pb = inB + tWhite * db;
+        const perpDist = Math.hypot(r - pr, g - pg, b - pb);
+
+        if (
+          tWhite >= (isSemi ? 0.14 : minTWhite) &&
+          tWhite <= 1.18 &&
+          perpDist <= (isSemi ? 44 : maxPerp)
+        ) {
+          toZero.push(p * 4 + 3);
+        }
+      }
+    }
+    if (toZero.length === 0) break;
+    for (let k = 0; k < toZero.length; k++) rgba[toZero[k]] = 0;
+  }
+}
+
+/**
+ * Strips 1-5px opaque bright studio cutout halos (neutral OR white-blended chromatic rims)
+ * along outer borders/slits AND 1-2px white cutout hairline creases on dark non-patterned garments
+ * while preserving genuine >= 6px white cuffs, trims, or stripes.
+ */
+export function stripOpaqueBrightStudioHalos(rgba, w, h, options = {}) {
   if (!rgba || w < 12 || h < 12) return rgba;
+  const borderOnly = Boolean(options?.borderOnly);
   const lumSamples = [];
   const stride = Math.max(1, Math.floor(Math.sqrt((w * h) / 3600)));
   for (let y = 0; y < h; y += stride) {
@@ -1921,84 +2036,15 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
     return 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
   };
 
-  // 1. Peel up to 4px of bright neutral studio rim adjacent to transparent borders/slits
-  const minRimLum = Math.max(115, coreLum + (coreLum >= 145 ? 42 : 55));
-  const rimChromaMax = coreLum >= 145 ? 30 : 42;
-  for (let pass = 0; pass < 4; pass++) {
-    const toZero = [];
-    for (let y = 0; y < h; y++) {
-      const row = y * w;
-      for (let x = 0; x < w; x++) {
-        const p = row + x;
-        if (rgba[p * 4 + 3] < 32) continue;
-        const bgL = x === 0 || rgba[(p - 1) * 4 + 3] < 64;
-        const bgR = x === w - 1 || rgba[(p + 1) * 4 + 3] < 64;
-        const bgU = y === 0 || rgba[(p - w) * 4 + 3] < 64;
-        const bgD = y === h - 1 || rgba[(p + w) * 4 + 3] < 64;
-        if (!bgL && !bgR && !bgU && !bgD) continue;
+  // 1. Universal 2D inward-normal white-blend silhouette halo peeler (handles curved armpits,
+  // diagonal sleeves, hem corners, zipper slits, and chromatic red/burgundy->pink->white rims)
+  peelWhiteBlendedSilhouetteHalo(rgba, w, h, coreLum, {
+    maxPasses: 5,
+    alphaFloor: 32,
+    bgAlphaCut: 64,
+  });
 
-        const r = rgba[p * 4], g = rgba[p * 4 + 1], b = rgba[p * 4 + 2];
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-        if (lum >= minRimLum && chroma <= rimChromaMax) {
-          // Protect genuine white sleeve stripes/cuffs/trims touching the silhouette edge:
-          // skip if >= 5 neighboring opaque pixels in a 5x5 window are also bright, EXCEPT
-          // when this is a continuous neutral studio halo rim (chroma <= 26, lum >= 182)
-          // running along an open vertical OR horizontal/shoulder border with darker garment cloth inward!
-          let brightNbrs = 0;
-          const nbrBrightFloor = Math.max(165, coreLum + 38);
-          for (let ny = Math.max(0, y - 2); ny <= Math.min(h - 1, y + 2); ny++) {
-            for (let nx = Math.max(0, x - 2); nx <= Math.min(w - 1, x + 2); nx++) {
-              const np = ny * w + nx;
-              if (rgba[np * 4 + 3] >= 180 && lumAt(np) >= nbrBrightFloor) brightNbrs++;
-            }
-          }
-          let isContinuousNeutralRim = false;
-          const contRimLum = Math.max(182, coreLum + 42);
-          if (brightNbrs >= 5 && lum >= contRimLum && chroma <= 26) {
-            if (bgL !== bgR && !bgU && !bgD) {
-              let vRun = 0;
-              for (let dy = -3; dy <= 3; dy++) {
-                const sy = y + dy;
-                if (sy < 0 || sy >= h) continue;
-                const sp = sy * w + x;
-                const sA = rgba[sp * 4 + 3];
-                const sR = rgba[sp * 4], sG = rgba[sp * 4 + 1], sB = rgba[sp * 4 + 2];
-                const sLum = 0.299 * sR + 0.587 * sG + 0.114 * sB;
-                const sCh = Math.max(sR, sG, sB) - Math.min(sR, sG, sB);
-                if (sA >= 64 && sLum >= contRimLum - 4 && sCh <= 26) vRun++;
-              }
-              if (vRun >= 6) isContinuousNeutralRim = true;
-            } else if (bgU !== bgD && !bgL && !bgR) {
-              let hRun = 0;
-              for (let dx = -3; dx <= 3; dx++) {
-                const sx = x + dx;
-                if (sx < 0 || sx >= w) continue;
-                const sp = y * w + sx;
-                const sA = rgba[sp * 4 + 3];
-                const sR = rgba[sp * 4], sG = rgba[sp * 4 + 1], sB = rgba[sp * 4 + 2];
-                const sLum = 0.299 * sR + 0.587 * sG + 0.114 * sB;
-                const sCh = Math.max(sR, sG, sB) - Math.min(sR, sG, sB);
-                if (sA >= 64 && sLum >= contRimLum - 4 && sCh <= 26) hRun++;
-              }
-              if (hRun >= 6) isContinuousNeutralRim = true;
-            }
-          }
-          if (brightNbrs >= 5 && !isContinuousNeutralRim) continue;
-          const inDx = bgL && !bgR ? 4 : (bgR && !bgL ? -4 : 0);
-          const inDy = bgU && !bgD ? 4 : (bgD && !bgU ? -4 : 0);
-          const ix = Math.max(0, Math.min(w - 1, x + inDx));
-          const iy = Math.max(0, Math.min(h - 1, y + inDy));
-          const ip = iy * w + ix;
-          if (rgba[ip * 4 + 3] >= 160 && lumAt(ip) <= coreLum + 42) {
-            toZero.push(p * 4 + 3);
-          }
-        }
-      }
-    }
-    if (toZero.length === 0) break;
-    for (let k = 0; k < toZero.length; k++) rgba[toZero[k]] = 0;
-  }
+  if (borderOnly) return rgba;
 
   // 1b. Clear large neutral pale-grey/white un-matted rembg underarm shadow blobs (`>= 7px` thick
   // in both axes touching a transparent gap in y >= 20%) when garment itself is dark, chromatic, or medium grey.
@@ -4377,7 +4423,7 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
         }
         return [domR, domG, domB];
       }
-      let sR = 0, sG = 0, sB = 0, sN = 0;
+      const samples = [];
       for (let sx = a; sx <= b; sx++) {
         const o = row + sx * 4;
         if (px[o + 3] < ALPHA_ON) continue;
@@ -4389,47 +4435,41 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
           if (lum > lumCutoff && (ch <= 48 || Math.hypot(r - domR, g - domG, b - domB) > 75)) {
             continue;
           }
-        } else if (domLum < 145 && lum > Math.max(190, domLum + 75) && ch <= 32) {
-          // Reject isolated bright neutral white cuff/tag/halo artifacts on dark/chromatic patterned outer borders
+        } else if (domLum < 165 && lum > Math.max(165, domLum + 55)) {
+          // Reject isolated bright pearl dots, sequins, or white studio border specks on dark/chromatic garments
           continue;
         }
-        sR += r; sG += g; sB += bl; sN++;
+        samples.push([r, g, bl, lum]);
       }
-      if (sN > 0) return [sR / sN, sG / sN, sB / sN];
+      if (samples.length > 0) {
+        if (domLum < 185 && samples.length >= 4) {
+          // Reject top bright outliers (e.g. a white pearl dot near a burgundy skirt edge)
+          // by sorting by luminance and averaging the clean body-cloth middle/lower band
+          samples.sort((p1, p2) => p1[3] - p2[3]);
+          const keepCount = Math.max(2, Math.ceil(samples.length * 0.65));
+          let sR = 0, sG = 0, sB = 0;
+          for (let k = 0; k < keepCount; k++) {
+            sR += samples[k][0]; sG += samples[k][1]; sB += samples[k][2];
+          }
+          return [sR / keepCount, sG / keepCount, sB / keepCount];
+        }
+        let sR = 0, sG = 0, sB = 0;
+        for (let k = 0; k < samples.length; k++) {
+          sR += samples[k][0]; sG += samples[k][1]; sB += samples[k][2];
+        }
+        return [sR / samples.length, sG / samples.length, sB / samples.length];
+      }
       return [domR, domG, domB];
     };
-    // Only strip 1-2px semi-transparent (< 175) white/light-gray studio anti-aliasing fringe adjacent
-    // to transparent background. Never touch opaque (>= 175) logos, sleeve stripes, trims, or piping,
-    // and never touch white/cream garments (domLum >= 200).
-    if (domLum < 200) {
-      const fringeLumMin = Math.max(210, domLum + 42);
-      for (let pass = 0; pass < 2; pass++) {
-        const toClear = [];
-        for (let cy = 0; cy < H; cy++) {
-          const row = cy * W;
-          for (let cx = 0; cx < W; cx++) {
-            const p = row + cx;
-            const o = p * 4;
-            const alpha = px[o + 3];
-            if (alpha < ALPHA_ON || alpha >= 175) continue;
-            const nearTrans =
-              cx <= 1 || cx >= W - 2 || cy <= 1 || cy >= H - 2 ||
-              px[(p - 1) * 4 + 3] < ALPHA_ON ||
-              px[(p + 1) * 4 + 3] < ALPHA_ON ||
-              px[(p - W) * 4 + 3] < ALPHA_ON ||
-              px[(p + W) * 4 + 3] < ALPHA_ON;
-            if (!nearTrans) continue;
-            const r = px[o], g = px[o + 1], b = px[o + 2];
-            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-            const ch = Math.max(r, g, b) - Math.min(r, g, b);
-            if (lum > fringeLumMin && ch <= 28) {
-              toClear.push(o + 3);
-            }
-          }
-        }
-        if (toClear.length === 0) break;
-        for (let k = 0; k < toClear.length; k++) px[toClear[k]] = 0;
-      }
+    // Peel any remaining 1-3px white-blended studio perimeter halo (including opaque alpha >= 175
+    // on curved armpits, diagonal sleeves, hem corners, and chromatic skirt edges) right before
+    // margin filling so the filled cloth meets genuine garment fabric with ZERO trapped white tear line!
+    if (domLum < 198) {
+      peelWhiteBlendedSilhouetteHalo(px, W, H, domLum, {
+        maxPasses: 3,
+        alphaFloor: ALPHA_ON,
+        bgAlphaCut: ALPHA_ON,
+      });
     }
     for (let cy = 0; cy < H; cy++) {
       const row = cy * W * 4;
@@ -4442,11 +4482,13 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
         }
       }
       if (left >= 0 && right >= left) {
-        const edgeDepth = domLum < 120 ? 7 : 5;
+        const spanW = right - left + 1;
+        const inset = spanW >= 24 ? 5 : 3;
+        const edgeDepth = domLum < 120 ? 9 : 7;
         const leftSample = Math.min(right, left + edgeDepth);
         const rightSample = Math.max(left, right - edgeDepth);
-        const [lR, lG, lB] = sampleCleanClothWindow(row, Math.min(right, left + 3), Math.min(right, leftSample + 5));
-        const [rR, rG, rB] = sampleCleanClothWindow(row, Math.max(left, rightSample - 5), Math.max(left, right - 3));
+        const [lR, lG, lB] = sampleCleanClothWindow(row, Math.min(right, left + inset), Math.min(right, leftSample + 6));
+        const [rR, rG, rB] = sampleCleanClothWindow(row, Math.max(left, rightSample - 6), Math.max(left, right - inset));
 
         for (let cx = 0; cx < W; cx++) {
           const o = row + cx * 4;

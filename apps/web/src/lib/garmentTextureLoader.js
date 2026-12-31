@@ -1661,7 +1661,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     // trapper earflaps or tote/bucket handles) — handles both raw studio photos and rembg PNG cutouts
     // that missed an interior loop hole — while leaving small logos, patches, and light hats untouched.
     const optSlot = String(backSynthOptions?.rawSlot || '').toLowerCase();
-    const isAccessoryLoopSlot = optSlot === 'headwear' || optSlot === 'hat' || optSlot === 'bag' || optSlot === 'scarf' || optSlot === 'accessories';
+    const isAccessoryLoopSlot = optSlot === 'headwear' || optSlot === 'hat' || optSlot === 'bag' || optSlot === 'scarf' || optSlot === 'glasses' || optSlot === 'accessories';
     if (isAccessoryLoopSlot && (isLightBg || isNeutralStudioBg || alreadyCutout)) {
       const holeVisited = new Uint8Array(w * h);
       const holeQueue = new Int32Array(w * h);
@@ -2138,8 +2138,12 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
         }
       }
 
-      // 3c. Peel 1-3px opaque bright studio border halos & enclosed dark-garment cuff/slit hairlines
-      stripOpaqueBrightStudioHalos(eData, cropW, cropH);
+      // 3c. Peel 1-5px opaque bright studio border halos & enclosed dark-garment cuff/slit hairlines
+      stripOpaqueBrightStudioHalos(eData, cropW, cropH, { borderOnly: false });
+    } else {
+      // Even on patterned/polka-dot garments (e.g. burgundy velvet skirt with pearl dots),
+      // peel 1-5px white-blended studio silhouette rims along the outer cutout boundary only.
+      stripOpaqueBrightStudioHalos(eData, cropW, cropH, { borderOnly: true });
     }
 
     // 4. Tight post-despill bounding box trim so cleared drop-shadow bands never leave empty bottom/side stripes
@@ -2172,15 +2176,44 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
       cleanCropImgData = cropCtx.getImageData(0, 0, tw, th);
     }
 
-    // 5. Auto-level diagonally photographed eyewear/sunglasses frames in 3D just like 2D
+    // 5. Auto-level diagonally photographed eyewear/sunglasses frames in 3D just like 2D,
+    // and vertically align the dense lens-bar centerline onto v = 0.50 so dangling/folded
+    // temple arms in 3/4 product photos never push the lenses up onto the avatar's forehead.
     if ((backSynthOptions?.rawSlot || '').toLowerCase() === 'glasses' && cleanCropImgData?.data) {
-      const gw = cropCanvas.width;
-      const gh = cropCanvas.height;
+      let gw = cropCanvas.width;
+      let gh = cropCanvas.height;
       const gAlpha = new Uint8ClampedArray(gw * gh);
       const gd = cleanCropImgData.data;
       for (let pi = 0; pi < gAlpha.length; pi++) gAlpha[pi] = gd[pi * 4 + 3];
       const lvl = computeEyewearLevelTransform(gAlpha, gw, gh);
-      if (lvl?.shouldRotate) {
+      let rotAngleRad = lvl?.shouldRotate ? lvl.angleRad : 0;
+      // Secondary fallback for cat-eye / folded-arm sunglasses whose overall PCA elongation < 1.30:
+      // compare left-third vs right-third opaque vertical centroids to level tilted front frames.
+      if (!rotAngleRad && gw >= 16 && gh >= 8) {
+        let lSumY = 0, lSumX = 0, lCnt = 0;
+        let rSumY = 0, rSumX = 0, rCnt = 0;
+        const xLMax = Math.floor(gw * 0.38);
+        const xRMin = Math.ceil(gw * 0.62);
+        for (let gy = 0; gy < gh; gy++) {
+          const rowOff = gy * gw;
+          for (let gx = 0; gx < gw; gx++) {
+            if (gAlpha[rowOff + gx] <= 40) continue;
+            if (gx <= xLMax) { lSumX += gx; lSumY += gy; lCnt++; }
+            else if (gx >= xRMin) { rSumX += gx; rSumY += gy; rCnt++; }
+          }
+        }
+        if (lCnt >= 12 && rCnt >= 12) {
+          const dxLR = (rSumX / rCnt) - (lSumX / lCnt);
+          const dyLR = (rSumY / rCnt) - (lSumY / lCnt);
+          if (dxLR > gw * 0.30) {
+            const tilt = Math.atan2(dyLR, dxLR);
+            if (Math.abs(tilt) >= 0.045 && Math.abs(tilt) <= 0.65) {
+              rotAngleRad = tilt;
+            }
+          }
+        }
+      }
+      if (rotAngleRad) {
         const diag = Math.ceil(Math.hypot(gw, gh)) + 4;
         const rotCanvas = document.createElement('canvas');
         rotCanvas.width = diag;
@@ -2188,7 +2221,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
         const rotCtx = rotCanvas.getContext('2d', { willReadFrequently: true });
         if (rotCtx) {
           rotCtx.translate(diag * 0.5, diag * 0.5);
-          rotCtx.rotate(-lvl.angleRad);
+          rotCtx.rotate(-rotAngleRad);
           rotCtx.drawImage(cropCanvas, -gw * 0.5, -gh * 0.5);
           const rotData = rotCtx.getImageData(0, 0, diag, diag).data;
           let rMinX = diag, rMinY = diag, rMaxX = -1, rMaxY = -1;
@@ -2211,6 +2244,57 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
             cropCtx.clearRect(0, 0, rw, rh);
             cropCtx.drawImage(rotCanvas, rMinX, rMinY, rw, rh, 0, 0, rw, rh);
             cleanCropImgData = cropCtx.getImageData(0, 0, rw, rh);
+            gw = rw;
+            gh = rh;
+          }
+        }
+      }
+
+      // Trim thin dangling/folded temple-arm tails extending far below/above the main dual-lens bar
+      // (rows spanning < 42% of peak lens width while both left & right halves are not populated)
+      // so the front lens frame sits centered at v = 0.50 directly over the avatar's eyes.
+      if (cleanCropImgData?.data && gw >= 16 && gh >= 12) {
+        const ld = cleanCropImgData.data;
+        const rowSpan = new Float32Array(gh);
+        let maxSpan = 0;
+        for (let ry = 0; ry < gh; ry++) {
+          const rowOff = ry * gw;
+          let lHit = -1, rHit = -1;
+          let leftPx = 0, rightPx = 0;
+          for (let rx = 0; rx < gw; rx++) {
+            if (ld[(rowOff + rx) * 4 + 3] > 40) {
+              if (lHit < 0) lHit = rx;
+              rHit = rx;
+              if (rx < gw * 0.45) leftPx++;
+              if (rx > gw * 0.55) rightPx++;
+            }
+          }
+          const hasDualLens = leftPx >= 2 && rightPx >= 2;
+          const sp = lHit >= 0 ? (rHit - lHit + 1) : 0;
+          rowSpan[ry] = hasDualLens ? sp : sp * 0.45;
+          if (rowSpan[ry] > maxSpan) maxSpan = rowSpan[ry];
+        }
+        if (maxSpan >= gw * 0.55) {
+          let lensTop = 0;
+          let lensBot = gh - 1;
+          const minDualSpan = maxSpan * 0.46;
+          while (lensTop < gh - 4 && rowSpan[lensTop] < minDualSpan) lensTop++;
+          while (lensBot > lensTop + 4 && rowSpan[lensBot] < minDualSpan) lensBot--;
+          const trimmedH = lensBot - lensTop + 1;
+          if (trimmedH >= Math.max(8, gh * 0.35) && trimmedH < gh * 0.90) {
+            const padY = Math.max(1, Math.round(trimmedH * 0.04));
+            const y0 = Math.max(0, lensTop - padY);
+            const y1 = Math.min(gh - 1, lensBot + padY);
+            const nh = y1 - y0 + 1;
+            const trimCanvas = document.createElement('canvas');
+            trimCanvas.width = gw;
+            trimCanvas.height = nh;
+            trimCanvas.getContext('2d', { willReadFrequently: true }).drawImage(cropCanvas, 0, y0, gw, nh, 0, 0, gw, nh);
+            cropCanvas.width = gw;
+            cropCanvas.height = nh;
+            cropCtx.clearRect(0, 0, gw, nh);
+            cropCtx.drawImage(trimCanvas, 0, 0);
+            cleanCropImgData = cropCtx.getImageData(0, 0, gw, nh);
           }
         }
       }

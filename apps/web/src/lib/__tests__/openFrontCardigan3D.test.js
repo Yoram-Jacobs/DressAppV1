@@ -847,4 +847,77 @@ describe('Longline open-front cardigan 3D & 2D rendering + starter capsule integ
     expect(jump.userData.yTop).toBeLessThanOrEqual(1.44);
     expect(swim.userData.yTop).toBeLessThanOrEqual(1.43);
   });
+
+  test('Longline open-front cardigan cleanly covers white base-layer top shoulders & neck without jagged poke-through', () => {
+    const cardigan = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      garmentText: 'Longline Open-Front Modest Cardigan',
+      garment: {
+        garment_anatomy: {
+          closure_style: 'open_front',
+          has_front_opening: true,
+          sleeve_length: 'long',
+          hem_landmark: 'above_knee',
+          silhouette_shape: 'straight',
+        },
+      },
+      layerOffset: 0.014,
+    });
+    const baseTop = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: false,
+      hasOuterwear: true,
+      garmentText: 'Essential Crisp White Long-Sleeve Top',
+      layerOffset: 0.006,
+    });
+    const cp = cardigan.attributes.position.array;
+    const sp = baseTop.attributes.position.array;
+    const czF = 0.019;
+    const evalCardRAtRow = (ci, angS) => {
+      let bestJ = 0;
+      let bestD = Infinity;
+      for (let cj = 0; cj <= 44; cj++) {
+        const cvi = ci * 45 + cj;
+        const angC = Math.atan2(cp[cvi * 3], cp[cvi * 3 + 2] - czF);
+        const dAng = Math.abs(Math.atan2(Math.sin(angS - angC), Math.cos(angS - angC)));
+        if (dAng < bestD) {
+          bestD = dAng;
+          bestJ = cj;
+        }
+      }
+      const cvi = ci * 45 + bestJ;
+      return { y: cp[cvi * 3 + 1], r: Math.hypot(cp[cvi * 3], cp[cvi * 3 + 2] - czF), dAng: bestD };
+    };
+
+    let pokeCount = 0;
+    for (let i = 0; i <= 5; i++) {
+      for (let j = 0; j <= 44; j++) {
+        const vi = i * 45 + j;
+        const sx = sp[vi * 3];
+        const sy = sp[vi * 3 + 1];
+        const sz = sp[vi * 3 + 2];
+        if (Math.abs(sx) < 0.056 && sz > 0.04) continue;
+        const angS = Math.atan2(sx, sz - czF);
+        const rS = Math.hypot(sx, sz - czF);
+        const topSample = evalCardRAtRow(0, angS);
+        if (topSample.dAng < 0.25 && sy > topSample.y + 0.001) {
+          pokeCount++;
+          continue;
+        }
+        for (let ci = 0; ci < 12; ci++) {
+          const s0 = evalCardRAtRow(ci, angS);
+          const s1 = evalCardRAtRow(ci + 1, angS);
+          if (s0.dAng > 0.25 || s1.dAng > 0.25) continue;
+          if (sy <= s0.y + 1e-4 && sy >= s1.y - 1e-4) {
+            const t = Math.max(0, Math.min(1, (s0.y - sy) / Math.max(1e-5, s0.y - s1.y)));
+            const rC = s0.r * (1 - t) + s1.r * t;
+            if (rS > rC + 0.0005) pokeCount++;
+            break;
+          }
+        }
+      }
+    }
+    expect(pokeCount).toBe(0);
+  });
 });

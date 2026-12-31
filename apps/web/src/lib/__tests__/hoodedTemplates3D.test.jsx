@@ -1506,4 +1506,127 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     expect(rgba[(8 * W + 20) * 4 + 3]).toBe(0);
     expect(rgba[(16 * W + 20) * 4 + 3]).toBe(255);
   });
+
+  test('female Hood-On encloses lower-lateral bob hair, male zip hoodie forms smooth monotonic V-collar, and curved chromatic halos peel cleanly', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const { retractCoveredAvatarSkin } = require('../avatarAnatomyMath');
+    const { stripOpaqueBrightStudioHalos } = require('../fabricPixelSynth');
+
+    // 1. Female Hood-On encloses ALL MBLab_hair vertices including lower-lateral cheek/ear zone (y=1.46..1.55)
+    const glbPath = path.resolve(__dirname, '../../../public/models/avatar_female_1.glb');
+    const buf = fs.readFileSync(glbPath);
+    const jsonLen = buf.readUInt32LE(12);
+    const gltf = JSON.parse(buf.toString('utf8', 20, 20 + jsonLen));
+    const binStart = 20 + jsonLen + 8;
+    const hairVerts = [];
+    for (const mesh of gltf.meshes || []) {
+      for (const prim of mesh.primitives || []) {
+        const mat = prim.material !== undefined ? (gltf.materials?.[prim.material]?.name || '') : '';
+        if (mat !== 'MBLab_hair') continue;
+        const acc = gltf.accessors[prim.attributes.POSITION];
+        const bv = gltf.bufferViews[acc.bufferView];
+        const off = binStart + (bv.byteOffset || 0) + (acc.byteOffset || 0);
+        const st = bv.byteStride || 12;
+        for (let i = 0; i < acc.count; i++) {
+          hairVerts.push(buf.readFloatLE(off + i * st), buf.readFloatLE(off + i * st + 4), buf.readFloatLE(off + i * st + 8));
+        }
+      }
+    }
+    const hairGeo = new THREE.BufferGeometry();
+    hairGeo.setAttribute('position', new THREE.Float32BufferAttribute(hairVerts, 3));
+    retractCoveredAvatarSkin(hairGeo, { hasHoodOn: true }, false, 'MBLab_human_female.001', 'MBLab_hair');
+    const hp = hairGeo.attributes.position.array;
+
+    const fHoodGeo = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      isHooded: true,
+      hoodMode: 'on',
+      garmentText: 'gray zip hoodie',
+      layerOffset: 0.015,
+    });
+    const hoodGrp = fHoodGeo.groups.find((g) => g.materialIndex === 3);
+    const idxArr = fHoodGeo.index.array;
+    const posArr = fHoodGeo.attributes.position.array;
+    const hoodVertSet = new Set();
+    for (let k = hoodGrp.start; k < hoodGrp.start + hoodGrp.count; k++) hoodVertSet.add(idxArr[k]);
+    const hoodPts = [...hoodVertSet].map((vi) => [posArr[vi * 3], posArr[vi * 3 + 1], posArr[vi * 3 + 2]]);
+    let pokeCount = 0;
+    for (let i = 0; i < hp.length; i += 3) {
+      const x = hp[i], y = hp[i + 1], z = hp[i + 2];
+      if (z > 0.095) continue;
+      const side = x >= 0 ? 1 : -1;
+      let hoodMaxAbsX = 0;
+      for (const [hx, hy, hz] of hoodPts) {
+        if (hx * side < -0.005) continue;
+        if (Math.abs(hy - y) < 0.014 && Math.abs(hz - z) < 0.016 && Math.abs(hx) > hoodMaxAbsX) {
+          hoodMaxAbsX = Math.abs(hx);
+        }
+      }
+      if (hoodMaxAbsX > 0 && Math.abs(x) - hoodMaxAbsX > 0.001) pokeCount++;
+    }
+    expect(pokeCount).toBe(0);
+
+    // 2. Male zip hoodie (Hood Off) forms a smooth, strictly monotonic V-collar with zero zigzag steps
+    const mZipHoodie = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      isHooded: true,
+      hoodMode: 'off',
+      garmentText: 'קפוצ׳ון רוכסן שחור עם הדפס',
+      layerOffset: 0.015,
+    });
+    const mp = mZipHoodie.attributes.position;
+    for (let j = 16; j < 22; j++) {
+      // Strictly monotonic X toward 0 and smoothly descending Y toward center V-apex
+      expect(mp.getX(j + 1)).toBeGreaterThan(mp.getX(j));
+      expect(mp.getY(j + 1)).toBeLessThanOrEqual(mp.getY(j) + 1e-4);
+    }
+    expect(Math.abs(mp.getX(22))).toBeLessThan(1e-4);
+    expect(mp.getY(16) - mp.getY(22)).toBeGreaterThan(0.05);
+
+    // 3. Curved chromatic burgundy skirt pink/white studio halos peel cleanly even with borderOnly: true,
+    // while genuine >= 8px white cuffs and interior white pearl dots are preserved.
+    const W = 80;
+    const H = 80;
+    const rgba = new Uint8ClampedArray(W * H * 4);
+    for (let y = 10; y < 70; y++) {
+      const xL = 20 + Math.round(Math.sin(y * 0.12) * 4);
+      const xR = 60 - Math.round(Math.sin(y * 0.12) * 4);
+      for (let x = xL; x <= xR; x++) {
+        const o = (y * W + x) * 4;
+        const dEdge = Math.min(x - xL, xR - x, y - 10, 69 - y);
+        if (dEdge <= 2) {
+          const t = 1 - dEdge * 0.25;
+          rgba[o] = Math.round(100 + (255 - 100) * t);
+          rgba[o + 1] = Math.round(18 + (255 - 18) * t);
+          rgba[o + 2] = Math.round(32 + (255 - 32) * t);
+          rgba[o + 3] = 255;
+        } else if (y >= 62) {
+          rgba[o] = 248; rgba[o + 1] = 248; rgba[o + 2] = 248; rgba[o + 3] = 255;
+        } else {
+          rgba[o] = 100; rgba[o + 1] = 18; rgba[o + 2] = 32; rgba[o + 3] = 255;
+        }
+      }
+    }
+    rgba[(35 * W + 40) * 4] = 252;
+    rgba[(35 * W + 40) * 4 + 1] = 250;
+    rgba[(35 * W + 40) * 4 + 2] = 250;
+    rgba[(35 * W + 40) * 4 + 3] = 255;
+
+    stripOpaqueBrightStudioHalos(rgba, W, H, { borderOnly: true });
+    let clearedRim = 0;
+    let totalRim = 0;
+    for (let y = 14; y < 56; y++) {
+      const xL = 20 + Math.round(Math.sin(y * 0.12) * 4);
+      for (let d = 0; d <= 2; d++) {
+        totalRim++;
+        if (rgba[(y * W + xL + d) * 4 + 3] === 0) clearedRim++;
+      }
+    }
+    expect(clearedRim).toBeGreaterThanOrEqual(totalRim - 1);
+    expect(rgba[(65 * W + 40) * 4 + 3]).toBe(255); // thick cuff preserved
+    expect(rgba[(35 * W + 40) * 4 + 3]).toBe(255); // interior pearl dot preserved
+  });
 });

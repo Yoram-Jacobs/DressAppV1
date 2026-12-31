@@ -361,16 +361,21 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
 
     // 0b. Hood-On hair retraction: never push hair inside the skull skin (which causes a
     // crown/occiput bald spot). Base short/medium hair sits safely inside the raised hood,
-    // so only soft-compress excess height/width/depth strictly beyond the skull+hair envelope.
+    // while loose lower-lateral bob/nape hair smoothly tucks inward inside the hood cheek wall.
     if (hasHoodOn && isHairMesh) {
       const crownCeilY = isMale ? 1.797 : 1.691;
-      const sideMaxX = 0.085;
+      const lowerJawTopY = isMale ? 1.60 : 1.555;
+      const lowerJawBotY = isMale ? 1.52 : 1.465;
+      const jawT = Math.max(0, Math.min(1, (lowerJawTopY - y) / Math.max(0.02, lowerJawTopY - lowerJawBotY)));
+      const jawSmooth = jawT * jawT * (3 - 2 * jawT);
+      const backZoneW = Math.max(0, Math.min(1, ((isMale ? 0.055 : 0.070) - z) / 0.045));
+      const sideMaxX = 0.084 - jawSmooth * backZoneW * (isMale ? 0.012 : 0.018);
       const napeY = isMale ? 1.56 : 1.50;
       const napeT = Math.max(0, Math.min(1, (napeY - y) / 0.06));
       const occiputMinZ = isMale ? -0.064 : (-0.068 + napeT * 0.014);
       if (absX > sideMaxX) {
         const signX = x < 0 ? -1 : 1;
-        arr[idx] = signX * (sideMaxX + (absX - sideMaxX) * 0.30);
+        arr[idx] = signX * (sideMaxX + (absX - sideMaxX) * 0.18);
       }
       if (y > crownCeilY) {
         arr[idx + 1] = crownCeilY + (y - crownCeilY) * 0.30;
