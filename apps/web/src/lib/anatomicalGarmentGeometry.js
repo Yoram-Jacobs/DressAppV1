@@ -394,15 +394,15 @@ export function createAnatomicalAccessoryGeometry(
       }
     }
   } else if (type === 'glasses') {
-    // Align center of glasses directly to measured pupil/eyelash height (`1.6705 m` M / `1.569 m` F)
+    // Align center of glasses directly to measured pupil/eyelash height (`1.6705 m` M / `1.566 m` F)
     // matching the 2D outfit view, keeping lateral width & temple hinges locked to the avatar's exact
     // ear/temple landmarks while scaling frameHalfH proportionally from 1 / aspect (0.014..0.028 m).
-    const yEye = isMale ? 1.6705 : 1.569;
-    const frameW = isMale ? 0.138 : 0.132;
+    const yEye = isMale ? 1.6705 : 1.566;
+    const frameW = isMale ? 0.138 : 0.130;
     const safeAspect = Number.isFinite(aspect) && aspect > 0.4 ? aspect : 3.0;
     const frameHalfH = Math.max(0.014, Math.min(0.028, (frameW * 0.5) / safeAspect));
     const frameH = frameHalfH * 2;
-    const zFront = isMale ? 0.145 : 0.160;
+    const zFront = isMale ? 0.143 : 0.155;
     const zCurveDrop = 0.029;
     const nxG = 16;
     const nyG = 4;

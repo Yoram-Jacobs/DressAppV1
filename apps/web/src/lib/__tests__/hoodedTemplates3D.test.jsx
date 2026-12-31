@@ -1227,8 +1227,8 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       const nyTorso = 28;
       const nxTorso = 44;
       const torsoVertCount = (nyTorso + 1) * (nxTorso + 1);
-      const nyHood = 18;
-      const nxHood = 28;
+      const nyHood = 16;
+      const nxHood = 24;
       const hoodVertCount = (nyHood + 1) * (nxHood + 1);
       const startHoodV = hPos.count - hoodVertCount;
 
@@ -1392,5 +1392,118 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       expect(maxAng2nd).toBeLessThan(0.014);
       expect(maxAx2nd).toBeLessThan(0.012);
     }
+  });
+
+  test('Zip-up hoodie jackets keep Hood-Off inverted triangle, Female Hood-On clears GLB hair, and Male mid-layer hoodie stays strictly inside outer slim jacket', () => {
+    const { stripOpaqueBrightStudioHalos } = require('../fabricPixelSynth');
+
+    // 1. Zip-up hoodie jacket must render inverted-triangle Hood-Off (never clobbered by ribbed collar)
+    const femZipHoodie = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      isHooded: true,
+      hoodMode: 'off',
+      layerOffset: 0.015,
+      garmentText: 'Grey Zip-Up Hoodie Jacket',
+    });
+    expect(femZipHoodie.userData.hasHoodGroup).toBe(true);
+    expect(femZipHoodie.userData.hasRibbedCollar).toBe(false);
+    expect(femZipHoodie.userData.hoodVertEnd - femZipHoodie.userData.hoodVertStart).toBe(17 * 25);
+
+    // 2. Female Hood-On rear/lateral back shell stays strictly behind avatar_female_1.glb hair (-0.0671)
+    const femHoodOn = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      isHooded: true,
+      hoodMode: 'on',
+      layerOffset: 0.015,
+      garmentText: 'Grey Zip-Up Hoodie Jacket',
+    });
+    const fp = femHoodOn.attributes.position;
+    const hS = femHoodOn.userData.hoodVertStart;
+    let shallowestBackZ = -Infinity;
+    for (let i = 16; i <= 22; i++) {
+      for (let j = 3; j <= 33; j++) {
+        const vi = hS + i * 37 + j;
+        if (Math.abs(fp.getX(vi)) < 0.045 && fp.getY(vi) >= 1.50 && fp.getY(vi) <= 1.66 && fp.getZ(vi) < 0) {
+          if (fp.getZ(vi) > shallowestBackZ) shallowestBackZ = fp.getZ(vi);
+        }
+      }
+    }
+    expect(shallowestBackZ).toBeLessThan(-0.072);
+
+    // 3. Male mid-layer hoodie under outer slim-fit jacket: torso stays inside, Hood-Off triangle stays outside
+    const innerHoodie = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: false,
+      sleeveFactor: 0,
+      hasOuterwear: true,
+      hasSleevedOuterwear: true,
+      isHooded: true,
+      hoodMode: 'off',
+      pullHoodOverOuterwear: true,
+      outerLayerClearance: 0.040,
+      layerOffset: 0.013,
+      garmentText: "קפוצ'ון רוכסן שחור עם הדפס",
+    });
+    const outerJacket = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      isOverCoat: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      isHooded: false,
+      hoodMode: 'off',
+      layerOffset: 0.029,
+      garmentText: "Fashionable slim fit men's jacket",
+    });
+    expect(innerHoodie.userData.isInnerLayer).toBe(true);
+    expect(innerHoodie.userData.pullHoodOverOuterwear).toBe(true);
+    expect(outerJacket.userData.isSlimFit).toBe(false);
+
+    const hp = innerHoodie.attributes.position;
+    const jp = outerJacket.attributes.position;
+    for (let i = 0; i < 29 * 45; i++) {
+      const hx = hp.getX(i);
+      const hy = hp.getY(i);
+      const hz = hp.getZ(i);
+      if (hz >= -0.02 || hy < 1.05 || hy > 1.48) continue;
+      let bestD = Infinity;
+      let bestZ = 0;
+      for (let k = 0; k < 29 * 45; k++) {
+        if (jp.getZ(k) >= 0) continue;
+        const d = Math.hypot(jp.getX(k) - hx, jp.getY(k) - hy);
+        if (d < bestD) {
+          bestD = d;
+          bestZ = jp.getZ(k);
+        }
+      }
+      if (bestD < 0.025) {
+        expect(hz).toBeGreaterThan(bestZ + 0.005);
+      }
+    }
+
+    // 4. stripOpaqueBrightStudioHalos peels horizontal shoulder white halos on medium-grey garments
+    const W = 40;
+    const H = 40;
+    const rgba = new Uint8ClampedArray(W * H * 4);
+    for (let y = 8; y < 34; y++) {
+      for (let x = 6; x < 34; x++) {
+        const o = (y * W + x) * 4;
+        const isTopHalo = y <= 9;
+        rgba[o] = isTopHalo ? 248 : 158;
+        rgba[o + 1] = isTopHalo ? 248 : 160;
+        rgba[o + 2] = isTopHalo ? 248 : 162;
+        rgba[o + 3] = 255;
+      }
+    }
+    stripOpaqueBrightStudioHalos(rgba, W, H);
+    expect(rgba[(8 * W + 20) * 4 + 3]).toBe(0);
+    expect(rgba[(16 * W + 20) * 4 + 3]).toBe(255);
   });
 });

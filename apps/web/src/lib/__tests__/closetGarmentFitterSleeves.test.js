@@ -676,4 +676,37 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
     expect(extractZ(getBottomTopography({ name: 'Classic Straight Jeans' }).classes)).toBeGreaterThan(shoesZ);
     expect(extractZ(getDressTopography({ name: 'Midi Dress' }).classes)).toBeGreaterThan(shoesZ);
   });
+
+  test('2D male slim-fit bomber jacket stays hip-length and anchors vertical sleeve shoulders below chin height', () => {
+    const jacket = {
+      category: 'Outerwear',
+      sub_category: 'Jacket',
+      name: "Fashionable slim fit men's jacket",
+    };
+    const env = getGarmentAnatomicalEnvelope(jacket, 'outerwear', 'male');
+    const g = env.g;
+    expect(env.yBot0).toBeLessThanOrEqual(g.yHip);
+
+    const W = 180;
+    const H = 200;
+    const alpha = new Uint8ClampedArray(W * H);
+    for (let y = 0; y < H; y++) {
+      const f = y / (H - 1);
+      if (f < 0.14) {
+        fillRowSpan(alpha, W, H, y, 70, 110);
+      } else if (f < 0.28) {
+        fillRowSpan(alpha, W, H, y, 22, 158);
+      } else {
+        fillRowSpan(alpha, W, H, y, 18, 46);
+        fillRowSpan(alpha, W, H, y, 56, 124);
+        fillRowSpan(alpha, W, H, y, 134, 162);
+      }
+    }
+    const res = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
+    expect(res.needsVerticalSleeveRetarget).toBe(true);
+    const leftQuads = buildVerticalSleeveRetargetQuads(res.verticalLeftSleeve, -1, g, env.yTop0, 0.95, true);
+    // Sleeve cap anchors near shoulder line rather than up at chin height (g.yChin)
+    expect(leftQuads[0].dTop0.y).toBeGreaterThan(g.yChin + 8);
+    expect(leftQuads[0].dTop0.y).toBeLessThanOrEqual(g.yShoulders);
+  });
 });

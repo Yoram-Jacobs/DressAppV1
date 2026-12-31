@@ -911,9 +911,10 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       }
       const collarOverlayBoost = (vi >= collarVertStart && !geometry.userData?.isInnerLayer) ? 0.0052 : 0;
       // Guarantee folded posterior hood vertices always clear the morphed torso/back shell
-      // uniformly across their entire width so shoulder blades never poke through as "arms".
-      const foldedHoodBoost = (isFoldedHoodGeo && vi >= hoodVertStart && vi < hoodVertEnd && !geometry.userData?.isInnerLayer)
-        ? 0.016
+      // uniformly across their entire width — including pulled-out hoods layered over jackets/coats.
+      const isFoldedHoodVert = isFoldedHoodGeo && vi >= hoodVertStart && vi < hoodVertEnd;
+      const foldedHoodBoost = isFoldedHoodVert
+        ? (geometry.userData?.pullHoodOverOuterwear ? 0.036 : (!geometry.userData?.isInnerLayer ? 0.018 : 0))
         : 0;
       const reqR = skinR + Math.max(baseClear, effOptClear) + collarOverlayBoost + foldedHoodBoost;
       if (r < reqR) {
@@ -1009,6 +1010,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   const silhouetteShape = geometry.userData?.silhouetteShape || 'straight';
   const isUntuckedTop = Boolean(
     !geometry.userData?.isTucked &&
+    !geometry.userData?.isInnerLayer &&
     !geometry.userData?.isSlimFit &&
     !geometry.userData?.isStrapless &&
     !geometry.userData?.isSweetheart &&

@@ -1914,7 +1914,7 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
   }
   lumSamples.sort((a, b) => a - b);
   const coreLum = lumSamples.length > 0 ? lumSamples[Math.floor(lumSamples.length * 0.5)] : 128;
-  if (coreLum >= 165) return rgba;
+  if (coreLum >= 195) return rgba;
 
   const lumAt = (p) => {
     const o = p * 4;
@@ -1922,6 +1922,8 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
   };
 
   // 1. Peel up to 4px of bright neutral studio rim adjacent to transparent borders/slits
+  const minRimLum = Math.max(115, coreLum + (coreLum >= 145 ? 42 : 55));
+  const rimChromaMax = coreLum >= 145 ? 30 : 42;
   for (let pass = 0; pass < 4; pass++) {
     const toZero = [];
     for (let y = 0; y < h; y++) {
@@ -1938,40 +1940,57 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
         const r = rgba[p * 4], g = rgba[p * 4 + 1], b = rgba[p * 4 + 2];
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-        if (lum >= 115 && lum - coreLum >= 58 && chroma <= 42) {
+        if (lum >= minRimLum && chroma <= rimChromaMax) {
           // Protect genuine white sleeve stripes/cuffs/trims touching the silhouette edge:
           // skip if >= 5 neighboring opaque pixels in a 5x5 window are also bright, EXCEPT
-          // when this is a vertical neutral studio halo rim (chroma <= 24, lum >= 182) running
-          // continuously >= 6px down an open left/right border (bgL !== bgR) with dark garment cloth inward!
+          // when this is a continuous neutral studio halo rim (chroma <= 26, lum >= 182)
+          // running along an open vertical OR horizontal/shoulder border with darker garment cloth inward!
           let brightNbrs = 0;
+          const nbrBrightFloor = Math.max(165, coreLum + 38);
           for (let ny = Math.max(0, y - 2); ny <= Math.min(h - 1, y + 2); ny++) {
             for (let nx = Math.max(0, x - 2); nx <= Math.min(w - 1, x + 2); nx++) {
               const np = ny * w + nx;
-              if (rgba[np * 4 + 3] >= 180 && lumAt(np) >= 165) brightNbrs++;
+              if (rgba[np * 4 + 3] >= 180 && lumAt(np) >= nbrBrightFloor) brightNbrs++;
             }
           }
-          let isVerticalNeutralRim = false;
-          if (brightNbrs >= 5 && bgL !== bgR && !bgU && !bgD && lum >= 182 && chroma <= 24) {
-            let vRun = 0;
-            for (let dy = -3; dy <= 3; dy++) {
-              const sy = y + dy;
-              if (sy < 0 || sy >= h) continue;
-              const sp = sy * w + x;
-              const sA = rgba[sp * 4 + 3];
-              const sR = rgba[sp * 4], sG = rgba[sp * 4 + 1], sB = rgba[sp * 4 + 2];
-              const sLum = 0.299 * sR + 0.587 * sG + 0.114 * sB;
-              const sCh = Math.max(sR, sG, sB) - Math.min(sR, sG, sB);
-              if (sA >= 64 && sLum >= 178 && sCh <= 26) vRun++;
+          let isContinuousNeutralRim = false;
+          const contRimLum = Math.max(182, coreLum + 42);
+          if (brightNbrs >= 5 && lum >= contRimLum && chroma <= 26) {
+            if (bgL !== bgR && !bgU && !bgD) {
+              let vRun = 0;
+              for (let dy = -3; dy <= 3; dy++) {
+                const sy = y + dy;
+                if (sy < 0 || sy >= h) continue;
+                const sp = sy * w + x;
+                const sA = rgba[sp * 4 + 3];
+                const sR = rgba[sp * 4], sG = rgba[sp * 4 + 1], sB = rgba[sp * 4 + 2];
+                const sLum = 0.299 * sR + 0.587 * sG + 0.114 * sB;
+                const sCh = Math.max(sR, sG, sB) - Math.min(sR, sG, sB);
+                if (sA >= 64 && sLum >= contRimLum - 4 && sCh <= 26) vRun++;
+              }
+              if (vRun >= 6) isContinuousNeutralRim = true;
+            } else if (bgU !== bgD && !bgL && !bgR) {
+              let hRun = 0;
+              for (let dx = -3; dx <= 3; dx++) {
+                const sx = x + dx;
+                if (sx < 0 || sx >= w) continue;
+                const sp = y * w + sx;
+                const sA = rgba[sp * 4 + 3];
+                const sR = rgba[sp * 4], sG = rgba[sp * 4 + 1], sB = rgba[sp * 4 + 2];
+                const sLum = 0.299 * sR + 0.587 * sG + 0.114 * sB;
+                const sCh = Math.max(sR, sG, sB) - Math.min(sR, sG, sB);
+                if (sA >= 64 && sLum >= contRimLum - 4 && sCh <= 26) hRun++;
+              }
+              if (hRun >= 6) isContinuousNeutralRim = true;
             }
-            if (vRun >= 6) isVerticalNeutralRim = true;
           }
-          if (brightNbrs >= 5 && !isVerticalNeutralRim) continue;
+          if (brightNbrs >= 5 && !isContinuousNeutralRim) continue;
           const inDx = bgL && !bgR ? 4 : (bgR && !bgL ? -4 : 0);
           const inDy = bgU && !bgD ? 4 : (bgD && !bgU ? -4 : 0);
           const ix = Math.max(0, Math.min(w - 1, x + inDx));
           const iy = Math.max(0, Math.min(h - 1, y + inDy));
           const ip = iy * w + ix;
-          if (rgba[ip * 4 + 3] >= 160 && lumAt(ip) <= coreLum + 45) {
+          if (rgba[ip * 4 + 3] >= 160 && lumAt(ip) <= coreLum + 42) {
             toZero.push(p * 4 + 3);
           }
         }
@@ -1982,15 +2001,16 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
   }
 
   // 1b. Clear large neutral pale-grey/white un-matted rembg underarm shadow blobs (`>= 7px` thick
-  // in both axes touching a transparent gap in y >= 20%) when garment itself is dark or chromatic.
-  if (coreLum <= 145) {
+  // in both axes touching a transparent gap in y >= 20%) when garment itself is dark, chromatic, or medium grey.
+  if (coreLum <= 188) {
+    const blobMinLum = Math.max(176, coreLum + (coreLum >= 145 ? 44 : 58));
     const isNeutralStudio = (p) => {
       const o = p * 4;
       if (rgba[o + 3] < 120) return false;
       const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const ch = Math.max(r, g, b) - Math.min(r, g, b);
-      return lum >= 176 && lum - coreLum >= 58 && ch <= 24;
+      return lum >= blobMinLum && ch <= 24;
     };
     const seen = new Uint8Array(w * h);
     const yBlobMin = Math.floor(h * 0.20);
@@ -4364,13 +4384,13 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
         const r = px[o], g = px[o + 1], bl = px[o + 2];
         const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
         const ch = Math.max(r, g, bl) - Math.min(r, g, bl);
-        if (!patterned && domLum < 165) {
+        if (!patterned && domLum < 200) {
           const lumCutoff = domLum < 95 ? Math.max(105, domLum + 42) : Math.max(160, domLum + 35);
           if (lum > lumCutoff && (ch <= 48 || Math.hypot(r - domR, g - domG, b - domB) > 75)) {
             continue;
           }
-        } else if (domLum < 120 && lum > domLum + 95 && ch <= 34) {
-          // Reject isolated bright neutral white cuff/tag/stripe artifacts on dark patterned outer borders
+        } else if (domLum < 145 && lum > Math.max(190, domLum + 75) && ch <= 32) {
+          // Reject isolated bright neutral white cuff/tag/halo artifacts on dark/chromatic patterned outer borders
           continue;
         }
         sR += r; sG += g; sB += bl; sN++;

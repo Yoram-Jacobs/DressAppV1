@@ -35,6 +35,7 @@ import {
   detectGarmentInteriorOpening,
   applyInteriorOpeningAlphaMask,
   buildOpenFrontBackPanelCanvas,
+  stripOpaqueBrightStudioHalos,
 } from './fabricPixelSynth';
 
 const SVG_W = 200;
@@ -393,12 +394,15 @@ export function getGarmentAnatomicalEnvelope(
     easeMult = roleKey === 'outerwear' ? 1.09 : 1.06;
     if (/(?:^|[^\p{L}\p{N}])(?:crop|bolero|shrug|[הו]?(?:קרופ|עליונית\s*קצרה))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
       yBot0 = g.yWaist + 4.0;
-    } else if (/(?:^|[^\p{L}\p{N}])(?:trench|overcoat|duster|cardigan|achkan|sherwani|long\s+coat|maxi\s+coat|[הו]?(?:מעיל\s*ארוך|טרנץ))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
+    } else if (/(?:^|[^\p{L}\p{N}])(?:trench|overcoat|duster|cardigan|achkan|sherwani|long\s+coat|maxi\s+coat|parka|[הו]?(?:מעיל\s*ארוך|טרנץ|פארקה))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
       yBot0 = g.yKnees + 14.0;
       flareExtra = 6.5;
+    } else if (/(?:^|[^\p{L}\p{N}])(?:bomber|biker|moto|denim|trucker|varsity|harrington|blouson|flight|slim(?:[-\s]?fit)?\b|windbreaker|[הו]?(?:בומבר|ז['׳]?קט\s*ג['׳]?ינס|ז['׳]?קט\s*עור))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
+      yBot0 = g.yHip - 1.5;
+      flareExtra = 1.5;
     } else {
-      yBot0 = g.yHip + 9.0;
-      flareExtra = 3.0;
+      yBot0 = g.yHip + 3.0;
+      flareExtra = 2.0;
     }
     yTop0 = g.yChin - 0.6;
   } else if (roleKey === 'bottom') {
@@ -1587,7 +1591,10 @@ export function detectTopTorsoAndSleeves(croppedAlpha, cropW, cropH, topCenterU 
         }
         const sleeveRun = side < 0 ? sideRuns[0] : sideRuns[sideRuns.length - 1];
         const xOuter = side < 0 ? sleeveRun.start : sleeveRun.end;
-        const xInner = side < 0 ? Math.min(sleeveRun.end, innerClampX) : Math.max(sleeveRun.start, innerClampX);
+        const rawInner = side < 0 ? Math.min(sleeveRun.end, innerClampX) : Math.max(sleeveRun.start, innerClampX);
+        const rawW = Math.abs(rawInner - xOuter) + 1;
+        const insetPx = rawW >= 8 ? 1 : 0;
+        const xInner = side < 0 ? Math.max(xOuter + 2, rawInner - insetPx) : Math.min(xOuter - 2, rawInner + insetPx);
         const w = Math.abs(xInner - xOuter) + 1;
         if (w >= 3) {
           rawRows.push({
@@ -2067,16 +2074,16 @@ export function buildSleeveRetargetQuads(
 
   const waypoints = getCanonicalArmSpine(g, isLooseOrOuterwear);
   const stations = [];
-  const capX = g.x0 + side * (g.wShoulders * 0.72);
-  const capY = yTop0 + 0.8;
+  const capX = g.x0 + side * (g.wShoulders * 0.66);
+  const yShoulderCap = Math.max(yTop0 + 0.8, (g.yShoulders || (yTop0 + 10)) - (isLooseOrOuterwear ? 8.5 : 6.5));
+  const capY = yShoulderCap;
   const shoulderArcFrac = 0.32;
   const spJoin = sampleCanonicalArmSpine(waypoints, Math.min(1, shoulderArcFrac * targetArmFrac), side, g.x0);
   const p2X = spJoin.cx + spJoin.nxTop * spJoin.r;
   const p2Y = spJoin.cy + spJoin.nyTop * spJoin.r;
-  // High outer deltoid control point so the sleeve flows continuously over the shoulder top
-  // from the torso seam without any dip or bare-skin triangular indentation.
-  const ctrlX = g.x0 + side * Math.max(g.wShoulders * (isLooseOrOuterwear ? 1.22 : 1.10), Math.abs(p2X - g.x0) * 0.96);
-  const ctrlY = yTop0 + 1.4;
+  // Smooth outer deltoid control point anchored to real shoulder height (never chin-high on collared jackets)
+  const ctrlX = g.x0 + side * Math.max(g.wShoulders * (isLooseOrOuterwear ? 1.18 : 1.08), Math.abs(p2X - g.x0) * 0.96);
+  const ctrlY = yShoulderCap + 1.0;
 
   for (let k = 0; k <= segments; k++) {
     const u = k / segments;
@@ -2176,16 +2183,17 @@ export function buildVerticalSleeveRetargetQuads(
 
   const waypoints = getCanonicalArmSpine(g, isLooseOrOuterwear);
   const stations = [];
-  const capX = g.x0 + side * (g.wShoulders * 0.72);
-  const capY = yTop0 + 0.8;
+  const capX = g.x0 + side * (g.wShoulders * 0.66);
+  const yShoulderCap = Math.max(yTop0 + 0.8, (g.yShoulders || (yTop0 + 10)) - (isLooseOrOuterwear ? 8.5 : 6.5));
+  const capY = yShoulderCap;
   const armpitX = g.x0 + side * (g.wChest * 0.78);
   const armpitY = g.yChest + 6.0;
   const shoulderArcFrac = 0.34;
   const spJoin = sampleCanonicalArmSpine(waypoints, Math.min(1, shoulderArcFrac * targetArmFrac), side, g.x0);
   const p2X = spJoin.cx + spJoin.nxTop * spJoin.r;
   const p2Y = spJoin.cy + spJoin.nyTop * spJoin.r;
-  const ctrlX = g.x0 + side * Math.max(g.wShoulders * (isLooseOrOuterwear ? 1.24 : 1.12), Math.abs(p2X - g.x0) * 0.96);
-  const ctrlY = yTop0 + 1.4;
+  const ctrlX = g.x0 + side * Math.max(g.wShoulders * (isLooseOrOuterwear ? 1.18 : 1.10), Math.abs(p2X - g.x0) * 0.96);
+  const ctrlY = yShoulderCap + 1.0;
 
   for (let k = 0; k <= segments; k++) {
     const u = k / segments;
@@ -3758,10 +3766,22 @@ function warpRealGarmentPhotoToDefaultCanvas(
       g,
       easeMult: env.easeMult,
     });
+    const isLongOuterCoat =
+      roleKey === 'dress' ||
+      roleKey === 'full_body' ||
+      /(?:^|[^\p{L}\p{N}])(?:trench|overcoat|duster|cardigan|achkan|sherwani|long\s+coat|maxi\s+coat|parka|robe|cloak|cape|[הו]?(?:מעיל\s*ארוך|טרנץ|פארקה))(?=$|[^\p{L}\p{N}])/iu.test(
+        `${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.category || ''}`
+      );
     if (isFloorLengthGown) {
       yBot0 = g.yFeet + 4.5;
     } else if (Number.isFinite(yBotPhoto)) {
-      yBot0 = yBotPhoto;
+      if (isLongOuterCoat) {
+        yBot0 = yBotPhoto;
+      } else {
+        // Prevent narrow slim-fit waist/bomber jackets and hoodies from stretching past the hips
+        const maxStandardUpperYBot = env.yBot0 + (roleKey === 'outerwear' ? 4.5 : 3.5);
+        yBot0 = Math.min(yBotPhoto, maxStandardUpperYBot);
+      }
     }
 
     if (
@@ -3823,7 +3843,10 @@ function warpRealGarmentPhotoToDefaultCanvas(
         : isMidLayerShell
           ? Math.max(g.wChest + 9.5, g.wHip + 8.5, g.wShoulders * 0.98) * env.easeMult
           : Math.max(g.wChest + 6.0, g.wHip + 3.8, g.wShoulders * 0.84) * env.easeMult;
-      const torsoHalfDestPx = torsoTargetHalfW * SCALE;
+      const shoulderTopHalfW = isOuterShell
+        ? Math.min(torsoTargetHalfW, g.wShoulders * 1.04 * env.easeMult)
+        : Math.min(torsoTargetHalfW, g.wShoulders * 0.96 * env.easeMult);
+      const edgeTrimPx = leftTorsoSrcW > 12 && rightTorsoSrcW > 12 ? 1 : 0;
 
       for (let s = 0; s < SLICES; s++) {
         const t0 = s / SLICES;
@@ -3841,11 +3864,17 @@ function warpRealGarmentPhotoToDefaultCanvas(
         const dy = ySvgTop * SCALE;
         const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
 
+        // Smoothly taper top torso slices into the shoulder seam so collared jackets blend
+        // into their sleeves without a harsh rectangular step.
+        const tShBlend = Math.min(1, t0 / 0.22);
+        const smoothSh = tShBlend * tShBlend * (3 - 2 * tShBlend);
+        const sliceHalfDestPx = (shoulderTopHalfW + (torsoTargetHalfW - shoulderTopHalfW) * smoothSh) * SCALE;
+
         // Always sample the full torso half-width so narrow upper collar rims and sloped
         // shoulders are never stretched horizontally into a bar across the neck/throat.
-        const srcLX = sleeveInfo.torsoLeftX;
-        const srcLW = leftTorsoSrcW;
-        const srcRW = rightTorsoSrcW;
+        const srcLX = sleeveInfo.torsoLeftX + edgeTrimPx;
+        const srcLW = Math.max(1, leftTorsoSrcW - edgeTrimPx);
+        const srcRW = Math.max(1, rightTorsoSrcW - edgeTrimPx);
 
         ctx.drawImage(
           cropCanvas,
@@ -3853,9 +3882,9 @@ function warpRealGarmentPhotoToDefaultCanvas(
           syL,
           srcLW,
           shL,
-          g.x0 * SCALE - torsoHalfDestPx,
+          g.x0 * SCALE - sliceHalfDestPx,
           dy,
-          torsoHalfDestPx + 0.5,
+          sliceHalfDestPx + 0.5,
           dh
         );
         ctx.drawImage(
@@ -3866,7 +3895,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
           shR,
           g.x0 * SCALE,
           dy,
-          torsoHalfDestPx,
+          sliceHalfDestPx,
           dh
         );
       }
@@ -5057,6 +5086,15 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
               modifiedFringe = true;
             }
             croppedAlpha[i] = a;
+          }
+          if (['top', 'mid_layer', 'outerwear', 'dress', 'full_body', 'bottom'].includes(roleKey)) {
+            stripOpaqueBrightStudioHalos(cropData, cropW, cropH);
+            for (let i = 0; i < cropW * cropH; i++) {
+              if (cropData[i * 4 + 3] !== croppedAlpha[i]) {
+                croppedAlpha[i] = cropData[i * 4 + 3];
+                modifiedFringe = true;
+              }
+            }
           }
           if (modifiedFringe) {
             cropCtx.putImageData(cropImageData, 0, 0);

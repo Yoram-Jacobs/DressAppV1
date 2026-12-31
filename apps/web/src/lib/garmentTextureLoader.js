@@ -31,6 +31,7 @@ import { extractShoePhotoLayout } from './footwearFitting';
 import { extractBagPhotoLayout } from './bagBuilder3D';
 import { extractGlovePhotoLayout } from './gloveBuilder3D';
 import { extractBeltPhotoLayout } from './beltBuilder3D';
+import { computeEyewearLevelTransform } from './avatarViewer2DMath';
 
 // Bounded LRU cache (capped at 16 textures) with automatic VRAM disposal
 const MAX_TEXTURE_CACHE_ENTRIES = 16;
@@ -1208,6 +1209,18 @@ export function classifyInteriorAlphaHoles(imageData, options = {}) {
       (bh / Math.max(1, bw) > 1.25 || brightFringeCount < Math.max(3, borderCount * 0.12))
     ) {
       cutoutReason = 'lateral_sleeve_gap';
+    } else if (
+      !isNonApparelSlot &&
+      (bw / Math.max(1, bh) > 3.5 || bh / Math.max(1, bw) > 3.5) &&
+      areaRatio < 0.015
+    ) {
+      cutoutReason = 'narrow_slit_cutout';
+    } else if (
+      !isNonApparelSlot &&
+      (nx < 0.20 || nx > 0.80 || ny < 0.12 || ny > 0.88) &&
+      areaRatio < 0.012
+    ) {
+      cutoutReason = 'edge_pinhole_cutout';
     } else if (borderCount < Math.max(3, Math.floor(Math.sqrt(area) * 0.5))) {
       cutoutReason = 'unbounded_cutout';
     } else if (meanBorderLum >= 165 && domLum >= 155 && areaRatio > 0.008) {
@@ -2157,6 +2170,50 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
       cropCanvas.height = th;
       cropCtx.drawImage(tmp, 0, 0);
       cleanCropImgData = cropCtx.getImageData(0, 0, tw, th);
+    }
+
+    // 5. Auto-level diagonally photographed eyewear/sunglasses frames in 3D just like 2D
+    if ((backSynthOptions?.rawSlot || '').toLowerCase() === 'glasses' && cleanCropImgData?.data) {
+      const gw = cropCanvas.width;
+      const gh = cropCanvas.height;
+      const gAlpha = new Uint8ClampedArray(gw * gh);
+      const gd = cleanCropImgData.data;
+      for (let pi = 0; pi < gAlpha.length; pi++) gAlpha[pi] = gd[pi * 4 + 3];
+      const lvl = computeEyewearLevelTransform(gAlpha, gw, gh);
+      if (lvl?.shouldRotate) {
+        const diag = Math.ceil(Math.hypot(gw, gh)) + 4;
+        const rotCanvas = document.createElement('canvas');
+        rotCanvas.width = diag;
+        rotCanvas.height = diag;
+        const rotCtx = rotCanvas.getContext('2d', { willReadFrequently: true });
+        if (rotCtx) {
+          rotCtx.translate(diag * 0.5, diag * 0.5);
+          rotCtx.rotate(-lvl.angleRad);
+          rotCtx.drawImage(cropCanvas, -gw * 0.5, -gh * 0.5);
+          const rotData = rotCtx.getImageData(0, 0, diag, diag).data;
+          let rMinX = diag, rMinY = diag, rMaxX = -1, rMaxY = -1;
+          for (let ry = 0; ry < diag; ry++) {
+            const rowOff = ry * diag;
+            for (let rx = 0; rx < diag; rx++) {
+              if (rotData[(rowOff + rx) * 4 + 3] > 35) {
+                if (rx < rMinX) rMinX = rx;
+                if (rx > rMaxX) rMaxX = rx;
+                if (ry < rMinY) rMinY = ry;
+                if (ry > rMaxY) rMaxY = ry;
+              }
+            }
+          }
+          if (rMaxX > rMinX && rMaxY > rMinY) {
+            const rw = rMaxX - rMinX + 1;
+            const rh = rMaxY - rMinY + 1;
+            cropCanvas.width = rw;
+            cropCanvas.height = rh;
+            cropCtx.clearRect(0, 0, rw, rh);
+            cropCtx.drawImage(rotCanvas, rMinX, rMinY, rw, rh, 0, 0, rw, rh);
+            cleanCropImgData = cropCtx.getImageData(0, 0, rw, rh);
+          }
+        }
+      }
     }
   } catch {}
 

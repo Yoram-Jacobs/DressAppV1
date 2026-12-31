@@ -3985,6 +3985,7 @@ export function createRealisticTopGeometry({
   hasBottom = false,
   hasOuterwear = false,
   hasSleevedOuterwear = hasOuterwear,
+  isOverCoat = false,
   isTucked = false,
   isHooded = false,
   hoodMode = 'off',
@@ -4347,7 +4348,7 @@ export function createRealisticTopGeometry({
   } else if (isRibbedOrCrewJacket && !effectiveHoodOn) {
     topVTop = Math.min(topVTop, 0.79);
   }
-  const hasRibbedJacketCollar = Boolean(isRibbedOrCrewJacket && !effectiveHoodOn && !isCollaredShirt);
+  const hasRibbedJacketCollar = Boolean(isRibbedOrCrewJacket && !effectiveIsHooded && !effectiveHoodOn && !isCollaredShirt);
   const isRoundNeckTop = Boolean(
     (!isOuterwear || effectiveHoodOn || isRibbedOrCrewJacket) &&
     !isCollaredShirt &&
@@ -4486,8 +4487,8 @@ export function createRealisticTopGeometry({
       targetRx = targetRx * (1 - tFlare) + Math.max(targetRx, flareRx) * tFlare;
     }
 
-    if (!isOuterwear && hasOuterwear) {
-      // Inner top worn under blazer/jacket/coat stays snug within outerwear cavity
+    if (hasOuterwear) {
+      // Inner top or mid-layer hoodie worn under blazer/jacket/coat stays snug within outerwear cavity
       targetRx = Math.min(targetRx, torso.rx + Math.max(0.001, localOff - 0.002));
     } else if (!isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04) {
       const tGrav = 1 - smoothstep(yBust - 0.12, yBust + 0.04, y);
@@ -4618,7 +4619,7 @@ export function createRealisticTopGeometry({
     const czBase = envBelowHip ? envBelowHip.cz : (torso.cz || 0);
     let rawRzF = envBelowHip ? envBelowHip.rzFront + (isOuterwear && y < yWaist ? 0.008 : 0) : ((torso.rzFront || torso.rz) + localOff);
     let rawRzB = envBelowHip ? envBelowHip.rzBack + (isOuterwear && y < yWaist ? 0.008 : 0) : ((torso.rzBack || torso.rz) + localOff);
-    if (!isOuterwear && hasOuterwear && !isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04 && !envBelowHip) {
+    if (hasOuterwear && !isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04 && !envBelowHip) {
       rawRzF = (torso.rzFront || torso.rz) + localOff;
       rawRzB = (torso.rzBack || torso.rz) + localOff;
     } else if (!isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04 && !envBelowHip) {
@@ -4633,7 +4634,7 @@ export function createRealisticTopGeometry({
     if (isLongStraightGarment && y < yHipTop) {
       rawRzB = Math.max(rawRzB, czBase - hipBackZTop);
     }
-    if (isOuterwear && y < yWaist) {
+    if (isOuterwear && !hasOuterwear && y < yWaist) {
       rawRzB = Math.max(rawRzB, (torso.rzBack || torso.rz) + localOff + 0.010);
     }
 
@@ -4648,7 +4649,7 @@ export function createRealisticTopGeometry({
     const scapZoneW = !isStraplessTop
       ? smoothstep(isMale ? 1.20 : 1.18, isMale ? 1.32 : 1.28, y) * collarDepthFade
       : 0;
-    const underOuterDepthScale = !isOuterwear && hasOuterwear ? 0.0 : 1.0;
+    const underOuterDepthScale = hasOuterwear ? 0.0 : 1.0;
     const rearAxillaW = (!isFront && !isStraplessTop && isMale)
       ? smoothstep(1.22, 1.29, y) * (1 - smoothstep(1.38, 1.45, y)) * Math.exp(-Math.pow((absSin - 0.80) / 0.22, 2))
       : 0;
@@ -4660,7 +4661,7 @@ export function createRealisticTopGeometry({
       ? 0.007 * underOuterDepthScale * scapZoneW * Math.exp(-Math.pow((absSin - 0.42) / 0.38, 2))
       : 0;
 
-    const backEase = (lowerTuckFlag ? (0.006 * Math.pow(1 - uTuck, 2)) : (isOuterwear ? 0.010 : 0.006 * underOuterDepthScale)) * (0.25 + 0.75 * collarDepthFade);
+    const backEase = (lowerTuckFlag ? (0.006 * Math.pow(1 - uTuck, 2)) : (isOuterwear ? 0.010 * underOuterDepthScale : 0.006 * underOuterDepthScale)) * (0.25 + 0.75 * collarDepthFade);
     const tUpperExp = smoothstep(yWaist - 0.06, yWaist + 0.08, y);
     const baseFrontExp = isStraplessTop ? 0.56 : (0.58 * (1 - tUpperExp) + 0.55 * tUpperExp);
     const baseBackExp = isStraplessTop ? 0.62 : (0.60 * (1 - tUpperExp) + 0.58 * tUpperExp);
@@ -5444,18 +5445,19 @@ export function createRealisticTopGeometry({
       }
     } else if (shouldPullHoodOverOuter) {
       // Pulled-out folded hood emerging cleanly FROM the neck/collar opening and draping
-      // flush OVER the back & collar of outerwear (jacket/coat) as a realistic upside-down
+      // flush OVER the upper back & collar of outerwear (jacket/coat) as a realistic upside-down
       // rounded-corner triangle (broad upper shoulders tapering to a softly rounded point).
       const nyHood = 16;
       const nxHood = 24;
-      const yNapeCenter = isMale ? 1.522 : 1.446;
-      const yNapeSide = isMale ? 1.512 : 1.436;
-      const yCrestCenter = isMale ? 1.516 : 1.440;
-      const yCrestSide = isMale ? 1.500 : 1.426;
-      const yBotCowl = isMale ? 1.310 : 1.248;
+      const yNapeCenter = isMale ? 1.528 : 1.450;
+      const yNapeSide = isMale ? 1.516 : 1.438;
+      const yCrestCenter = isMale ? 1.524 : 1.446;
+      const yCrestSide = isMale ? 1.508 : 1.432;
+      const yBotCowl = isMale ? 1.335 : 1.268;
       const rxCollar = isMale ? 0.092 : 0.076;
       const rxShoulderMax = isMale ? 0.148 : 0.128;
-      const rxTip = isMale ? 0.036 : 0.030;
+      const rxTip = isMale ? 0.034 : 0.028;
+      const effOuterClr = Math.max(resolvedOuterClearance, 0.038);
 
       for (let i = 0; i <= nyHood; i++) {
         const v = i / nyHood;
@@ -5496,23 +5498,23 @@ export function createRealisticTopGeometry({
           const yDrape = yCrestHere - drapeV * (yCrestHere - yBotHere);
           const xDrape = s * rx;
 
-          const collarArchLift = Math.sin(collarExitT * Math.PI) * (isMale ? 0.010 : 0.008) * (0.45 + 0.55 * archS);
+          const collarArchLift = Math.sin(collarExitT * Math.PI) * (isMale ? 0.012 : 0.010) * (0.45 + 0.55 * archS);
           const xH = neckPt.x * (1 - exitSmooth) + xDrape * exitSmooth;
           const yH = (neckPt.y * (1 - exitSmooth) + yDrape * exitSmooth) + collarArchLift;
 
           const sl = torsoAt(Math.max(0.65, yH), isMale);
-          const rxOuter = sl.rx + resolvedOuterClearance + 0.008;
-          const rzOuterBack = (sl.rzBack || sl.rz) + resolvedOuterClearance + 0.005;
+          const rxOuter = sl.rx + effOuterClr + 0.010;
+          const rzOuterBack = (sl.rzBack || sl.rz) + effOuterClr + 0.012;
           const latRatio = clamp(Math.abs(xH) / Math.max(0.06, rxOuter), 0, 0.95);
           const zOuterSurf = sl.cz - rzOuterBack * Math.pow(Math.max(0, 1 - latRatio * latRatio), 0.28);
 
-          const collarRoll = Math.sin(collarExitT * Math.PI * 0.5) * (1 - smoothstep(0.16, 0.42, v)) * 0.014 * Math.pow(archS, 0.65);
-          const bodyLoft = (0.011 + 0.022 * foldArch) * Math.pow(archS, 0.68) * (1 - 0.45 * tipRound);
+          const collarRoll = Math.sin(collarExitT * Math.PI * 0.5) * (1 - smoothstep(0.16, 0.42, v)) * 0.015 * Math.pow(archS, 0.65);
+          const bodyLoft = (0.012 + 0.022 * foldArch) * Math.pow(archS, 0.68) * (1 - 0.45 * tipRound);
           const centerCrease = 0.005 * Math.exp(-Math.pow(s / 0.22, 2)) * foldArch;
-          const edgeClear = 0.0075;
+          const edgeClear = 0.012;
           const zDrape = zOuterSurf - edgeClear - Math.max(0, collarRoll + bodyLoft - centerCrease);
 
-          const zNape = Math.min(neckPt.z - 0.012, zOuterSurf + 0.004 * (1 - absS) - 0.004 * absS);
+          const zNape = Math.min(neckPt.z - 0.014, zOuterSurf + 0.002 * (1 - absS) - 0.006 * absS);
           const zH = zNape * (1 - exitSmooth) + zDrape * exitSmooth;
 
           verts.push(xH, yH, zH);
@@ -5942,7 +5944,7 @@ export function createRealisticTopGeometry({
         collarIndices.push(a, b, c, b, d, c);
       }
     }
-  } else if (isLapelOuterwear && collarIndices.length === 0) {
+  } else if (isLapelOuterwear && !effectiveIsHooded && collarIndices.length === 0) {
     // Physical 3D tailored standing collar band for ALL lapel outerwear (trench coats, overcoats,
     // peacoats, blazers, and tailored jackets — both women & men, all colors, onboarding + Closet).
     // Eliminates flat crew-neck back silhouettes and detached inward-pointing front lapel corners.
@@ -6032,7 +6034,9 @@ export function createRealisticTopGeometry({
     ? [...frontIndices, ...backIndices, ...tileIndices]
     : [...frontIndices, ...backIndices];
   geo.setIndex(null);
-  const detailIndices = collarIndices.length > 0 ? collarIndices : hoodIndices;
+  const detailIndices = (effectiveIsHooded && hoodIndices.length > 0)
+    ? hoodIndices
+    : (collarIndices.length > 0 ? collarIndices : hoodIndices);
   if (detailIndices.length > 0) {
     allIndices = [...allIndices, ...detailIndices];
   }
@@ -6126,9 +6130,10 @@ export function createRealisticTopGeometry({
     isStrapless: isStraplessTop,
     isSweetheart,
     isTucked: Boolean(isTucked),
-    isSlimFit: Boolean(isSlimFitCut),
+    isSlimFit: Boolean(isSlimFitCut && !isOverCoat),
     isOuterwear: Boolean(isOuterwear),
-    isInnerLayer: Boolean(!isOuterwear && hasOuterwear),
+    isInnerLayer: Boolean(hasOuterwear),
+    pullHoodOverOuterwear: Boolean(shouldPullHoodOverOuter),
     hasStandingCollar: Boolean(isCollaredShirt),
     hasRibbedCollar: Boolean(hasRibbedJacketCollar),
     hasCollarLapels: Boolean(isCollaredShirt),
@@ -6177,11 +6182,11 @@ function createRaisedHoodEvaluator(isMale, effLayerOffset = 0, sampleTorsoCollar
   const czHead = isMale ? 0.019 : 0.045;
   const zBrow = isMale ? 0.118 : 0.134;
   const zCheek = isMale ? 0.088 : 0.106;
-  const yBackTop = isMale ? 1.778 : 1.681;
+  const yBackTop = isMale ? 1.778 : 1.686;
   const yBackNape = isMale ? 1.534 : 1.447;
   const ySideNape = isMale ? 1.531 : 1.444;
   const yFrontThroat = isMale ? 1.488 : 1.421;
-  const zBackOcc = isMale ? -0.120 : -0.098;
+  const zBackOcc = isMale ? -0.120 : -0.114;
   const collarRx = (isMale ? 0.076 : 0.058) + Math.max(0.014, effLayerOffset * 1.05);
   const headCoreY = yCenter - 0.02;
 
@@ -6251,11 +6256,18 @@ function createRaisedHoodEvaluator(isMale, effLayerOffset = 0, sampleTorsoCollar
       Math.sin(t * Math.PI) *
       Math.pow(Math.max(0, 1 - absS * 1.10), 1.4);
     const yUpper = yF * (1 - t) + yB * t + crownLift;
-    const zUpper = zF * Math.cos(t * Math.PI * 0.5) + zB * Math.sin(t * Math.PI * 0.5);
+    const zUpper =
+      czHead +
+      (zF - czHead) * Math.cos(t * Math.PI * 0.5) +
+      (zB - czHead) * Math.sin(t * Math.PI * 0.5);
 
     const seamW = Math.pow(smoothstep(0.56, 1.0, absS), 1.45);
     const dySeam = pSeam.y - (pSeamFront.y * (1 - t) + pSeamBack.y * t);
-    const dzSeam = pSeam.z - (pSeamFront.z * Math.cos(t * Math.PI * 0.5) + pSeamBack.z * Math.sin(t * Math.PI * 0.5));
+    const dzSeam =
+      pSeam.z -
+      (czHead +
+        (pSeamFront.z - czHead) * Math.cos(t * Math.PI * 0.5) +
+        (pSeamBack.z - czHead) * Math.sin(t * Math.PI * 0.5));
 
     let x = xUpper * (1 - seamW * Math.sin(t * Math.PI * 0.5)) + pSeam.x * seamW;
     let y = yUpper + seamW * dySeam;

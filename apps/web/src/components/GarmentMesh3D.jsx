@@ -976,7 +976,7 @@ export function GarmentMeshCore({
       const layerOffset = baseOwOff + extraCoatShift;
       const suppressInnerSleeves = Boolean(hasSleevedOverCoat);
       const pullHoodOverOuterwear = Boolean(itemIsHooded && hasOverCoat);
-      const outerLayerClearance = 0.036;
+      const outerLayerClearance = 0.040;
 
       const isExplicitSleevelessOw =
         sleeveStyle.type === 'sleeveless' &&
@@ -989,6 +989,7 @@ export function GarmentMeshCore({
       return createRealisticTopGeometry({
         isMale,
         isOuterwear: true,
+        isOverCoat: Boolean(isOverCoat),
         hasSleeves: !suppressInnerSleeves && !isExplicitSleevelessOw,
         sleeveFactor: resolveEffectiveSleeveFactor({
           sleeveStyle,
@@ -996,7 +997,7 @@ export function GarmentMeshCore({
           suppress: suppressInnerSleeves || isExplicitSleevelessOw,
         }),
         hasBottom,
-        hasOuterwear: suppressInnerSleeves,
+        hasOuterwear: Boolean(hasOverCoat),
         hasSleevedOuterwear: suppressInnerSleeves,
         isTucked: false,
         isHooded: itemIsHooded,
@@ -1253,7 +1254,7 @@ export function GarmentMeshCore({
             isGarterArchetype ||
             isJumpsuitArchetype ||
             (rawSlot === 'bottom' && !shellFit?.isSkirt),
-          minClearance: rawSlot === 'outerwear' ? (isOverCoat ? 0.029 : (hasOverCoat ? 0.013 : (isOuterwearMidLayer(garmentText) ? 0.014 : 0.022))) : undefined,
+          minClearance: rawSlot === 'outerwear' ? (isOverCoat ? 0.030 : (hasOverCoat ? 0.011 : (isOuterwearMidLayer(garmentText) ? 0.014 : 0.022))) : undefined,
           minShoulderClearance: shoulderClearance,
         });
     // Footwear follows the heeled foot pose applied to the avatar
