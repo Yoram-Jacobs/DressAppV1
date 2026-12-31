@@ -1113,8 +1113,8 @@ function appendArmSleevesToGeometry({
   }
   const yAcromion = cutStyle === 'cap'
     ? (isMale ? 1.445 : 1.378)
-    : (isMale ? 1.476 : 1.394);
-  const yShoulderCapRoof = Math.min(yAcromion, (Number.isFinite(yShoulder) ? yShoulder : yAcromion) + 0.002);
+    : (isMale ? 1.479 : 1.397);
+  const yShoulderCapRoof = Math.min(yAcromion, (Number.isFinite(yShoulder) ? yShoulder : yAcromion) + 0.004);
   // Precompute the actual outer torso shoulder slope height near the acromion so wide-ease
   // coats, trenches, blazers, and cardigans never create a stepped upward bump where the
   // sleeve root exits past the torsoRoofPts search radius.
@@ -1154,8 +1154,8 @@ function appendArmSleevesToGeometry({
         [0.408, 0.902, 0.018],
       ];
   const armR = isMale
-    ? [0.094, 0.088, 0.072, 0.058, 0.045]
-    : [0.072, 0.060, 0.050, 0.041, 0.035];
+    ? [0.094, 0.092, 0.074, 0.058, 0.045]
+    : [0.072, 0.066, 0.052, 0.041, 0.035];
   const isShortFittedSleeve =
     effSleeveFactor <= 0.55 &&
     cutStyle !== 'puff' &&
@@ -1165,33 +1165,43 @@ function appendArmSleevesToGeometry({
 
   const sampleArmAt = (side, t) => {
     const segs = armPts.length - 1;
+    const cr = (a, b, c, d, f) => {
+      const f2 = f * f;
+      const f3 = f2 * f;
+      return 0.5 * (
+        2 * b +
+        (-a + c) * f +
+        (2 * a - 5 * b + 4 * c - d) * f2 +
+        (-a + 3 * b - 3 * c + d) * f3
+      );
+    };
+    const evalArmPos = (tau) => {
+      const sc = clamp(tau, 0, 1) * segs;
+      const k = Math.min(segs - 1, Math.floor(sc));
+      const f = sc - k;
+      const pM1 = armPts[Math.max(0, k - 1)];
+      const p0 = armPts[k];
+      const p1 = armPts[k + 1];
+      const p2 = armPts[Math.min(segs, k + 2)];
+      const armscyeBlend = 1 - smoothstep(0.0, 0.30, tau);
+      const zRaw = cr(pM1[2], p0[2], p1[2], p2[2], f);
+      return [
+        side * cr(pM1[0], p0[0], p1[0], p2[0], f),
+        cr(pM1[1], p0[1], p1[1], p2[1], f),
+        zRaw * (1 - armscyeBlend * 0.40) + effArmscyeCz * (armscyeBlend * 0.40),
+      ];
+    };
+    const pos = evalArmPos(t);
+    const dt = 0.025;
+    const pA = evalArmPos(t - dt);
+    const pB = evalArmPos(t + dt);
+    const tx = pB[0] - pA[0];
+    const ty = pB[1] - pA[1];
+    const tz = pB[2] - pA[2];
+    const tl = Math.hypot(tx, ty, tz) || 1;
     const sc = clamp(t, 0, 1) * segs;
     const k = Math.min(segs - 1, Math.floor(sc));
     const f = sc - k;
-    const p0 = armPts[k], p1 = armPts[k + 1];
-    const armscyeBlend = 1 - smoothstep(0.0, 0.30, t);
-    const zRaw = p0[2] + (p1[2] - p0[2]) * f;
-    const pos = [
-      side * (p0[0] + (p1[0] - p0[0]) * f),
-      p0[1] + (p1[1] - p0[1]) * f,
-      zRaw * (1 - armscyeBlend * 0.72) + effArmscyeCz * (armscyeBlend * 0.72),
-    ];
-    // Smooth tangent across segment joints using central difference so shoulder cap has C1 curvature
-    const dt = 0.02;
-    const tA = clamp(t - dt, 0, 1) * segs;
-    const tB = clamp(t + dt, 0, 1) * segs;
-    const kA = Math.min(segs - 1, Math.floor(tA)), fA = tA - kA;
-    const kB = Math.min(segs - 1, Math.floor(tB)), fB = tB - kB;
-    const xA = armPts[kA][0] + (armPts[kA + 1][0] - armPts[kA][0]) * fA;
-    const yA = armPts[kA][1] + (armPts[kA + 1][1] - armPts[kA][1]) * fA;
-    const zA = armPts[kA][2] + (armPts[kA + 1][2] - armPts[kA][2]) * fA;
-    const xB = armPts[kB][0] + (armPts[kB + 1][0] - armPts[kB][0]) * fB;
-    const yB = armPts[kB][1] + (armPts[kB + 1][1] - armPts[kB][1]) * fB;
-    const zB = armPts[kB][2] + (armPts[kB + 1][2] - armPts[kB][2]) * fB;
-    const tx = side * (xB - xA);
-    const ty = yB - yA;
-    const tz = zB - zA;
-    const tl = Math.hypot(tx, ty, tz) || 1;
     const r = armR[k] + (armR[k + 1] - armR[k]) * f;
     return { pos, tan: [tx / tl, ty / tl, tz / tl], r };
   };
@@ -1322,13 +1332,13 @@ function appendArmSleevesToGeometry({
         nFwd[0] * tan[1] - nFwd[1] * tan[0],
       ];
 
-      // Flush anatomical shoulder cap: match anterior/posterior Z fullness across armscye
-      // so the sleeve merges continuously into the torso without a recessed shoulder step.
+      // Flush anatomical shoulder cap: match anterior/posterior Z fullness to the shoulder
+      // cross-section so the sleeve merges cleanly into the torso without front/back seam lumps.
       const capBlend = 1 - smoothstep(0.0, 0.30, t);
       const isOuterCoatSleeve = Boolean(isOuterwear) || (Number.isFinite(_effLayerOffset) && _effLayerOffset >= 0.012);
       const rootTuck = cutStyle === 'cold_shoulder' || isOuterCoatSleeve
         ? 1.0
-        : (0.82 + 0.18 * smoothstep(0.0, 0.26, t));
+        : (0.92 + 0.08 * smoothstep(0.0, 0.26, t));
       let cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
       let cutRadiusAdd = 0;
       let raglanLiftY = 0;
@@ -1343,7 +1353,8 @@ function appendArmSleevesToGeometry({
         raglanLiftY = 0.020 * (1 - smoothstep(0.0, 0.42, frac));
       }
       const effR = (r + effSleeveEase + cutRadiusAdd) * rootTuck * cuffScale;
-      const effRFwd = effR * (1 + (cutStyle === 'raglan' ? 0.14 : 0.10) * capBlend);
+      const fwdCapRatio = cutStyle === 'raglan' ? 0.98 : 0.94;
+      const effRFwd = effR * (fwdCapRatio + (1 - fwdCapRatio) * smoothstep(0.0, 0.42, t));
       const effRLat = effR * (cutStyle === 'raglan' ? (1 + 0.10 * capBlend) : 1.0);
 
       const capClampedVertex = (theta) => {
@@ -1376,12 +1387,11 @@ function appendArmSleevesToGeometry({
           vx = pos[0] + effRFwdHere * puffBoost * cosT * nFwd[0] + effRLat * puffBoost * sinT * nLatRaw[0];
           vy = pos[1] + raglanLiftY + effRFwdHere * puffBoost * cosT * nFwd[1] + effRLat * puffBoost * sinT * nLatRaw[1];
           vz = pos[2] + effRFwdHere * puffBoost * cosT * nFwd[2] + effRLat * puffBoost * sinT * nLatRaw[2];
-          // Embed the upper shoulder arc of the open sleeve root ring (`t = 0`, `vy > pos[1]`)
-          // deeply inside the torso shell so the open mouth of the sleeve tube NEVER floats
-          // outside the sloping shoulder wall and opens a horizontal slit/hole.
-          if (cutStyle !== 'cold_shoulder' && t < 0.14) {
-            const topCapW = smoothstep(pos[1] + 0.005, pos[1] + 0.035, vy);
-            const inwardEmbed = (isMale ? 0.032 : 0.028) * Math.pow(1 - smoothstep(0.0, 0.14, t), 1.4) * topCapW;
+          // Smoothly embed the sleeve root inside the torso shell so the open mouth of the
+          // sleeve tube NEVER floats outside the sloping shoulder wall without creating a shelf.
+          if (cutStyle !== 'cold_shoulder' && t < 0.20) {
+            const topCapW = smoothstep(pos[1] - 0.024, pos[1] + 0.028, vy);
+            const inwardEmbed = (isMale ? 0.032 : 0.028) * Math.pow(1 - smoothstep(0.0, 0.20, t), 1.35) * topCapW;
             vx -= side * inwardEmbed;
           }
           if (isShortFittedSleeve && t <= 0.40 && sinT * side < -0.15) {
@@ -1402,39 +1412,18 @@ function appendArmSleevesToGeometry({
           const kCap = 0.018;
           const hCap = Math.max(0, kCap - Math.abs(vy - capCeilingY)) / kCap;
           vy = Math.min(vy, capCeilingY) - hCap * hCap * kCap * 0.25;
-        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < (isCoatSleeve ? 0.22 : 0.30) && (vy > pos[1] || (t < 0.12 && vy > pos[1] - 0.020))) {
-          // Keep the tight 0.028m local torso-roof ceiling at the shoulder root (so sleeve roots
-          // never poke above adjacent torso vertices) AND smoothly blend out over the outer
-          // deltoid using the analytic `effectiveOuterRoofY` + `deltoidCeiling` (never grabbing
-          // distant bust/chest rows via nearRoofY that tear a 25mm crater on the upper arm).
-          const capClampW = 1 - smoothstep(isCoatSleeve ? 0.12 : 0.20, isCoatSleeve ? 0.22 : 0.30, t);
-          let clampedVy = vy;
-          let localRoofY = -Infinity;
-          const checkLocalRoof = !isCoatSleeve || Math.abs(vx) <= shoulderAcromionRx + 0.010;
-          if (checkLocalRoof) {
-            for (let ri = 0; ri < torsoRoofPts.length; ri++) {
-              const tp = torsoRoofPts[ri];
-              const dist = Math.hypot(tp[0] - vx, tp[2] - vz);
-              if (dist < 0.028 && tp[1] > localRoofY) {
-                localRoofY = tp[1];
-              }
-            }
-          }
-          if (localRoofY > -Infinity) {
-            if (clampedVy > localRoofY - 0.0006) {
-              clampedVy = localRoofY - 0.0006;
-            }
-          } else if (clampedVy > effectiveOuterRoofY - 0.0006) {
-            clampedVy = effectiveOuterRoofY - 0.0006;
-          }
+        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.34 && vy > pos[1] - 0.015) {
+          // Analytic C1-smooth shoulder-to-deltoid ceiling: prevents discrete point-search
+          // potholes and stepped shoulder ridges while clearing the avatar's deltoid surface.
+          const capClampW = 1 - smoothstep(0.16, 0.34, t);
+          const roofW = smoothstep(pos[1] - 0.015, pos[1] + 0.020, vy);
           const dxOut = Math.max(0, Math.abs(vx) - shoulderAcromionRx);
-          const dSlope = isCoatSleeve ? 0.58 : 0.96;
-          const dCurve = isCoatSleeve ? 1.8 : 3.8;
-          const deltoidCeiling = effectiveOuterRoofY - dxOut * dSlope - dxOut * dxOut * dCurve;
-          if (clampedVy > deltoidCeiling) {
-            clampedVy = Math.min(clampedVy, deltoidCeiling);
+          const dSlope = isCoatSleeve ? 0.54 : 0.58;
+          const dCurve = isCoatSleeve ? 1.6 : 1.8;
+          const deltoidCeiling = effectiveOuterRoofY - 0.0006 - dxOut * dSlope - dxOut * dxOut * dCurve;
+          if (vy > deltoidCeiling) {
+            vy = vy - (vy - deltoidCeiling) * capClampW * roofW;
           }
-          vy = vy * (1 - capClampW) + clampedVy * capClampW;
         }
         if (t < 0.40 && sinT * side < -0.45 && vy < pos[1] - 0.025) {
           const underPushW = (1 - smoothstep(0.18, 0.40, t)) * smoothstep(0.45, 0.85, -sinT * side);

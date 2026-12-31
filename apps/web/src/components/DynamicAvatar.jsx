@@ -26,7 +26,7 @@ import {
   resolveHairProperties,
   computeMorphInfluences,
 } from '@/lib/avatarAnatomyHelpers';
-import { bakeAvatarMorphTargets } from '@/lib/avatarAnatomyMath';
+import { bakeAvatarMorphTargets, enforceHairScalpClearance } from '@/lib/avatarAnatomyMath';
 export {
   CANONICAL_MALE_SNAPSHOT_URL,
   CANONICAL_FEMALE_SNAPSHOT_URL,
@@ -525,14 +525,22 @@ function Realistic3DAvatarMesh({
     clone.traverse((node) => {
       const original = origGeomMap.get(node);
       if (!node.isMesh || !original?.attributes?.position) return;
+      const matName = Array.isArray(node.material)
+        ? node.material.map((m) => (m?.name || '').toLowerCase()).join(' ')
+        : (node.material?.name || '').toLowerCase();
+      const isHairNode = (matName.includes('hair') || (node.name || '').toLowerCase().includes('hair')) && !matName.includes('skin');
       const hasMorphAttributes = Boolean(
         original.morphAttributes &&
         ((original.morphAttributes.position?.length || 0) > 0 ||
           (original.morphAttributes.normal?.length || 0) > 0)
       );
-      if (!hasMorphAttributes) return;
+      if (!hasMorphAttributes && !isHairNode) return;
       const savedDict = origMorphDictMap.get(node);
-      const bakedGeo = bakeAvatarMorphTargets(original, savedDict, morphInfluences);
+      const bakedGeo = bakeAvatarMorphTargets(original, savedDict, morphInfluences, {
+        postCloneTransform: isHairNode
+          ? (geo) => enforceHairScalpClearance(geo, isMale, node.name, matName)
+          : null,
+      });
       if (bakedGeo) {
         node.geometry = bakedGeo;
         node.morphTargetInfluences = undefined;

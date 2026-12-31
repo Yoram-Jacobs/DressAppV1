@@ -4379,8 +4379,10 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
       return [domR, domG, domB];
     };
     // Only strip 1-2px semi-transparent (< 175) white/light-gray studio anti-aliasing fringe adjacent
-    // to transparent background. Never touch opaque (>= 175) logos, sleeve stripes, trims, or piping!
-    if (domLum < 165) {
+    // to transparent background. Never touch opaque (>= 175) logos, sleeve stripes, trims, or piping,
+    // and never touch white/cream garments (domLum >= 200).
+    if (domLum < 200) {
+      const fringeLumMin = Math.max(210, domLum + 42);
       for (let pass = 0; pass < 2; pass++) {
         const toClear = [];
         for (let cy = 0; cy < H; cy++) {
@@ -4400,7 +4402,7 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
             const r = px[o], g = px[o + 1], b = px[o + 2];
             const lum = 0.299 * r + 0.587 * g + 0.114 * b;
             const ch = Math.max(r, g, b) - Math.min(r, g, b);
-            if (lum > domLum + 45 && ch <= 32) {
+            if (lum > fringeLumMin && ch <= 28) {
               toClear.push(o + 3);
             }
           }

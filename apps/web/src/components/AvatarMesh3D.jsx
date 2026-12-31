@@ -14,6 +14,7 @@ import {
   FEMALE_GLB_URL,
   getAvatarMetricTransform,
   retractCoveredAvatarSkin,
+  enforceHairScalpClearance,
   bakeAvatarMorphTargets,
 } from '@/lib/avatarAnatomyMath';
 
@@ -174,6 +175,9 @@ export default function AvatarMesh3D({
           (original.morphAttributes.normal?.length || 0) > 0)
       );
       if (!original.boundingBox) original.computeBoundingBox?.();
+      const shouldFixHairScalp = Boolean(
+        isHairNode && !isSkinNode && !(coveredZones?.hasHeadwear || coveredZones?.hasHijab)
+      );
       // Skip hair/head-only meshes located high above the shoulders unless a hat, hijab, or hood-on is worn
       const skipRetractAndPose = Boolean(
         original.boundingBox &&
@@ -186,7 +190,7 @@ export default function AvatarMesh3D({
         !skipRetractAndPose &&
         (!original.boundingBox || original.boundingBox.min.y <= 0.2)
       );
-      if (!hasMorphAttributes && !shouldRetract && !shouldPoseFeet) return;
+      if (!hasMorphAttributes && !shouldRetract && !shouldPoseFeet && !shouldFixHairScalp) return;
 
       const bakedGeo = bakeAvatarMorphTargets(
         original,
@@ -197,8 +201,11 @@ export default function AvatarMesh3D({
           transformBase: shouldRetract
             ? (geo) => retractCoveredAvatarSkin(geo, coveredZones, isMale, node.name, matName)
             : null,
-          postCloneTransform: shouldPoseFeet
-            ? (geo) => poseAvatarGeometry(geo, footPose)
+          postCloneTransform: (shouldPoseFeet || shouldFixHairScalp)
+            ? (geo) => {
+                if (shouldPoseFeet) poseAvatarGeometry(geo, footPose);
+                if (shouldFixHairScalp) enforceHairScalpClearance(geo, isMale, node.name, matName);
+              }
             : null,
         }
       );

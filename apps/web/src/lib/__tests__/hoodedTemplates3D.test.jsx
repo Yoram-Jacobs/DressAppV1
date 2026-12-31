@@ -1280,4 +1280,117 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       expect(hMaxRx).toBeLessThan(bMaxRx - 0.010);
     }
   });
+
+  test('enforceHairScalpClearance closes female GLB back-midline hair cleft outside occipital & crown skull skin', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const { enforceHairScalpClearance } = require('../avatarAnatomyMath');
+
+    const glbPath = path.resolve(__dirname, '../../../public/models/avatar_female_1.glb');
+    const buf = fs.readFileSync(glbPath);
+    const jsonLen = buf.readUInt32LE(12);
+    const gltf = JSON.parse(buf.toString('utf8', 20, 20 + jsonLen));
+    const binStart = 20 + jsonLen + 8;
+
+    const readPrimPts = (matKey) => {
+      for (const mesh of gltf.meshes || []) {
+        for (const prim of mesh.primitives || []) {
+          const mat = prim.material !== undefined ? (gltf.materials?.[prim.material]?.name || '') : '';
+          if (!mat.toLowerCase().includes(matKey)) continue;
+          const acc = gltf.accessors[prim.attributes.POSITION];
+          const bv = gltf.bufferViews[acc.bufferView];
+          const byteOff = binStart + (bv.byteOffset || 0) + (acc.byteOffset || 0);
+          const stride = bv.byteStride || 12;
+          const arr = new Float32Array(acc.count * 3);
+          for (let i = 0; i < acc.count; i++) {
+            const o = byteOff + i * stride;
+            arr[i * 3] = buf.readFloatLE(o);
+            arr[i * 3 + 1] = buf.readFloatLE(o + 4);
+            arr[i * 3 + 2] = buf.readFloatLE(o + 8);
+          }
+          return arr;
+        }
+      }
+      return null;
+    };
+
+    const skinArr = readPrimPts('skin');
+    const hairArr = readPrimPts('hair');
+    expect(skinArr).toBeTruthy();
+    expect(hairArr).toBeTruthy();
+
+    const hairGeo = new THREE.BufferGeometry();
+    hairGeo.setAttribute('position', new THREE.BufferAttribute(hairArr, 3));
+    enforceHairScalpClearance(hairGeo, false, 'MBLab_hair', 'MBLab_hair');
+
+    const out = hairGeo.attributes.position.array;
+    const toPts = (arr) => {
+      const pts = [];
+      for (let i = 0; i < arr.length; i += 3) pts.push([arr[i], arr[i + 1], arr[i + 2]]);
+      return pts;
+    };
+    const skinPts = toPts(skinArr);
+    const hairPts = toPts(out);
+
+    for (const y of [1.58, 1.60, 1.62, 1.64, 1.66]) {
+      const sSlice = skinPts.filter((v) => Math.abs(v[1] - y) < 0.008 && Math.abs(v[0]) < 0.010 && v[2] < 0.03);
+      const hSlice = hairPts.filter((v) => Math.abs(v[1] - y) < 0.008 && Math.abs(v[0]) < 0.006 && v[2] < 0.03);
+      expect(sSlice.length).toBeGreaterThan(0);
+      expect(hSlice.length).toBeGreaterThan(0);
+      const skinMinZ = Math.min(...sSlice.map((v) => v[2]));
+      const hairMinZ = Math.min(...hSlice.map((v) => v[2]));
+      expect(hairMinZ).toBeLessThan(skinMinZ - 0.003);
+    }
+
+    for (const z of [-0.04, -0.02]) {
+      const sTop = skinPts.filter((v) => Math.abs(v[2] - z) < 0.010 && Math.abs(v[0]) < 0.010 && v[1] > 1.60);
+      const hTop = hairPts.filter((v) => Math.abs(v[2] - z) < 0.010 && Math.abs(v[0]) < 0.006 && v[1] > 1.60);
+      expect(sTop.length).toBeGreaterThan(0);
+      expect(hTop.length).toBeGreaterThan(0);
+      const skinMaxY = Math.max(...sTop.map((v) => v[1]));
+      const hairMaxY = Math.max(...hTop.map((v) => v[1]));
+      expect(hairMaxY).toBeGreaterThan(skinMaxY + 0.005);
+    }
+  });
+
+  test('Hoodie and top shoulder seams transition smoothly without angular craters or axial shoulder steps', () => {
+    const cases = [
+      { isMale: false, isOuterwear: true, isHooded: true, hoodMode: 'off', garmentText: "קפוצ'ון עם רוכסן אפור" },
+      { isMale: false, isOuterwear: true, isHooded: true, hoodMode: 'on', garmentText: "קפוצ'ון עם רוכסן אפור" },
+      { isMale: false, isOuterwear: false, isHooded: false, hoodMode: 'off', garmentText: 'Long Sleeve T-Shirt' },
+      { isMale: true, isOuterwear: true, isHooded: true, hoodMode: 'off', garmentText: 'Grey Zip Hoodie' },
+      { isMale: true, isOuterwear: false, isHooded: false, hoodMode: 'off', garmentText: 'Long Sleeve T-Shirt' },
+    ];
+
+    for (const c of cases) {
+      const geo = createRealisticTopGeometry({
+        ...c,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+      });
+      const pos = geo.attributes.position;
+      const { torsoVertCount, sleeveEndVertCount } = geo.userData.armscyeMeta;
+      const slvPerSide = (sleeveEndVertCount - torsoVertCount) / 2;
+      const sidePlusStart = torsoVertCount + slvPerSide;
+      const nySlv = Math.round(slvPerSide / 21) - 1;
+
+      let maxAng2nd = 0;
+      let maxAx2nd = 0;
+      for (let i = 0; i <= Math.min(10, nySlv); i++) {
+        for (let j = 1; j < 20; j++) {
+          const a = sidePlusStart + i * 21 + j;
+          const angDiff = Math.abs(pos.getY(a) - 0.5 * (pos.getY(a - 1) + pos.getY(a + 1)));
+          if (angDiff > maxAng2nd) maxAng2nd = angDiff;
+          if (i > 0 && i < Math.min(10, nySlv)) {
+            const p = sidePlusStart + (i - 1) * 21 + j;
+            const n = sidePlusStart + (i + 1) * 21 + j;
+            const axDiff = Math.abs(pos.getY(a) - 0.5 * (pos.getY(p) + pos.getY(n)));
+            if (axDiff > maxAx2nd) maxAx2nd = axDiff;
+          }
+        }
+      }
+      expect(maxAng2nd).toBeLessThan(0.014);
+      expect(maxAx2nd).toBeLessThan(0.012);
+    }
+  });
 });

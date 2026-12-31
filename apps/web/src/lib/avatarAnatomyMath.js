@@ -183,6 +183,128 @@ export function getAvatarMetricTransform({ isMale = false, height = 170, morphIn
 }
 
 /**
+ * Closes the center-back vertical parting cleft on MBLab's hair mesh (notably the female bob)
+ * so the underlying orange scalp never peeks through between crown and nape, while preserving
+ * front bangs and morph-scaled proportions.
+ */
+export function enforceHairScalpClearance(geometry, isMale = false, meshName = '', materialName = '') {
+  if (!geometry) return geometry;
+  const matLower = (materialName || '').toLowerCase();
+  const meshLower = (meshName || '').toLowerCase();
+  const isHairMesh = (matLower.includes('hair') || meshLower.includes('hair')) && !matLower.includes('skin');
+  if (!isHairMesh) return geometry;
+
+  const pos = geometry.attributes?.position;
+  if (!pos) return geometry;
+  const arr = pos.array;
+  const n = pos.count;
+  if (n < 16) return geometry;
+
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  let zMin = Infinity;
+  let zMax = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const y = arr[i * 3 + 1];
+    const z = arr[i * 3 + 2];
+    if (y < yMin) yMin = y;
+    if (y > yMax) yMax = y;
+    if (z < zMin) zMin = z;
+    if (z > zMax) zMax = z;
+  }
+  if (!Number.isFinite(yMin) || yMax - yMin < 0.08) return geometry;
+
+  const cy = yMin + (yMax - yMin) * 0.48;
+  const cz = zMin + (zMax - zMin) * 0.48;
+  const N_BINS = 48;
+  const phiLo = -0.35 * Math.PI;
+  const phiHi = 0.65 * Math.PI;
+  const flankMaxR = new Float32Array(N_BINS);
+
+  for (let i = 0; i < n; i++) {
+    const x = arr[i * 3];
+    const y = arr[i * 3 + 1];
+    const z = arr[i * 3 + 2];
+    const ax = Math.abs(x);
+    if (ax < 0.006 || ax > 0.024) continue;
+    const phi = Math.atan2(y - cy, -(z - cz));
+    if (phi < phiLo || phi > phiHi) continue;
+    const b = Math.min(N_BINS - 1, Math.max(0, Math.floor(((phi - phiLo) / (phiHi - phiLo)) * N_BINS)));
+    const r = Math.hypot(x, y - cy, z - cz);
+    if (r > flankMaxR[b]) flankMaxR[b] = r;
+  }
+
+  let hasAnyBin = false;
+  for (let b = 0; b < N_BINS; b++) {
+    if (flankMaxR[b] > 0) {
+      hasAnyBin = true;
+      continue;
+    }
+    for (let d = 1; d < N_BINS; d++) {
+      if (b - d >= 0 && flankMaxR[b - d] > 0) {
+        flankMaxR[b] = flankMaxR[b - d];
+        hasAnyBin = true;
+        break;
+      }
+      if (b + d < N_BINS && flankMaxR[b + d] > 0) {
+        flankMaxR[b] = flankMaxR[b + d];
+        hasAnyBin = true;
+        break;
+      }
+    }
+  }
+  if (!hasAnyBin) return geometry;
+
+  const smooth = (e0, e1, v) => {
+    const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+
+  let moved = false;
+  for (let i = 0; i < n; i++) {
+    const idx = i * 3;
+    const x = arr[idx];
+    const y = arr[idx + 1];
+    const z = arr[idx + 2];
+    const ax = Math.abs(x);
+    if (ax >= 0.0085) continue;
+
+    const phi = Math.atan2(y - cy, -(z - cz));
+    if (phi < phiLo || phi > phiHi) continue;
+
+    const fBin = ((phi - phiLo) / (phiHi - phiLo)) * (N_BINS - 1);
+    const b0 = Math.max(0, Math.min(N_BINS - 1, Math.floor(fBin)));
+    const b1 = Math.min(N_BINS - 1, b0 + 1);
+    const ft = fBin - b0;
+    const refR = flankMaxR[b0] * (1 - ft) + flankMaxR[b1] * ft;
+    if (refR <= 0.02) continue;
+
+    const dy = y - cy;
+    const dz = z - cz;
+    const r = Math.hypot(x, dy, dz);
+    if (r < 1e-4) continue;
+
+    const wX = 1 - smooth(0.0025, 0.0085, ax);
+    const wPhi = smooth(phiLo, phiLo + 0.14, phi) * (1 - smooth(phiHi - 0.14, phiHi, phi));
+    const w = wX * wPhi;
+    const targetR = refR - 0.001;
+    if (r < targetR && w > 0.001) {
+      const newR = r + (targetR - r) * w;
+      const sc = newR / r;
+      arr[idx + 1] = cy + dy * sc;
+      arr[idx + 2] = cz + dz * sc;
+      moved = true;
+    }
+  }
+
+  if (moved) {
+    pos.needsUpdate = true;
+    geometry.computeVertexNormals?.();
+  }
+  return geometry;
+}
+
+/**
  * Gently tucks only peripheral extremities inside tight enclosing gear (hair under hat brims
  * or worn hoods, fingers inside gloves, and calves/instep inside boots) while preserving 100%
  * of the avatar's true anatomical shape across torso, bust, pelvis, hips, thighs, knees,
