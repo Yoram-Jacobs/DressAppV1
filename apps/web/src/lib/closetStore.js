@@ -23,7 +23,7 @@
  */
 
 import { api } from '@/lib/api';
-import { setItem, getItem } from './idb';
+import { setItem, getItem, waitForIdb } from './idb';
 
 // Treat the store as fresh for this many ms after the last full
 // fetch. Within that window /closet revisits don't trigger any
@@ -129,7 +129,7 @@ function loadState() {
   return { ..._defaultState };
 }
 
-function saveState(state) {
+function saveState(state, { persistItems = false, clearItems = false } = {}) {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
@@ -150,20 +150,20 @@ function saveState(state) {
     console.error('Failed to save closet state to localStorage', e);
   }
   
-  if (state.items && state.items.length > 0) {
+  if (persistItems && state.items && state.items.length > 0) {
     setItem('closet_items', state.items.filter(Boolean)).catch(e => console.error('Failed to save items to IndexedDB', e));
-  } else if (state.items && state.items.length === 0 && state.lastFullSync) {
-    // If the closet is truly empty, clear the DB
+  } else if (clearItems && state.items && state.items.length === 0) {
+    // Only clear IndexedDB on an explicit reset or confirmed empty server sync.
     setItem('closet_items', []).catch(e => console.error('Failed to clear items from IndexedDB', e));
   }
 }
 
 let _state = loadState();
+let _networkSynced = false;
 
 let _idbPromise = typeof window !== 'undefined' ? getItem('closet_items').then(items => {
-  if (items && items.length > 0 && _state.items.length === 0) {
-    _state.items = items.filter(Boolean);
-    _state.isLoaded = true;
+  if (items && items.length > 0 && _state.items.length === 0 && !_networkSynced) {
+    _state = { ..._state, items: items.filter(Boolean), isLoaded: true };
     _notify();
   }
 }).catch(e => {
@@ -185,8 +185,14 @@ function _notify() {
  * — partial keys merge into the previous snapshot.
  */
 function _set(patch) {
+  const hasItems = Object.prototype.hasOwnProperty.call(patch, 'items');
+  const nextItems = hasItems ? patch.items : _state.items;
+  const clearItems = hasItems
+    && Array.isArray(nextItems)
+    && nextItems.length === 0
+    && (_state.items.length > 0 || patch.isLoaded === true || patch.lastFullSync === 0);
   _state = { ..._state, ...patch };
-  saveState(_state);
+  saveState(_state, { persistItems: hasItems && nextItems?.length > 0, clearItems });
   _notify();
 }
 
@@ -267,7 +273,7 @@ export const closetStore = {
    * number of times; it won't fetch again within the FRESH_MS window.
    */
   async prewarm({ force = false } = {}) {
-    await _idbPromise;
+    await waitForIdb(_idbPromise);
     if (!force && _state.loading) return _state.items;
     if (!force && _state.lastFullSync && Date.now() - _state.lastFullSync < FRESH_MS) {
       if (_state.items && _state.items.length > 0) {
@@ -279,6 +285,7 @@ export const closetStore = {
       const res = await api.listCloset({ limit: 2000 });
       const next = (res.items || []).filter(Boolean).filter((it) => !_deletedIds.has(it.id)).sort(_byCreatedDesc);
       const now = Date.now();
+      _networkSynced = true;
       _set({
         items: next,
         total: res.total || next.length,
@@ -466,6 +473,7 @@ export const closetStore = {
         // ignore
       }
     }
+    _networkSynced = false;
     _set({
       items: [],
       total: 0,

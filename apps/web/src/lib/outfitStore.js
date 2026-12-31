@@ -1,5 +1,5 @@
 import { api } from '@/lib/api';
-import { setItem, getItem } from './idb';
+import { setItem, getItem, waitForIdb } from './idb';
 
 const FRESH_MS = 5 * 60 * 1000; // 5 minutes
 const MIN_INCREMENTAL_SYNC_INTERVAL_MS = 30 * 1000;
@@ -34,7 +34,7 @@ function loadState() {
   return { ..._defaultState };
 }
 
-function saveState(state) {
+function saveState(state, { persistItems = false, clearItems = false } = {}) {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
@@ -46,24 +46,23 @@ function saveState(state) {
     console.error('Failed to save outfit state to localStorage', e);
   }
   
-  if (state.items && state.items.length > 0) {
+  if (persistItems && state.items && state.items.length > 0) {
     setItem('outfit_items', state.items.filter(Boolean)).catch(e => console.error('Failed to save outfits to IndexedDB', e));
-  } else if (state.items && state.items.length === 0 && state.isLoaded && state.lastFullSync) {
+  } else if (clearItems && state.items && state.items.length === 0) {
     setItem('outfit_items', []).catch(e => console.error('Failed to clear outfits from IndexedDB', e));
   }
 }
 
 let _state = loadState();
+let _networkSynced = false;
 
 let _idbPromise = typeof window !== 'undefined' ? getItem('outfit_items').then(items => {
-  if (items && items.length > 0 && _state.items.length === 0) {
-    _state.items = items.filter(Boolean);
+  if (items && items.length > 0 && _state.items.length === 0 && !_networkSynced) {
+    _state = { ..._state, items: items.filter(Boolean), isLoaded: true };
+    _notify();
   }
-  _state.isLoaded = true;
-  _notify();
 }).catch(e => {
   console.error('Failed to load outfits from IndexedDB', e);
-  _state.isLoaded = true;
 }) : Promise.resolve();
 
 const _listeners = new Set();
@@ -76,8 +75,14 @@ function _notify() {
 }
 
 function _set(patch) {
+  const hasItems = Object.prototype.hasOwnProperty.call(patch, 'items');
+  const nextItems = hasItems ? patch.items : _state.items;
+  const clearItems = hasItems
+    && Array.isArray(nextItems)
+    && nextItems.length === 0
+    && (_state.items.length > 0 || patch.isLoaded === true || patch.lastFullSync === 0);
   _state = { ..._state, ...patch };
-  saveState(_state);
+  saveState(_state, { persistItems: hasItems && nextItems?.length > 0, clearItems });
   _notify();
 }
 
@@ -125,7 +130,7 @@ export const outfitStore = {
   },
 
   async prewarm({ force = false } = {}) {
-    await _idbPromise;
+    await waitForIdb(_idbPromise);
     if (!force && _state.loading) return _state.items;
     if (!force && _state.lastFullSync && Date.now() - _state.lastFullSync < FRESH_MS) {
       if (_state.items && _state.items.length > 0) {
@@ -138,6 +143,7 @@ export const outfitStore = {
       const rawItems = Array.isArray(res) ? res : (res.outfits || []);
       const next = rawItems.filter(Boolean).filter((it) => !_deletedIds.has(it.id)).sort(_byCreatedDesc);
       const now = Date.now();
+      _networkSynced = true;
       _set({
         items: next,
         total: res.total || next.length,
@@ -236,11 +242,13 @@ export const outfitStore = {
   },
 
   reset() {
+    _networkSynced = false;
     _set({
       items: [],
       total: 0,
       lastFullSync: 0,
       lastIncSync: 0,
+      isLoaded: false,
       error: null,
     });
   },
