@@ -1234,7 +1234,7 @@ function appendArmSleevesToGeometry({
         effSleeveFactor <= 0.62
       );
     const allowWingTrace = !useTile && !(wing?.hasBand && effSleeveFactor <= 0.62);
-    const wingTrace =
+    const rawWingTrace =
       allowWingTrace &&
       wing?.trace &&
       wing.trace.u?.length >= 4 &&
@@ -1243,6 +1243,15 @@ function appendArmSleevesToGeometry({
       wing.trace.perpV?.length >= 4
         ? wing.trace
         : null;
+    // Reject tiny degenerate stub traces (< 12% of photo span, e.g. bent elbows touching the torso)
+    // so we never stretch an 8-pixel sliver across a full 60 cm sleeve.
+    const traceSpan = rawWingTrace
+      ? Math.hypot(
+          rawWingTrace.u[rawWingTrace.u.length - 1] - rawWingTrace.u[0],
+          rawWingTrace.v[rawWingTrace.v.length - 1] - rawWingTrace.v[0]
+        )
+      : 0;
+    const wingTrace = rawWingTrace && traceSpan >= 0.12 ? rawWingTrace : null;
     if (wingTrace || useBandedWing) usedWingTrace = true;
     const [effVCuff, effVTop] = resolveSleeveVSpan(shellMask, side, 0.84, vCuff);
     const startIdx = verts.length / 3;
@@ -2442,7 +2451,14 @@ export function createRealisticDressGeometry({
     !isEmbellishedSweetheartGown &&
     !(isSoftBustierDress && maskStrapInfo?.hasDualStraps) &&
     !(topUvLayout?.isColorBlockedSleeves && !fabricTileInfo.isPatterned && !topUvLayout?.hasHangingSleeves);
-  const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSpecialSleeves;
+  const isUniformPatternedSleeves = Boolean(
+    fabricTileInfo?.isPatterned && !topUvLayout?.isColorBlockedSleeves
+  );
+  const useSleeveTile = Boolean(
+    useFabricTile &&
+    fabricTileInfo.applyToSleeves !== false &&
+    (isUniformPatternedSleeves || !hasSpecialSleeves)
+  );
   const [rawDressVTop, dressVBot] = resolveTorsoVRange(topUvLayout, 0.98, 0.04);
   const dressInteriorRimV =
     topUvLayout?.interiorOpening?.hasInteriorOpening && Number.isFinite(topUvLayout.interiorOpening.vFrontCollarRim)
@@ -4283,7 +4299,14 @@ export function createRealisticTopGeometry({
     useFabricTile &&
     fabricTileInfo.applyToSides !== false &&
     !(topUvLayout?.isColorBlockedSleeves && !fabricTileInfo.isPatterned && !topUvLayout?.hasHangingSleeves);
-  const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSpecialSleeves;
+  const isUniformPatternedSleeves = Boolean(
+    fabricTileInfo?.isPatterned && !topUvLayout?.isColorBlockedSleeves
+  );
+  const useSleeveTile = Boolean(
+    useFabricTile &&
+    fabricTileInfo.applyToSleeves !== false &&
+    (isUniformPatternedSleeves || !hasSpecialSleeves)
+  );
   const [rawTopVTop, topVBot] = resolveTorsoVRange(topUvLayout, 0.96, 0.04);
   const isCrewTeeText = isNonCollaredTopText(cutText);
   const isCollaredShirt =
@@ -4357,17 +4380,11 @@ export function createRealisticTopGeometry({
     !effectiveHoodOn &&
     (effClosureStyle === 'zip_up' || /\b(?:zip(?:[-\s]?up|pered)?|full[-\s]?zip|half[-\s]?zip|quarter[-\s]?zip)\b|רוכסן/i.test(fullText))
   );
+  // Only carve a V-neck opening on hoodies when explicitly V-neck (never on zipped-up hoodies!)
   const isOpenVFrontHoodie = Boolean(
     effectiveIsHooded &&
     !effectiveHoodOn &&
-    (
-      resolvedNeckFinal === 'v_neck' ||
-      resolvedNeckFinal === 'scoop' ||
-      resolvedNeckFinal === 'square' ||
-      Boolean(profile?.neckCutout?.hasOpenCutout) ||
-      topUvLayout?.interiorOpening?.openingShape === 'v_neck' ||
-      (isZipFrontHoodie && isMale)
-    )
+    (resolvedNeckFinal === 'v_neck' || topUvLayout?.interiorOpening?.openingShape === 'v_neck')
   );
   const isRoundNeckTop = Boolean(
     (!isOuterwear || effectiveHoodOn || effectiveIsHooded || isRibbedOrCrewJacket) &&
@@ -4385,15 +4402,16 @@ export function createRealisticTopGeometry({
     resolvedNeckFinal === 'sweetheart'
   );
   const innerUnderOuter = !isOuterwear && hasOuterwear;
+  const isHoodUnderOuter = Boolean(effectiveHoodOn && hasOuterwear);
   const crewNeckBackY = effectiveHoodOn
-    ? (isMale ? 1.538 : 1.449)
+    ? (isHoodUnderOuter ? (isMale ? 1.522 : 1.444) : (isMale ? 1.538 : 1.449))
     : resolvedNeckFinal === 'high_neck'
       ? (isMale ? 1.540 : 1.454)
       : isOpenCutRoundNeck
         ? (isMale ? 1.523 : 1.440)
         : (isMale ? (innerUnderOuter ? 1.528 : 1.532) : (innerUnderOuter ? 1.440 : 1.444));
   const crewNeckSideY = effectiveHoodOn
-    ? (isMale ? 1.533 : 1.444)
+    ? (isHoodUnderOuter ? (isMale ? 1.520 : 1.442) : (isMale ? 1.533 : 1.444))
     : resolvedNeckFinal === 'high_neck'
       ? (isMale ? 1.536 : 1.450)
       : isOpenCutRoundNeck
@@ -4403,9 +4421,11 @@ export function createRealisticTopGeometry({
     ? (isMale ? 1.488 : 1.418)
     : resolvedNeckFinal === 'high_neck'
       ? (isMale ? 1.518 : 1.432)
-      : resolvedNeckFinal === 'boat_neck'
-        ? (isMale ? 1.498 : 1.424)
-        : (isMale ? 1.480 : 1.410);
+      : isZipFrontHoodie && !isOpenVFrontHoodie
+        ? (isMale ? 1.498 : 1.422)
+        : resolvedNeckFinal === 'boat_neck'
+          ? (isMale ? 1.498 : 1.424)
+          : (isMale ? 1.480 : 1.410);
   const crewNeckRimY = (cosT) => {
     if (cosT <= 0) {
       const tBack = smoothstep(-1.0, 0.0, cosT);
@@ -4561,11 +4581,11 @@ export function createRealisticTopGeometry({
               : (cosT <= 0 ? crewNeckRimY(cosT) : Math.max(yShoulder + 0.006, crewNeckFrontY));
           neckBlend = smoothstep(yShoulder, Math.max(yShoulder + 0.006, yRimHere), y);
           const neckClear = effectiveHoodOn
-            ? Math.max(0.006, localOff)
+            ? (isHoodUnderOuter ? 0.0025 : Math.max(0.006, localOff))
             : (hasOuterwear ? 0.0026 : Math.max(0.0030, shoulderClear));
           const anatAtY = sampleAnatomicalNeckRing(Math.max(yShoulder, y), theta, isMale, neckClear);
           const outerCollarBoost = effectiveHoodOn
-            ? Math.max(0.014, localOff * 1.05)
+            ? (isHoodUnderOuter ? 0.0020 : Math.max(0.014, localOff * 1.05))
             : (isOuterwear ? shoulderClear * 0.45 : 0);
           const wideRimRx = resolvedNeckFinal === 'boat_neck'
             ? ((isMale ? 0.122 : 0.108) + (profile?.neckCutout?.hasOpenCutout ? clamp((profile.neckCutout.widthOverShoulder - 0.50) * 0.08, 0, 0.025) : 0))
@@ -4574,16 +4594,25 @@ export function createRealisticTopGeometry({
             ? (wideRimRx - anatAtY.rx) * Math.pow(neckBlend, 1.35)
             : 0;
           if (effectiveHoodOn) {
-            const rxCollarHood = (isMale ? 0.076 : 0.058) + outerCollarBoost;
-            const shoulderSlopeHood = Math.pow(neckBlend, 1.28);
-            const trapPadHood = Math.sin(neckBlend * Math.PI) * (isMale ? 0.010 : 0.010) * (1 - smoothstep(-0.05, 0.55, cosT));
-            targetRx = Math.max(
-              anatAtY.rx,
-              shoulderEdgeRx * (1 - shoulderSlopeHood) + rxCollarHood * shoulderSlopeHood
-            ) + trapPadHood;
+            // When wearing a hoodie UNDER an outer jacket/coat with Hood On, keep the inner
+            // hoodie's upper shoulders & back collar tucked strictly inside the jacket shell
+            // (zero trapPadHood bulge, minimal outerCollarBoost) so the hoodie never pokes
+            // through the jacket while the raised hood welds 1:1 onto the neck opening.
+            const rxCollarHood = (isMale ? (isHoodUnderOuter ? 0.068 : 0.076) : (isHoodUnderOuter ? 0.055 : 0.058)) + outerCollarBoost;
+            const shoulderSlopeHood = Math.pow(neckBlend, isHoodUnderOuter ? 0.65 : 1.28);
+            const trapPadHood = isHoodUnderOuter
+              ? 0
+              : Math.sin(neckBlend * Math.PI) * 0.010 * (1 - smoothstep(-0.05, 0.55, cosT));
+            const innerShoulderRx = isHoodUnderOuter ? Math.min(shoulderEdgeRx, torso.rx + 0.002) : shoulderEdgeRx;
+            targetRx = isHoodUnderOuter
+              ? Math.max(anatAtY.rx, innerShoulderRx * (1 - shoulderSlopeHood) + rxCollarHood * shoulderSlopeHood)
+              : Math.max(
+                  anatAtY.rx,
+                  shoulderEdgeRx * (1 - shoulderSlopeHood) + rxCollarHood * shoulderSlopeHood
+                ) + trapPadHood;
             const czRound = isMale ? 0.000 : 0.019;
-            const rzBackRound = (isMale ? 0.073 : 0.052) + outerCollarBoost;
-            const rzFrontRound = (isMale ? 0.093 : 0.075) + outerCollarBoost;
+            const rzBackRound = (isMale ? (isHoodUnderOuter ? 0.060 : 0.073) : (isHoodUnderOuter ? 0.046 : 0.052)) + outerCollarBoost;
+            const rzFrontRound = (isMale ? (isHoodUnderOuter ? 0.080 : 0.093) : (isHoodUnderOuter ? 0.066 : 0.075)) + outerCollarBoost;
             const zPureRound = cosT >= 0 ? czRound + rzFrontRound * cosT : czRound - rzBackRound * (-cosT);
             roundCollarZ = cosT >= 0 ? Math.max(zPureRound, anatAtY.z) : Math.min(zPureRound, anatAtY.z);
           } else {
@@ -4704,7 +4733,7 @@ export function createRealisticTopGeometry({
     const bodyRzF = Math.max(rawRzF + bustBump + frontPecAdd + fitEaseDepth + topPlacketBump - tuckPullF, isMale ? 0.068 : 0.062);
     const bodyRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0) - tuckPullB, isMale ? 0.064 : 0.058);
     const bodyZ = isFront ? czBase + bodyRzF * frontCos : czBase - bodyRzB * backCos;
-    const zTrapPad = ((neckSample || roundCollarZ !== null) && !isFront)
+    const zTrapPad = ((neckSample || roundCollarZ !== null) && !isFront && !hasOuterwear)
       ? -Math.sin(neckBlend * Math.PI) * (isMale ? 0.008 : 0.005)
       : 0;
     const zBase = neckSample
@@ -4713,7 +4742,7 @@ export function createRealisticTopGeometry({
         ? (bodyZ * (1 - neckBlend) + roundCollarZ * neckBlend)
         : bodyZ;
     const z = zBase + zTrapPad;
-    const yTrapLift = ((isCollaredShirt || isRoundNeckTop || isSoftKnitOuter || isExplicitOpenFront || isLapelOuterwear) && y >= yShoulder && (neckSample || roundCollarZ !== null))
+    const yTrapLift = ((isCollaredShirt || isRoundNeckTop || isSoftKnitOuter || isExplicitOpenFront || isLapelOuterwear) && y >= yShoulder && (neckSample || roundCollarZ !== null) && !hasOuterwear)
       ? Math.sin(neckBlend * Math.PI) * (isMale ? 0.005 : 0.003) * smoothstep(0.35, 0.90, absSin)
       : 0;
 
@@ -5378,13 +5407,9 @@ export function createRealisticTopGeometry({
         const z1 = verts[i1 * 3 + 2];
         const xInterp = x0 * (1 - frac) + x1 * frac;
         const yInterp = y0 * (1 - frac) + y1 * frac;
-        let zInterp = z0 * (1 - frac) + z1 * frac;
-        // When wearing a hoodie under a jacket/coat with the hood raised, pull the rear
-        // collar skirt slightly outward so it emerges cleanly over the outerwear back collar.
-        if (shouldPullHoodOverOuter && tc > 0.55) {
-          const backW = smoothstep(0.55, 0.98, tc);
-          zInterp -= Math.max(0, resolvedOuterClearance - effLayerOffset) * 0.55 * backW;
-        }
+        const zInterp = z0 * (1 - frac) + z1 * frac;
+        // Always weld 1:1 onto the hoodie's torso neckline row `i = 0` with zero Z detachment gap,
+        // both solo and when layered under an outer jacket/coat!
         return {
           x: tc <= 1e-6 || tc >= 1 - 1e-6 ? 0 : xInterp,
           y: yInterp,

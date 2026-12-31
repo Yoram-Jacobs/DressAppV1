@@ -1568,8 +1568,9 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     }
     expect(pokeCount).toBe(0);
 
-    // 2. Male zip hoodie (Hood Off) forms a smooth, strictly monotonic V-collar with zero zigzag steps
-    const mZipHoodie = createRealisticTopGeometry({
+    // 2. Closed male zip hoodie (Hood Off) keeps a snug, high collar at throat base (no unwanted U/V dip),
+    // while an explicitly v_neck hoodie forms a smooth, strictly monotonic V-collar with zero zigzag steps.
+    const mClosedZipHoodie = createRealisticTopGeometry({
       isMale: true,
       isOuterwear: true,
       isHooded: true,
@@ -1577,14 +1578,162 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       garmentText: 'קפוצ׳ון רוכסן שחור עם הדפס',
       layerOffset: 0.015,
     });
-    const mp = mZipHoodie.attributes.position;
+    const mcp = mClosedZipHoodie.attributes.position;
+    expect(mcp.getY(22)).toBeGreaterThanOrEqual(1.494);
+    expect(mcp.getY(18) - mcp.getY(22)).toBeLessThan(0.012);
+
+    const mOpenVHoodie = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      isHooded: true,
+      hoodMode: 'off',
+      necklineStyle: 'v_neck',
+      garmentText: 'קפוצ׳ון רוכסן שחור עם הדפס',
+      layerOffset: 0.015,
+    });
+    const mp = mOpenVHoodie.attributes.position;
     for (let j = 16; j < 22; j++) {
-      // Strictly monotonic X toward 0 and smoothly descending Y toward center V-apex
       expect(mp.getX(j + 1)).toBeGreaterThan(mp.getX(j));
       expect(mp.getY(j + 1)).toBeLessThanOrEqual(mp.getY(j) + 1e-4);
     }
     expect(Math.abs(mp.getX(22))).toBeLessThan(1e-4);
     expect(mp.getY(16) - mp.getY(22)).toBeGreaterThan(0.05);
+
+    // 2b. Hood-On layered under outer jacket: raised hood welds 1:1 onto hoodie collar (0mm detachment)
+    // and inner hoodie back/shoulders stay strictly inside the outer jacket shell.
+    const innerHoodOn = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasOuterwear: true,
+      hasSleeves: false,
+      hasSleevedOuterwear: true,
+      isHooded: true,
+      hoodMode: 'on',
+      pullHoodOverOuterwear: true,
+      outerLayerClearance: 0.040,
+      layerOffset: 0.014,
+      shoulderOffset: 0.011,
+      garmentText: 'קפוצ׳ון רוכסן שחור עם הדפס',
+    });
+    const outerSlimJacket = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      isOverCoat: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      isHooded: false,
+      hoodMode: 'off',
+      layerOffset: 0.029,
+      shoulderOffset: 0.016,
+      garmentText: "Fashionable slim fit men's jacket",
+    });
+    const ip = innerHoodOn.attributes.position;
+    const op = outerSlimJacket.attributes.position;
+    const iHoodGrp = innerHoodOn.groups.find((g) => g.materialIndex === 3);
+    const iHoodStart = innerHoodOn.index.array[iHoodGrp.start];
+    let maxDetach = 0;
+    for (let i = 0; i <= 22; i++) {
+      const tIdx = i === 22 ? 0 : (22 - i);
+      const hIdx = iHoodStart + i * 37;
+      const d = Math.hypot(
+        ip.getX(tIdx) - ip.getX(hIdx),
+        ip.getY(tIdx) - ip.getY(hIdx),
+        ip.getZ(tIdx) - ip.getZ(hIdx)
+      );
+      if (d > maxDetach) maxDetach = d;
+    }
+    expect(maxDetach).toBeLessThan(1e-4);
+    for (const colJ of [0, 6, 11]) {
+      for (let r = 0; r <= 4; r++) {
+        const vi = r * 45 + colJ;
+        const rIn = Math.hypot(ip.getX(vi), ip.getZ(vi));
+        const rOut = Math.hypot(op.getX(vi), op.getZ(vi));
+        expect(rIn).toBeLessThan(rOut - 0.004);
+      }
+    }
+
+    // 2c. All-over printed hoodie routes sleeves to Group 2 fabricTile even if hasBand is true,
+    // and buildHoodTexture preserves full-color graphic contrast instead of clamping to ±7 greyscale.
+    const printedTile = {
+      width: 32,
+      height: 32,
+      tileU: 0.16,
+      tileV: 0.20,
+      isPatterned: true,
+      hasUniformFabric: true,
+      meanRgb: [45, 45, 46],
+      data: new Uint8ClampedArray(32 * 32 * 4),
+    };
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        const o = (y * 32 + x) * 4;
+        const isLetter = ((x + y) % 8) < 3;
+        printedTile.data[o] = isLetter ? 210 : 32;
+        printedTile.data[o + 1] = isLetter ? 96 : 33;
+        printedTile.data[o + 2] = isLetter ? 40 : 36;
+        printedTile.data[o + 3] = 255;
+      }
+    }
+    const printedCrop = new Uint8ClampedArray(64 * 64 * 4);
+    for (let y = 2; y < 62; y++) {
+      for (let x = 6; x < 58; x++) {
+        const o = (y * 64 + x) * 4;
+        const isLetter = ((x + y) % 8) < 3;
+        printedCrop[o] = isLetter ? 210 : 32;
+        printedCrop[o + 1] = isLetter ? 96 : 33;
+        printedCrop[o + 2] = isLetter ? 40 : 36;
+        printedCrop[o + 3] = 255;
+      }
+    }
+    const printedHoodTex = buildHoodTexture(
+      null,
+      { tile: printedTile, meta: { isPatterned: true, meanRgb: [45, 45, 46] } },
+      { uTorsoL: 0.15, uTorsoR: 0.85, torsoRgb: [45, 45, 46] },
+      '#2d2d2e',
+      { data: printedCrop, width: 64, height: 64 }
+    );
+    let maxHoodChroma = 0;
+    const hPx = printedHoodTex.image.data;
+    for (let y = 300; y < 480; y += 4) {
+      for (let x = 20; x < 490; x += 4) {
+        const o = (y * 512 + x) * 4;
+        const ch = Math.max(hPx[o], hPx[o + 1], hPx[o + 2]) - Math.min(hPx[o], hPx[o + 1], hPx[o + 2]);
+        if (ch > maxHoodChroma) maxHoodChroma = ch;
+      }
+    }
+    expect(maxHoodChroma).toBeGreaterThan(60);
+
+    const printedHoodieGeo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      isHooded: true,
+      hoodMode: 'off',
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      topUvLayout: {
+        uTorsoL: 0.10,
+        uTorsoR: 0.78,
+        uTorsoCenter: 0.44,
+        uTorsoHalf: 0.31,
+        isColorBlockedSleeves: false,
+        left: { hasBand: true },
+        right: { hasBand: true },
+      },
+      fabricTileInfo: {
+        enabled: true,
+        isPatterned: true,
+        hasUniformFabric: true,
+        tileU: 0.16,
+        tileV: 0.20,
+        tileWidthM: 0.10,
+        tileHeightM: 0.15,
+        applyToSides: true,
+        applyToSleeves: true,
+      },
+      garmentText: 'קפוצ׳ון רוכסן שחור עם הדפס',
+    });
+    const grp2 = printedHoodieGeo.groups.find((g) => g.materialIndex === 2);
+    expect(grp2?.count || 0).toBeGreaterThan(4000);
 
     // 3. Curved chromatic burgundy skirt pink/white studio halos peel cleanly even with borderOnly: true,
     // while genuine >= 8px white cuffs and interior white pearl dots are preserved.

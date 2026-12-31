@@ -2626,15 +2626,33 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
   const p92ColorDist = pickQ(coreColorDists, 0.92);
   const colorOutlierDist = Math.max(54, p92ColorDist * 1.25 + 16);
 
-  // Measure fraction of trunk pixels close to the trimmed global cloth color:
-  // on solid-base garments (including chest/front graphic tees like "ELLIOT ST"), >= 52% of trunk pixels
-  // share the uniform base cloth color, so clean cloth swatches MUST reject localized graphic/print energy
-  // rather than rewarding high-contrast lettering on the torso!
+  // Measure fraction of trunk pixels close to the trimmed global cloth color, separately for upper
+  // and lower torso halves: localized chest-logo tees have clean solid cloth across the lower half,
+  // whereas all-over printed garments (e.g. graffiti/floral/camo hoodies on a dark base) have
+  // widespread non-base print across BOTH upper and lower torso halves!
   let cleanClothCnt = 0;
+  let upperContrastCnt = 0, upperTotalCnt = 0;
+  let lowerContrastCnt = 0, lowerTotalCnt = 0;
   for (let i = 0; i < coreColorDists.length; i++) {
     if (coreColorDists[i] <= 28) cleanClothCnt++;
   }
-  const isSolidBaseGarment = coreColorDists.length > 0 && (cleanClothCnt / coreColorDists.length) >= 0.52;
+  for (let i = 0; i < upperR.length; i++) {
+    upperTotalCnt++;
+    if (Math.hypot(upperR[i] - refR, upperG[i] - refG, upperB[i] - refB) > 28) upperContrastCnt++;
+  }
+  for (let i = 0; i < lowerR.length; i++) {
+    lowerTotalCnt++;
+    if (Math.hypot(lowerR[i] - refR, lowerG[i] - refG, lowerB[i] - refB) > 28) lowerContrastCnt++;
+  }
+  const isAllOverPrint =
+    upperTotalCnt >= 8 &&
+    lowerTotalCnt >= 8 &&
+    upperContrastCnt / upperTotalCnt >= 0.20 &&
+    lowerContrastCnt / lowerTotalCnt >= 0.20;
+  const isSolidBaseGarment =
+    !isAllOverPrint &&
+    coreColorDists.length > 0 &&
+    cleanClothCnt / coreColorDists.length >= 0.52;
   const effColorOutlierDist = isSolidBaseGarment ? Math.min(colorOutlierDist, 32) : colorOutlierDist;
 
   let hasUniformFabric = true;
@@ -2651,10 +2669,10 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
   // and lower torso rows above the hem on wide-chest graphic tees so we always find a clean base cloth swatch).
   const rawW = isSolidBaseGarment
     ? Math.max(20, Math.min(96, Math.floor(trunkW * 0.24)))
-    : Math.max(24, Math.min(128, Math.floor(trunkW * 0.34)));
+    : Math.max(36, Math.min(128, Math.floor(trunkW * (isAllOverPrint ? 0.40 : 0.34))));
   const rawH = isSolidBaseGarment
     ? Math.max(20, Math.min(96, Math.floor(h * 0.18)))
-    : Math.max(24, Math.min(144, Math.floor(h * 0.26)));
+    : Math.max(36, Math.min(144, Math.floor(h * (isAllOverPrint ? 0.32 : 0.26))));
   const leftZone0 = xL + edgePad;
   const leftZone1 = Math.max(leftZone0, xCenter - placketPad - rawW);
   const rightZone0 = Math.min(xR - edgePad - rawW, xCenter + placketPad);
@@ -2847,7 +2865,7 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
   const lfR = boxBlur(bufR);
   const lfG = boxBlur(bufG);
   const lfB = boxBlur(bufB);
-  const levelStrength = 0.72;
+  const levelStrength = isAllOverPrint ? 0.30 : 0.72;
   for (let i = 0; i < nPx; i++) {
     bufR[i] = Math.max(0, Math.min(255, bufR[i] - levelStrength * (lfR[i] - meanR)));
     bufG[i] = Math.max(0, Math.min(255, bufG[i] - levelStrength * (lfG[i] - meanG)));

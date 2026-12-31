@@ -393,9 +393,56 @@ export function buildHoodTexture(
 
     // Seamless fabric-tile weave sampler (re-centered to `baseRgb` so same-fabric hoods inherit true
     // isotropic cotton/fleece knit grain, and contrast hoods inherit zero-mean micro-weave texture).
+    // For all-over printed/patterned hoods (`isPrintedHood`), preserve full-color graphic print pixels
+    // directly from the fabric tile at realistic physical hoodie scale without clamping chroma/luminance!
     const tile = fabricTileResult?.tile;
     const hasTile = Boolean(tile?.data && tile.width >= 8 && tile.height >= 8);
     const tileMean = fabricTileResult?.meta?.meanRgb || tile?.meanRgb || torsoClothRgb || baseRgb;
+    const isPrintedHood = Boolean(
+      hasTile &&
+      (fabricTileResult?.meta?.isPatterned || tile?.isPatterned) &&
+      !info.hasDistinctLining &&
+      (isSameFabricAsTorso || Math.hypot(
+        (info.outerRgb?.[0] ?? tileMean[0]) - tileMean[0],
+        (info.outerRgb?.[1] ?? tileMean[1]) - tileMean[1],
+        (info.outerRgb?.[2] ?? tileMean[2]) - tileMean[2]
+      ) <= 55)
+    );
+    const sampleTileFullRgb = (cx, cy) => {
+      const tw = tile.width;
+      const th = tile.height;
+      // Scale print repeat to match torso/sleeve graphic proportion (~3.0x around hood, ~1.6x front-to-back)
+      const repX = Math.max(2.0, Math.min(4.5, 0.28 / Math.max(0.06, tile.tileU || 0.14)));
+      const repY = Math.max(1.2, Math.min(2.6, 0.18 / Math.max(0.06, tile.tileV || 0.14)));
+      const fx = ((cx / S) * tw * repX) % tw;
+      const fy = ((cy / HALF) * th * repY) % th;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const x1 = (x0 + 1) % tw;
+      const y1 = (y0 + 1) % th;
+      const tx = fx - x0;
+      const ty = fy - y0;
+      const o00 = (y0 * tw + x0) * 4;
+      const o10 = (y0 * tw + x1) * 4;
+      const o01 = (y1 * tw + x0) * 4;
+      const o11 = (y1 * tw + x1) * 4;
+      const tr =
+        tile.data[o00] * (1 - tx) * (1 - ty) +
+        tile.data[o10] * tx * (1 - ty) +
+        tile.data[o01] * (1 - tx) * ty +
+        tile.data[o11] * tx * ty;
+      const tg =
+        tile.data[o00 + 1] * (1 - tx) * (1 - ty) +
+        tile.data[o10 + 1] * tx * (1 - ty) +
+        tile.data[o01 + 1] * (1 - tx) * ty +
+        tile.data[o11 + 1] * tx * ty;
+      const tb =
+        tile.data[o00 + 2] * (1 - tx) * (1 - ty) +
+        tile.data[o10 + 2] * tx * (1 - ty) +
+        tile.data[o01 + 2] * (1 - tx) * ty +
+        tile.data[o11 + 2] * tx * ty;
+      return [tr, tg, tb];
+    };
     const sampleTileGrain = (cx, cy, fullChromaWeave) => {
       if (!hasTile) return [0, 0, 0];
       const tw = tile.width;
@@ -503,7 +550,12 @@ export function buildHoodTexture(
         let g = baseRgb[1];
         let b = baseRgb[2];
 
-        if (hasTile) {
+        if (isPrintedHood) {
+          const pr = sampleTileFullRgb(cx, cy);
+          r = pr[0];
+          g = pr[1];
+          b = pr[2];
+        } else if (hasTile) {
           const gr = sampleTileGrain(cx, cy, isSameFabricAsTorso);
           r += gr[0];
           g += gr[1];
