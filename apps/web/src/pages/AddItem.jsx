@@ -459,6 +459,7 @@ export default function AddItem() {
     if (detail && typeof detail === "object") {
       if (detail.i18n_key) {
         return t(detail.i18n_key, {
+          feature: t("common.features.moreAiActions", { defaultValue: "more AI actions" }),
           limit: detail.limit ?? 100,
           used: detail.used ?? 100,
           defaultValue: detail.message || "Analysis failed",
@@ -5346,14 +5347,6 @@ function ItemCard({
                     data-testid="add-item-name"
                     className="font-display text-lg bg-transparent border-0 border-b rounded-none px-0 focus-visible:ring-0 focus-visible:border-[hsl(var(--accent))]"
                   />
-                  {urlError ? (
-                    <p
-                      role="alert"
-                      className="text-xs text-red-600 mt-1 break-words"
-                    >
-                      {urlError}
-                    </p>
-                  ) : null}
                 </div>
                 {!isBusy && isDrapedClothCandidate(fields) && (
                   <DrapedClothSwitcher

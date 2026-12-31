@@ -2346,13 +2346,13 @@
     "enableOccupationDesc": "Подбирайте идеи образов под вашу работу (например, костюмы для офиса или прочную спецодежду для объекта).",
     "noOccupationSet": "Профессия не указана в профиле",
     "currentOccupation": "Текущая",
-    "onPremCreditsTooltip": "+10 ежедневных кредитов, до 300 за 30 дней",
+    "onPremCreditsTooltip": "+10 ежедневных кредитов, до 300/мес. (сброс 1-го числа каждого месяца)",
     "onPremAiCreditsCounter": "Ежедневные кредиты: {{count}}",
-    "reconstructionCreditsTooltip": "Фотокредиты для ретуши и группового сканирования",
+    "reconstructionCreditsTooltip": "Кредиты Nano Banana для восстановления, реконструкции фото и мульти-сканирования (бессрочно)",
     "aiCreditsCounter": "Фотокредиты: {{count}}",
     "onPremAiCreditsLabel": "Ежедневные кредиты",
     "onPremCreditsProgress": "Доступно {{count}} из {{max}}",
-    "onPremCreditsNote": "+10 кредитов в день • Накапливаются до 300 за 30 дней (1 кредит за вещь, запрос стилисту или предмет в чемодане)",
+    "onPremCreditsNote": "+10 ежедневных кредитов • До 300/мес., сброс 1-го числа каждого месяца (1 кредит за вызов Gemini AI)",
     "aiCreditsBalanceLabel": "Кредиты виртуальной примерки",
     "aiCreditsAvailableCount": "Доступно: {{count}}",
     "topUpCredits": "Пополнить",
@@ -2534,7 +2534,8 @@
       "editorial_commercial": "Эдиториал и коммерция",
       "sustainable_vintage": "Устойчивая мода и винтаж"
     },
-    "threeTimesAWeek": "Три раза в неделю"
+    "threeTimesAWeek": "Три раза в неделю",
+    "reconstructionCreditsCounter": "AI-кредиты реконструкции: {{count}}"
   },
   "admin": {
     "title": "Админ",

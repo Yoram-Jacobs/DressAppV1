@@ -2346,13 +2346,13 @@
     "enableOccupationDesc": "Adatta le idee di outfit al tuo lavoro (ad esempio, completi per l'ufficio o abbigliamento da lavoro resistente in cantiere).",
     "noOccupationSet": "Nessuna professione impostata nel profilo",
     "currentOccupation": "Attuale",
-    "onPremCreditsTooltip": "+10 crediti giornalieri, fino a 300 in 30 giorni",
+    "onPremCreditsTooltip": "+10 crediti giornalieri, fino a 300/mese (si azzera il 1° di ogni mese)",
     "onPremAiCreditsCounter": "Crediti giornalieri: {{count}}",
-    "reconstructionCreditsTooltip": "Crediti foto per ritocchi e scansioni multi-capo",
+    "reconstructionCreditsTooltip": "Crediti Nano Banana per riparazione, ricostruzione foto e scansioni multi-capo (non scadono)",
     "aiCreditsCounter": "Crediti foto: {{count}}",
     "onPremAiCreditsLabel": "Crediti giornalieri",
     "onPremCreditsProgress": "{{count}} / {{max}} disponibili",
-    "onPremCreditsNote": "+10 crediti giornalieri • Cumulabili fino a 300 in 30 giorni (1 credito per capo, prompt stilista o capo in valigia)",
+    "onPremCreditsNote": "+10 crediti giornalieri • Fino a 300/mese, si azzera il 1° di ogni mese (1 credito per chiamata Gemini IA)",
     "aiCreditsBalanceLabel": "Crediti di Prova Virtuale",
     "aiCreditsAvailableCount": "{{count}} disponibili",
     "topUpCredits": "Ricarica",
@@ -2534,7 +2534,8 @@
       "editorial_commercial": "Editoriale e commerciale",
       "sustainable_vintage": "Sostenibile e vintage"
     },
-    "threeTimesAWeek": "Tre volte a settimana"
+    "threeTimesAWeek": "Tre volte a settimana",
+    "reconstructionCreditsCounter": "Crediti IA di ricostruzione: {{count}}"
   },
   "admin": {
     "title": "Amministratore",

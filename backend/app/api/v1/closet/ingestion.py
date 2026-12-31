@@ -1579,17 +1579,10 @@ async def chat_analyse_item(
             user_lang = "en"
 
     from app.services.garment_assistant import AssistantError, GarmentAssistantPorts, GarmentAssistantService
-    from app.services.credit_manager import get_user_tier
+    from app.services.credit_manager import charge_credits, get_user_tier
 
     user_tier = get_user_tier(user)
     _assistant = GarmentAssistantService(GarmentAssistantPorts(db=db))
-    try:
-        _assistant.ensure_free_tier_credits(
-            user,
-            exhaustion_message=_get_localized_closet_msg("credits_exhausted_free", user_lang),
-        )
-    except AssistantError as _ae:
-        raise HTTPException(status_code=_ae.status_code, detail=_ae.detail, headers=_ae.headers) from _ae
 
     low_msg = user_msg.lower().strip()
     is_direct_reconstruct = any(
@@ -1668,7 +1661,9 @@ async def chat_analyse_item(
                 f"completely unfolded with both sleeves extended straight and symmetrical: {user_msg}"
             )
 
+    chat_credit_receipt = None
     if decision is None:
+        chat_credit_receipt = await charge_credits(db, user, cost=1, operation="chat_analyse")
         user_api_key = resolve_user_gemini_api_key(user)
         user_model = resolve_user_gemini_model(user)
 
@@ -1781,6 +1776,12 @@ async def chat_analyse_item(
                     "image_edit_prompt": prompt_en,
                 }
             else:
+                if chat_credit_receipt is not None:
+                    try:
+                        await chat_credit_receipt.refund()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    chat_credit_receipt = None
                 default_reply = _get_localized_closet_msg("default_chat_reply", user_lang)
                 decision = {
                     "action": "answered",
@@ -1796,6 +1797,12 @@ async def chat_analyse_item(
     updated_doc: dict[str, Any] = {}
 
     if action == "image_edit":
+        if chat_credit_receipt is not None:
+            try:
+                await chat_credit_receipt.refund()
+            except Exception:  # noqa: BLE001
+                pass
+            chat_credit_receipt = None
         from app.services.auth import resolve_user_custom_gemini_api_key
         custom_gemini_key = resolve_user_custom_gemini_api_key(user)
         edit_prompt = decision.get("image_edit_prompt") or user_msg

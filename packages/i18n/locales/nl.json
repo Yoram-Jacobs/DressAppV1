@@ -2346,13 +2346,13 @@
     "enableOccupationDesc": "Stem outfit-ideeën af op je werk (bijvoorbeeld pakken voor kantoor of stevige werkkleding op locatie).",
     "noOccupationSet": "Geen beroep ingesteld in profiel",
     "currentOccupation": "Huidig",
-    "onPremCreditsTooltip": "+10 dagelijkse credits, tot maximaal 300 in 30 dagen",
+    "onPremCreditsTooltip": "+10 dagelijkse credits, tot 300/maand (reset op de 1e van elke maand)",
     "onPremAiCreditsCounter": "Dagelijkse credits: {{count}}",
-    "reconstructionCreditsTooltip": "Fotocredits voor retouches en scans van meerdere items",
+    "reconstructionCreditsTooltip": "Nano Banana credits voor fotoherstel, reconstructie en meerdere-items scans (verlopen nooit)",
     "aiCreditsCounter": "Fotocredits: {{count}}",
     "onPremAiCreditsLabel": "Dagelijkse credits",
     "onPremCreditsProgress": "{{count}} / {{max}} beschikbaar",
-    "onPremCreditsNote": "+10 dagelijks tegoed • Cumulatief tot 300 over 30 dagen (1 tegoed per kledingstuk, stylist-prompt of koffer-item)",
+    "onPremCreditsNote": "+10 dagelijkse credits • Tot 300/maand, reset op de 1e van elke maand (1 credit per Gemini AI-oproep)",
     "aiCreditsBalanceLabel": "Credits voor Virtueel Passen",
     "aiCreditsAvailableCount": "{{count}} beschikbaar",
     "topUpCredits": "Opwaarderen",
@@ -2534,7 +2534,8 @@
       "editorial_commercial": "Editorial & commercieel",
       "sustainable_vintage": "Duurzaam & vintage"
     },
-    "threeTimesAWeek": "Drie keer per week"
+    "threeTimesAWeek": "Drie keer per week",
+    "reconstructionCreditsCounter": "Reconstructie AI-credits: {{count}}"
   },
   "admin": {
     "title": "Beheerder",

@@ -154,7 +154,7 @@ def default_ai_configuration() -> dict[str, Any]:
         "selected_provider": "gemini",
         "selected_model": default_model,
         "custom_keys": {},
-        "current_credits": 1000,
+        "current_credits": 0,
         "credits_used_this_month": 0,
     }
 

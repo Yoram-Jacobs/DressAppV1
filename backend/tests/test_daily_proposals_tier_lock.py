@@ -302,13 +302,14 @@ async def test_free_user_can_toggle_scheduler_settings_on_and_off():
 @pytest.mark.anyio
 async def test_daily_proposal_deducts_onprem_ai_credit_not_reconstruction_credit():
     """For a Free user, operation='daily_proposal' deducts 1 On-Premises AI credit and never touches credit_buckets."""
-    from app.services.credit_manager import deduct_user_credits
+    from app.services.credit_manager import compute_onprem_credit_state, deduct_user_credits
 
     now_iso = datetime.now(timezone.utc).isoformat()
     future_iso = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
     original_buckets = [
         {"amount": 5, "type": "free", "created_at": now_iso, "expires_at": future_iso, "description": "Reconstruction credits"}
     ]
+    month_start = datetime.now(timezone.utc).date().replace(day=1).isoformat()
     user_doc = {
         "id": "u_free_onprem_check",
         "email": "freeonprem@example.com",
@@ -316,11 +317,13 @@ async def test_daily_proposal_deducts_onprem_ai_credit_not_reconstruction_credit
         "subscription": {"is_active": False, "plan_type": "free", "tier": "free"},
         "credit_buckets": list(original_buckets),
         "ai_configuration": {
-            "onprem_cycle_start": datetime.now(timezone.utc).date().isoformat(),
+            "onprem_cycle_start": month_start,
             "onprem_credits_used": 0,
             "onprem_credits_balance": 10,
         },
     }
+    expected_accrued = compute_onprem_credit_state(user_doc)["onprem_credits_accrued"]
+    user_doc["ai_configuration"]["onprem_credits_balance"] = expected_accrued
     updates = []
 
     async def fake_update_one(query, update_doc):
@@ -340,7 +343,7 @@ async def test_daily_proposal_deducts_onprem_ai_credit_not_reconstruction_credit
     ok = await deduct_user_credits(mock_db, user_doc, cost=1, operation="daily_proposal")
     assert ok is True
     assert user_doc["ai_configuration"]["onprem_credits_used"] == 1
-    assert user_doc["ai_configuration"]["onprem_credits_balance"] == 9
+    assert user_doc["ai_configuration"]["onprem_credits_balance"] == expected_accrued - 1
     # Reconstruction credit_buckets MUST NEVER be touched
     assert user_doc["credit_buckets"] == original_buckets
     for u in updates:

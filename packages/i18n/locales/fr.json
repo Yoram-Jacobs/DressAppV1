@@ -2346,13 +2346,13 @@
     "enableOccupationDesc": "Adaptez les idées de tenues à votre métier (par exemple, des costumes pour le bureau ou des tenues robustes sur le terrain).",
     "noOccupationSet": "Aucune profession définie dans le profil",
     "currentOccupation": "Actuel",
-    "onPremCreditsTooltip": "+10 crédits quotidiens, jusqu'à 300 sur 30 jours",
+    "onPremCreditsTooltip": "+10 crédits quotidiens, jusqu’à 300/mois (réinitialisé le 1er de chaque mois)",
     "onPremAiCreditsCounter": "Crédits quotidiens : {{count}}",
-    "reconstructionCreditsTooltip": "Crédits photo pour les retouches et les analyses multi-articles",
+    "reconstructionCreditsTooltip": "Crédits Nano Banana pour la réparation, la reconstruction photo et les scans multiples (sans expiration)",
     "aiCreditsCounter": "Crédits photo : {{count}}",
     "onPremAiCreditsLabel": "Crédits quotidiens",
     "onPremCreditsProgress": "{{count}} / {{max}} disponibles",
-    "onPremCreditsNote": "+10 crédits quotidiens • Cumulables jusqu’à 300 sur 30 jours (1 crédit par vêtement, prompt styliste ou article de valise)",
+    "onPremCreditsNote": "+10 crédits quotidiens • Jusqu’à 300/mois, réinitialisé le 1er de chaque mois (1 crédit par appel Gemini IA)",
     "aiCreditsBalanceLabel": "Crédits d'Essayage Virtuel",
     "aiCreditsAvailableCount": "{{count}} disponibles",
     "topUpCredits": "Recharger",
@@ -2534,7 +2534,8 @@
       "editorial_commercial": "Éditorial & commercial",
       "sustainable_vintage": "Durable & vintage"
     },
-    "threeTimesAWeek": "Trois fois par semaine"
+    "threeTimesAWeek": "Trois fois par semaine",
+    "reconstructionCreditsCounter": "Crédits IA de reconstruction : {{count}}"
   },
   "admin": {
     "title": "Administrateur",

@@ -11,9 +11,15 @@ from fastapi import HTTPException
 from app.api.v1.closet.search_stats import CompleteOutfitIn, complete_outfit
 
 
+def _expected_accrued() -> int:
+    today = datetime.now(timezone.utc).date()
+    return min(300, today.day * 10)
+
+
 def _make_free_user(used: int = 0, buckets: list | None = None) -> dict:
     now_iso = datetime.now(timezone.utc).isoformat()
     future_iso = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+    accrued = _expected_accrued()
     return {
         "id": "u_free_sandbox",
         "email": "sandbox-free@example.com",
@@ -33,9 +39,9 @@ def _make_free_user(used: int = 0, buckets: list | None = None) -> dict:
             }
         ],
         "ai_configuration": {
-            "onprem_cycle_start": datetime.now(timezone.utc).date().isoformat(),
+            "onprem_cycle_start": datetime.now(timezone.utc).date().replace(day=1).isoformat(),
             "onprem_credits_used": used,
-            "onprem_credits_balance": max(0, 10 - used),
+            "onprem_credits_balance": max(0, accrued - used),
         },
     }
 
@@ -163,7 +169,7 @@ async def test_free_user_complete_outfit_deducts_3_onprem_credits_not_reconstruc
     assert len(res["outfit_recommendations"]) == 3
     assert res["credits_consumed"] == 3
     assert user_doc["ai_configuration"]["onprem_credits_used"] == 3
-    assert user_doc["ai_configuration"]["onprem_credits_balance"] == 7
+    assert user_doc["ai_configuration"]["onprem_credits_balance"] == _expected_accrued() - 3
     assert user_doc["credit_buckets"] == original_buckets
     for u in updates:
         assert "credit_buckets" not in (u.get("$set") or {})
@@ -171,7 +177,8 @@ async def test_free_user_complete_outfit_deducts_3_onprem_credits_not_reconstruc
 
 @pytest.mark.anyio
 async def test_free_user_with_2_credits_gets_402_requiring_3():
-    user_doc = _make_free_user(used=8)  # only 2 remaining
+    used_leaving_2 = _expected_accrued() - 2
+    user_doc = _make_free_user(used=used_leaving_2)  # only 2 remaining
     listing = _sample_listing()
     closet = _sample_closet()
     mock_db, fake_find_one, fake_find_many, _ = _make_mock_db(user_doc, listing, closet)
@@ -188,7 +195,7 @@ async def test_free_user_with_2_credits_gets_402_requiring_3():
 
     assert exc_info.value.status_code == 402
     assert exc_info.value.detail["required_credits"] == 3
-    assert user_doc["ai_configuration"]["onprem_credits_used"] == 8
+    assert user_doc["ai_configuration"]["onprem_credits_used"] == used_leaving_2
 
 
 @pytest.mark.anyio

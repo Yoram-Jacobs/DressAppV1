@@ -2346,13 +2346,13 @@
     "enableOccupationDesc": "अपनी नौकरी के अनुसार आउटफ़िट आइडिया पाएं (उदाहरण के लिए, ऑफिस के लिए सूट या साइट पर पहनने के लिए मज़बूत कार्य-वस्त्र)।",
     "noOccupationSet": "प्रोफ़ाइल में कोई व्यवसाय सेट नहीं है",
     "currentOccupation": "वर्तमान",
-    "onPremCreditsTooltip": "+10 दैनिक क्रेडिट, 30 दिनों में 300 तक",
+    "onPremCreditsTooltip": "+10 दैनिक क्रेडिट, 300/माह तक (हर महीने की 1 तारीख को रीसेट)",
     "onPremAiCreditsCounter": "दैनिक क्रेडिट: {{count}}",
-    "reconstructionCreditsTooltip": "टच-अप और मल्टी-आइटम स्कैन के लिए फ़ोटो क्रेडिट",
+    "reconstructionCreditsTooltip": "फ़ोटो मरम्मत, पुनर्निर्माण और मल्टी-आइटम स्कैन के लिए Nano Banana क्रेडिट (कभी समाप्त नहीं होते)",
     "aiCreditsCounter": "फ़ोटो क्रेडिट: {{count}}",
     "onPremAiCreditsLabel": "दैनिक क्रेडिट",
     "onPremCreditsProgress": "{{count}} / {{max}} उपलब्ध",
-    "onPremCreditsNote": "+10 दैनिक क्रेडिट • 30 दिनों में 300 तक संचयी (प्रति कपड़ा, स्टाइलिस्ट प्रॉम्प्ट या सूटकेस आइटम 1 क्रेडिट)",
+    "onPremCreditsNote": "+10 दैनिक क्रेडिट • 300/माह तक, हर महीने की 1 तारीख को रीसेट (प्रत्येक Gemini AI कॉल पर 1 क्रेडिट)",
     "aiCreditsBalanceLabel": "वर्चुअल ट्राई-ऑन क्रेडिट",
     "aiCreditsAvailableCount": "{{count}} उपलब्ध",
     "topUpCredits": "टॉप अप करें",
@@ -2534,7 +2534,8 @@
       "editorial_commercial": "एडिटोरियल और कमर्शियल",
       "sustainable_vintage": "सस्टेनेबल और विंटेज"
     },
-    "threeTimesAWeek": "सप्ताह में तीन बार"
+    "threeTimesAWeek": "सप्ताह में तीन बार",
+    "reconstructionCreditsCounter": "पुनर्निर्माण AI क्रेडिट: {{count}}"
   },
   "admin": {
     "title": "व्यवस्थापक",

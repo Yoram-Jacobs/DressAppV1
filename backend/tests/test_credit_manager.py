@@ -1,6 +1,6 @@
 import pytest
 from unittest.mock import AsyncMock, patch
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.services import credit_manager
 from app.models.schemas import User, CreditBucket
@@ -239,10 +239,32 @@ async def test_charge_credits_free_analytical_partial_refund_and_clamp():
     assert await receipt.refund(1) == 0
 
     # Exhaustion raises HTTP 402
-    fake_db.users.docs[0]["ai_configuration"]["onprem_credits_used"] = 10
+    state_now = credit_manager.compute_onprem_credit_state(fake_db.users.docs[0])
+    fake_db.users.docs[0]["ai_configuration"]["onprem_credits_used"] = state_now["onprem_credits_accrued"]
     with pytest.raises(HTTPException) as exc:
         await credit_manager.charge_credits(fake_db, fake_db.users.docs[0], cost=1, operation="stylist_chat")
     assert exc.value.status_code == 402
+
+
+def test_compute_onprem_credit_state_resets_on_first_of_month():
+    from app.models.schemas import default_ai_configuration
+
+    assert default_ai_configuration()["current_credits"] == 0
+
+    today = datetime.now(timezone.utc).date()
+    prev_month_date = (today.replace(day=1) - timedelta(days=1)).isoformat()
+    state = credit_manager.compute_onprem_credit_state({
+        "ai_configuration": {
+            "onprem_cycle_start": prev_month_date,
+            "onprem_credits_used": 99,
+        }
+    })
+    assert state["needs_cycle_reset"] is True
+    assert state["onprem_cycle_start"] == today.replace(day=1).isoformat()
+    assert state["onprem_credits_used"] == 0
+    assert state["onprem_days_in_cycle"] == today.day
+    assert state["onprem_credits_accrued"] == min(300, today.day * 10)
+    assert state["onprem_credits_balance"] == state["onprem_credits_accrued"]
 
 
 @pytest.mark.anyio

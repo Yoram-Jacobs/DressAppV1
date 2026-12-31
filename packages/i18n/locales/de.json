@@ -2346,13 +2346,13 @@
     "enableOccupationDesc": "Outfit-Ideen auf Ihren Beruf abstimmen (z. B. Anzüge fürs Büro oder robuste Arbeitskleidung vor Ort).",
     "noOccupationSet": "Kein Beruf im Profil angegeben",
     "currentOccupation": "Aktuell",
-    "onPremCreditsTooltip": "+10 Tages-Credits, bis zu 300 in 30 Tagen",
+    "onPremCreditsTooltip": "+10 Tages-Credits, bis zu 300/Monat (Zurücksetzung am 1. jedes Monats)",
     "onPremAiCreditsCounter": "Tages-Credits: {{count}}",
-    "reconstructionCreditsTooltip": "Foto-Credits für Retuschen und Mehrfach-Scans",
+    "reconstructionCreditsTooltip": "Nano Banana Credits für Fotoreparatur, Rekonstruktion und Mehrfach-Scans (verfallen nie)",
     "aiCreditsCounter": "Foto-Credits: {{count}}",
     "onPremAiCreditsLabel": "Tages-Credits",
     "onPremCreditsProgress": "{{count}} / {{max}} verfügbar",
-    "onPremCreditsNote": "+10 tägliche Credits • Kumulativ bis zu 300 über 30 Tage (1 Credit pro Kleidungsstück, Stylist-Prompt oder Koffer-Artikel)",
+    "onPremCreditsNote": "+10 Tages-Credits • Bis zu 300/Monat, Zurücksetzung am 1. jedes Monats (1 Credit pro Gemini-KI-Aufruf)",
     "aiCreditsBalanceLabel": "Credits für virtuelle Anprobe",
     "aiCreditsAvailableCount": "{{count}} verfügbar",
     "topUpCredits": "Aufladen",
@@ -2534,7 +2534,8 @@
       "editorial_commercial": "Editorial & Werbung",
       "sustainable_vintage": "Nachhaltig & Vintage"
     },
-    "threeTimesAWeek": "Dreimal pro Woche"
+    "threeTimesAWeek": "Dreimal pro Woche",
+    "reconstructionCreditsCounter": "Rekonstruktions-KI-Credits: {{count}}"
   },
   "admin": {
     "title": "Admin",

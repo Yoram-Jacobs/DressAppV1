@@ -2346,13 +2346,13 @@
     "enableOccupationDesc": "お仕事に合わせてコーデ提案を調整します（例: オフィス向けのスーツ、現場向けの丈夫なワークウェアなど）。",
     "noOccupationSet": "プロフィールに職業が設定されていません",
     "currentOccupation": "現在",
-    "onPremCreditsTooltip": "毎日+10クレジット、30日間で最大300クレジットまで蓄積",
+    "onPremCreditsTooltip": "毎日+10クレジット、月最大300まで（毎月1日にリセット）",
     "onPremAiCreditsCounter": "デイリークレジット: {{count}}",
-    "reconstructionCreditsTooltip": "写真のレタッチや複数アイテムのスキャンに使う写真クレジット",
+    "reconstructionCreditsTooltip": "写真の修復・再構築・複数アイテムスキャン用のNano Bananaクレジット（無期限）",
     "aiCreditsCounter": "写真クレジット: {{count}}",
     "onPremAiCreditsLabel": "デイリークレジット",
     "onPremCreditsProgress": "{{count}} / {{max}} 利用可能",
-    "onPremCreditsNote": "毎日+10クレジット • 30日間で最大300まで累積（衣類分析・スタイリスト質問・スーツケース1点につき1クレジット）",
+    "onPremCreditsNote": "毎日+10クレジット • 月最大300まで、毎月1日にリセット（Gemini AI呼び出し1回につき1クレジット）",
     "aiCreditsBalanceLabel": "バーチャル試着クレジット",
     "aiCreditsAvailableCount": "{{count}} 利用可能",
     "topUpCredits": "チャージ",
@@ -2534,7 +2534,8 @@
       "editorial_commercial": "エディトリアル＆コマーシャル",
       "sustainable_vintage": "サステナブル＆ヴィンテージ"
     },
-    "threeTimesAWeek": "週3回"
+    "threeTimesAWeek": "週3回",
+    "reconstructionCreditsCounter": "再構築AIクレジット: {{count}}"
   },
   "admin": {
     "title": "管理",

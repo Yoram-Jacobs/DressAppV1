@@ -1106,13 +1106,14 @@ export default function ItemDetail() {
         toast.success(t('itemDetail.reanalyze.success') + " · Press Save to keep changes.");
       }
 
+      const exhaustionFeatureLabel = t('common.features.moreAiActions', { defaultValue: 'more AI actions' });
       if (res?.requires_credits && res?.exhaustion_key) {
-        const localizedExhaustion = t(res.exhaustion_key, { defaultValue: res.reply });
+        const localizedExhaustion = t(res.exhaustion_key, { feature: exhaustionFeatureLabel, defaultValue: res.reply });
         toast.error(localizedExhaustion);
       }
 
       const replyContent = res?.exhaustion_key
-        ? t(res.exhaustion_key, { defaultValue: res.reply })
+        ? t(res.exhaustion_key, { feature: exhaustionFeatureLabel, defaultValue: res.reply })
         : (res.reply || t('itemDetail.reanalyze.success'));
 
       const assistantTurn = {
@@ -1133,7 +1134,10 @@ export default function ItemDetail() {
       const detail = err?.response?.data?.detail;
       const rawMsg = (typeof detail === 'object' ? detail?.message : detail) || t('itemDetail.reanalyze.error');
       const exhaustionKey = err?.response?.headers?.['x-credit-exhaustion-key'] || err?.response?.data?.exhaustion_key;
-      const errMsg = exhaustionKey ? t(exhaustionKey, { defaultValue: rawMsg }) : rawMsg;
+      const exhaustionFeatureLabel = t('common.features.moreAiActions', { defaultValue: 'more AI actions' });
+      const errMsg = exhaustionKey
+        ? t(exhaustionKey, { feature: exhaustionFeatureLabel, defaultValue: rawMsg })
+        : rawMsg;
       if (err?.response?.status === 402 || detail?.code === 'credits_exhausted') {
         toast.error(errMsg, {
           duration: 7000,
@@ -1259,8 +1263,11 @@ export default function ItemDetail() {
       const exhaustionKey = err?.response?.headers?.['x-credit-exhaustion-key'] || err?.response?.data?.exhaustion_key;
       const rawDetail = err?.response?.data?.detail;
       const finalMsg = exhaustionKey
-        ? t(exhaustionKey, { defaultValue: rawDetail })
-        : (rawDetail || t('item.reshootError', {
+        ? t(exhaustionKey, {
+            feature: t('common.features.moreAiActions', { defaultValue: 'more AI actions' }),
+            defaultValue: typeof rawDetail === 'object' ? rawDetail?.message : rawDetail,
+          })
+        : ((typeof rawDetail === 'object' ? rawDetail?.message : rawDetail) || t('item.reshootError', {
             defaultValue: 'Could not restore photo. Please try again.',
           }));
       toast.error(finalMsg);
@@ -2696,17 +2703,19 @@ export default function ItemDetail() {
                     <span className="text-[14px] font-bold block text-dark-brand uppercase">
                       {t('itemDetail.reanalyze.label', { defaultValue: 'Edit photo' })}
                     </span>
-                    {isFree && (
-                      <Badge
-                        variant="outline"
-                        onClick={() => nav('/pricing')}
-                        className="cursor-pointer text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-300 hover:bg-amber-100 transition-colors"
-                        data-testid="item-reanalyze-credit-badge"
-                        title={t('pricing.creditsRemaining', { defaultValue: 'Credits remaining' })}
-                      >
-                        {aiReconstructionCredits} {t('pricing.credits', { defaultValue: 'credits' })}
-                      </Badge>
-                    )}
+                    <Badge
+                      variant="outline"
+                      onClick={() => nav('/pricing')}
+                      className="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-300 hover:bg-amber-100 transition-colors"
+                      data-testid="item-reanalyze-credit-badge"
+                      title={t('profile.reconstructionCreditsTooltip', { defaultValue: 'Nano Banana credits for photo repair, reconstruction, and multi-item scans' })}
+                    >
+                      <Sparkles className="h-3 w-3 shrink-0" />
+                      {t('profile.reconstructionCreditsCounter', {
+                        count: aiReconstructionCredits,
+                        defaultValue: 'Reconstruction AI credits: {{count}}',
+                      })}
+                    </Badge>
                   </div>
                   <span className="text-[12px] text-text-brand font-semibold block mt-0.5 normal-case">
                     {t('itemDetail.reanalyze.subtitle', { defaultValue: 'Tell DressApp what to fix, like removing a hanger, filling in a cut-off edge, or updating details.' })}

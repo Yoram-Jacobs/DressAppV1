@@ -2346,13 +2346,13 @@
     "enableOccupationDesc": "طابقوا أفكار الإطلالات مع طبيعة عملكم (مثلاً بدلات للمكتب أو ملابس عمل متينة للموقع).",
     "noOccupationSet": "لم يتم تحديد مهنة في الملف الشخصي",
     "currentOccupation": "الحالي",
-    "onPremCreditsTooltip": "+10 أرصدة يومية، تتراكم حتى 300 خلال 30 يوماً",
+    "onPremCreditsTooltip": "+10 أرصدة يومية، حتى 300 شهرياً (تُعاد التعبئة في 1 من كل شهر)",
     "onPremAiCreditsCounter": "الأرصدة اليومية: {{count}}",
-    "reconstructionCreditsTooltip": "أرصدة صور للتحسينات والمسح متعدد القطع",
+    "reconstructionCreditsTooltip": "أرصدة Nano Banana لإصلاح الصور وإعادة البناء والمسح متعدد القطع (لا تنتهي صلاحيتها)",
     "aiCreditsCounter": "أرصدة الصور: {{count}}",
     "onPremAiCreditsLabel": "الأرصدة اليومية",
     "onPremCreditsProgress": "{{count}} من {{max}} متاح",
-    "onPremCreditsNote": "10 أرصدة يومية • تتراكم حتى 300 خلال 30 يوماً (رصيد واحد لكل قطعة أو طلب للمنسق أو قطعة في الحقيبة)",
+    "onPremCreditsNote": "+10 أرصدة يومية • حتى 300 شهرياً، تُعاد التعبئة في 1 من كل شهر (رصيد واحد لكل طلب Gemini AI)",
     "aiCreditsBalanceLabel": "رصيد العرض البصري",
     "aiCreditsAvailableCount": "{{count}} متاح",
     "topUpCredits": "شحن الرصيد",
@@ -2534,7 +2534,8 @@
       "editorial_commercial": "تحريري وتجاري",
       "sustainable_vintage": "مستدام وفينتاج"
     },
-    "threeTimesAWeek": "ثلاث مرات في الأسبوع"
+    "threeTimesAWeek": "ثلاث مرات في الأسبوع",
+    "reconstructionCreditsCounter": "أرصدة الذكاء الاصطناعي لإعادة البناء: {{count}}"
   },
   "admin": {
     "title": "الإدارة",

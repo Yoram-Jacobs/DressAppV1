@@ -2374,13 +2374,13 @@
     "enableOccupationDesc": "התאימו רעיונות לבוש לעבודה שלכם (למשל חליפות למשרד או בגדי עבודה עמידים לשטח).",
     "noOccupationSet": "לא הוגדר עיסוק בפרופיל",
     "currentOccupation": "נוכחי",
-    "onPremCreditsTooltip": "+10 קרדיטים יומיים, עד 300 תוך 30 יום",
+    "onPremCreditsTooltip": "+10 קרדיטים יומיים, עד 300 בחודש (מתאפס ב-1 בכל חודש)",
     "onPremAiCreditsCounter": "קרדיטים יומיים: {{count}}",
-    "reconstructionCreditsTooltip": "קרדיטים לתמונות לליטוש ולסריקות מרובות-פריטים",
+    "reconstructionCreditsTooltip": "קרדיטי Nano Banana לתיקון תמונה, שחזור וסריקות מרובות-פריטים (ללא תפוגה)",
     "aiCreditsCounter": "קרדיטים לתמונות: {{count}}",
     "onPremAiCreditsLabel": "קרדיטים יומיים",
     "onPremCreditsProgress": "{{count}} מתוך {{max}} זמינים",
-    "onPremCreditsNote": "10 קרדיטים ביום • נצברים עד 300 במשך 30 יום (קרדיט 1 לכל בגד, בקשה לסטייליסט או פריט במזוודה)",
+    "onPremCreditsNote": "+10 קרדיטים יומיים • עד 300 בחודש, מתאפס ב-1 בכל חודש (קרדיט 1 לכל קריאת Gemini AI)",
     "aiCreditsBalanceLabel": "קרדיטים להדמיה ויזואלית",
     "aiCreditsAvailableCount": "{{count}} זמינים",
     "topUpCredits": "טעינת קרדיטים",
@@ -2547,7 +2547,8 @@
       "editorial_commercial": "צילומי אופנה ומסחרי",
       "sustainable_vintage": "אופנה בת קיימא ווינטג'"
     },
-    "threeTimesAWeek": "שלוש פעמים בשבוע"
+    "threeTimesAWeek": "שלוש פעמים בשבוע",
+    "reconstructionCreditsCounter": "קרדיטי AI לשחזור: {{count}}"
   },
   "admin": {
     "title": "ניהול",

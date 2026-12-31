@@ -2346,13 +2346,13 @@
     "enableOccupationDesc": "Adapta las ideas de atuendos a tu trabajo (por ejemplo, trajes para oficina o ropa resistente para trabajo en campo).",
     "noOccupationSet": "Sin profesión definida en el perfil",
     "currentOccupation": "Actual",
-    "onPremCreditsTooltip": "+10 créditos diarios, acumulables hasta 300 en 30 días",
+    "onPremCreditsTooltip": "+10 créditos diarios, hasta 300/mes (se reinicia el día 1 de cada mes)",
     "onPremAiCreditsCounter": "Créditos diarios: {{count}}",
-    "reconstructionCreditsTooltip": "Créditos de foto para retoques y escaneos de varias prendas",
+    "reconstructionCreditsTooltip": "Créditos Nano Banana para reparación, reconstrucción de fotos y escaneos múltiples (no caducan)",
     "aiCreditsCounter": "Créditos de foto: {{count}}",
     "onPremAiCreditsLabel": "Créditos diarios",
     "onPremCreditsProgress": "{{count}} / {{max}} disponibles",
-    "onPremCreditsNote": "+10 créditos diarios • Acumulables hasta 300 en 30 días (1 crédito por prenda, consulta al estilista o prenda en maleta)",
+    "onPremCreditsNote": "+10 créditos diarios • Hasta 300/mes, se reinicia el día 1 de cada mes (1 crédito por llamada a Gemini IA)",
     "aiCreditsBalanceLabel": "Créditos de Prueba Virtual",
     "aiCreditsAvailableCount": "{{count}} disponibles",
     "topUpCredits": "Recargar",
@@ -2534,7 +2534,8 @@
       "editorial_commercial": "Editorial y comercial",
       "sustainable_vintage": "Sostenible y vintage"
     },
-    "threeTimesAWeek": "Tres veces por semana"
+    "threeTimesAWeek": "Tres veces por semana",
+    "reconstructionCreditsCounter": "Créditos IA de reconstrucción: {{count}}"
   },
   "admin": {
     "title": "Administrador",

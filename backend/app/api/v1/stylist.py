@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.config import settings
+from app.db.database import get_db
 from app.services.auth import get_current_user
 from app.services.logic import run_stylist_session_turn
 from app.services.session_titles import generate_session_title
@@ -90,7 +91,11 @@ async def stylist_transcribe(
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Empty audio file provided.")
 
+    from app.services.credit_manager import charge_credits
     from app.services.stt_service import stt_service
+
+    db = get_db()
+    charge_receipt = await charge_credits(db, user, cost=1, operation="stylist_transcribe")
 
     content_type = file.content_type or "audio/webm"
     if content_type == "application/octet-stream" and file.filename:
@@ -116,6 +121,11 @@ async def stylist_transcribe(
             "language": res.get("language") or language,
         }
     except Exception as exc:
+        if charge_receipt is not None:
+            try:
+                await charge_receipt.refund()
+            except Exception:  # noqa: BLE001
+                pass
         logger.exception("STT transcribe endpoint failed: %s", exc)
         raise HTTPException(status_code=500, detail=f"Audio transcription failed: {exc}") from exc
 
@@ -447,7 +457,11 @@ async def compose_outfit_endpoint(
 
     # Resolve user's API key if custom key is configured
     from app.services.auth import resolve_user_custom_gemini_api_key
+    from app.services.credit_manager import charge_credits
     api_key_resolved = resolve_user_custom_gemini_api_key(user)
+
+    db = get_db()
+    compose_receipt = await charge_credits(db, user, cost=1, operation="compose_outfit")
 
     # Resolve live weather + optional calendar context via unified StylingContext
     weather_data: dict[str, Any] | None = None
@@ -494,6 +508,11 @@ async def compose_outfit_endpoint(
         # Echo applied preferences for transparency in the canvas UI.
         canvas["applied_preferences"] = applied_prefs
     except Exception as exc:  # noqa: BLE001
+        if compose_receipt is not None:
+            try:
+                await compose_receipt.refund()
+            except Exception:  # noqa: BLE001
+                pass
         # Never 500 the composer — return a clear empty canvas + reason.
         logger.exception("compose-outfit failed: %s", exc)
         return {
@@ -647,7 +666,7 @@ async def planner_scout_endpoint(
 
     # Charge only after validating the closet can produce a suggestion
     from app.services.credit_manager import charge_credits
-    await charge_credits(db, user, cost=1, operation="stylist_suggest")
+    suggest_receipt = await charge_credits(db, user, cost=1, operation="stylist_suggest")
 
     def slim(lst):
         return [
@@ -736,15 +755,23 @@ async def planner_scout_endpoint(
         },
         "required": ["shoes_id", "why"],
     }
-    raw_planner = await call_main_llm(
-        user_text=prompt,
-        system_prompt="You are the AI Stylist for DressApp. Return ONLY a JSON object matching the requested schema.",
-        json_schema=planner_schema,
-        response_mime_type="application/json",
-        api_key=api_key_resolved,
-        model=user_model,
-        user=user,
-    )
+    try:
+        raw_planner = await call_main_llm(
+            user_text=prompt,
+            system_prompt="You are the AI Stylist for DressApp. Return ONLY a JSON object matching the requested schema.",
+            json_schema=planner_schema,
+            response_mime_type="application/json",
+            api_key=api_key_resolved,
+            model=user_model,
+            user=user,
+        )
+    except Exception:
+        if suggest_receipt is not None:
+            try:
+                await suggest_receipt.refund()
+            except Exception:  # noqa: BLE001
+                pass
+        raise
     res_json = _parse_json(raw_planner) if isinstance(raw_planner, str) else (raw_planner or {})
     if not isinstance(res_json, dict):
         res_json = {}
@@ -887,12 +914,20 @@ async def stylist_speak(
 ) -> dict[str, Any]:
     """Synthesize speech bytes for stylist reply using Gemini TTS (gemini-3.8-flash-tts)."""
     import base64
+    from app.services.credit_manager import charge_credits
     from app.services.tts_service import tts_service
+    db = get_db()
+    speak_receipt = await charge_credits(db, user, cost=1, operation="stylist_speak")
     try:
         audio = await tts_service.speak_to_bytes(payload.text, voice=payload.voice_id)
         b64 = base64.b64encode(audio).decode("ascii")
         return {"audio_base64": b64, "mime_type": "audio/wav"}
     except Exception as exc:
+        if speak_receipt is not None:
+            try:
+                await speak_receipt.refund()
+            except Exception:  # noqa: BLE001
+                pass
         logger.warning("Stylist /speak failed: %s", exc)
         raise HTTPException(status_code=500, detail=str(exc))
 

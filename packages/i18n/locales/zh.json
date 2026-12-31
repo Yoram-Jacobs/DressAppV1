@@ -2346,13 +2346,13 @@
     "enableOccupationDesc": "根据您的职业匹配穿搭建议（例如办公室西装或工地耐磨工装）。",
     "noOccupationSet": "个人资料中未设置职业",
     "currentOccupation": "当前",
-    "onPremCreditsTooltip": "每日 +10 积分，30 天内最高可累计至 300 积分",
+    "onPremCreditsTooltip": "每日 +10 积分，每月最高 300（每月 1 日重置）",
     "onPremAiCreditsCounter": "每日积分：{{count}}",
-    "reconstructionCreditsTooltip": "用于照片精修与多件衣物扫描的照片积分",
+    "reconstructionCreditsTooltip": "用于照片修复、重建与多件扫描的 Nano Banana 积分（永久有效）",
     "aiCreditsCounter": "照片积分：{{count}}",
     "onPremAiCreditsLabel": "每日积分",
     "onPremCreditsProgress": "可用 {{count}} / {{max}}",
-    "onPremCreditsNote": "每日 +10 积分 • 30 天内最高累计 300 积分（每件衣物、每次造型师提问或每件行李箱单品消耗 1 积分）",
+    "onPremCreditsNote": "每日 +10 积分 • 每月最高 300，每月 1 日重置（每次 Gemini AI 调用消耗 1 积分）",
     "aiCreditsBalanceLabel": "虚拟试穿积分",
     "aiCreditsAvailableCount": "{{count}} 可用",
     "topUpCredits": "充值",
@@ -2534,7 +2534,8 @@
       "editorial_commercial": "杂志与商业拍摄",
       "sustainable_vintage": "可持续与复古"
     },
-    "threeTimesAWeek": "每周三次"
+    "threeTimesAWeek": "每周三次",
+    "reconstructionCreditsCounter": "重建 AI 积分：{{count}}"
   },
   "admin": {
     "title": "管理",

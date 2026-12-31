@@ -277,16 +277,22 @@ ONPREM_MAX_CREDITS = ONPREM_DAILY_GRANT * ONPREM_CYCLE_DAYS  # 300
 
 
 def compute_onprem_credit_state(user_record: dict) -> Dict[str, Any]:
-    """Compute the cumulative 30-day On-Premises AI credit state for Free users.
+    """Compute the calendar-month regular AI credit state for Free users.
 
-    Free users receive 10 daily on-premises AI credits that accumulate over up to
-    a 30-day period (up to 300 AI credits), then reset for a fresh 30-day cycle.
+    Free users accrue 10 regular AI credits per day (up to 300 max) within each
+    calendar month, and the cycle resets on the 1st of every month (YYYY-MM-01).
     """
     today_dt = datetime.now(timezone.utc).date()
+    month_start = today_dt.replace(day=1)
+    if today_dt.month == 12:
+        next_month_start = today_dt.replace(year=today_dt.year + 1, month=1, day=1)
+    else:
+        next_month_start = today_dt.replace(month=today_dt.month + 1, day=1)
+
     ai_config = (user_record or {}).get("ai_configuration") or {}
 
-    raw_start = ai_config.get("onprem_cycle_start") or (user_record or {}).get("created_at")
-    cycle_start_date = today_dt
+    raw_start = ai_config.get("onprem_cycle_start")
+    cycle_start_date = None
     if isinstance(raw_start, str) and raw_start.strip():
         try:
             clean_str = raw_start.strip().replace("Z", "+00:00")
@@ -295,20 +301,24 @@ def compute_onprem_credit_state(user_record: dict) -> Dict[str, Any]:
             else:
                 cycle_start_date = datetime.fromisoformat(clean_str).date()
         except Exception:
-            cycle_start_date = today_dt
+            cycle_start_date = None
 
-    days_elapsed = (today_dt - cycle_start_date).days
     needs_cycle_reset = False
-    if days_elapsed >= ONPREM_CYCLE_DAYS or days_elapsed < 0:
-        cycle_start_date = today_dt
-        days_elapsed = 0
+    if (
+        cycle_start_date is None
+        or cycle_start_date.year != today_dt.year
+        or cycle_start_date.month != today_dt.month
+    ):
+        cycle_start_date = month_start
         needs_cycle_reset = True
         used_in_cycle = 0
     else:
+        if cycle_start_date != month_start:
+            cycle_start_date = month_start
+            needs_cycle_reset = True
         if isinstance(ai_config.get("onprem_credits_used"), (int, float)):
             used_in_cycle = max(0, int(ai_config["onprem_credits_used"]))
         else:
-            # Migrate today's daily_request_count if present
             last_date = ai_config.get("daily_request_date")
             used_in_cycle = (
                 max(0, int(ai_config.get("daily_request_count", 0)))
@@ -316,10 +326,10 @@ def compute_onprem_credit_state(user_record: dict) -> Dict[str, Any]:
                 else 0
             )
 
-    days_in_cycle = min(ONPREM_CYCLE_DAYS, max(1, days_elapsed + 1))
+    days_in_cycle = today_dt.day
     accrued_credits = min(ONPREM_MAX_CREDITS, days_in_cycle * ONPREM_DAILY_GRANT)
     available_credits = max(0, accrued_credits - used_in_cycle)
-    days_until_reset = max(1, ONPREM_CYCLE_DAYS - days_elapsed)
+    days_until_reset = max(1, (next_month_start - today_dt).days)
 
     return {
         "onprem_credits_balance": available_credits,
@@ -1486,7 +1496,7 @@ async def refund_user_credits(
             u_model.add_credit_bucket(
                 amount=amount,
                 credit_type=credit_type,
-                days_until_expiry=30 if credit_type == "free" else None
+                days_until_expiry=None,
             )
             await db_connection.users.update_one(
                 {"id": user_id},
