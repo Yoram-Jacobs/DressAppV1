@@ -2511,6 +2511,10 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
           openingShape: interiorOpening.openingShape,
           bounds: interiorOpening.bounds,
           xCenterPx: interiorOpening.xCenterPx,
+          uCenter: Number.isFinite(interiorOpening.uCenter) ? interiorOpening.uCenter : (interiorOpening.xCenterPx / Math.max(1, effW)),
+          uHalfTop: Number.isFinite(interiorOpening.uHalfTop)
+            ? interiorOpening.uHalfTop
+            : (interiorOpening.bounds ? ((interiorOpening.bounds.x1 - interiorOpening.bounds.x0) * 0.5) / Math.max(1, effW) : null),
           vCollarTopRim: interiorOpening.vCollarTopRim,
           vFrontCollarRim: interiorOpening.vFrontCollarRim,
         };

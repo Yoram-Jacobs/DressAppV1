@@ -4,7 +4,11 @@ import {
   buildCollarBackPanelCanvas,
   inpaintInteriorOpeningPixels,
 } from '../fabricPixelSynth';
-import { createRealisticTopGeometry } from '../garmentBuilder3D';
+import {
+  createRealisticTopGeometry,
+  createRealisticDressGeometry,
+  createRealisticJumpsuitGeometry,
+} from '../garmentBuilder3D';
 
 function makeRgba(w, h, fillFn) {
   const buf = new Uint8ClampedArray(w * h * 4);
@@ -410,5 +414,185 @@ describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
     expect(opening.cavityMask[60 * W + Math.floor(W * 0.5)]).toBe(0);
     expect(opening.cavityMask[30 * W + 30]).toBe(0);
     expect(opening.cavityMask[30 * W + 150]).toBe(0);
+  });
+
+  test('detects full deep lapel V-opening on dark navy suit jacket and excludes inner back lining from 3D front chest', () => {
+    const W = 160;
+    const H = 180;
+    const cx = W * 0.5;
+    // Synthetic two-button dark navy suit jacket mirroring ghost-mannequin photos:
+    // - Matte dark navy wool outer shell rgb(32, 38, 59)
+    // - Subtle glossy dark navy inner back lining rgb(46, 54, 78) inside V from y=6 to top button y=88 (~49% H)
+    // - Crisp rolled lapel bevel along diagonal edges
+    const navyBlazer = makeRgba(W, H, (x, y) => {
+      const dx = Math.abs(x - cx);
+      if (y < 4 || y > 172 || dx > 62) return [0, 0, 0, 0];
+      if (y < 24 && dx > 22 + y * 1.7) return [0, 0, 0, 0];
+      if (y >= 4 && y <= 88) {
+        const halfV = Math.max(0, 20 * (1 - (y - 4) / 84));
+        if (dx < halfV) {
+          // Subtle inner satin lining (slightly brighter near top, shadowed lower down)
+          const boost = y < 44 ? 18 : 8;
+          return [32 + boost, 38 + boost, 59 + boost, 255];
+        }
+        if (Math.abs(dx - halfV) <= 2) {
+          // Lapel fold highlight ridge
+          return [52, 60, 86, 255];
+        }
+      }
+      return [32, 38, 59, 255];
+    });
+
+    const opening = detectGarmentInteriorOpening(navyBlazer, W, H, {
+      rawSlot: 'outerwear',
+      garmentText: 'tailored navy + suit jacket with notch lapels and two-button front closure',
+      topUvLayout: { uTorsoL: 0.18, uTorsoR: 0.82, uTorsoCenter: 0.50 },
+    });
+
+    expect(opening.hasInteriorOpening).toBe(true);
+    expect(opening.openingShape).toBe('v_neck');
+    expect(opening.vFrontCollarRim).toBeLessThanOrEqual(0.56);
+    expect(opening.uCenter).toBeCloseTo(0.50, 2);
+    expect(opening.uHalfTop).toBeGreaterThan(0.08);
+
+    const geo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      garmentText: 'tailored navy + suit jacket with notch lapels and two-button front closure',
+      topUvLayout: {
+        uTorsoL: 0.18,
+        uTorsoR: 0.82,
+        uTorsoCenter: 0.50,
+        uTorsoHalf: 0.32,
+        vTorsoTop: 0.96,
+        vTorsoBot: 0.04,
+        interiorOpening: {
+          hasInteriorOpening: true,
+          source: opening.source,
+          openingShape: opening.openingShape,
+          bounds: opening.bounds,
+          xCenterPx: opening.xCenterPx,
+          uCenter: opening.uCenter,
+          uHalfTop: opening.uHalfTop,
+          vCollarTopRim: opening.vCollarTopRim,
+          vFrontCollarRim: opening.vFrontCollarRim,
+        },
+      },
+    });
+
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    const frontGrp = geo.groups[0];
+    const idx = geo.index.array;
+    const torsoVertCount = 29 * 45;
+    let centerTopY = -Infinity;
+    let sideTopY = -Infinity;
+    let vertsInsideInnerBackLining = 0;
+    for (let k = frontGrp.start; k < frontGrp.start + frontGrp.count; k++) {
+      const vi = idx[k];
+      if (vi >= torsoVertCount) continue;
+      const x = pos.getX(vi);
+      const y = pos.getY(vi);
+      const z = pos.getZ(vi);
+      if (Math.abs(x) < 0.008 && z > 0.05 && y > centerTopY) centerTopY = y;
+      if (Math.abs(x) > 0.07 && Math.abs(x) < 0.13 && y > sideTopY) sideTopY = y;
+      const u = uv.getX(vi);
+      const v = uv.getY(vi);
+      // Interior V-lining triangle above vFrontCollarRim + 0.02 must NEVER be sampled by front chest
+      if (v > opening.vFrontCollarRim + 0.02) {
+        const t = (v - opening.vFrontCollarRim) / Math.max(0.05, opening.vCollarTopRim - opening.vFrontCollarRim);
+        const liningHalfU = opening.uHalfTop * t;
+        if (Math.abs(u - opening.uCenter) < liningHalfU * 0.90) {
+          vertsInsideInnerBackLining++;
+        }
+      }
+    }
+    // Physically carved deep V down to top button (>= 26 cm dip below shoulders)
+    expect(sideTopY - centerTopY).toBeGreaterThanOrEqual(0.26);
+    expect(vertsInsideInnerBackLining).toBe(0);
+  });
+
+  test('buttoned V-neck cardigan, shawl/V-neck sweater, V-neck dress, and V-neck jumpsuit exclude inner back cavities from 3D front UVs', () => {
+    const vOpeningMeta = {
+      hasInteriorOpening: true,
+      source: 'detected_collar_cavity',
+      openingShape: 'v_neck',
+      uCenter: 0.50,
+      uHalfTop: 0.11,
+      vCollarTopRim: 0.96,
+      vFrontCollarRim: 0.68,
+    };
+    const uvLayout = {
+      uTorsoL: 0.22,
+      uTorsoR: 0.78,
+      uTorsoCenter: 0.50,
+      uTorsoHalf: 0.28,
+      vTorsoTop: 0.96,
+      vTorsoBot: 0.04,
+      interiorOpening: vOpeningMeta,
+    };
+
+    const countInCavity = (geo, torsoVertLimit) => {
+      const uv = geo.attributes.uv;
+      const frontGrp = geo.groups[0];
+      const idx = geo.index.array;
+      let hits = 0;
+      for (let k = frontGrp.start; k < frontGrp.start + frontGrp.count; k++) {
+        const vi = idx[k];
+        if (vi >= torsoVertLimit) continue;
+        const u = uv.getX(vi);
+        const v = uv.getY(vi);
+        if (v > vOpeningMeta.vFrontCollarRim + 0.02) {
+          const t = (v - vOpeningMeta.vFrontCollarRim) / (vOpeningMeta.vCollarTopRim - vOpeningMeta.vFrontCollarRim);
+          if (Math.abs(u - 0.50) < vOpeningMeta.uHalfTop * t * 0.90) hits++;
+        }
+      }
+      return hits;
+    };
+
+    // 1. Buttoned cardigan opens into a deep V (not a closed crew wall) with 0 inner-back UVs
+    const buttonedCardigan = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      closureStyle: 'button_up',
+      garmentText: 'Buttoned V-Neck Knit Cardigan',
+      topUvLayout: uvLayout,
+    });
+    const cPos = buttonedCardigan.attributes.position;
+    expect(cPos.getY(22)).toBeLessThan(cPos.getY(33) - 0.14);
+    expect(countInCavity(buttonedCardigan, 29 * 45)).toBe(0);
+
+    // 2. Shawl-collar pullover sweater carves V-neck with 0 inner-back UVs
+    const shawlSweater = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      garmentText: 'Fine-Knit Shawl-Collar Pullover Sweater',
+      topUvLayout: uvLayout,
+    });
+    expect(countInCavity(shawlSweater, 29 * 45)).toBe(0);
+
+    // 3. V-neck wrap dress excludes inner-back cavity UVs
+    const vDress = createRealisticDressGeometry({
+      isMale: false,
+      hasSleeves: false,
+      garmentText: 'Deep V-Neck Wrap Midi Dress',
+      topUvLayout: uvLayout,
+    });
+    expect(countInCavity(vDress, 45 * 45)).toBe(0);
+
+    // 4. V-neck jumpsuit excludes inner-back cavity UVs
+    const vJumpsuit = createRealisticJumpsuitGeometry({
+      isMale: false,
+      hasSleeves: false,
+      garmentText: 'Deep V-Neck Tailored Jumpsuit',
+      topUvLayout: uvLayout,
+    });
+    expect(countInCavity(vJumpsuit, 31 * 45)).toBe(0);
   });
 });
