@@ -899,7 +899,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       if (isTuckedTop) {
         const yWaistBandTop = bodyEnv.yHipCrestMorphed + 0.145;
         if (my < yWaistBandTop) {
-          const tuckCapR = skinR + 0.0015;
+          const tuckCapR = skinR + 0.0045;
           if (r > tuckCapR) {
             const scale = tuckCapR / r;
             pos.setXYZ(vi, mx * scale, my, cz + dz * scale);
@@ -907,7 +907,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
           continue;
         }
         const tuckFade = smoothstep(bodyEnv.yHipCrestMorphed + 0.11, bodyEnv.yHipCrestMorphed + 0.18, my);
-        baseClear = 0.0028 * tuckFade;
+        baseClear = 0.0045 * tuckFade;
       }
       const collarOverlayBoost = (vi >= collarVertStart && !geometry.userData?.isInnerLayer) ? 0.0052 : 0;
       // Guarantee folded posterior hood vertices always clear the morphed torso/back shell

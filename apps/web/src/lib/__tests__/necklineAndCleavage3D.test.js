@@ -1,5 +1,6 @@
 import {
   extractApparelSilhouetteProfile,
+  createRealisticBottomGeometry,
   createRealisticDressGeometry,
   createRealisticTopGeometry,
 } from '../garmentBuilder3D';
@@ -383,5 +384,176 @@ describe('3D neckline, cleavage & cap-sleeve photo fidelity', () => {
     }
     expect(maxSleeveStepY).toBeLessThanOrEqual(0.032);
     expect(maxSleeveSpikeY).toBeLessThanOrEqual(0.024);
+  });
+
+  test('tucked crew-neck T-shirt has zero waist skin poke-through while staying cleanly inside pants waistband', () => {
+    // Verified GLB skin waist extrema for avatar_male_1.glb (y=1.08) and avatar_female_1.glb (y=1.05)
+    const cases = [
+      { isMale: true, yWaist: 1.08, skinFrontZ: 0.1495, skinBackZ: -0.0599, maxHemY: 1.052 },
+      { isMale: false, yWaist: 1.05, skinFrontZ: 0.1471, skinBackZ: -0.0323, maxHemY: 1.028 },
+    ];
+    for (const c of cases) {
+      const tee = createRealisticTopGeometry({
+        isMale: c.isMale,
+        isOuterwear: false,
+        hasBottom: true,
+        isTucked: true,
+        hasSleeves: true,
+        sleeveFactor: 0.42,
+        layerOffset: 0.006,
+        garmentText: 'BOSS Black Graphic Print T-Shirt',
+      });
+      const pants = createRealisticBottomGeometry({
+        isMale: c.isMale,
+        isSkirt: false,
+        layerOffset: 0.007,
+        garmentText: 'Navy Cargo Pants',
+      });
+      const tp = tee.attributes.position;
+      const pp = pants.attributes.position;
+      const torsoCount = tee.userData.armscyeMeta?.torsoVertCount || tp.count;
+
+      let teeF = -Infinity;
+      let teeB = Infinity;
+      let minTeeY = Infinity;
+      for (let i = 0; i < torsoCount; i++) {
+        const tx = tp.getX(i);
+        const ty = tp.getY(i);
+        const tz = tp.getZ(i);
+        if (ty < minTeeY) minTeeY = ty;
+        if (Math.abs(ty - c.yWaist) <= 0.008 && Math.abs(tx) < 0.14) {
+          if (tz > teeF) teeF = tz;
+          if (tz < teeB) teeB = tz;
+        }
+      }
+      let pantF = -Infinity;
+      let pantB = Infinity;
+      for (let i = 0; i < pp.count; i++) {
+        const px = pp.getX(i);
+        const py = pp.getY(i);
+        const pz = pp.getZ(i);
+        if (Math.abs(py - c.yWaist) <= 0.008 && Math.abs(px) < 0.14) {
+          if (pz > pantF) pantF = pz;
+          if (pz < pantB) pantB = pz;
+        }
+      }
+      // Strictly outside belly & back skin (eliminates waist holes)
+      expect(teeF).toBeGreaterThan(c.skinFrontZ + 0.005);
+      expect(teeB).toBeLessThan(c.skinBackZ - 0.005);
+      // Strictly inside pants waistband (clean tucked layering)
+      expect(teeF).toBeLessThan(pantF - 0.002);
+      expect(teeB).toBeGreaterThan(pantB + 0.002);
+      // Tucked hem reaches well below waistband top
+      expect(minTeeY).toBeLessThanOrEqual(c.maxHemY);
+    }
+  });
+
+  test('standard crew-neck T-shirt rejects shallow flat-lay scoop indentation and keeps smooth collar rim', () => {
+    const shallowScoopMask = {
+      necklineType: 'scoop',
+      necklineDepthOverShoulder: 0.20,
+      necklineWidthOverShoulder: 0.42,
+      necklineEdgeY: 0.14,
+      leftTopY: 0.08,
+      rightTopY: 0.08,
+    };
+    const crewTee = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      hasBottom: true,
+      isTucked: true,
+      hasSleeves: true,
+      sleeveFactor: 0.42,
+      layerOffset: 0.006,
+      garmentText: 'BOSS Black Graphic Print T-Shirt',
+      shellMask: shallowScoopMask,
+    });
+    const cp = crewTee.attributes.position;
+    let crewFrontMinY = Infinity;
+    let crewMaxStepX = 0;
+    for (let j = 16; j <= 28; j++) {
+      crewFrontMinY = Math.min(crewFrontMinY, cp.getY(j));
+      if (j > 16) crewMaxStepX = Math.max(crewMaxStepX, Math.abs(cp.getX(j) - cp.getX(j - 1)));
+    }
+    // Round crew-neck stays high (~1.48) with zero extra semi-circular scoop cutout
+    expect(crewFrontMinY).toBeGreaterThanOrEqual(1.472);
+    expect(crewMaxStepX).toBeLessThanOrEqual(0.016);
+
+    // Explicit scoop & V-neck tops still carve their opening cleanly without a 26mm horizontal notch step
+    for (const [label, neck] of [['Scoop Neck Top', 'scoop'], ['Black V-Neck T-Shirt', 'v_neck']]) {
+      const g = createRealisticTopGeometry({
+        isMale: true,
+        isOuterwear: false,
+        hasBottom: true,
+        isTucked: true,
+        hasSleeves: true,
+        sleeveFactor: 0.42,
+        layerOffset: 0.006,
+        garmentText: label,
+        necklineType: neck,
+        shellMask: shallowScoopMask,
+      });
+      const p = g.attributes.position;
+      let maxStepX = 0;
+      for (let j = 16; j < 28; j++) {
+        maxStepX = Math.max(maxStepX, Math.abs(p.getX(j + 1) - p.getX(j)));
+      }
+      expect(p.getY(22)).toBeLessThan(1.44);
+      expect(maxStepX).toBeLessThanOrEqual(0.018);
+    }
+  });
+
+  test('male short-sleeve T-shirt has flush shoulder seam, straight non-puffy sleeve silhouette, and positive arm clearance', () => {
+    const tee = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      hasBottom: true,
+      isTucked: true,
+      hasSleeves: true,
+      sleeveFactor: 0.42,
+      layerOffset: 0.006,
+      garmentText: 'BOSS Black Graphic Print T-Shirt',
+    });
+    const pos = tee.attributes.position;
+    const { torsoVertCount, sleeveEndVertCount } = tee.userData.armscyeMeta;
+
+    const maxYInBand = (start, end, xb, halfW = 0.008) => {
+      let best = -Infinity;
+      for (let i = start; i < end; i++) {
+        if (Math.abs(pos.getX(i) - xb) <= halfW && pos.getY(i) > best) best = pos.getY(i);
+      }
+      return best;
+    };
+
+    // 1. Flush shoulder-to-sleeve transition at x=0.21 (zero shoulder-seam indentation)
+    const torsoAtSeam = maxYInBand(0, torsoVertCount, 0.21);
+    const sleeveAtSeam = maxYInBand(torsoVertCount, sleeveEndVertCount, 0.21);
+    expect(Math.abs(torsoAtSeam - sleeveAtSeam)).toBeLessThanOrEqual(0.008);
+
+    // 2. Monotonically descending, straight diagonal upper silhouette from x=0.21 to x=0.32 (no puffy dome)
+    const xs = [0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.30, 0.31, 0.32];
+    const ys = xs.map((xb) => maxYInBand(torsoVertCount, sleeveEndVertCount, xb));
+    const yStart = ys[0];
+    const yEnd = ys[ys.length - 1];
+    for (let k = 1; k < ys.length; k++) {
+      expect(ys[k]).toBeLessThan(ys[k - 1]);
+      // Deviation from straight shoulder-to-cuff line must stay <= 12mm (no rounded puff bulge)
+      const frac = (xs[k] - xs[0]) / (xs[xs.length - 1] - xs[0]);
+      const straightY = yStart + frac * (yEnd - yStart);
+      expect(Math.abs(ys[k] - straightY)).toBeLessThanOrEqual(0.012);
+    }
+
+    // 3. Verified positive clearance over avatar_male_1.glb upper arm skin along x=0.22..0.31
+    const maleSkinMaxY = [
+      [0.22, 1.4563],
+      [0.24, 1.4310],
+      [0.26, 1.4054],
+      [0.28, 1.3781],
+      [0.30, 1.3342],
+    ];
+    for (const [xb, skinY] of maleSkinMaxY) {
+      const slvY = maxYInBand(torsoVertCount, sleeveEndVertCount, xb);
+      expect(slvY).toBeGreaterThan(skinY + 0.005);
+    }
   });
 });

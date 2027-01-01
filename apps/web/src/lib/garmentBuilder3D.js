@@ -1137,25 +1137,27 @@ function appendArmSleevesToGeometry({
   const nxSleeve = 20;
   const effArmscyeCz = Number.isFinite(torsoCzAtArmscye) ? torsoCzAtArmscye : (isMale ? 0.020 : 0.018);
 
-  // Calibrated directly against avatar_male_1.glb (wrist crease y=1.00, x=0.445) & avatar_female_1.glb (y=0.90, x=0.409)
+  // Calibrated directly against avatar_male_1.glb (arm centerline + perpendicular skin radius)
+  // and avatar_female_1.glb so sleeves drape along a straight anatomical diagonal with zero
+  // shoulder-seam dip, zero puffy deltoid dome, and positive 360° skin clearance.
   const armPts = isMale
     ? [
-        [0.142, 1.406, 0.006],
-        [0.208, 1.382, -0.008],
-        [0.282, 1.258, -0.011],
-        [0.364, 1.128, 0.010],
-        [0.448, 0.996, 0.021],
+        [0.154, 1.446, 0.004],
+        [0.212, 1.368, -0.005],
+        [0.284, 1.254, -0.008],
+        [0.364, 1.126, 0.006],
+        [0.448, 0.996, 0.018],
       ]
     : [
-        [0.128, 1.340, 0.014],
-        [0.184, 1.298, 0.008],
+        [0.122, 1.356, 0.014],
+        [0.184, 1.292, 0.008],
         [0.244, 1.174, 0.000],
         [0.324, 1.038, 0.006],
         [0.408, 0.902, 0.018],
       ];
   const armR = isMale
-    ? [0.094, 0.092, 0.074, 0.058, 0.045]
-    : [0.072, 0.066, 0.052, 0.041, 0.035];
+    ? [0.078, 0.073, 0.064, 0.056, 0.045]
+    : [0.072, 0.064, 0.052, 0.041, 0.035];
   const isShortFittedSleeve =
     effSleeveFactor <= 0.55 &&
     cutStyle !== 'puff' &&
@@ -1347,7 +1349,9 @@ function appendArmSleevesToGeometry({
       const isOuterCoatSleeve = Boolean(isOuterwear) || (Number.isFinite(_effLayerOffset) && _effLayerOffset >= 0.012);
       const rootTuck = cutStyle === 'cold_shoulder' || isOuterCoatSleeve
         ? 1.0
-        : (0.92 + 0.08 * smoothstep(0.0, 0.26, t));
+        : (isShortFittedSleeve
+            ? (0.97 + 0.03 * smoothstep(0.0, 0.22, t))
+            : (0.92 + 0.08 * smoothstep(0.0, 0.26, t)));
       let cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
       let cutRadiusAdd = 0;
       let raglanLiftY = 0;
@@ -1364,7 +1368,13 @@ function appendArmSleevesToGeometry({
       const effR = (r + effSleeveEase + cutRadiusAdd) * rootTuck * cuffScale;
       const fwdCapRatio = cutStyle === 'raglan' ? 0.98 : 0.94;
       const effRFwd = effR * (fwdCapRatio + (1 - fwdCapRatio) * smoothstep(0.0, 0.42, t));
-      const effRLat = effR * (cutStyle === 'raglan' ? (1 + 0.10 * capBlend) : 1.0);
+      const latAnatRatio =
+        cutStyle === 'raglan'
+          ? (1 + 0.10 * capBlend)
+          : (isMale && cutStyle !== 'puff' && cutStyle !== 'bell' && cutStyle !== 'cap'
+              ? (isShortFittedSleeve ? 0.90 : 0.94)
+              : 1.0);
+      const effRLat = effR * latAnatRatio;
 
       const capClampedVertex = (theta) => {
         const cosT = Math.cos(theta);
@@ -1400,7 +1410,10 @@ function appendArmSleevesToGeometry({
           // sleeve tube NEVER floats outside the sloping shoulder wall without creating a shelf.
           if (cutStyle !== 'cold_shoulder' && t < 0.20) {
             const topCapW = smoothstep(pos[1] - 0.024, pos[1] + 0.028, vy);
-            const inwardEmbed = (isMale ? 0.032 : 0.028) * Math.pow(1 - smoothstep(0.0, 0.20, t), 1.35) * topCapW;
+            const embedAmt = isShortFittedSleeve
+              ? (isMale ? 0.020 : 0.018)
+              : (isMale ? 0.032 : 0.028);
+            const inwardEmbed = embedAmt * Math.pow(1 - smoothstep(0.0, 0.20, t), 1.35) * topCapW;
             vx -= side * inwardEmbed;
           }
           if (isShortFittedSleeve && t <= 0.40 && sinT * side < -0.15) {
@@ -1421,14 +1434,16 @@ function appendArmSleevesToGeometry({
           const kCap = 0.018;
           const hCap = Math.max(0, kCap - Math.abs(vy - capCeilingY)) / kCap;
           vy = Math.min(vy, capCeilingY) - hCap * hCap * kCap * 0.25;
-        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.34 && vy > pos[1] - 0.015) {
-          // Analytic C1-smooth shoulder-to-deltoid ceiling: prevents discrete point-search
-          // potholes and stepped shoulder ridges while clearing the avatar's deltoid surface.
-          const capClampW = 1 - smoothstep(0.16, 0.34, t);
-          const roofW = smoothstep(pos[1] - 0.015, pos[1] + 0.020, vy);
+        } else if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.56 && vy > pos[1] - 0.015) {
+          // Analytic C1-smooth shoulder-to-deltoid ceiling: transitions straight and smoothly from
+          // the shoulder seam down the upper arm with zero shoulder-seam dip or mid-sleeve puff.
+          const capClampW = isShortFittedSleeve
+            ? (1 - smoothstep(0.40, 0.56, t))
+            : (1 - smoothstep(0.28, 0.48, t));
+          const roofW = smoothstep(pos[1] - 0.015, pos[1] + 0.018, vy);
           const dxOut = Math.max(0, Math.abs(vx) - shoulderAcromionRx);
-          const dSlope = isCoatSleeve ? 0.54 : 0.58;
-          const dCurve = isCoatSleeve ? 1.6 : 1.8;
+          const dSlope = isShortFittedSleeve ? (isMale ? 1.26 : 1.15) : (isCoatSleeve ? 0.54 : 0.62);
+          const dCurve = isShortFittedSleeve ? 0.0 : (isCoatSleeve ? 1.6 : 1.5);
           const deltoidCeiling = effectiveOuterRoofY - 0.0006 - dxOut * dSlope - dxOut * dxOut * dCurve;
           if (vy > deltoidCeiling) {
             vy = vy - (vy - deltoidCeiling) * capClampW * roofW;
@@ -4076,8 +4091,19 @@ export function createRealisticTopGeometry({
       (allowMaskStrapless && profile?.necklineFromMask === 'strapless'));
   const rawMaskNeck = profile?.necklineFromMask || null;
   const allowMaskHalter = !isOuterwear && !hasSleeves && !profile?.sleeveFromMask && !isHooded;
+  const isStandardTeeLabel = !isOuterwear && /\b(?:t-?shirt|tshirt|tee)\b|טי\s*שירט|חולצת\s*טי/i.test(cutText);
+  const maskNeckDepth = profile?.neckCutout?.depthOverShoulder || 0;
+  // Standard round crew-neck T-shirts photographed flat-lay often have a ~16-24% collar opening
+  // in their cutout mask; do not carve an extra scoop/square/boat indentation on a regular T-shirt
+  // unless the neckline is explicitly specified or genuinely plunge-deep (>= 28%).
+  const rejectShallowTeeMaskNeck =
+    isStandardTeeLabel &&
+    (rawMaskNeck === 'scoop' || rawMaskNeck === 'square' || rawMaskNeck === 'boat_neck') &&
+    maskNeckDepth < 0.28;
   const safeMaskNeck =
-    (rawMaskNeck === 'halter' && !allowMaskHalter) || (rawMaskNeck === 'strapless' && !allowMaskStrapless)
+    (rawMaskNeck === 'halter' && !allowMaskHalter) ||
+    (rawMaskNeck === 'strapless' && !allowMaskStrapless) ||
+    rejectShallowTeeMaskNeck
       ? null
       : rawMaskNeck;
   const explicitTextNeck = detectExplicitNecklineStyleFromText(cutText);
@@ -4205,7 +4231,7 @@ export function createRealisticTopGeometry({
     defaultYBottom = isMale ? 0.96 : 0.94;
   }
   const rawYBottom = Number.isFinite(yBottomArg) ? yBottomArg : defaultYBottom;
-  const effBottom = isTucked ? Math.max(rawYBottom, isMale ? 1.062 : 1.038) : rawYBottom;
+  const effBottom = isTucked ? Math.max(rawYBottom, isMale ? 1.048 : 1.022) : rawYBottom;
   const yBottom = Math.min(yTop - 0.08, effBottom);
 
   const yShoulder = isMale ? 1.474 : 1.392;
@@ -4508,7 +4534,13 @@ export function createRealisticTopGeometry({
     const baseOff = effShoulderOffset !== null
       ? (effLayerOffset * (1 - shoulderStackW) + effShoulderOffset * shoulderStackW)
       : effLayerOffset;
-    const localOff = (lowerTuckFlag ? (baseOff * (1 - uTuck) - 0.004 * uTuck) : baseOff) + untuckHemClear;
+    // Keep tucked tops strictly outside avatar waist skin while staying cleanly inside
+    // the outer pants/skirt waistband — male DEFAULT_TORSO_MALE hugs GLB waist skin tightly
+    // (+4.5..+5.5 mm needed), whereas DEFAULT_TORSO_FEMALE already carries +18..+24 mm skin margin.
+    const tuckSkinSafeOff = isMale
+      ? Math.max(0.0045, Math.min(baseOff, 0.0055))
+      : Math.min(baseOff, 0.0018);
+    const localOff = (lowerTuckFlag ? (baseOff * (1 - uTuck) + tuckSkinSafeOff * uTuck) : baseOff) + untuckHemClear;
     const shoulderFitEase = fitEase * (1 - smoothstep(yBust + 0.04, yShoulder - 0.01, y));
 
     let baseRx = torso.rx;
@@ -4728,8 +4760,8 @@ export function createRealisticTopGeometry({
       absSin < 0.07
         ? 0.0024 * (1 - absSin / 0.07)
         : 0;
-    const tuckPullF = lowerTuckFlag ? 0.003 * uTuck : 0;
-    const tuckPullB = lowerTuckFlag ? 0.005 * uTuck : 0;
+    const tuckPullF = 0;
+    const tuckPullB = 0;
     const bodyRzF = Math.max(rawRzF + bustBump + frontPecAdd + fitEaseDepth + topPlacketBump - tuckPullF, isMale ? 0.068 : 0.062);
     const bodyRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0) - tuckPullB, isMale ? 0.064 : 0.058);
     const bodyZ = isFront ? czBase + bodyRzF * frontCos : czBase - bodyRzB * backCos;
@@ -4930,10 +4962,16 @@ export function createRealisticTopGeometry({
         const thetaTarget = Math.sign(theta) * Math.asin(clamp(xDesired / Math.max(0.04, probeRx), 0, Math.sin(lapelSideTheta)));
         const edgeFade = 1 - smoothstep(0.86, 1.0, sLap);
         thetaSurf = theta + (thetaTarget - theta) * rimBlend * edgeFade;
-      } else if (isRoundNeckTop && isOpenVFrontHoodie && Math.abs(theta) > 1e-4 && Math.abs(theta) < 0.72 && vNorm < 0.14) {
-        // Monotonic straight-V collar rim solver for slightly open / zip hoodies:
-        // prevents the sudden shoulder-to-chest rx jump across yShoulder from creating a
-        // stepped zigzag notch along the front V-opening.
+      } else if (
+        isRoundNeckTop &&
+        (isOpenVFrontHoodie || (isOpenCutRoundNeck && resolvedNeckFinal !== 'boat_neck')) &&
+        Math.abs(theta) > 1e-4 &&
+        Math.abs(theta) < 0.72 &&
+        vNorm < 0.14
+      ) {
+        // Monotonic collar rim solver for open V-neck / scoop / square / sweetheart necklines:
+        // prevents the sudden shoulder-to-chest rx jump across yShoulder from creating stepped
+        // horizontal notch corners along the collarbones.
         const vSideTheta = 0.72;
         const sV = clamp(Math.abs(theta) / vSideTheta, 0, 1);
         const rimBlend = 1 - smoothstep(0.0, 0.14, vNorm);
@@ -4943,7 +4981,8 @@ export function createRealisticTopGeometry({
           hemMaskWidthScale: maskWidthScale,
         }).rx;
         const xSideV = sideCollarRx * Math.sin(vSideTheta);
-        const xDesired = xSideV * Math.pow(sV, 0.90);
+        const rimPower = (isOpenVFrontHoodie || resolvedNeckFinal === 'v_neck') ? 0.90 : 0.82;
+        const xDesired = xSideV * Math.pow(sV, rimPower);
         const probeRx = evalTorsoSurfaceAt(theta, y, {
           lowerTuckFlag: isLowerTuck,
           hemMaskWidthScale: maskWidthScale,
