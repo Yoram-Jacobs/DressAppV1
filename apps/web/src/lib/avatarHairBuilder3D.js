@@ -159,13 +159,40 @@ function addHairTie(group, material, y, z, scale, radius = 0.019, tube = 0.0065,
   group.add(mesh);
 }
 
+/**
+ * Adds a smooth tapered gathered hair root bridging from inside the rear hair skullcap
+ * (`z = +0.018 * scale`) directly through the hair tie (`z = -0.012 * scale`) so ponytails
+ * and braids emerge seamlessly from the back of the head with zero air gap from any angle.
+ */
+function addGatheredRootTuft(group, hairMat, scale, tieZ = -0.012, tieRadius = 0.017) {
+  const rootGeo = buildTaperedLoftGeometry(
+    (t, out) => {
+      const y = (0.010 * (1 - t)) * scale;
+      const z = (0.018 * (1 - t) + (tieZ - 0.004) * t) * scale;
+      out.set(0, y, z);
+    },
+    8,
+    10,
+    (t) => {
+      const rx = (0.032 * (1 - t) + tieRadius * t) * scale;
+      const rz = (0.024 * (1 - t) + tieRadius * 0.92 * t) * scale;
+      return { rx, rz };
+    }
+  );
+  const rootMesh = new THREE.Mesh(rootGeo, hairMat);
+  rootMesh.name = 'avatar_hair_root_tuft';
+  group.add(rootMesh);
+}
+
 function buildPonytailIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, isMale, scale }) {
   const tailLen = getPonytailLength(lengthBucket, isMale) * scale;
   const wave = getTextureWaveParams(textureType);
-  // Push straight back past occiput & clear male/female upper back spine contour cleanly
-  const backClear = (isMale ? 0.088 : 0.068) * scale;
+  // Smoothly clear occiput & male/female upper back spine without floating detached behind the neck
+  const backClear = (isMale ? 0.086 : 0.062) * scale;
+  const tieZ = -0.012;
 
-  addHairTie(group, tieMat, 0.002 * scale, -0.008 * scale, scale, 0.020, 0.007, Math.PI * 0.42);
+  addGatheredRootTuft(group, hairMat, scale, tieZ, 0.018);
+  addHairTie(group, tieMat, 0.001 * scale, tieZ * scale, scale, 0.020, 0.0068, Math.PI * 0.44);
 
   const sampleCore = (t, out, opts = {}) => {
     const xOffset = opts.xOffset || 0;
@@ -173,12 +200,11 @@ function buildPonytailIntoGroup(group, { hairMat, tieMat, lengthBucket, textureT
     const phase = opts.phase || 0;
     const lenScale = opts.lenScale || 1;
     const L = tailLen * lenScale;
-    // Initial lift out of the hair tie, then smooth parabolic drop down the back
-    const archOut = backClear * (1 - Math.exp(-t * 5.2));
-    const liftY = Math.sin(Math.min(1, t * 3.0) * Math.PI * 0.5) * 0.012 * scale * (1 - t);
-    const dropY = -Math.pow(t, 1.18) * L;
-    // Gentle inward tuck near mid/bottom so long hair drapes smoothly over the upper back
-    const backSweep = -archOut - Math.sin(t * Math.PI) * 0.010 * scale;
+    // Start seated inside the hair tie (`tieZ`) and arch smoothly over the upper back
+    const archOut = backClear * (1 - Math.exp(-t * 4.2));
+    const liftY = Math.sin(Math.min(1, t * 2.8) * Math.PI * 0.5) * 0.009 * scale * (1 - t);
+    const dropY = -Math.pow(t, 1.15) * L;
+    const backSweep = tieZ * scale - archOut - Math.sin(t * Math.PI) * 0.008 * scale;
     const waveEnv = Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.85);
     const wX = Math.sin(t * Math.PI * 2 * wave.freq + phase) * wave.ampX * scale * waveEnv;
     const wZ = Math.cos(t * Math.PI * 2 * wave.freq + phase) * wave.ampZ * scale * waveEnv;
@@ -242,20 +268,21 @@ function buildBunIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, 
     textureType === 'coily' ? 1.32 : textureType === 'curly' ? 1.18 : 1.0;
   const s = scale * sizeMult * volMult;
 
-  addHairTie(group, tieMat, 0.010 * scale, -0.006 * scale, scale * sizeMult, 0.026, 0.0065, Math.PI * 0.48);
+  addGatheredRootTuft(group, hairMat, scale * Math.min(1.1, sizeMult), -0.010, 0.024);
+  addHairTie(group, tieMat, 0.006 * scale, -0.010 * scale, scale * sizeMult, 0.026, 0.0065, Math.PI * 0.48);
 
-  // Inner sculpted bun mass
+  // Inner sculpted bun mass seated tightly against the rear occiput (zero air gap)
   const coreGeo = new THREE.SphereGeometry(0.044 * s, 20, 16);
   coreGeo.scale(1.06, 0.92, 0.84);
   const coreMesh = new THREE.Mesh(coreGeo, hairMat);
-  coreMesh.position.set(0, 0.018 * scale, -0.036 * s);
+  coreMesh.position.set(0, 0.012 * scale, -0.032 * s);
   coreMesh.name = 'avatar_hair_bun_core';
   group.add(coreMesh);
 
   // Wrapped twisted coil ring around the bun for realistic texture
   const coilGeo = new THREE.TorusGeometry(0.032 * s, 0.016 * s, 12, 24);
   const coilMesh = new THREE.Mesh(coilGeo, hairMat);
-  coilMesh.position.set(0, 0.018 * scale, -0.032 * s);
+  coilMesh.position.set(0, 0.012 * scale, -0.028 * s);
   coilMesh.rotation.y = 0.08;
   coilMesh.rotation.x = 0.25;
   coilMesh.name = 'avatar_hair_bun_coil';
@@ -264,25 +291,41 @@ function buildBunIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, 
 
 function buildBraidIntoGroup(group, { hairMat, tieMat, lengthBucket, isMale, scale }) {
   const braidLen = getPonytailLength(lengthBucket, isMale) * 1.02 * scale;
-  const backClear = (isMale ? 0.080 : 0.062) * scale;
+  // Close anatomical drape: stays flush with occiput at the hair tie and clears the upper-back
+  // spine cleanly (-0.066 female, -0.108 male) without floating detached behind the neck.
+  const backClear = (isMale ? 0.076 : 0.042) * scale;
+  const tieZ = -0.012;
 
-  addHairTie(group, tieMat, 0.002 * scale, -0.008 * scale, scale, 0.019, 0.006, Math.PI * 0.44);
+  addGatheredRootTuft(group, hairMat, scale, tieZ, 0.016);
+  addHairTie(group, tieMat, 0.001 * scale, tieZ * scale, scale, 0.0185, 0.006, Math.PI * 0.46);
 
-  // Build two interlocking sinusoidal plait strands tapering toward the bottom hair tie
-  [-1, 1].forEach((sideSign, idx) => {
+  // Smooth S-curve spine from hair tie over nape/upper back
+  const evalBraidSpineZ = (t) => {
+    const smoothT = t * t * (3 - 2 * t);
+    const archOut = backClear * (0.35 * (1 - Math.exp(-t * 3.8)) + 0.65 * smoothT);
+    return tieZ * scale - archOut;
+  };
+
+  // True 3-strand interlocking plait with Nyquist-safe longitudinal resolution (smooth woven look)
+  const plaitFreq = Math.max(5, Math.round(braidLen / (0.044 * scale)));
+  const braidUSteps = Math.max(36, plaitFreq * 6);
+  [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3].forEach((phaseOff, idx) => {
     const strandGeo = buildTaperedLoftGeometry(
       (t, out) => {
-        const archOut = backClear * (1 - Math.exp(-t * 5.0));
         const dropY = -t * braidLen;
-        const plaitFreq = Math.max(5, Math.round(braidLen / (0.040 * scale)));
-        const taper = 1 - t * 0.48;
-        const sx = Math.sin(t * Math.PI * 2 * plaitFreq + (sideSign > 0 ? 0 : Math.PI)) * 0.011 * taper * scale;
-        const sz = Math.cos(t * Math.PI * 2 * plaitFreq + (sideSign > 0 ? 0 : Math.PI)) * 0.008 * taper * scale;
-        out.set(sx, dropY, -archOut + sz);
-      }, HAIR_ADDON_SEGMENTS.strandU, HAIR_ADDON_SEGMENTS.strandV,
+        const spineZ = evalBraidSpineZ(t);
+        const taper = 1 - t * 0.46;
+        // Fade plait wave cleanly to 0 right inside the top hair tie (`t = 0`)
+        const weaveEnv = Math.min(1, t / 0.07) * taper;
+        const sx = Math.sin(t * Math.PI * 2 * plaitFreq + phaseOff) * 0.0105 * weaveEnv * scale;
+        const sz = Math.cos(t * Math.PI * 2 * plaitFreq + phaseOff) * 0.0065 * weaveEnv * scale;
+        out.set(sx, dropY, spineZ + sz);
+      },
+      braidUSteps,
+      6,
       (t) => {
-        const r = (0.0155 * (1 - t * 0.56)) * scale;
-        return { rx: Math.max(0.003, r), rz: Math.max(0.003, r * 0.88) };
+        const r = (0.0128 * (1 - t * 0.54)) * scale;
+        return { rx: Math.max(0.0028, r), rz: Math.max(0.0026, r * 0.88) };
       }
     );
     const mesh = new THREE.Mesh(strandGeo, hairMat);
@@ -291,18 +334,19 @@ function buildBraidIntoGroup(group, { hairMat, tieMat, lengthBucket, isMale, sca
   });
 
   // Lower band and short feathered tail tip
-  const tipY = -braidLen * 0.90;
-  const tipZ = -backClear * (1 - Math.exp(-0.9 * 5.0));
+  const tipT = 0.90;
+  const tipY = -braidLen * tipT;
+  const tipZ = evalBraidSpineZ(tipT);
   addHairTie(group, tieMat, tipY, tipZ, scale, 0.011, 0.0045, Math.PI * 0.5);
 
   const tasselGeo = buildTaperedLoftGeometry(
     (t, out) => {
-      out.set(0, tipY - t * 0.055 * scale, tipZ - Math.sin(t * Math.PI) * 0.004 * scale);
+      out.set(0, tipY - t * 0.055 * scale, tipZ - Math.sin(t * Math.PI) * 0.003 * scale);
     },
     10,
     HAIR_ADDON_SEGMENTS.ponytailV,
     (t) => {
-      const r = 0.013 * (1 - t * 0.82) * scale;
+      const r = 0.0125 * (1 - t * 0.82) * scale;
       return { rx: Math.max(0.002, r), rz: Math.max(0.002, r * 0.8) };
     }
   );
@@ -409,17 +453,37 @@ export function buildHairStyleAddonGroup({
 export function computeHairAddonTransform(bakedHairBox, isMale = false, morphInfluences = {}) {
   const tall = Math.max(0, Number(morphInfluences?.tall) || 0);
   const short = Math.max(0, Number(morphInfluences?.short) || 0);
+  const legsLong = Math.max(0, Number(morphInfluences?.legs_long) || 0);
+  const legsShort = Math.max(0, Number(morphInfluences?.legs_short) || 0);
   const scale = Math.max(
     0.65,
     1 + tall * (isMale ? 0.334 : 0.247) - short * (isMale ? 0.230 : 0.241)
   );
   if (bakedHairBox && Number.isFinite(bakedHairBox.max?.y) && Number.isFinite(bakedHairBox.min?.z)) {
-    const anchorY = bakedHairBox.max.y - (isMale ? 0.097 : 0.105) * scale;
-    const anchorZ = bakedHairBox.min.z + 0.010 * scale;
+    const anchorY = bakedHairBox.max.y - (isMale ? 0.095 : 0.102) * scale;
+    const anchorZ = bakedHairBox.min.z + 0.014 * scale;
     return { anchor: [0, anchorY, anchorZ], scale };
   }
+  // Exact GLB hair-crown fallback when bakedHairBox is unavailable (accounts for tall, short,
+  // AND legs_long / legs_short vertical head translation so addons never detach behind the neck).
+  const restCrownY = isMale ? 1.797 : 1.690;
+  const crownY =
+    restCrownY +
+    tall * (isMale ? 0.582 : 0.392) -
+    short * (isMale ? 0.401 : 0.381) +
+    legsLong * (isMale ? 0.251 : 0.228) -
+    legsShort * (isMale ? 0.105 : 0.110);
+  const restMinZ = isMale ? -0.059 : -0.064;
+  const hairMinZ =
+    restMinZ +
+    tall * (isMale ? -0.012 : -0.014) -
+    short * (isMale ? -0.008 : 0.012);
   return {
-    anchor: isMale ? [0, 1.700 * scale, -0.056 * scale] : [0, 1.590 * scale, -0.056 * scale],
+    anchor: [
+      0,
+      crownY - (isMale ? 0.095 : 0.102) * scale,
+      hairMinZ + 0.014 * scale,
+    ],
     scale,
   };
 }

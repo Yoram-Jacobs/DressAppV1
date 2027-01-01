@@ -136,4 +136,45 @@ describe('avatarHairBuilder3D', () => {
     expect(tTall.anchor[1]).toBeGreaterThan(tShort.anchor[1] + 0.7);
     expect(tTall.anchor[2]).toBeLessThan(tShort.anchor[2]);
   });
+
+  test('braid, ponytail, and bun embed cleanly inside the rear hair skullcap and follow legs_long / legs_short head shifts', () => {
+    const restFemaleHairBox = new THREE.Box3(
+      new THREE.Vector3(-0.088, 1.531, -0.064),
+      new THREE.Vector3(0.088, 1.690, 0.142)
+    );
+    const { anchor, scale } = computeHairAddonTransform(restFemaleHairBox, false, {});
+    // Anchor sits inside rear skullcap (between minZ=-0.064 and occiput interior) at mid-occiput Y
+    expect(anchor[1]).toBeGreaterThan(restFemaleHairBox.min.y + 0.03);
+    expect(anchor[1]).toBeLessThan(restFemaleHairBox.max.y - 0.08);
+    expect(anchor[2]).toBeGreaterThan(restFemaleHairBox.min.z + 0.008);
+
+    // Every updo addon must overlap into the rear skullcap (max.z > restFemaleHairBox.min.z + 0.015)
+    // so there is zero air gap between head and braid/ponytail/bun from side profile.
+    for (const styleAddon of ['braid', 'ponytail', 'bun']) {
+      const grp = buildHairStyleAddonGroup({
+        styleAddon,
+        lengthBucket: 'long',
+        textureType: 'straight',
+        color: '#D4AF6A',
+        isMale: false,
+        anchor,
+        scale,
+      });
+      const box = computeGroupBounds(grp);
+      expect(box.max.z).toBeGreaterThan(restFemaleHairBox.min.z + 0.015);
+      // Braid stays anatomically close behind upper back (never floats > 6 cm behind spine)
+      if (styleAddon === 'braid') {
+        expect(box.min.z).toBeLessThan(-0.095);
+        expect(box.min.z).toBeGreaterThan(-0.140);
+      }
+      disposeHairStyleAddonGroup(grp);
+    }
+
+    // Fallback transform without bakedHairBox still tracks legs_long (+0.228m) and legs_short (-0.110m)
+    const restFallback = computeHairAddonTransform(null, false, {});
+    const longLegsFallback = computeHairAddonTransform(null, false, { legs_long: 1 });
+    const shortLegsFallback = computeHairAddonTransform(null, false, { legs_short: 1 });
+    expect(longLegsFallback.anchor[1] - restFallback.anchor[1]).toBeCloseTo(0.228, 2);
+    expect(restFallback.anchor[1] - shortLegsFallback.anchor[1]).toBeCloseTo(0.110, 2);
+  });
 });

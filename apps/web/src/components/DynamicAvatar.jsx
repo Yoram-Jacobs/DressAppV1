@@ -485,8 +485,8 @@ function Realistic3DAvatarMesh({
   const originalGeomMapRef = useRef(new WeakMap());
   const originalMorphDictMapRef = useRef(new WeakMap());
 
-  const clonedScene = useMemo(() => {
-    if (!scene) return null;
+  const { clonedScene, bakedHairBox } = useMemo(() => {
+    if (!scene) return { clonedScene: null, bakedHairBox: null };
     if (isMale) {
       normalizeMaleAvatarScene(scene, true);
     }
@@ -522,6 +522,7 @@ function Realistic3DAvatarMesh({
 
     // Bake active morph target deltas directly into static buffers and strip `morphAttributes`
     // so Three.js uses the lightweight non-morphed vertex shader every frame during 360° rotation.
+    let nextHairBox = null;
     clone.traverse((node) => {
       const original = origGeomMap.get(node);
       if (!node.isMesh || !original?.attributes?.position) return;
@@ -534,21 +535,28 @@ function Realistic3DAvatarMesh({
         ((original.morphAttributes.position?.length || 0) > 0 ||
           (original.morphAttributes.normal?.length || 0) > 0)
       );
-      if (!hasMorphAttributes && !isHairNode) return;
-      const savedDict = origMorphDictMap.get(node);
-      const bakedGeo = bakeAvatarMorphTargets(original, savedDict, morphInfluences, {
-        postCloneTransform: isHairNode
-          ? (geo) => enforceHairScalpClearance(geo, isMale, node.name, matName)
-          : null,
-      });
-      if (bakedGeo) {
-        node.geometry = bakedGeo;
-        node.morphTargetInfluences = undefined;
-        node.morphTargetDictionary = undefined;
+      if (hasMorphAttributes || isHairNode) {
+        const savedDict = origMorphDictMap.get(node);
+        const bakedGeo = bakeAvatarMorphTargets(original, savedDict, morphInfluences, {
+          postCloneTransform: isHairNode
+            ? (geo) => enforceHairScalpClearance(geo, isMale, node.name, matName)
+            : null,
+        });
+        if (bakedGeo) {
+          node.geometry = bakedGeo;
+          node.morphTargetInfluences = undefined;
+          node.morphTargetDictionary = undefined;
+        }
+      }
+      if (isHairNode && node.visible && node.geometry?.attributes?.position) {
+        node.geometry.computeBoundingBox?.();
+        if (node.geometry.boundingBox) {
+          nextHairBox = node.geometry.boundingBox.clone();
+        }
       }
     });
 
-    return clone;
+    return { clonedScene: clone, bakedHairBox: nextHairBox };
   }, [scene, skinColor, hairProps, isMale, morphInfluences]);
 
   // Dispose cloned materials and baked geometries when rebuilt or unmounted
@@ -743,7 +751,7 @@ function Realistic3DAvatarMesh({
   const hairAddonGroup = useMemo(() => {
     const mode = hairProps?.styleAddon;
     if (!mode || mode === 'none') return null;
-    const { anchor, scale } = computeHairAddonTransform(null, isMale, morphInfluences);
+    const { anchor, scale } = computeHairAddonTransform(bakedHairBox, isMale, morphInfluences);
     return buildHairStyleAddonGroup({
       styleAddon: mode,
       lengthBucket: hairProps?.lengthBucket || 'medium',
@@ -764,6 +772,7 @@ function Realistic3DAvatarMesh({
     hairProps?.color,
     hairProps?.roughness,
     hairProps?.metalness,
+    bakedHairBox,
     isMale,
     morphInfluences,
   ]);
@@ -856,7 +865,7 @@ export default function DynamicAvatar({
     const morphKey = Object.entries(morphInfluences)
       .map(([k, v]) => `${k}:${Number(v || 0).toFixed(2)}`)
       .join('|');
-    return `v10_prop_${isMale ? 'M' : 'F'}_${activeSkinColor}_${hairProps.color}_${hairProps.roughness}_${hairProps.styleAddon || 'none'}_${hairProps.lengthBucket || 'medium'}_${hairProps.textureType || 'straight'}_${Number(height) || 170}_${morphKey}`;
+    return `v11_prop_${isMale ? 'M' : 'F'}_${activeSkinColor}_${hairProps.color}_${hairProps.roughness}_${hairProps.styleAddon || 'none'}_${hairProps.lengthBucket || 'medium'}_${hairProps.textureType || 'straight'}_${Number(height) || 170}_${morphKey}`;
   }, [
     isMale,
     activeSkinColor,
