@@ -1,9 +1,14 @@
+import * as THREE from 'three';
 import {
   extractApparelSilhouetteProfile,
   createRealisticBottomGeometry,
   createRealisticDressGeometry,
   createRealisticTopGeometry,
 } from '../garmentBuilder3D';
+import {
+  buildAvatarMorphField,
+  applyAvatarMorphsToGeometry,
+} from '../avatarMorphField';
 import { detectExplicitNecklineStyleFromText } from '../necklineClassifier';
 import {
   detectExplicitNecklineStyle,
@@ -475,9 +480,31 @@ describe('3D neckline, cleavage & cap-sleeve photo fidelity', () => {
       crewFrontMinY = Math.min(crewFrontMinY, cp.getY(j));
       if (j > 16) crewMaxStepX = Math.max(crewMaxStepX, Math.abs(cp.getX(j) - cp.getX(j - 1)));
     }
-    // Round crew-neck stays high (~1.48) with zero extra semi-circular scoop cutout
-    expect(crewFrontMinY).toBeGreaterThanOrEqual(1.472);
+    // Round crew-neck forms a snug, continuous O-ring (~1.502 front, <= 3.5mm curvature jump,
+    // zero lateral trapezius flare or collarbone step-corners)
+    expect(crewFrontMinY).toBeGreaterThanOrEqual(1.495);
     expect(crewMaxStepX).toBeLessThanOrEqual(0.016);
+    expect(Math.abs(cp.getX(11))).toBeLessThanOrEqual(0.088);
+    let maxCollarD2x = 0;
+    for (let j = 12; j <= 32; j++) {
+      const d2x = Math.abs(cp.getX(j + 1) - 2 * cp.getX(j) + cp.getX(j - 1));
+      if (d2x > maxCollarD2x) maxCollarD2x = d2x;
+    }
+    expect(maxCollarD2x).toBeLessThanOrEqual(0.0035);
+
+    // Men's athletic/sport sleeved tops without "t-shirt" in title also reject shallow mask scoop
+    const athleticTee = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      hasBottom: true,
+      isTucked: true,
+      hasSleeves: true,
+      sleeveFactor: 0.42,
+      layerOffset: 0.006,
+      garmentText: 'Black Athletic Performance Shirt',
+      shellMask: shallowScoopMask,
+    });
+    expect(athleticTee.attributes.position.getY(22)).toBeGreaterThanOrEqual(1.495);
 
     // Explicit scoop & V-neck tops still carve their opening cleanly without a 26mm horizontal notch step
     for (const [label, neck] of [['Scoop Neck Top', 'scoop'], ['Black V-Neck T-Shirt', 'v_neck']]) {
@@ -554,6 +581,44 @@ describe('3D neckline, cleavage & cap-sleeve photo fidelity', () => {
     for (const [xb, skinY] of maleSkinMaxY) {
       const slvY = maxYInBand(torsoVertCount, sleeveEndVertCount, xb);
       expect(slvY).toBeGreaterThan(skinY + 0.005);
+    }
+
+    // 4. Pass B morphed-skin envelope must NOT inflate the torso armscye wall outward past the sleeve seam
+    const bodyPts = [];
+    for (let y = 0.20; y <= 1.50; y += 0.02) {
+      const rTorso = y >= 1.32 ? 0.195 : 0.165;
+      for (let k = 0; k < 24; k++) {
+        const a = (k / 24) * Math.PI * 2;
+        bodyPts.push(Math.sin(a) * rTorso, y, Math.cos(a) * 0.10);
+      }
+      // Synthetic outer male deltoid skin at x = ±0.222 (covered by sleeve, must NOT push torso wall)
+      if (y >= 1.36 && y <= 1.47) {
+        bodyPts.push(0.222, y, 0.0, -0.222, y, 0.0);
+      }
+    }
+    const baseArr = new Float32Array(bodyPts);
+    const deltaArr = new Float32Array(bodyPts.length);
+    for (let i = 0; i < bodyPts.length; i += 3) {
+      deltaArr[i] = bodyPts[i] * 0.02;
+    }
+    const avatarGeo = new THREE.BufferGeometry();
+    avatarGeo.setAttribute('position', new THREE.BufferAttribute(baseArr, 3));
+    avatarGeo.morphAttributes.position = [new THREE.BufferAttribute(deltaArr, 3)];
+    avatarGeo.morphTargetsRelative = true;
+    const avatarMesh = new THREE.Mesh(avatarGeo, new THREE.MeshBasicMaterial({ name: 'skin' }));
+    avatarMesh.morphTargetDictionary = { heavy: 0 };
+    const scene = new THREE.Group();
+    scene.add(avatarMesh);
+    const field = buildAvatarMorphField(scene, { isMale: true });
+    const morphedTee = applyAvatarMorphsToGeometry(tee, field, { heavy: 0.05 }, {
+      includeArms: true,
+      minClearance: 0.006,
+    });
+    const mPos = morphedTee.attributes.position;
+    const nx = 44;
+    for (let r = 3; r <= 6; r++) {
+      const vi = r * (nx + 1) + 33;
+      expect(mPos.getX(vi) - pos.getX(vi)).toBeLessThanOrEqual(0.005);
     }
   });
 });

@@ -148,14 +148,15 @@ function buildField(scene, isMaleOpt) {
     }
     fullBucket.push(i);
 
-    // Exclude hanging upper arms, forearms, wrists, hands, and fingers from the primary
-    // torso/hip/leg grid using exact anatomical X-gaps measured on avatar_{male,female}_1.glb
-    // so neither female elbows (y≈1.05..1.20) nor male outer deltoids (y≈1.33..1.44) leak in.
+    // Exclude hanging upper arms, forearms, wrists, hands, fingers, and outer deltoid caps
+    // from the primary torso/hip/leg grid using exact anatomical X-gaps measured on
+    // avatar_{male,female}_1.glb so neither female elbows (y≈1.05..1.20) nor male outer
+    // deltoids (y≈1.33..1.48) inflate the torso armscye wall past the sleeve seam.
     const isArmVertex = isMale
       ? (
           (by >= 0.55 && by <= 1.05 && absX > 0.205) ||
           (by > 1.05 && by <= 1.32 && absX > (0.175 + Math.max(0, 1.30 - by) * 0.20)) ||
-          (by > 1.32 && by <= 1.44 && absX > 0.220)
+          (by > 1.32 && by <= 1.48 && absX > (0.184 + Math.min(1, (by - 1.32) / 0.12) * 0.020))
         )
       : (
           (by >= 0.55 && by <= 1.02 && absX > 0.195) ||
@@ -917,8 +918,19 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
         ? (geometry.userData?.pullHoodOverOuterwear ? 0.036 : (!geometry.userData?.isInnerLayer ? 0.018 : 0))
         : 0;
       const reqR = skinR + Math.max(baseClear, effOptClear) + collarOverlayBoost + foldedHoodBoost;
-      if (r < reqR) {
-        const nextR = r + (reqR - r) * neckFade;
+      // On sleeved garments, the sleeve shell itself covers the lateral deltoid/armscye portal;
+      // damp the torso-only Pass B radial push across that portal so the torso side wall never
+      // balloons outward past the sleeve seam to create a vertical shoulder-seam bump.
+      let envPushWeight = neckFade;
+      if (hasExplicitArmRange && includeArms && !isFoldedHoodVert) {
+        const armscyeSideMask =
+          smoothstep(0.66, 0.90, Math.abs(Math.sin(theta))) *
+          smoothstep(bodyEnv.yShoulderMorphed - 0.14, bodyEnv.yShoulderMorphed - 0.07, my) *
+          (1 - smoothstep(bodyEnv.yShoulderMorphed - 0.005, bodyEnv.yShoulderMorphed + 0.022, my));
+        envPushWeight *= (1 - armscyeSideMask);
+      }
+      if (r < reqR && envPushWeight > 1e-4) {
+        const nextR = r + (reqR - r) * envPushWeight;
         const scale = nextR / r;
         pos.setXYZ(vi, mx * scale, my, cz + dz * scale);
       }

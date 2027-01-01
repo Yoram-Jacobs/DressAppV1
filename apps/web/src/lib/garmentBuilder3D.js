@@ -4092,14 +4092,16 @@ export function createRealisticTopGeometry({
   const rawMaskNeck = profile?.necklineFromMask || null;
   const allowMaskHalter = !isOuterwear && !hasSleeves && !profile?.sleeveFromMask && !isHooded;
   const isStandardTeeLabel = !isOuterwear && /\b(?:t-?shirt|tshirt|tee)\b|טי\s*שירט|חולצת\s*טי/i.test(cutText);
+  const isMaleStandardRoundTop = Boolean(
+    isMale && !isOuterwear && hasTopSleevesOrStraps && !isSweetheart && !isStraplessTop
+  );
   const maskNeckDepth = profile?.neckCutout?.depthOverShoulder || 0;
-  // Standard round crew-neck T-shirts photographed flat-lay often have a ~16-24% collar opening
-  // in their cutout mask; do not carve an extra scoop/square/boat indentation on a regular T-shirt
-  // unless the neckline is explicitly specified or genuinely plunge-deep (>= 28%).
+  // Standard round crew-neck T-shirts (and men's sleeved round-neck/athletic tops) photographed
+  // flat-lay often have a ~16-30% collar opening in their cutout mask; do not carve an extra
+  // scoop/square/boat indentation unless explicitly specified or genuinely plunge-deep.
   const rejectShallowTeeMaskNeck =
-    isStandardTeeLabel &&
     (rawMaskNeck === 'scoop' || rawMaskNeck === 'square' || rawMaskNeck === 'boat_neck') &&
-    maskNeckDepth < 0.28;
+    ((isStandardTeeLabel && maskNeckDepth < 0.28) || (isMaleStandardRoundTop && maskNeckDepth < 0.34));
   const safeMaskNeck =
     (rawMaskNeck === 'halter' && !allowMaskHalter) ||
     (rawMaskNeck === 'strapless' && !allowMaskStrapless) ||
@@ -4451,7 +4453,7 @@ export function createRealisticTopGeometry({
         ? (isMale ? 1.498 : 1.422)
         : resolvedNeckFinal === 'boat_neck'
           ? (isMale ? 1.498 : 1.424)
-          : (isMale ? 1.480 : 1.410);
+          : (isMale ? (innerUnderOuter ? 1.480 : 1.500) : 1.410);
   const crewNeckRimY = (cosT) => {
     if (cosT <= 0) {
       const tBack = smoothstep(-1.0, 0.0, cosT);
@@ -4648,12 +4650,27 @@ export function createRealisticTopGeometry({
             const zPureRound = cosT >= 0 ? czRound + rzFrontRound * cosT : czRound - rzBackRound * (-cosT);
             roundCollarZ = cosT >= 0 ? Math.max(zPureRound, anatAtY.z) : Math.min(zPureRound, anatAtY.z);
           } else {
-            // Smoothly blend front-half collar rim onto elliptical throat ring (`anatAtY.rx`)
-            // so front necklines have zero ±45° lateral dog-ears while shoulders hug torso width.
-            const frontCollarW = smoothstep(-0.05, 0.45, cosT) * Math.pow(neckBlend, 0.85);
+            // Smoothly blend collar rim onto a clean elliptical throat ring so crew-neck tops
+            // form a continuous O-ring around the base of the neck (zero lateral trapezius flare
+            // and zero inward collarbone step-corners at ±60°).
             const baseTorsoRx = torso.rx + neckClear;
-            const blendedRx = baseTorsoRx * (1 - frontCollarW) + anatAtY.rx * frontCollarW;
-            targetRx = Math.max(anatAtY.rx, blendedRx + rimEase) + outerCollarBoost * Math.pow(neckBlend, 1.2);
+            if (!isOpenCutRoundNeck && resolvedNeckFinal === 'crew_neck' && isMale) {
+              // Continuous male crew-neck O-ring right at the collar rim (`neckBlend -> 1`),
+              // using high-power rim blend (`neckBlend^4`) so mid-trapezius rows (`row 1-2`)
+              // retain full anatomical shoulder coverage while row 0 forms a smooth O-ring
+              // with zero lateral flare and zero inward collarbone step-corners.
+              const crewOvalRx = (0.072 + 0.004 * (1 - smoothstep(-0.20, 0.70, cosT))) + neckClear;
+              const rimW = Math.pow(neckBlend, 4.0);
+              const targetOvalRx = baseTorsoRx * (1 - rimW) + crewOvalRx * rimW;
+              // Keep back/trapezius and mid-shoulder rows safely above anatomical skin
+              const rimOnlyMask = Math.pow(neckBlend, 3.0) * smoothstep(-0.25, 0.25, cosT);
+              const safeFloorRx = anatAtY.rx * (1 - rimOnlyMask) + Math.min(anatAtY.rx, crewOvalRx) * rimOnlyMask;
+              targetRx = Math.max(safeFloorRx, targetOvalRx) + outerCollarBoost * Math.pow(neckBlend, 1.2);
+            } else {
+              const frontCollarW = smoothstep(-0.05, 0.45, cosT) * Math.pow(neckBlend, 0.85);
+              const blendedRx = baseTorsoRx * (1 - frontCollarW) + anatAtY.rx * frontCollarW;
+              targetRx = Math.max(anatAtY.rx, blendedRx + rimEase) + outerCollarBoost * Math.pow(neckBlend, 1.2);
+            }
             roundCollarZ = anatAtY.z + (cosT >= 0 ? outerCollarBoost : -outerCollarBoost) * Math.pow(neckBlend, 1.2);
           }
         } else if (isSoftKnitOuter || isExplicitOpenFront) {
