@@ -5376,7 +5376,7 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
     for (let x = xLeftPx; x <= xRightPx; x++) {
       const uNorm = (x - frameMidX) / halfSpan;
       const profileDepth = isDeepBraletteV
-        ? Math.pow(Math.max(0, 1 - Math.min(1, Math.abs(uNorm))), 0.84)
+        ? Math.pow(Math.max(0, 1 - Math.min(1, Math.abs(uNorm))), 0.72)
         : evalCollarFrameProfile(uNorm, collarStyle);
       if (tY <= profileDepth) {
         if (rgba[(row + x) * 4 + 3] >= 35 || cueMask[row + x]) {
@@ -5385,6 +5385,33 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
           rowR = x;
         }
       }
+    }
+    if (isDeepBraletteV && rowL >= 0 && rowR >= rowL) {
+      // Sweep any tiny detached inner-back collar slivers sitting immediately inside the
+      // V-neck straps (separated from the solid front strap by a transparent racerback gap).
+      const maxSliverW = Math.max(3, Math.round(w * 0.065));
+      const sweepSide = (startX, step) => {
+        let x = startX;
+        let sliverPixels = [];
+        for (let k = 0; k < maxSliverW + 4; k++, x += step) {
+          if (x < 0 || x >= w) break;
+          const a = rgba[(row + x) * 4 + 3];
+          if (a >= 35 && !cavityMask[row + x]) {
+            sliverPixels.push(x);
+          } else if (a < 35 && sliverPixels.length > 0) {
+            if (sliverPixels.length <= maxSliverW) {
+              for (let si = 0; si < sliverPixels.length; si++) {
+                cavityMask[row + sliverPixels[si]] = 1;
+              }
+            }
+            break;
+          } else if (sliverPixels.length > maxSliverW) {
+            break;
+          }
+        }
+      };
+      sweepSide(rowL - 1, -1);
+      sweepSide(rowR + 1, 1);
     }
     if (rowL >= 0 && rowR >= rowL) {
       rimByY.push({ y, xL: rowL, xR: rowR });

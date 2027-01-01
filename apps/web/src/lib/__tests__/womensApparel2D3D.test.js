@@ -99,8 +99,8 @@ describe("Missing women's apparel: taxonomy, 2D routing & 3D rendering", () => {
 
     expect(braletteEnv.yBot0).toBeLessThan(cropEnv.yBot0);
     expect(cropEnv.yBot0).toBeLessThan(g.yWaist);
-    // Strapped bralette sits flush on the avatar's shoulder ridge (above shoulder-joint yShoulders)
-    expect(braletteEnv.yTop0).toBeLessThan(g.yShoulders - 8.5);
+    // Strapped bralette sits flush on the avatar's shoulder crest (factoring in 3D shoulder depth)
+    expect(braletteEnv.yTop0).toBeLessThan(g.yShoulders - 10.5);
     expect(braletteEnv.yTop0).toBeGreaterThan(g.yChin);
     // Strapless bralette remains anchored lower at the bust line
     const straplessBraletteEnv = getGarmentAnatomicalEnvelope({ title: 'Strapless Lace Bralette' }, 'top', 'female');
@@ -272,12 +272,12 @@ describe("Missing women's apparel: taxonomy, 2D routing & 3D rendering", () => {
       expect(fitted).not.toBeNull();
       expect(fitted.avatarFit.fit_mode).toBe('photo_contour');
       const vb = fitted.avatarFit.default_viewbox;
-      // Straps sit directly on top of female shoulder ridge (~109.3 SVG units), NOT sunk at 122+
-      expect(vb.y).toBeGreaterThanOrEqual(106.5);
-      expect(vb.y).toBeLessThanOrEqual(112.5);
-      // Hem sits cleanly right below the bust (~167..171 SVG units), above high-waisted bottoms
-      expect(vb.y + vb.height).toBeGreaterThanOrEqual(164.0);
-      expect(vb.y + vb.height).toBeLessThanOrEqual(172.5);
+      // Straps sit directly on top of female shoulder crest (~107.1 SVG units), factoring in 3D shoulder depth
+      expect(vb.y).toBeGreaterThanOrEqual(105.0);
+      expect(vb.y).toBeLessThanOrEqual(110.5);
+      // Hem sits cleanly right at underbust (~162..165.5 SVG units), raised to match 3D Try-On pose
+      expect(vb.y + vb.height).toBeGreaterThanOrEqual(161.0);
+      expect(vb.y + vb.height).toBeLessThanOrEqual(166.5);
       // Width comfortably covers the female avatar's bust/bandeau bra (~56.4 SVG units wide)
       expect(vb.width).toBeGreaterThanOrEqual(59.0);
       expect(vb.width).toBeLessThanOrEqual(70.0);
@@ -289,11 +289,21 @@ describe("Missing women's apparel: taxonomy, 2D routing & 3D rendering", () => {
       const upperCenterY = Math.floor(outBuf.h * 0.34);
       expect(outBuf.data[(upperCenterY * outBuf.w + midX) * 4 + 3]).toBe(0);
       // Outer left & right shoulder straps at top and lower underbust band must remain opaque
-      const strapY = Math.floor(outBuf.h * 0.08);
+      const strapY = Math.floor(outBuf.h * 0.10);
       expect(outBuf.data[(strapY * outBuf.w + Math.floor(outBuf.w * 0.16)) * 4 + 3]).toBeGreaterThan(200);
       expect(outBuf.data[(strapY * outBuf.w + Math.floor(outBuf.w * 0.84)) * 4 + 3]).toBeGreaterThan(200);
       const bandY = Math.floor(outBuf.h * 0.86);
       expect(outBuf.data[(bandY * outBuf.w + midX) * 4 + 3]).toBeGreaterThan(200);
+      // Shoulder-slope conformance: inner strap edge rises slightly higher than outer strap edge
+      const findTopY = (px) => {
+        for (let y = 0; y < outBuf.h; y++) {
+          if (outBuf.data[(y * outBuf.w + px) * 4 + 3] > 120) return y;
+        }
+        return outBuf.h;
+      };
+      const innerLeftStrapTopY = findTopY(Math.floor(outBuf.w * 0.18));
+      const outerLeftStrapTopY = findTopY(Math.floor(outBuf.w * 0.12));
+      expect(innerLeftStrapTopY).toBeLessThanOrEqual(outerLeftStrapTopY);
     } finally {
       HTMLCanvasElement.prototype.getContext = origGetContext;
     }

@@ -481,9 +481,11 @@ export function getGarmentAnatomicalEnvelope(
   } else {
     // 'top'
     if (/(?:bralettes?|sports[\s_-]*bras?|bikini[\s_-]*tops?|bra\s*tops?|ברלט|חזיית\s*ספורט)/iu.test(text)) {
-      const shoulderRidgeLift = Math.min(11.4, Math.max(9.2, (g.neckHeight || 16.4) * 0.64));
+      // Factor in 3D shoulder depth & trapezius crest height: flat-lay straps wrap over
+      // the shoulder thickness, lifting the worn bralette higher onto the chest/underbust.
+      const shoulderRidgeLift = Math.min(13.2, Math.max(10.8, (g.neckHeight || 16.4) * 0.77));
       yTop0 = isStrapless ? g.yChest - 7.5 : g.yShoulders - shoulderRidgeLift;
-      yBot0 = g.yChest + 11.5;
+      yBot0 = g.yChest + 6.0;
       easeMult = 1.01;
     } else if (/(?:corset|bustier|מחוך|בוסטייה)/iu.test(text)) {
       const shoulderRidgeLift = Math.min(10.5, Math.max(8.5, (g.neckHeight || 16.4) * 0.57));
@@ -3792,7 +3794,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
         yBot0 = yBotPhoto;
       } else {
         // Prevent narrow slim-fit waist/bomber jackets, hoodies, and bralettes from stretching past their natural hem
-        const maxStandardUpperYBot = env.yBot0 + (roleKey === 'outerwear' ? 4.5 : isBraletteTop ? 2.0 : 3.5);
+        const maxStandardUpperYBot = env.yBot0 + (roleKey === 'outerwear' ? 4.5 : isBraletteTop ? 1.0 : 3.5);
         yBot0 = Math.min(yBotPhoto, maxStandardUpperYBot);
       }
     }
@@ -3985,6 +3987,44 @@ function warpRealGarmentPhotoToDefaultCanvas(
           ctx.drawImage(cropCanvas, sxL, sy, swL, sh, g.x0 * SCALE - dstHalfPx, dy, dstHalfPx + 0.5, dh);
           ctx.drawImage(cropCanvas, srcMid, sy, swR, sh, g.x0 * SCALE, dy, dstHalfPx, dh);
         }
+      } else if (isBraletteTop && !env.isStrapless) {
+        // Flat-lay shoulder-depth foreshortening + anatomical shoulder-slope conformance:
+        // When a flat-lay bralette is worn on a 3D body, the top ~7.5% of the flat strap
+        // wraps front-to-back over the shoulder thickness (foreshortening front drop & raising
+        // the V-crossover and cups to match 3D Try-On), and the strap top slopes gently downward
+        // from the inner trapezius ridge toward the outer deltoid so straps hug the shoulder curve.
+        const leftDestW = topCenterU * shoulderFullSvgWidth * SCALE;
+        const rightDestW = (1 - topCenterU) * shoulderFullSvgWidth * SCALE;
+        const vShoulderDepth = 0.075;
+        const syDepth = Math.round(vShoulderDepth * cropH);
+        const shDepth = Math.max(1, cropH - syDepth);
+        const innerDxSvg = Math.max(14.5, g.wNeck + 7.2);
+        const outerDxSvg = Math.max(innerDxSvg + 8.0, g.wShoulders * 0.76);
+        const slopeDropSvg = 2.9;
+        const N_HALF_COLS = 14;
+
+        const drawSlopedSide = (sideSign, srcX0, srcW, dstStartPx, dstSideW) => {
+          for (let c = 0; c < N_HALF_COLS; c++) {
+            const f0 = c / N_HALF_COLS;
+            const f1 = (c + 1) / N_HALF_COLS;
+            const sx = srcX0 + f0 * srcW;
+            const sw = Math.max(0.5, (f1 - f0) * srcW);
+            const dxPx = dstStartPx + f0 * dstSideW;
+            const dwPx = (f1 - f0) * dstSideW + 0.55;
+            const colCenterSvgX = (dxPx + dwPx * 0.5) / SCALE;
+            const distFromCenterSvg = Math.abs(colCenterSvgX - g.x0);
+            const slopeT = Math.max(0, Math.min(1, (distFromCenterSvg - innerDxSvg) / Math.max(1, outerDxSvg - innerDxSvg)));
+            const smoothSlope = slopeT * slopeT * (3 - 2 * slopeT);
+            const yColTopSvg = yTop0 + slopeDropSvg * smoothSlope;
+            const dyPx = yColTopSvg * SCALE;
+            const dhPx = Math.max(2, (yBot0 - yColTopSvg) * SCALE);
+            ctx.drawImage(cropCanvas, sx, syDepth, sw, shDepth, dxPx, dyPx, dwPx, dhPx);
+          }
+          void sideSign;
+        };
+
+        drawSlopedSide(-1, 0, midPhotoX, g.x0 * SCALE - leftDestW, leftDestW);
+        drawSlopedSide(1, midPhotoX, cropW - midPhotoX, g.x0 * SCALE, rightDestW);
       } else {
         const leftDestW = topCenterU * shoulderFullSvgWidth * SCALE;
         const rightDestW = (1 - topCenterU) * shoulderFullSvgWidth * SCALE;
@@ -5034,7 +5074,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v27::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v28::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
