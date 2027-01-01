@@ -4,6 +4,7 @@ import {
   computeHairAddonTransform,
   disposeHairStyleAddonGroup,
 } from '../avatarHairBuilder3D';
+import { createRealisticTopGeometry } from '../garmentBuilder3D';
 
 function computeGroupBounds(group) {
   group.updateMatrixWorld(true);
@@ -176,5 +177,71 @@ describe('avatarHairBuilder3D', () => {
     const shortLegsFallback = computeHairAddonTransform(null, false, { legs_short: 1 });
     expect(longLegsFallback.anchor[1] - restFallback.anchor[1]).toBeCloseTo(0.228, 2);
     expect(restFallback.anchor[1] - shortLegsFallback.anchor[1]).toBeCloseTo(0.110, 2);
+  });
+
+  test('braid and ponytail drape strictly outside a folded hoodie hood (both standalone and hoodie under jacket)', () => {
+    for (const [isMale, hasOuter, styleAddon] of [
+      [false, false, 'braid'],
+      [false, true, 'braid'],
+      [false, false, 'ponytail'],
+      [true, false, 'braid'],
+      [true, true, 'braid'],
+    ]) {
+      const hoodie = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: !hasOuter,
+        hasOuterwear: hasOuter,
+        isHooded: true,
+        hoodMode: 'off',
+        pullHoodOverOuterwear: hasOuter,
+        outerLayerClearance: hasOuter ? 0.038 : 0,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        garmentText: 'Purple Pullover Hoodie',
+      });
+      const hPos = hoodie.attributes.position;
+      const g3 = hoodie.groups.find((g) => g.materialIndex === 3);
+      const hIdx = hoodie.index.array;
+      const hoodPts = [];
+      for (let k = g3.start; k < g3.start + g3.count; k++) {
+        const vi = hIdx[k];
+        const x = hPos.getX(vi);
+        if (Math.abs(x) < 0.055) hoodPts.push([x, hPos.getY(vi), hPos.getZ(vi)]);
+      }
+
+      const { anchor, scale } = computeHairAddonTransform(null, isMale, {});
+      const grp = buildHairStyleAddonGroup({
+        styleAddon,
+        lengthBucket: 'long',
+        isMale,
+        anchor,
+        scale,
+        backLayerMode: hasOuter ? 'hood_over_outer' : 'hood_off',
+      });
+      grp.updateMatrixWorld(true);
+
+      let minClearMM = Infinity;
+      const v = new THREE.Vector3();
+      grp.traverse((child) => {
+        if (!child.isMesh || child.name === 'avatar_hair_root_tuft') return;
+        const p = child.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i).applyMatrix4(child.matrixWorld);
+          let minHoodZ = Infinity;
+          for (let h = 0; h < hoodPts.length; h++) {
+            if (Math.abs(hoodPts[h][1] - v.y) <= 0.014 && Math.abs(hoodPts[h][0] - v.x) <= 0.018) {
+              if (hoodPts[h][2] < minHoodZ) minHoodZ = hoodPts[h][2];
+            }
+          }
+          if (minHoodZ < Infinity) {
+            minClearMM = Math.min(minClearMM, (minHoodZ - v.z) * 1000);
+          }
+        }
+      });
+
+      // Every vertex of the braid/ponytail must sit strictly behind (outside) the folded hood surface
+      expect(minClearMM).toBeGreaterThan(2.0);
+      disposeHairStyleAddonGroup(grp);
+    }
   });
 });

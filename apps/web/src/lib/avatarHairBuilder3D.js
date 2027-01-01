@@ -184,7 +184,45 @@ function addGatheredRootTuft(group, hairMat, scale, tieZ = -0.012, tieRadius = 0
   group.add(rootMesh);
 }
 
-function buildPonytailIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, isMale, scale }) {
+/**
+ * Computes additional rearward Z drape (negative meters, in addon local space relative to
+ * `anchorZ`) so braids, ponytails, and long back hair rest cleanly OUTSIDE a folded hoodie
+ * hood (`hood_off` / `hood_over_outer`) or outerwear collar/back (`outerwear`) instead of
+ * intersecting through the garment mesh, while staying 0 right at the skullcap hair tie.
+ */
+function evalBackLayerExtraZ(dropYM, isMale, backLayerMode, scale) {
+  const mode = String(backLayerMode || 'none').toLowerCase();
+  if (mode === 'none') return 0;
+  // Normalize drop distance below occiput hair tie (`dropYM` is negative downward)
+  const d = Math.max(0, -dropYM) / Math.max(0.4, scale);
+  // Smooth onset right below hair tie so the root stays tightly anchored inside the skullcap
+  const rampIn = Math.min(1, d / 0.11);
+  const smoothIn = rampIn * rampIn * (3 - 2 * rampIn);
+
+  if (mode === 'outerwear') {
+    // Upper-back collar/jacket pillow centered around d = 0.22 m (y ≈ 1.37 F / 1.48 M)
+    const jacketBell = Math.exp(-Math.pow((d - 0.23) / 0.16, 2));
+    return -(isMale ? 0.022 : 0.024) * smoothIn * (0.45 + 0.55 * jacketBell) * scale;
+  }
+
+  // Folded hood rests from nape collar (d ≈ 0.13 m) over peak upper-back bulge (d ≈ 0.24..0.30 m)
+  // down to the rounded hood tip (d ≈ 0.35..0.40 m), then tapers gently back toward the lower back.
+  const isOverOuter = mode === 'hood_over_outer';
+  const peakD = isMale ? 0.30 : 0.255;
+  const sigmaUp = isMale ? 0.145 : 0.135;
+  const sigmaDown = isMale ? 0.19 : 0.17;
+  const sigma = d <= peakD ? sigmaUp : sigmaDown;
+  const hoodBell = Math.exp(-Math.pow((d - peakD) / sigma, 2));
+  // Ensure even the upper collar lip (d ≈ 0.14..0.18) clears the folded hood's top fold cleanly
+  const collarLip = Math.exp(-Math.pow((d - (isMale ? 0.19 : 0.155)) / 0.085, 2));
+  const envelope = Math.max(hoodBell, collarLip * (isOverOuter ? 0.90 : 0.78));
+  const peakPush = isOverOuter
+    ? (isMale ? 0.108 : 0.096)
+    : (isMale ? 0.076 : 0.068);
+  return -peakPush * smoothIn * envelope * scale;
+}
+
+function buildPonytailIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, isMale, scale, backLayerMode = 'none' }) {
   const tailLen = getPonytailLength(lengthBucket, isMale) * scale;
   const wave = getTextureWaveParams(textureType);
   // Smoothly clear occiput & male/female upper back spine without floating detached behind the neck
@@ -200,11 +238,12 @@ function buildPonytailIntoGroup(group, { hairMat, tieMat, lengthBucket, textureT
     const phase = opts.phase || 0;
     const lenScale = opts.lenScale || 1;
     const L = tailLen * lenScale;
-    // Start seated inside the hair tie (`tieZ`) and arch smoothly over the upper back
+    // Start seated inside the hair tie (`tieZ`) and arch smoothly over the upper back / folded hood
     const archOut = backClear * (1 - Math.exp(-t * 4.2));
     const liftY = Math.sin(Math.min(1, t * 2.8) * Math.PI * 0.5) * 0.009 * scale * (1 - t);
     const dropY = -Math.pow(t, 1.15) * L;
-    const backSweep = tieZ * scale - archOut - Math.sin(t * Math.PI) * 0.008 * scale;
+    const layerExtraZ = evalBackLayerExtraZ(dropY, isMale, backLayerMode, scale) * 0.72;
+    const backSweep = tieZ * scale - archOut - Math.sin(t * Math.PI) * 0.008 * scale + layerExtraZ;
     const waveEnv = Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.85);
     const wX = Math.sin(t * Math.PI * 2 * wave.freq + phase) * wave.ampX * scale * waveEnv;
     const wZ = Math.cos(t * Math.PI * 2 * wave.freq + phase) * wave.ampZ * scale * waveEnv;
@@ -289,21 +328,22 @@ function buildBunIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, 
   group.add(coilMesh);
 }
 
-function buildBraidIntoGroup(group, { hairMat, tieMat, lengthBucket, isMale, scale }) {
+function buildBraidIntoGroup(group, { hairMat, tieMat, lengthBucket, isMale, scale, backLayerMode = 'none' }) {
   const braidLen = getPonytailLength(lengthBucket, isMale) * 1.02 * scale;
   // Close anatomical drape: stays flush with occiput at the hair tie and clears the upper-back
-  // spine cleanly (-0.066 female, -0.108 male) without floating detached behind the neck.
+  // spine cleanly (-0.066 female, -0.108 male), arching smoothly OVER any folded hoodie hood.
   const backClear = (isMale ? 0.076 : 0.042) * scale;
   const tieZ = -0.012;
 
   addGatheredRootTuft(group, hairMat, scale, tieZ, 0.016);
   addHairTie(group, tieMat, 0.001 * scale, tieZ * scale, scale, 0.0185, 0.006, Math.PI * 0.46);
 
-  // Smooth S-curve spine from hair tie over nape/upper back
+  // Smooth S-curve spine from hair tie over nape/upper back + folded hood clearance envelope
   const evalBraidSpineZ = (t) => {
     const smoothT = t * t * (3 - 2 * t);
     const archOut = backClear * (0.35 * (1 - Math.exp(-t * 3.8)) + 0.65 * smoothT);
-    return tieZ * scale - archOut;
+    const dropY = -t * braidLen;
+    return tieZ * scale - archOut + evalBackLayerExtraZ(dropY, isMale, backLayerMode, scale);
   };
 
   // True 3-strand interlocking plait with Nyquist-safe longitudinal resolution (smooth woven look)
@@ -355,7 +395,7 @@ function buildBraidIntoGroup(group, { hairMat, tieMat, lengthBucket, isMale, sca
   group.add(tasselMesh);
 }
 
-function buildLongBackDrapeIntoGroup(group, { hairMat, textureType, scale }) {
+function buildLongBackDrapeIntoGroup(group, { hairMat, textureType, isMale = true, scale, backLayerMode = 'none' }) {
   const wave = getTextureWaveParams(textureType);
   const drapeLen = 0.21 * scale;
   const strandXs = [-0.068, -0.044, -0.022, 0, 0.022, 0.044, 0.068];
@@ -365,10 +405,13 @@ function buildLongBackDrapeIntoGroup(group, { hairMat, textureType, scale }) {
     const localLen = drapeLen * (1 - absNorm * 0.14);
     const sGeo = buildTaperedLoftGeometry(
       (t, out) => {
-        const zWrap = -0.048 * Math.cos(absNorm * 0.92) * scale - Math.sin(t * Math.PI * 0.65) * 0.022 * scale;
+        const dropY = 0.020 * scale - t * localLen;
+        const centerHoodWeight = Math.max(0.25, Math.cos(absNorm * 1.1));
+        const layerExtraZ = evalBackLayerExtraZ(Math.min(0, dropY), isMale, backLayerMode, scale) * centerHoodWeight;
+        const zWrap = -0.048 * Math.cos(absNorm * 0.92) * scale - Math.sin(t * Math.PI * 0.65) * 0.022 * scale + layerExtraZ;
         const xSpread = xOff * scale * (1 + t * 0.14);
         const wZ = Math.sin(t * Math.PI * 2 * wave.freq + idx * 0.7) * wave.ampZ * 0.55 * scale * t;
-        out.set(xSpread, 0.020 * scale - t * localLen, zWrap + wZ);
+        out.set(xSpread, dropY, zWrap + wZ);
       },
       HAIR_ADDON_SEGMENTS.ponytailU,
       HAIR_ADDON_SEGMENTS.ponytailV,
@@ -400,6 +443,7 @@ export function buildHairStyleAddonGroup({
   isMale = false,
   anchor = null,
   scale = 1,
+  backLayerMode = 'none',
   castShadow = true,
   receiveShadow = true,
 } = {}) {
@@ -421,19 +465,20 @@ export function buildHairStyleAddonGroup({
     lengthBucket,
     textureType,
     isMale: Boolean(isMale),
+    backLayerMode: String(backLayerMode || 'none'),
   };
 
   const hairMat = createHairMaterial({ color, roughness, metalness });
   const tieMat = createHairTieMaterial(color);
 
   if (mode === 'ponytail') {
-    buildPonytailIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, isMale, scale: s });
+    buildPonytailIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, isMale, scale: s, backLayerMode });
   } else if (mode === 'bun') {
     buildBunIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, scale: s });
   } else if (mode === 'braid') {
-    buildBraidIntoGroup(group, { hairMat, tieMat, lengthBucket, isMale, scale: s });
+    buildBraidIntoGroup(group, { hairMat, tieMat, lengthBucket, isMale, scale: s, backLayerMode });
   } else if (mode === 'long_back') {
-    buildLongBackDrapeIntoGroup(group, { hairMat, textureType, scale: s });
+    buildLongBackDrapeIntoGroup(group, { hairMat, textureType, isMale, scale: s, backLayerMode });
   }
 
   group.traverse((child) => {

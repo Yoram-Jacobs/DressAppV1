@@ -1192,6 +1192,7 @@ export default function DressingRoom3D({
       hasHeadwear: hasClosedCrownHeadwear,
       hasHijab,
       hasHoodOn: Boolean(hasHoodedGarment && hoodMode === 'on'),
+      hasHoodOff: Boolean(hasHoodedGarment && hoodMode !== 'on'),
       isSleeveless,
       isStrapless,
       bottomMinY: Number.isFinite(bottomMinY) ? bottomMinY : undefined,

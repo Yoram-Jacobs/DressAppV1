@@ -332,6 +332,9 @@ export default function AvatarMesh3D({
   const hairHiddenByCoverage = Boolean(
     coveredZones?.hasHijab || coveredZones?.hasHoodOn || coveredZones?.hasHeadwear
   );
+  const backLayerMode = coveredZones?.hasHoodOff
+    ? (coveredZones?.hasOuterwear ? 'hood_over_outer' : 'hood_off')
+    : (coveredZones?.hasOuterwear ? 'outerwear' : 'none');
   const hairAddonGroup = useMemo(() => {
     const mode = hairProps?.styleAddon;
     if (!mode || mode === 'none' || hairHiddenByCoverage) return null;
@@ -346,6 +349,7 @@ export default function AvatarMesh3D({
       isMale,
       anchor,
       scale,
+      backLayerMode,
       castShadow,
       receiveShadow,
     });
@@ -357,6 +361,7 @@ export default function AvatarMesh3D({
     hairProps?.roughness,
     hairProps?.metalness,
     hairHiddenByCoverage,
+    backLayerMode,
     bakedHairBox,
     isMale,
     effectiveMorphs,
