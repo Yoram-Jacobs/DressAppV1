@@ -9,7 +9,11 @@ import {
   getTopTopography,
   getBottomTopography,
 } from '../avatarViewer2DMath';
-import { getGarmentAnatomicalEnvelope } from '../closetGarmentFitter';
+import {
+  getGarmentAnatomicalEnvelope,
+  estimateTargetSleeveArmFrac,
+  fitClosetGarmentToDefaultAvatar,
+} from '../closetGarmentFitter';
 import { classifyHeadwear2D } from '../headwearFitter2D';
 import {
   createRealisticGarterGeometry,
@@ -95,9 +99,204 @@ describe("Missing women's apparel: taxonomy, 2D routing & 3D rendering", () => {
 
     expect(braletteEnv.yBot0).toBeLessThan(cropEnv.yBot0);
     expect(cropEnv.yBot0).toBeLessThan(g.yWaist);
+    // Strapped bralette sits flush on the avatar's shoulder ridge (above shoulder-joint yShoulders)
+    expect(braletteEnv.yTop0).toBeLessThan(g.yShoulders - 8.5);
+    expect(braletteEnv.yTop0).toBeGreaterThan(g.yChin);
+    // Strapless bralette remains anchored lower at the bust line
+    const straplessBraletteEnv = getGarmentAnatomicalEnvelope({ title: 'Strapless Lace Bralette' }, 'top', 'female');
+    expect(straplessBraletteEnv.yTop0).toBeGreaterThan(g.yShoulders + 15);
+    expect(estimateTargetSleeveArmFrac({ title: 'White Ribbed V-Neck Bralette' })).toBe(0);
+    expect(estimateTargetSleeveArmFrac({ title: 'Black Sports Bra' })).toBe(0);
+    expect(estimateTargetSleeveArmFrac({ title: 'ברלט תחרה לבן' })).toBe(0);
     expect(garterBeltEnv.yTop0).toBeLessThan(thighGarterEnv.yTop0);
     expect(stockingsEnv.yTop0).toBeLessThan(warmersEnv.yTop0);
     expect(warmersEnv.yBot0).toBeLessThan(stockingsEnv.yBot0);
+  });
+
+  test('2D photo fitter anchors strapped V-neck bralette directly on female shoulders, covers bust width, and removes inner back/tag', () => {
+    const W = 120;
+    const H = 114;
+    const pixels = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      const ny = y / H;
+      for (let x = 0; x < W; x++) {
+        const nx = x / W;
+        const dx = Math.abs(nx - 0.5);
+        // Outer bralette silhouette: two straps at top [0.10..0.22] & [0.78..0.90], bust cups [0.02..0.98], underbust [0.06..0.94]
+        let opaque = false;
+        let rgb = [242, 239, 232];
+        if (ny < 0.16) {
+          if ((nx >= 0.10 && nx <= 0.22) || (nx >= 0.78 && nx <= 0.90)) opaque = true;
+        } else if (ny <= 0.98) {
+          const outerHalf = ny < 0.48 ? 0.42 : (ny < 0.74 ? 0.48 : 0.44);
+          if (dx <= outerHalf) {
+            opaque = true;
+            // Inside front V-neck: subtle shadowed inner back + vertical brand tag + side racerback holes
+            const vHalf = ny < 0.68 ? 0.30 * (1 - ny / 0.68) : 0;
+            if (dx < vHalf) {
+              if (ny >= 0.18 && ny <= 0.34 && dx <= 0.02) {
+                rgb = [196, 190, 180]; // inner vertical tag
+              } else if (ny >= 0.20 && ny <= 0.44 && dx > vHalf * 0.48 && dx < vHalf * 0.92) {
+                opaque = false; // racerback armhole transparent cutout
+              } else {
+                rgb = [232, 229, 222]; // off-white inner racerback panel
+              }
+            } else if (Math.abs(dx - vHalf) <= 0.02 && ny < 0.68) {
+              rgb = [212, 208, 198]; // V-neck wrap fold seam
+            }
+          }
+        }
+        if (opaque) {
+          const o = (y * W + x) * 4;
+          pixels[o] = rgb[0];
+          pixels[o + 1] = rgb[1];
+          pixels[o + 2] = rgb[2];
+          pixels[o + 3] = 255;
+        }
+      }
+    }
+
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const pixelStore = new WeakMap();
+    const ensureBuf = (c) => {
+      const cw = Math.max(1, c.width | 0);
+      const ch = Math.max(1, c.height | 0);
+      let entry = pixelStore.get(c);
+      if (!entry || entry.w !== cw || entry.h !== ch) {
+        entry = { w: cw, h: ch, data: new Uint8ClampedArray(cw * ch * 4) };
+        pixelStore.set(c, entry);
+      }
+      return entry;
+    };
+    const drawImageNearest = (dst, src, sx, sy, sw, sh, dx, dy, dw, dh) => {
+      const sEntry = pixelStore.get(src);
+      if (!sEntry) return;
+      const ix0 = Math.max(0, Math.floor(dx));
+      const iy0 = Math.max(0, Math.floor(dy));
+      const ix1 = Math.min(dst.w - 1, Math.ceil(dx + dw));
+      const iy1 = Math.min(dst.h - 1, Math.ceil(dy + dh));
+      for (let y = iy0; y <= iy1; y++) {
+        const v = (y - dy) / Math.max(1e-5, dh);
+        const srcY = Math.max(0, Math.min(sEntry.h - 1, Math.floor(sy + v * sh)));
+        for (let x = ix0; x <= ix1; x++) {
+          const u = (x - dx) / Math.max(1e-5, dw);
+          const srcX = Math.max(0, Math.min(sEntry.w - 1, Math.floor(sx + u * sw)));
+          const sOff = (srcY * sEntry.w + srcX) * 4;
+          const a = sEntry.data[sOff + 3];
+          if (a === 0) continue;
+          const dOff = (y * dst.w + x) * 4;
+          dst.data[dOff] = sEntry.data[sOff];
+          dst.data[dOff + 1] = sEntry.data[sOff + 1];
+          dst.data[dOff + 2] = sEntry.data[sOff + 2];
+          dst.data[dOff + 3] = a;
+        }
+      }
+    };
+
+    HTMLCanvasElement.prototype.getContext = function mockCtx() {
+      const c = this;
+      return {
+        save() {},
+        restore() {},
+        beginPath() {},
+        ellipse() {},
+        fill() {},
+        rect() {},
+        clip() {},
+        clearRect() {
+          ensureBuf(c).data.fill(0);
+        },
+        drawImage(src, ...args) {
+          const dst = ensureBuf(c);
+          if (src && src._mockRgba) {
+            pixelStore.set(src, { w: src.width, h: src.height, data: src._mockRgba });
+          }
+          if (args.length === 2) {
+            drawImageNearest(dst, src, 0, 0, src.width, src.height, args[0], args[1], src.width, src.height);
+          } else if (args.length === 4) {
+            drawImageNearest(dst, src, 0, 0, src.width, src.height, args[0], args[1], args[2], args[3]);
+          } else if (args.length === 8) {
+            drawImageNearest(dst, src, args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7]);
+          }
+        },
+        getImageData(x, y, sw, sh) {
+          const entry = ensureBuf(c);
+          const out = new Uint8ClampedArray(sw * sh * 4);
+          for (let ry = 0; ry < sh; ry++) {
+            const sy = y + ry;
+            if (sy < 0 || sy >= entry.h) continue;
+            for (let rx = 0; rx < sw; rx++) {
+              const sx = x + rx;
+              if (sx < 0 || sx >= entry.w) continue;
+              const so = (sy * entry.w + sx) * 4;
+              const doff = (ry * sw + rx) * 4;
+              out[doff] = entry.data[so];
+              out[doff + 1] = entry.data[so + 1];
+              out[doff + 2] = entry.data[so + 2];
+              out[doff + 3] = entry.data[so + 3];
+            }
+          }
+          return { data: out, width: sw, height: sh };
+        },
+        putImageData(imgData, dx = 0, dy = 0) {
+          const entry = ensureBuf(c);
+          for (let ry = 0; ry < imgData.height; ry++) {
+            const ty = dy + ry;
+            if (ty < 0 || ty >= entry.h) continue;
+            for (let rx = 0; rx < imgData.width; rx++) {
+              const tx = dx + rx;
+              if (tx < 0 || tx >= entry.w) continue;
+              const so = (ry * imgData.width + rx) * 4;
+              const doff = (ty * entry.w + tx) * 4;
+              entry.data[doff] = imgData.data[so];
+              entry.data[doff + 1] = imgData.data[so + 1];
+              entry.data[doff + 2] = imgData.data[so + 2];
+              entry.data[doff + 3] = imgData.data[so + 3];
+            }
+          }
+        },
+      };
+    };
+
+    try {
+      const mockImg = { width: W, height: H, naturalWidth: W, naturalHeight: H, _mockRgba: pixels, src: 'mock://white-bralette.png' };
+      const garment = {
+        id: 'bralette-white-ribbed-2d',
+        title: 'White Ribbed V-Neck Bralette',
+        caption: 'A white ribbed bralette featuring a V-neckline and wide racerback straps.',
+        sub_category: 'Bralettes',
+        category: 'Base Layer',
+        color: 'White',
+      };
+      const fitted = fitClosetGarmentToDefaultAvatar(garment, mockImg, 'top', 'female');
+      expect(fitted).not.toBeNull();
+      expect(fitted.avatarFit.fit_mode).toBe('photo_contour');
+      const vb = fitted.avatarFit.default_viewbox;
+      // Straps sit directly on top of female shoulder ridge (~109.3 SVG units), NOT sunk at 122+
+      expect(vb.y).toBeGreaterThanOrEqual(106.5);
+      expect(vb.y).toBeLessThanOrEqual(112.5);
+      // Hem sits cleanly right below the bust (~167..171 SVG units), above high-waisted bottoms
+      expect(vb.y + vb.height).toBeGreaterThanOrEqual(164.0);
+      expect(vb.y + vb.height).toBeLessThanOrEqual(172.5);
+      // Width comfortably covers the female avatar's bust/bandeau bra (~56.4 SVG units wide)
+      expect(vb.width).toBeGreaterThanOrEqual(59.0);
+      expect(vb.width).toBeLessThanOrEqual(70.0);
+
+      // Center of the V-neck (inner back + tag region) must be transparent so avatar skin shows through
+      const outBuf = pixelStore.get(fitted.imageSource);
+      expect(outBuf).toBeDefined();
+      const midX = Math.floor(outBuf.w * 0.5);
+      const upperCenterY = Math.floor(outBuf.h * 0.34);
+      expect(outBuf.data[(upperCenterY * outBuf.w + midX) * 4 + 3]).toBe(0);
+      // Outer left & right shoulder straps at top and lower underbust band must remain opaque
+      const strapY = Math.floor(outBuf.h * 0.08);
+      expect(outBuf.data[(strapY * outBuf.w + Math.floor(outBuf.w * 0.16)) * 4 + 3]).toBeGreaterThan(200);
+      expect(outBuf.data[(strapY * outBuf.w + Math.floor(outBuf.w * 0.84)) * 4 + 3]).toBeGreaterThan(200);
+      const bandY = Math.floor(outBuf.h * 0.86);
+      expect(outBuf.data[(bandY * outBuf.w + midX) * 4 + 3]).toBeGreaterThan(200);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+    }
   });
 
   test('classifyHeadwear2D accurately separates all 7 women hat styles', () => {

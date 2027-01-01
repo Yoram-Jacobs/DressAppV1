@@ -5035,6 +5035,10 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
   }
 
   const lowerGarmentTxt = String(options.garmentText || '').toLowerCase();
+  const isBraletteStyle = Boolean(
+    /(?:^|[^\p{L}\p{N}])(?:bralettes?|sports[\s_-]*bras?|bikini[\s_-]*tops?|bra\s*tops?|ברלט|חזיית\s*ספורט)(?=$|[^\p{L}\p{N}])/iu.test(lowerGarmentTxt)
+  );
+  const isDeepBraletteV = Boolean(isBraletteStyle && isLapelOrV);
   const isTailoredBlazerStyle = Boolean(
     isLapelOrV &&
     !/\b(?:mandarin|bandhgala|nehru|stand\s*collar|bomber|zip[-\s]?up|windbreaker|trench|overcoat|peacoat)\b|מנדרין|בומבר|רוכסן|טרנץ/i.test(lowerGarmentTxt) &&
@@ -5043,13 +5047,71 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
   const isButtonedCardiganOrWrap = Boolean(
     isLapelOrV &&
     !isTailoredBlazerStyle &&
+    !isDeepBraletteV &&
     /\b(?:cardigan|wrap\s*(?:top|dress|blouse|sweater)|plunge|deep[-\s]?v)\b|קרדיגן|מעטפת/i.test(lowerGarmentTxt)
   );
-  const scanFrac = isTailoredBlazerStyle
-    ? 0.54
-    : (isButtonedCardiganOrWrap ? 0.44 : (isLapelOrV ? 0.34 : 0.25));
-  const yScanLimit = Math.min(h - 1, yCollarCrest + Math.round(h * scanFrac));
-  const maxHalfCollarW = Math.max(8, Math.round(trunkWPx * (isTailoredBlazerStyle ? 0.23 : (isLapelOrV ? 0.21 : 0.185))));
+
+  // For strapped V-neck bralettes/sports bras, measure the widest central transparent gap
+  // between the two opaque shoulder straps near the top of the cutout so the V-neck opening
+  // starts right at the real inner strap edges (never eating into the straps themselves).
+  let braletteStrapInnerL = -1;
+  let braletteStrapInnerR = -1;
+  let braletteStrapTopY = yCollarCrest;
+  if (isDeepBraletteV) {
+    const topScanEnd = Math.min(h - 1, Math.max(4, Math.round(h * 0.12)));
+    let bestSpan = 0;
+    for (let y = 0; y <= topScanEnd; y++) {
+      const row = y * w;
+      if (rgba[(row + xCenterPx) * 4 + 3] >= 150) continue;
+      let innerL = -1;
+      for (let x = xCenterPx; x >= 0; x--) {
+        if (rgba[(row + x) * 4 + 3] >= 150) {
+          innerL = x;
+          break;
+        }
+      }
+      let innerR = -1;
+      for (let x = xCenterPx; x < w; x++) {
+        if (rgba[(row + x) * 4 + 3] >= 150) {
+          innerR = x;
+          break;
+        }
+      }
+      if (innerL >= 0 && innerR > innerL + 6) {
+        // Confirm each side has a real shoulder strap outer edge (so we can clamp inside strap midpoint)
+        let outerL = innerL;
+        while (outerL > 0 && rgba[(row + outerL - 1) * 4 + 3] >= 150) outerL--;
+        let outerR = innerR;
+        while (outerR < w - 1 && rgba[(row + outerR + 1) * 4 + 3] >= 150) outerR++;
+        const leftStrapW = innerL - outerL + 1;
+        const rightStrapW = outerR - innerR + 1;
+        const span = innerR - innerL;
+        if (leftStrapW >= 2 && rightStrapW >= 2 && span > bestSpan && span <= Math.round(w * 0.78)) {
+          bestSpan = span;
+          // Nudge 1-2px into the inner strap rim without ever crossing either strap's centerline
+          const safeL = Math.max(Math.round(outerL + leftStrapW * 0.60), innerL - 2);
+          const safeR = Math.min(Math.round(outerR - rightStrapW * 0.60), innerR + 2);
+          braletteStrapInnerL = safeL;
+          braletteStrapInnerR = safeR;
+          if (y < braletteStrapTopY) braletteStrapTopY = y;
+        }
+      }
+    }
+  }
+  const hasBraletteStrapSpan = braletteStrapInnerL >= 0 && braletteStrapInnerR > braletteStrapInnerL + 8;
+  const braletteStrapHalfW = hasBraletteStrapSpan
+    ? Math.max(8, Math.round(0.5 * (braletteStrapInnerR - braletteStrapInnerL)))
+    : Math.max(8, Math.round(trunkWPx * 0.32));
+
+  const scanFrac = isDeepBraletteV
+    ? 0.72
+    : (isTailoredBlazerStyle
+        ? 0.54
+        : (isButtonedCardiganOrWrap ? 0.44 : (isLapelOrV ? 0.34 : 0.25)));
+  const yScanLimit = Math.min(h - 1, (isDeepBraletteV ? braletteStrapTopY : yCollarCrest) + Math.round(h * scanFrac));
+  const maxHalfCollarW = isDeepBraletteV
+    ? Math.max(8, Math.min(Math.round(w * 0.38), braletteStrapHalfW))
+    : Math.max(8, Math.round(trunkWPx * (isTailoredBlazerStyle ? 0.23 : (isLapelOrV ? 0.21 : 0.185))));
   const minHalfCollarW = Math.max(5, Math.round(trunkWPx * 0.075));
 
   // Scan rows from yCollarCrest downward for genuine interior cues:
@@ -5082,7 +5144,7 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
   };
 
   let cleanRowStreak = 0;
-  const maxCleanStreak = isTailoredBlazerStyle ? 7 : 4;
+  const maxCleanStreak = isDeepBraletteV ? 10 : (isTailoredBlazerStyle ? 7 : 4);
   for (let y = yCollarCrest; y <= yScanLimit; y++) {
     const row = y * w;
     // Verify BOTH left and right outer collar/shoulder walls are opaque at this row
@@ -5157,21 +5219,28 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
     }
   }
 
-  // Straight-diagonal lapel V-edge scorer for tailored blazers, suit jackets, tuxedos & waistcoats:
-  // integrates horizontal luminance gradients along candidate straight V-pairs from the upper
-  // collar opening `(xCenter ± halfTop, yTop)` down to `(xCenter, yApex)` across 36%..54% H.
-  // Immune to vertical inner-lining creases and subtle dark-on-dark or light-on-light linings!
+  // Straight-diagonal lapel/wrap V-edge scorer for tailored blazers, suit jackets, tuxedos,
+  // waistcoats, AND deep V-neck bralettes: integrates horizontal luminance gradients along
+  // candidate diagonal V-pairs down to `(xCenter, yApex)`. Immune to vertical inner-lining
+  // creases and low-contrast white-on-white or dark-on-dark inner back panels!
   let yLapelEdgeBot = -1;
-  if (isTailoredBlazerStyle) {
-    const yVTop = yCollarCrest + Math.max(2, Math.round(h * 0.04));
-    const halfTopCandidates = [
-      Math.max(minHalfCollarW, Math.round(trunkWPx * 0.14)),
-      Math.max(minHalfCollarW, Math.round(trunkWPx * 0.175)),
-      Math.max(minHalfCollarW, Math.round(trunkWPx * 0.21)),
-    ];
-    const yMinCand = yCollarCrest + Math.round(h * 0.36);
-    const yMaxCand = Math.min(h - 3, yCollarCrest + Math.round(h * 0.54));
-    const gradFloor = bodyLum < 70 ? 6.0 : 9.0;
+  if (isTailoredBlazerStyle || isDeepBraletteV) {
+    const yBaseCrest = isDeepBraletteV ? braletteStrapTopY : yCollarCrest;
+    const yVTop = yBaseCrest + Math.max(2, Math.round(h * 0.04));
+    const halfTopCandidates = isDeepBraletteV
+      ? [
+          Math.max(minHalfCollarW, Math.round(braletteStrapHalfW * 0.90)),
+          Math.max(minHalfCollarW, braletteStrapHalfW),
+          Math.min(Math.round(w * 0.38), Math.round(braletteStrapHalfW * 1.08)),
+        ]
+      : [
+          Math.max(minHalfCollarW, Math.round(trunkWPx * 0.14)),
+          Math.max(minHalfCollarW, Math.round(trunkWPx * 0.175)),
+          Math.max(minHalfCollarW, Math.round(trunkWPx * 0.21)),
+        ];
+    const yMinCand = yBaseCrest + Math.round(h * (isDeepBraletteV ? 0.44 : 0.36));
+    const yMaxCand = Math.min(h - 3, yBaseCrest + Math.round(h * (isDeepBraletteV ? 0.74 : 0.54)));
+    const gradFloor = isDeepBraletteV ? 7.5 : (bodyLum < 70 ? 6.0 : 9.0);
     let bestScore = 0;
     let bestApex = -1;
     for (let yApex = yMinCand; yApex <= yMaxCand; yApex += Math.max(1, Math.round(h * 0.015))) {
@@ -5244,34 +5313,52 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
       minHalfCollarW,
       Math.min(maxHalfCollarW, cueHalfW + Math.round(trunkWPx * 0.028))
     );
-    xLeftPx = Math.max(0, xCenterPx - detectedHalfW);
-    xRightPx = Math.min(w - 1, xCenterPx + detectedHalfW);
-    yTopPx = Math.max(0, Math.min(yCollarCrest, cueCount >= minCueArea ? yCueTop : yCollarCrest));
+    if (isDeepBraletteV && hasBraletteStrapSpan) {
+      xLeftPx = braletteStrapInnerL;
+      xRightPx = braletteStrapInnerR;
+    } else {
+      xLeftPx = Math.max(0, xCenterPx - detectedHalfW);
+      xRightPx = Math.min(w - 1, xCenterPx + detectedHalfW);
+    }
+    yTopPx = isDeepBraletteV
+      ? Math.max(0, Math.min(braletteStrapTopY, yCollarCrest))
+      : Math.max(0, Math.min(yCollarCrest, cueCount >= minCueArea ? yCueTop : yCollarCrest));
     // Clamp front neckline rim safely inside garment opening (never cuts into chest graphics on crew tees!)
-    const maxAllowedFrac = isTailoredBlazerStyle ? 0.54 : (isButtonedCardiganOrWrap ? 0.44 : (isLapelOrV ? 0.32 : 0.22));
-    const maxAllowedBot = yCollarCrest + Math.round(h * maxAllowedFrac);
-    const bestBot = Math.max(yCueBot, yLapelEdgeBot);
+    const maxAllowedFrac = isDeepBraletteV
+      ? 0.72
+      : (isTailoredBlazerStyle ? 0.54 : (isButtonedCardiganOrWrap ? 0.44 : (isLapelOrV ? 0.32 : 0.22)));
+    const maxAllowedBot = yTopPx + Math.round(h * maxAllowedFrac);
+    const minDeepBraletteBot = isDeepBraletteV ? yTopPx + Math.round(h * 0.62) : 0;
+    const bestBot = Math.max(yCueBot, yLapelEdgeBot, minDeepBraletteBot);
     yBotPx = Math.min(maxAllowedBot, Math.max(yTopPx + Math.round(h * 0.045), bestBot + 2));
   } else {
     const geoHalfFrac = collarStyle === 'collared'
       ? 0.115
-      : (isTailoredBlazerStyle ? 0.175 : (isLapelOrV ? 0.145 : (collarStyle === 'scoop' || collarStyle === 'square' ? 0.15 : 0.125)));
+      : (isDeepBraletteV ? 0.31 : (isTailoredBlazerStyle ? 0.175 : (isLapelOrV ? 0.145 : (collarStyle === 'scoop' || collarStyle === 'square' ? 0.15 : 0.125))));
     const geoDepthFrac = collarStyle === 'collared'
       ? 0.055
-      : (isTailoredBlazerStyle
-          ? 0.44
-          : (isButtonedCardiganOrWrap
-              ? 0.30
-              : (collarStyle === 'lapel'
-                  ? 0.24
-                  : (isLapelOrV
-                      ? 0.20
-                      : (collarStyle === 'scoop' ? 0.115 : (collarStyle === 'square' ? 0.095 : 0.080))))));
-    const geoHalfW = Math.max(minHalfCollarW, Math.round(trunkWPx * geoHalfFrac));
-    xLeftPx = Math.max(0, xCenterPx - geoHalfW);
-    xRightPx = Math.min(w - 1, xCenterPx + geoHalfW);
-    yTopPx = yCollarCrest;
-    yBotPx = Math.min(h - 1, yCollarCrest + Math.max(6, Math.round(h * geoDepthFrac)));
+      : (isDeepBraletteV
+          ? 0.66
+          : (isTailoredBlazerStyle
+              ? 0.44
+              : (isButtonedCardiganOrWrap
+                  ? 0.30
+                  : (collarStyle === 'lapel'
+                      ? 0.24
+                      : (isLapelOrV
+                          ? 0.20
+                          : (collarStyle === 'scoop' ? 0.115 : (collarStyle === 'square' ? 0.095 : 0.080)))))));
+    if (isDeepBraletteV && hasBraletteStrapSpan) {
+      xLeftPx = braletteStrapInnerL;
+      xRightPx = braletteStrapInnerR;
+      yTopPx = Math.max(0, Math.min(braletteStrapTopY, yCollarCrest));
+    } else {
+      const geoHalfW = Math.max(minHalfCollarW, Math.round(trunkWPx * geoHalfFrac));
+      xLeftPx = Math.max(0, xCenterPx - geoHalfW);
+      xRightPx = Math.min(w - 1, xCenterPx + geoHalfW);
+      yTopPx = yCollarCrest;
+    }
+    yBotPx = Math.min(h - 1, yTopPx + Math.max(6, Math.round(h * geoDepthFrac)));
   }
 
   // Build clean enclosing collar-frame cavityMask using the matched neckline profile
@@ -5288,7 +5375,9 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
     let rowR = -1;
     for (let x = xLeftPx; x <= xRightPx; x++) {
       const uNorm = (x - frameMidX) / halfSpan;
-      const profileDepth = evalCollarFrameProfile(uNorm, collarStyle);
+      const profileDepth = isDeepBraletteV
+        ? Math.pow(Math.max(0, 1 - Math.min(1, Math.abs(uNorm))), 0.84)
+        : evalCollarFrameProfile(uNorm, collarStyle);
       if (tY <= profileDepth) {
         if (rgba[(row + x) * 4 + 3] >= 35 || cueMask[row + x]) {
           cavityMask[row + x] = 1;
@@ -5335,9 +5424,11 @@ export function detectGarmentInteriorOpening(rgba, w, h, options = {}) {
     }
   }
 
-  const minFrontCollarV = isTailoredBlazerStyle
-    ? 0.42
-    : (isButtonedCardiganOrWrap ? 0.50 : (isLapelOrV ? 0.58 : 0.64));
+  const minFrontCollarV = isDeepBraletteV
+    ? 0.26
+    : (isTailoredBlazerStyle
+        ? 0.42
+        : (isButtonedCardiganOrWrap ? 0.50 : (isLapelOrV ? 0.58 : 0.64)));
   return {
     hasInteriorOpening: true,
     source,

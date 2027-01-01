@@ -480,12 +480,14 @@ export function getGarmentAnatomicalEnvelope(
     yBot0 = g.yFeet + 2.8;
   } else {
     // 'top'
-    if (/(?:bralette|sports_bra|bikini_top|bra\s*top|ברלט)/iu.test(text)) {
-      yTop0 = g.yShoulders + 2.5;
-      yBot0 = g.yChest + 14.0;
+    if (/(?:bralettes?|sports[\s_-]*bras?|bikini[\s_-]*tops?|bra\s*tops?|ברלט|חזיית\s*ספורט)/iu.test(text)) {
+      const shoulderRidgeLift = Math.min(11.4, Math.max(9.2, (g.neckHeight || 16.4) * 0.64));
+      yTop0 = isStrapless ? g.yChest - 7.5 : g.yShoulders - shoulderRidgeLift;
+      yBot0 = g.yChest + 11.5;
       easeMult = 1.01;
     } else if (/(?:corset|bustier|מחוך|בוסטייה)/iu.test(text)) {
-      yTop0 = isStrapless ? g.yChest - 7.5 : g.yShoulders + 1.0;
+      const shoulderRidgeLift = Math.min(10.5, Math.max(8.5, (g.neckHeight || 16.4) * 0.57));
+      yTop0 = isStrapless ? g.yChest - 7.5 : g.yShoulders - shoulderRidgeLift;
       yBot0 = g.yWaist + 7.0;
       easeMult = 1.01;
     } else if (/(?:tube\s*top|bandeau|טופ\s*צינור|בנדו)/iu.test(text)) {
@@ -1929,7 +1931,7 @@ export function estimateTargetSleeveArmFrac(garment = {}, sleeveInfo = null) {
 
   // Respect explicit sleeveless metadata unless the segmented photo itself clearly shows extended sleeves.
   if (
-    /(?:(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|vests?|waistcoats?|gilets?|camisole|cami|halter|strapless|tube\s*top|bandeau|muscle\s*tee|[הו]?(?:גופייה|גופיה|גופיית|גופיות|וסט|אפודה)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام|سترة|ستره|جيليه|جليكت|weste|chaleco|colete|bodywarmer|жилет|वेस्ट)(?=$|[^\p{L}\p{N}])|无袖|马甲|背心|ノースリーブ|ベスト|민소매)/iu.test(
+    /(?:(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|vests?|waistcoats?|gilets?|camisole|cami|halter|strapless|tube\s*top|bandeau|muscle\s*tee|bralettes?|sports[\s_-]*bras?|bikini[\s_-]*tops?|bra\s*tops?|[הו]?(?:גופייה|גופיה|גופיית|גופיות|וסט|אפודה|ברלט)|חזיית\s*ספורט|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام|سترة|ستره|جيليه|جليكت|weste|chaleco|colete|bodywarmer|жилет|वेस्ट)(?=$|[^\p{L}\p{N}])|无袖|马甲|背心|ノースリーブ|ベスト|민소매)/iu.test(
       text
     ) &&
     !/(?:long[\s_-]*sleeve|short[\s_-]*sleeve|שרוול\s*(?:ארוך|קצר)|كم\s*طويل|كم\s*قصير)/iu.test(text) &&
@@ -3717,10 +3719,21 @@ function warpRealGarmentPhotoToDefaultCanvas(
     const topCenterU =
       collarCenters.length > 0 ? collarCenters[Math.floor(collarCenters.length * 0.5)] : 0.5;
 
-    const targetShoulderHalfW = isExplicitSleeveless
-      ? Math.max(g.wChest, g.wShoulders * 0.72) * env.easeMult + 1.0
-      : (g.wShoulders + 4.0) * env.easeMult + 2.2;
-    const maxSvgWidth = isExplicitSleeveless ? Math.max(56, g.wShoulders * 1.75) : 168;
+    const isBraletteTop =
+      roleKey === 'top' &&
+      /(?:bralettes?|sports[\s_-]*bras?|bikini[\s_-]*tops?|bra\s*tops?|ברלט|חזיית\s*ספורט)/iu.test(
+        `${garment?.name || ''} ${garment?.title || ''} ${garment?.caption || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.category || ''}`
+      );
+    const targetShoulderHalfW = isBraletteTop
+      ? Math.max(g.wChest + 3.8, g.wShoulders * 0.78) * env.easeMult + 1.0
+      : isExplicitSleeveless
+        ? Math.max(g.wChest, g.wShoulders * 0.72) * env.easeMult + 1.0
+        : (g.wShoulders + 4.0) * env.easeMult + 2.2;
+    const maxSvgWidth = isBraletteTop
+      ? Math.max(66, g.wShoulders * 1.82)
+      : isExplicitSleeveless
+        ? Math.max(56, g.wShoulders * 1.75)
+        : 168;
     const shoulderFullSvgWidth = Math.max(
       isExplicitSleeveless ? 44 : 52,
       Math.min(maxSvgWidth, (2 * targetShoulderHalfW) / coreShoulderSpanU)
@@ -3778,8 +3791,8 @@ function warpRealGarmentPhotoToDefaultCanvas(
       if (isLongOuterCoat) {
         yBot0 = yBotPhoto;
       } else {
-        // Prevent narrow slim-fit waist/bomber jackets and hoodies from stretching past the hips
-        const maxStandardUpperYBot = env.yBot0 + (roleKey === 'outerwear' ? 4.5 : 3.5);
+        // Prevent narrow slim-fit waist/bomber jackets, hoodies, and bralettes from stretching past their natural hem
+        const maxStandardUpperYBot = env.yBot0 + (roleKey === 'outerwear' ? 4.5 : isBraletteTop ? 2.0 : 3.5);
         yBot0 = Math.min(yBotPhoto, maxStandardUpperYBot);
       }
     }
@@ -5021,7 +5034,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v26::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v27::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
@@ -5129,7 +5142,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
                 maskCtx.drawImage(activeCropCanvas, 0, 0);
                 const maskImg = maskCtx.getImageData(0, 0, activeCropW, activeCropH);
                 const slotForOpening = roleKey === 'full_body' ? 'dress' : roleKey === 'mid_layer' ? 'outerwear' : roleKey;
-                const garmentText2d = `${garment.title || ''} ${garment.name || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.neckline || ''}`;
+                const garmentText2d = `${garment.title || ''} ${garment.name || ''} ${garment.caption || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.neckline || ''}`;
                 let shoeBoxes = null;
                 if (slotForOpening === 'shoes') {
                   const sa = analyzeFootwearCutout(activeCroppedAlpha, activeCropW, activeCropH);

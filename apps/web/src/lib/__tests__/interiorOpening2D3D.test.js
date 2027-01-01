@@ -595,4 +595,46 @@ describe('Garment Interior Opening Detection & 2D/3D Collar Alignment', () => {
     });
     expect(countInCavity(vJumpsuit, 31 * 45)).toBe(0);
   });
+
+  test('detects wide deep V-neck inner back and vertical tag on white-on-white ribbed racerback bralette while preserving shoulder straps and underbust band', () => {
+    const W = 120;
+    const H = 114;
+    const rgba = makeRgba(W, H, (x, y) => {
+      const nx = x / W;
+      const ny = y / H;
+      const dx = Math.abs(nx - 0.5);
+      if (ny < 0.16) {
+        if ((nx >= 0.10 && nx <= 0.22) || (nx >= 0.78 && nx <= 0.90)) return [242, 239, 232, 255];
+        return [0, 0, 0, 0];
+      }
+      if (ny > 0.98) return [0, 0, 0, 0];
+      const outerHalf = ny < 0.48 ? 0.42 : (ny < 0.74 ? 0.48 : 0.44);
+      if (dx > outerHalf) return [0, 0, 0, 0];
+      const vHalf = ny < 0.68 ? 0.30 * (1 - ny / 0.68) : 0;
+      if (dx < vHalf) {
+        if (ny >= 0.18 && ny <= 0.34 && dx <= 0.02) return [196, 190, 180, 255]; // vertical label
+        if (ny >= 0.20 && ny <= 0.44 && dx > vHalf * 0.48 && dx < vHalf * 0.92) return [0, 0, 0, 0]; // racerback cutout
+        return [232, 229, 222, 255]; // inner back wall
+      }
+      if (Math.abs(dx - vHalf) <= 0.02 && ny < 0.68) return [212, 208, 198, 255]; // wrap V-seam
+      return [242, 239, 232, 255];
+    });
+
+    const opening = detectGarmentInteriorOpening(rgba, W, H, {
+      rawSlot: 'top',
+      garmentText: 'White Ribbed V-Neck Bralette with wide racerback straps',
+      allowGeometricFallback: true,
+    });
+
+    expect(opening.hasInteriorOpening).toBe(true);
+    expect(opening.openingShape).toBe('v_neck');
+    expect(opening.vFrontCollarRim).toBeLessThanOrEqual(0.42);
+    // Inner back + vertical brand tag inside deep V-neck must be masked out
+    expect(opening.cavityMask[Math.floor(H * 0.26) * W + Math.floor(W * 0.50)]).toBe(1);
+    expect(opening.cavityMask[Math.floor(H * 0.45) * W + Math.floor(W * 0.50)]).toBe(1);
+    // Outer shoulder straps and lower underbust band must NEVER be masked
+    expect(opening.cavityMask[Math.floor(H * 0.08) * W + Math.floor(W * 0.15)]).toBe(0);
+    expect(opening.cavityMask[Math.floor(H * 0.08) * W + Math.floor(W * 0.85)]).toBe(0);
+    expect(opening.cavityMask[Math.floor(H * 0.86) * W + Math.floor(W * 0.50)]).toBe(0);
+  });
 });
