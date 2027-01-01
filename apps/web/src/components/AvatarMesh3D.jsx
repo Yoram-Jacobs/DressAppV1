@@ -333,7 +333,7 @@ export default function AvatarMesh3D({
     coveredZones?.hasHijab || coveredZones?.hasHoodOn || coveredZones?.hasHeadwear
   );
   const backLayerMode = coveredZones?.hasHoodOff
-    ? (coveredZones?.hasOuterwear ? 'hood_over_outer' : 'hood_off')
+    ? (coveredZones?.hasOuterOverHood ? 'hood_over_outer' : 'hood_off')
     : (coveredZones?.hasOuterwear ? 'outerwear' : 'none');
   const hairAddonGroup = useMemo(() => {
     const mode = hairProps?.styleAddon;

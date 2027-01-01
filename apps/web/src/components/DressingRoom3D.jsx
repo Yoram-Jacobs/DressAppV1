@@ -1149,6 +1149,9 @@ export default function DressingRoom3D({
     const hasHoodedGarment = activeGarments.some(
       (g) => isGarmentVisible(g) && isGarmentItemHooded(g)
     );
+    const hasNonHoodedOuterwear = visibleGarments.some(
+      (g) => g.slot === 'outerwear' && !isGarmentItemHooded(g)
+    );
 
     const activeGloves = activeGarments.find((g) => g.slot === 'gloves' && isGarmentVisible(g));
     const gloveSpec = activeGloves ? resolveGloveSpec(activeGloves) : null;
@@ -1193,6 +1196,7 @@ export default function DressingRoom3D({
       hasHijab,
       hasHoodOn: Boolean(hasHoodedGarment && hoodMode === 'on'),
       hasHoodOff: Boolean(hasHoodedGarment && hoodMode !== 'on'),
+      hasOuterOverHood: Boolean(hasHoodedGarment && hoodMode !== 'on' && hasNonHoodedOuterwear),
       isSleeveless,
       isStrapless,
       bottomMinY: Number.isFinite(bottomMinY) ? bottomMinY : undefined,

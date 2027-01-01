@@ -163,10 +163,10 @@ describe('avatarHairBuilder3D', () => {
       });
       const box = computeGroupBounds(grp);
       expect(box.max.z).toBeGreaterThan(restFemaleHairBox.min.z + 0.015);
-      // Braid stays anatomically close behind upper back (never floats > 6 cm behind spine)
+      // Braid stays anatomically close behind upper back (resting against body, never floating > 3 cm away)
       if (styleAddon === 'braid') {
-        expect(box.min.z).toBeLessThan(-0.095);
-        expect(box.min.z).toBeGreaterThan(-0.140);
+        expect(box.min.z).toBeLessThan(-0.085);
+        expect(box.min.z).toBeGreaterThan(-0.115);
       }
       disposeHairStyleAddonGroup(grp);
     }
@@ -221,6 +221,7 @@ describe('avatarHairBuilder3D', () => {
       grp.updateMatrixWorld(true);
 
       let minClearMM = Infinity;
+      const frontGapByY = new Map();
       const v = new THREE.Vector3();
       grp.traverse((child) => {
         if (!child.isMesh || child.name === 'avatar_hair_root_tuft') return;
@@ -234,13 +235,26 @@ describe('avatarHairBuilder3D', () => {
             }
           }
           if (minHoodZ < Infinity) {
-            minClearMM = Math.min(minClearMM, (minHoodZ - v.z) * 1000);
+            const clr = (minHoodZ - v.z) * 1000;
+            minClearMM = Math.min(minClearMM, clr);
+            const yb = Math.round(v.y * 50);
+            const prev = frontGapByY.get(yb);
+            if (prev === undefined || clr < prev) frontGapByY.set(yb, clr);
           }
         }
       });
 
-      // Every vertex of the braid/ponytail must sit strictly behind (outside) the folded hood surface
-      expect(minClearMM).toBeGreaterThan(2.0);
+      // Every vertex of the braid/ponytail must sit strictly outside the folded hood surface...
+      expect(minClearMM).toBeGreaterThan(0.5);
+      // ...and across the main hood drape zone (`y <= 1.44` F / `y <= 1.50` M), braids must rest
+      // closely against the hood contour under gravity (never floating 40-70mm in midair!)
+      if (styleAddon === 'braid') {
+        const yMaxHoodBody = isMale ? 1.50 : 1.44;
+        const bodyGaps = [...frontGapByY.entries()]
+          .filter(([yb]) => yb / 50 <= yMaxHoodBody)
+          .map(([, gap]) => gap);
+        expect(Math.max(...bodyGaps)).toBeLessThan(hasOuter ? 32.0 : 26.0);
+      }
       disposeHairStyleAddonGroup(grp);
     }
   });

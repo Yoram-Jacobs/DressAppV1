@@ -184,53 +184,156 @@ function addGatheredRootTuft(group, hairMat, scale, tieZ = -0.012, tieRadius = 0
   group.add(rootMesh);
 }
 
-/**
- * Computes additional rearward Z drape (negative meters, in addon local space relative to
- * `anchorZ`) so braids, ponytails, and long back hair rest cleanly OUTSIDE a folded hoodie
- * hood (`hood_off` / `hood_over_outer`) or outerwear collar/back (`outerwear`) instead of
- * intersecting through the garment mesh, while staying 0 right at the skullcap hair tie.
- */
-function evalBackLayerExtraZ(dropYM, isMale, backLayerMode, scale) {
-  const mode = String(backLayerMode || 'none').toLowerCase();
-  if (mode === 'none') return 0;
-  // Normalize drop distance below occiput hair tie (`dropYM` is negative downward)
-  const d = Math.max(0, -dropYM) / Math.max(0.4, scale);
-  // Smooth onset right below hair tie so the root stays tightly anchored inside the skullcap
-  const rampIn = Math.min(1, d / 0.11);
-  const smoothIn = rampIn * rampIn * (3 - 2 * rampIn);
+// Measured rear surface profiles `[dropBelowOcciputM, zRelativeToAnchorM]` calibrated
+// directly against `avatar_female_1.glb`, `avatar_male_1.glb`, and 3D folded hoodie/jacket meshes.
+const REAR_CONTOUR_PROFILES = {
+  female: {
+    none: [
+      [0.00, -0.014], [0.06, -0.004], [0.11, 0.032], [0.15, 0.014],
+      [0.21, -0.008], [0.27, -0.018], [0.35, -0.002], [0.45, 0.018],
+    ],
+    outerwear: [
+      [0.00, -0.014], [0.09, 0.012], [0.14, -0.022], [0.20, -0.044],
+      [0.27, -0.050], [0.36, -0.042], [0.46, -0.030],
+    ],
+    hood_off: [
+      [0.00, -0.014], [0.09, 0.012], [0.135, -0.032], [0.16, -0.042], [0.19, -0.063],
+      [0.23, -0.081], [0.27, -0.085], [0.31, -0.072], [0.35, -0.053], [0.43, -0.034],
+    ],
+    hood_over_outer: [
+      [0.00, -0.014], [0.08, -0.002], [0.12, -0.064], [0.16, -0.076], [0.20, -0.098],
+      [0.25, -0.109], [0.31, -0.087], [0.35, -0.075], [0.43, -0.055],
+    ],
+  },
+  male: {
+    none: [
+      [0.00, -0.014], [0.10, 0.015], [0.18, -0.015], [0.26, -0.038],
+      [0.34, -0.064], [0.44, -0.048],
+    ],
+    outerwear: [
+      [0.00, -0.014], [0.10, 0.010], [0.18, -0.048], [0.26, -0.072],
+      [0.34, -0.090], [0.44, -0.076],
+    ],
+    hood_off: [
+      [0.00, -0.014], [0.10, 0.006], [0.16, -0.086], [0.19, -0.096], [0.24, -0.114],
+      [0.32, -0.129], [0.38, -0.106], [0.44, -0.086],
+    ],
+    hood_over_outer: [
+      [0.00, -0.014], [0.10, 0.002], [0.155, -0.111], [0.19, -0.122], [0.24, -0.140],
+      [0.30, -0.151], [0.36, -0.131], [0.44, -0.106],
+    ],
+  },
+};
 
-  if (mode === 'outerwear') {
-    // Upper-back collar/jacket pillow centered around d = 0.22 m (y ≈ 1.37 F / 1.48 M)
-    const jacketBell = Math.exp(-Math.pow((d - 0.23) / 0.16, 2));
-    return -(isMale ? 0.022 : 0.024) * smoothIn * (0.45 + 0.55 * jacketBell) * scale;
+function sampleRearContourRelZ(dropDistM, isMale, backLayerMode) {
+  const genderSet = isMale ? REAR_CONTOUR_PROFILES.male : REAR_CONTOUR_PROFILES.female;
+  const key = String(backLayerMode || 'none').toLowerCase();
+  const pts = genderSet[key] || genderSet.none;
+  if (dropDistM <= pts[0][0]) return pts[0][1];
+  const last = pts[pts.length - 1];
+  if (dropDistM >= last[0]) return last[1];
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const [d0, z0] = pts[i];
+    const [d1, z1] = pts[i + 1];
+    if (dropDistM >= d0 && dropDistM <= d1) {
+      const f = (dropDistM - d0) / Math.max(1e-5, d1 - d0);
+      return z0 + (z1 - z0) * f;
+    }
+  }
+  return last[1];
+}
+
+/**
+ * Solves a realistic gravity-draped spine `z(t)` (in addon local space) that hangs vertically
+ * from the skullcap hair tie under gravity, rests directly against the body/clothing/hood
+ * contour with minimal contact clearance (zero floating in midair, zero clipping), and curves
+ * smoothly inward below any upper-back or hood crest.
+ */
+function buildGravityDrapeSpineSampler({
+  lengthM,
+  isMale,
+  backLayerMode = 'none',
+  scale = 1,
+  tieZ = -0.012,
+  contactOffsetFn = () => 0.016,
+  gravityPull = 0.24,
+  steps = 40,
+}) {
+  const invScale = 1 / Math.max(0.4, scale);
+  const zArr = new Float32Array(steps + 1);
+  const zLimit = new Float32Array(steps + 1);
+
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const dropRest = (t * lengthM) * invScale;
+    const surfRelZ = sampleRearContourRelZ(dropRest, isMale, backLayerMode);
+    const offset = contactOffsetFn(t);
+    zLimit[i] = (surfRelZ - offset) * scale;
   }
 
-  // Folded hood rests from nape collar (d ≈ 0.13 m) over peak upper-back bulge (d ≈ 0.24..0.30 m)
-  // down to the rounded hood tip (d ≈ 0.35..0.40 m), then tapers gently back toward the lower back.
-  const isOverOuter = mode === 'hood_over_outer';
-  const peakD = isMale ? 0.30 : 0.255;
-  const sigmaUp = isMale ? 0.145 : 0.135;
-  const sigmaDown = isMale ? 0.19 : 0.17;
-  const sigma = d <= peakD ? sigmaUp : sigmaDown;
-  const hoodBell = Math.exp(-Math.pow((d - peakD) / sigma, 2));
-  // Ensure even the upper collar lip (d ≈ 0.14..0.18) clears the folded hood's top fold cleanly
-  const collarLip = Math.exp(-Math.pow((d - (isMale ? 0.19 : 0.155)) / 0.085, 2));
-  const envelope = Math.max(hoodBell, collarLip * (isOverOuter ? 0.90 : 0.78));
-  const peakPush = isOverOuter
-    ? (isMale ? 0.108 : 0.096)
-    : (isMale ? 0.076 : 0.068);
-  return -peakPush * smoothIn * envelope * scale;
+  // Pass 1: Top-down gravity integration — falls straight downward from hair tie, deflecting
+  // smoothly outward ONLY where it contacts the nape/hood/upper-back surface, and relaxing
+  // gently back toward the body under gravity once past the crest.
+  zArr[0] = tieZ * scale;
+  for (let i = 1; i <= steps; i += 1) {
+    const target = zLimit[i];
+    if (target < zArr[i - 1]) {
+      // Surface slopes further backward (e.g. upper hood slope): follow surface flush!
+      zArr[i] = target;
+    } else {
+      // Open air behind neck or below hood peak: hang straight down with gentle gravity drape
+      // inward toward the body/lower hood tip (never floating horizontally away from body).
+      const stepPull = gravityPull * (40 / steps);
+      zArr[i] = zArr[i - 1] + (target - zArr[i - 1]) * Math.min(0.55, stepPull);
+    }
+    if (zArr[i] > target) zArr[i] = target;
+  }
+
+  // Pass 2: Smooth C1 curvature (removes sharp bend at collar contact) while strictly enforcing
+  // non-penetration (`zArr[i] <= zLimit[i]`) at every single sample!
+  const tmp = new Float32Array(steps + 1);
+  for (let pass = 0; pass < 3; pass += 1) {
+    tmp[0] = zArr[0];
+    tmp[steps] = zArr[steps];
+    for (let i = 1; i < steps; i += 1) {
+      const sm = 0.25 * zArr[i - 1] + 0.50 * zArr[i] + 0.25 * zArr[i + 1];
+      tmp[i] = Math.min(sm, zLimit[i]);
+    }
+    zArr.set(tmp);
+  }
+
+  return (t) => {
+    const f = Math.max(0, Math.min(1, t)) * steps;
+    const i0 = Math.floor(f);
+    const i1 = Math.min(steps, i0 + 1);
+    const frac = f - i0;
+    return zArr[i0] * (1 - frac) + zArr[i1] * frac;
+  };
 }
 
 function buildPonytailIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, isMale, scale, backLayerMode = 'none' }) {
   const tailLen = getPonytailLength(lengthBucket, isMale) * scale;
   const wave = getTextureWaveParams(textureType);
-  // Smoothly clear occiput & male/female upper back spine without floating detached behind the neck
-  const backClear = (isMale ? 0.086 : 0.062) * scale;
   const tieZ = -0.012;
 
   addGatheredRootTuft(group, hairMat, scale, tieZ, 0.018);
   addHairTie(group, tieMat, 0.001 * scale, tieZ * scale, scale, 0.020, 0.0068, Math.PI * 0.44);
+
+  const sampleSpineZ = buildGravityDrapeSpineSampler({
+    lengthM: tailLen,
+    isMale,
+    backLayerMode,
+    scale,
+    tieZ,
+    // Ponytail has natural initial lift out of the hair tie + fullness resting against back/hood
+    contactOffsetFn: (t) => {
+      const swell = Math.sin(Math.pow(t, 0.6) * Math.PI);
+      const rCore = (0.016 + 0.015 * swell) * (textureType === 'coily' ? 1.35 : wave.volumeMult * 0.92);
+      const liftOut = Math.sin(Math.min(1, t * 2.4) * Math.PI) * 0.016;
+      return rCore + liftOut + 0.004;
+    },
+    gravityPull: 0.16,
+  });
 
   const sampleCore = (t, out, opts = {}) => {
     const xOffset = opts.xOffset || 0;
@@ -238,12 +341,9 @@ function buildPonytailIntoGroup(group, { hairMat, tieMat, lengthBucket, textureT
     const phase = opts.phase || 0;
     const lenScale = opts.lenScale || 1;
     const L = tailLen * lenScale;
-    // Start seated inside the hair tie (`tieZ`) and arch smoothly over the upper back / folded hood
-    const archOut = backClear * (1 - Math.exp(-t * 4.2));
-    const liftY = Math.sin(Math.min(1, t * 2.8) * Math.PI * 0.5) * 0.009 * scale * (1 - t);
-    const dropY = -Math.pow(t, 1.15) * L;
-    const layerExtraZ = evalBackLayerExtraZ(dropY, isMale, backLayerMode, scale) * 0.72;
-    const backSweep = tieZ * scale - archOut - Math.sin(t * Math.PI) * 0.008 * scale + layerExtraZ;
+    const liftY = Math.sin(Math.min(1, t * 2.8) * Math.PI * 0.5) * 0.008 * scale * (1 - t);
+    const dropY = -Math.pow(t, 1.08) * L;
+    const backSweep = sampleSpineZ(Math.min(1, t * lenScale));
     const waveEnv = Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.85);
     const wX = Math.sin(t * Math.PI * 2 * wave.freq + phase) * wave.ampX * scale * waveEnv;
     const wZ = Math.cos(t * Math.PI * 2 * wave.freq + phase) * wave.ampZ * scale * waveEnv;
@@ -330,21 +430,26 @@ function buildBunIntoGroup(group, { hairMat, tieMat, lengthBucket, textureType, 
 
 function buildBraidIntoGroup(group, { hairMat, tieMat, lengthBucket, isMale, scale, backLayerMode = 'none' }) {
   const braidLen = getPonytailLength(lengthBucket, isMale) * 1.02 * scale;
-  // Close anatomical drape: stays flush with occiput at the hair tie and clears the upper-back
-  // spine cleanly (-0.066 female, -0.108 male), arching smoothly OVER any folded hoodie hood.
-  const backClear = (isMale ? 0.076 : 0.042) * scale;
   const tieZ = -0.012;
 
   addGatheredRootTuft(group, hairMat, scale, tieZ, 0.016);
   addHairTie(group, tieMat, 0.001 * scale, tieZ * scale, scale, 0.0185, 0.006, Math.PI * 0.46);
 
-  // Smooth S-curve spine from hair tie over nape/upper back + folded hood clearance envelope
-  const evalBraidSpineZ = (t) => {
-    const smoothT = t * t * (3 - 2 * t);
-    const archOut = backClear * (0.35 * (1 - Math.exp(-t * 3.8)) + 0.65 * smoothT);
-    const dropY = -t * braidLen;
-    return tieZ * scale - archOut + evalBackLayerExtraZ(dropY, isMale, backLayerMode, scale);
-  };
+  // Gravity-draped spine that hangs naturally down the nape and rests directly against the
+  // body, folded hood, or outerwear contour with ~3 mm surface contact (zero floating!).
+  const evalBraidSpineZ = buildGravityDrapeSpineSampler({
+    lengthM: braidLen,
+    isMale,
+    backLayerMode,
+    scale,
+    tieZ,
+    contactOffsetFn: (t) => {
+      const r = 0.0128 * (1 - t * 0.54) * 0.88;
+      const weaveZ = 0.0065 * Math.min(1, t / 0.07) * (1 - t * 0.46);
+      return r + weaveZ + 0.0055;
+    },
+    gravityPull: 0.45,
+  });
 
   // True 3-strand interlocking plait with Nyquist-safe longitudinal resolution (smooth woven look)
   const plaitFreq = Math.max(5, Math.round(braidLen / (0.044 * scale)));
@@ -399,6 +504,15 @@ function buildLongBackDrapeIntoGroup(group, { hairMat, textureType, isMale = tru
   const wave = getTextureWaveParams(textureType);
   const drapeLen = 0.21 * scale;
   const strandXs = [-0.068, -0.044, -0.022, 0, 0.022, 0.044, 0.068];
+  const sampleCenterZ = buildGravityDrapeSpineSampler({
+    lengthM: drapeLen,
+    isMale,
+    backLayerMode,
+    scale,
+    tieZ: -0.036,
+    contactOffsetFn: (t) => 0.014 * (1 - t * 0.35) + 0.004,
+    gravityPull: 0.20,
+  });
 
   strandXs.forEach((xOff, idx) => {
     const absNorm = Math.abs(xOff) / 0.068;
@@ -406,9 +520,9 @@ function buildLongBackDrapeIntoGroup(group, { hairMat, textureType, isMale = tru
     const sGeo = buildTaperedLoftGeometry(
       (t, out) => {
         const dropY = 0.020 * scale - t * localLen;
-        const centerHoodWeight = Math.max(0.25, Math.cos(absNorm * 1.1));
-        const layerExtraZ = evalBackLayerExtraZ(Math.min(0, dropY), isMale, backLayerMode, scale) * centerHoodWeight;
-        const zWrap = -0.048 * Math.cos(absNorm * 0.92) * scale - Math.sin(t * Math.PI * 0.65) * 0.022 * scale + layerExtraZ;
+        const centerZ = sampleCenterZ(t);
+        const sideCurve = (1 - Math.cos(absNorm * 0.92)) * 0.032 * scale;
+        const zWrap = Math.min(-0.048 * Math.cos(absNorm * 0.92) * scale - Math.sin(t * Math.PI * 0.65) * 0.016 * scale, centerZ + sideCurve);
         const xSpread = xOff * scale * (1 + t * 0.14);
         const wZ = Math.sin(t * Math.PI * 2 * wave.freq + idx * 0.7) * wave.ampZ * 0.55 * scale * t;
         out.set(xSpread, dropY, zWrap + wZ);
