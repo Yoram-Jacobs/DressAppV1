@@ -621,4 +621,73 @@ describe('3D neckline, cleavage & cap-sleeve photo fidelity', () => {
       expect(mPos.getX(vi) - pos.getX(vi)).toBeLessThanOrEqual(0.005);
     }
   });
+
+  test('racerback V-neck bralette ends under bust, carves clean open front V without inner-back UV leak, and sculpts smooth racerback/halter back', () => {
+    const misclassifiedBralette = {
+      title: 'White Ribbed V-Neck Crop Top',
+      caption: 'A white ribbed crop top featuring a V-neckline and wide racerback straps.',
+      category: 'Base Layer',
+      sub_category: 'T-Shirts',
+      item_type: 'Short-sleeve T-shirt',
+    };
+    const text = `${misclassifiedBralette.title} ${misclassifiedBralette.caption} ${misclassifiedBralette.sub_category} ${misclassifiedBralette.item_type}`;
+    // Even if an existing DB item still carries "Short-sleeve T-shirt", racerback/bralette overrides to sleeveless
+    const sleeveInfo = detectSleeveStyle({ garmentText: text, rawSlot: 'top', garment: misclassifiedBralette });
+    expect(sleeveInfo.type).toBe('sleeveless');
+    expect(sleeveInfo.factor).toBe(0);
+
+    const geo = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: false,
+      hasBottom: false,
+      hasSleeves: false,
+      sleeveFactor: 0,
+      layerOffset: 0.006,
+      garmentText: text,
+      garment: misclassifiedBralette,
+    });
+    expect(geo.userData.isBralette).toBe(true);
+    expect(geo.userData.isRacerback).toBe(true);
+    expect(geo.userData.hasSleeves).toBe(false);
+    // Ends just below the female bust (~1.158 m)
+    expect(geo.userData.yBottom).toBeGreaterThanOrEqual(1.15);
+    expect(geo.userData.yBottom).toBeLessThanOrEqual(1.17);
+
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+
+    // 1. Open front V-neck: center upper chest (|x| < 0.03, y in [1.28..1.42], z > 0.02) has ZERO blocking mesh
+    let frontBlocked = 0;
+    let innerBackLeakUvs = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (Math.abs(x) < 0.03 && y > 1.28 && y < 1.42 && z > 0.02) frontBlocked++;
+      if (z > 0.04 && y > 1.28 && y < 1.41) {
+        const tApprox = (y - 1.22) / (1.442 - 1.22);
+        const minOff = 0.01 + 0.25 * Math.pow(tApprox, 0.90);
+        if (Math.abs(uv.getX(i) - 0.50) < minOff) innerBackLeakUvs++;
+      }
+    }
+    expect(frontBlocked).toBe(0);
+    expect(innerBackLeakUvs).toBe(0);
+
+    // 2. Back racerback / halter silhouette: scoops cleanly inward across mid-scapula (y=1.30..1.34)
+    //    while wrapping full torso at underbust band (y=1.18..1.22) and staying smooth across nape
+    let midBackMaxX = 0;
+    let bandBackMaxX = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = Math.abs(pos.getX(i));
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (z < 0.01) {
+        if (y >= 1.30 && y <= 1.33 && x > midBackMaxX) midBackMaxX = x;
+        if (y >= 1.18 && y <= 1.22 && x > bandBackMaxX) bandBackMaxX = x;
+      }
+    }
+    expect(midBackMaxX).toBeLessThanOrEqual(0.085);
+    expect(bandBackMaxX).toBeGreaterThanOrEqual(0.13);
+    expect(bandBackMaxX - midBackMaxX).toBeGreaterThanOrEqual(0.05);
+  });
 });

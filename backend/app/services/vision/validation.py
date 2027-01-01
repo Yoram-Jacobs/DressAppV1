@@ -2319,6 +2319,10 @@ def _coerce_single_garment(
         if cat_lower == "top":
             if any(w in full_text for w in ("hoodie", "sweatshirt", "hooded", "קפוצ'ון", "קפוצון", "קפוצ", "סווטשירט", "סווטשרט", "худи", "толстовк")):
                 res["sub_category"] = "Hoodie"
+            elif any(w in full_text for w in ("bralette", "bra top", "sports bra", "underbust", "ברלט", "גוזיה", "גוזייה", "бралетт")):
+                res["sub_category"] = "Bralette"
+            elif any(w in full_text for w in ("crop top", "cropped top", "croptop", "חולצת בטן", "קרופ טופ")):
+                res["sub_category"] = "Bralette" if any(w in full_text for w in ("racerback", "halter", "crossover", "underbust")) else "Crop Top"
             elif any(w in full_text for w in ("blouse", "בלוזה", "cap-sleeve", "cap sleeve", "flutter")) and norm_model != "men":
                 res["sub_category"] = "Blouse"
             elif any(w in full_text for w in ("sweater", "cardigan", "knit", "סוודר")) and not any(w in full_text for w in ("hoodie", "sweatshirt", "קפוצ", "סווטשירט")):
@@ -2416,6 +2420,59 @@ def _coerce_single_garment(
                 res["item_type"] = "Derby Shoes"
             elif "brogue" in full_text:
                 res["item_type"] = "Brogues"
+
+    # Bralette & sleeveless crop top guard: NEVER allow Gemini's T-Shirt / Short-Sleeve T-Shirt
+    # fallback to overwrite a bralette or a sleeveless racerback/halter underbust crop top.
+    _ga_top = res.get("garment_anatomy") if isinstance(res.get("garment_anatomy"), dict) else None
+    _ga_hem = str((_ga_top or {}).get("hem_landmark") or "").lower().strip()
+    _ga_sleeve = str((_ga_top or {}).get("sleeve_length") or "").lower().strip()
+    _ga_strap = str((_ga_top or {}).get("strap_style") or "").lower().strip()
+    _has_explicit_sleeve_words = any(
+        w in full_text for w in ("short sleeve", "short-sleeve", "long sleeve", "long-sleeve", "cap sleeve", "שרוול קצר", "שרוול ארוך")
+    ) and not any(w in full_text for w in ("sleeveless", "racerback", "spaghetti strap", "halter", "bralette", "ברלט", "ללא שרוולים"))
+    _is_explicit_bralette = (
+        any(w in full_text for w in ("bralette", "bra top", "sports bra", "underbust", "ברלט", "גוזיה", "גוזייה", "бралетт"))
+        or _ga_hem == "underbust"
+        or (
+            any(w in full_text for w in ("crop top", "cropped top", "croptop", "חולצת בטן", "קרופ"))
+            and any(w in full_text for w in ("racerback", "racer-back", "racer back", "halter", "crossover"))
+            and not _has_explicit_sleeve_words
+        )
+    )
+    _is_sleeveless_crop = (
+        not _is_explicit_bralette
+        and any(w in full_text for w in ("crop top", "cropped top", "croptop", "חולצת בטן", "קרופ"))
+        and (
+            _ga_sleeve == "sleeveless"
+            or _ga_strap in ("spaghetti", "thin", "wide", "racerback", "halter", "strapless")
+            or any(w in full_text for w in ("sleeveless", "strap", "straps", "halter", "racerback", "strapless", "ללא שרוולים", "כתפיות"))
+        )
+        and not _has_explicit_sleeve_words
+    )
+    if cat_lower in ("top", "base layer", "underwear") and _is_explicit_bralette:
+        res["sub_category"] = "ברלט" if is_he else "Bralette"
+        sub_lower = res["sub_category"].lower()
+        if any(w in full_text for w in ("racerback", "racer-back", "racer back")) or _ga_strap == "racerback":
+            res["item_type"] = "ברלט רייסרבק" if is_he else "Racerback Bralette"
+        elif "halter" in full_text or _ga_strap == "halter":
+            res["item_type"] = "ברלט קולר" if is_he else "Halter Bralette"
+        elif any(w in full_text for w in ("v-neck", "v neck", "v-neckline")):
+            res["item_type"] = "ברלט מחשוף וי" if is_he else "V-Neck Bralette"
+        else:
+            res["item_type"] = "ברלט" if is_he else "Bralette"
+        if _ga_top is not None:
+            _ga_top["sleeve_length"] = "sleeveless"
+            _ga_top["hem_landmark"] = "underbust"
+            if any(w in full_text for w in ("racerback", "racer-back", "racer back")) and not _ga_strap:
+                _ga_top["strap_style"] = "racerback"
+    elif cat_lower in ("top", "base layer") and _is_sleeveless_crop and any(
+        w in f"{sub_lower} {(res.get('item_type') or '').lower()}" for w in ("t-shirt", "t_shirt", "tshirt", "חולצת טי", "טי-שירט")
+    ):
+        res["sub_category"] = "חולצת בטן" if is_he else "Crop Top"
+        sub_lower = res["sub_category"].lower()
+        res["item_type"] = "טופ קרופ ללא שרוולים" if is_he else "Sleeveless Crop Top"
+        if _ga_top is not None:
+            _ga_top["sleeve_length"] = "sleeveless"
 
     # Guarantee item_type is never blank or equal to category
     itype_lower = (res.get("item_type") or "").strip().lower()

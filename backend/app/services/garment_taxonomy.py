@@ -166,6 +166,7 @@ FOOTWEAR_HARDWARE_ENUM: set[str] = {
 
 GARMENT_ANATOMY_ENUMS: dict[str, set[str]] = {
     "hem_landmark": {
+        "underbust",
         "cropped",
         "waist",
         "high_hip",
@@ -227,6 +228,7 @@ GARMENT_ANATOMY_ENUMS: dict[str, set[str]] = {
         "spaghetti",
         "thin",
         "wide",
+        "racerback",
         "cap",
         "halter",
         "one_shoulder",

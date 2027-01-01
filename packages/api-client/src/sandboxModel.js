@@ -11,7 +11,7 @@ const TOP_CATEGORIES = new Set([
   'top', 'tops', 'base_layer', 'baselayer', 'first_layer', 'inner_layer',
   'shirt', 'shirts', 't_shirt', 'tshirt', 'tshirts',
   'polo', 'sweater', 'sweaters', 'blouse', 'blouses', 'hoodie',
-  'tank', 'tank_top', 'tanktop', 'crop_top', 'sweatshirt',
+  'tank', 'tank_top', 'tanktop', 'crop_top', 'bralette', 'bralettes', 'sweatshirt',
   'cardigan', 'knitwear', 'topwear',
 ]);
 

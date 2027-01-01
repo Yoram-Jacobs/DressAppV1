@@ -463,6 +463,7 @@ export const RE_DRESS_SLEEVELESS = buildUnicodeTermRegex([
 ]);
 
 export const HEM_LANDMARKS = Object.freeze({
+  underbust: { M: 1.20, F: 1.158 },
   cropped: { M: 1.15, F: 1.10 },
   waist: { M: 1.04, F: 1.01 },
   high_hip: { M: 0.96, F: 0.93 },
@@ -804,9 +805,12 @@ export function resolveGarmentLength({
       hasUnicodeTerm(hemCutText, RE_ANKLE_CULTURAL_ARCHETYPE) ||
       hasUnicodeTerm(hemCutText, RE_TUNIC_CUT);
     const isExplicitTeeOrTop = !hasTunicOrCultural && RE_STANDARD_SHIRT_OR_TEE.test(hemCutText);
-    if (isCropped) {
-      const isBraletteLen = /(?:bralette|bra\s*top|sports\s*bra|ברלט|גוזיה|גוזייה|бралетт)/iu.test(checkScope);
-      return { lengthType: isBraletteLen ? 'bralette_top' : 'cropped_top', yBottom: isBraletteLen ? (isMale ? 1.20 : 1.16) : (isMale ? 1.18 : 1.12), source: 'keyword' };
+    if (isCropped || ga?.hem_landmark === 'underbust') {
+      const isBraletteLen =
+        ga?.hem_landmark === 'underbust' ||
+        /(?:bralette|bra\s*top|sports\s*bra|underbust|ברלט|גוזיה|גוזייה|бралетт)/iu.test(metaText) ||
+        (isCropped && /(?:racerback|racer-back|racer\s*back|y-back|t-back|halter|רייסרבק)/iu.test(metaText));
+      return { lengthType: isBraletteLen ? 'bralette_top' : 'cropped_top', yBottom: isBraletteLen ? (isMale ? 1.20 : 1.158) : (isMale ? 1.18 : 1.12), source: 'keyword' };
     }
     if (isMaxi || hasUnicodeTerm(hemCutText, RE_ANKLE_CULTURAL_ARCHETYPE)) {
       return { lengthType: 'ankle_top', yBottom: isMale ? 0.16 : 0.12, source: 'keyword' };

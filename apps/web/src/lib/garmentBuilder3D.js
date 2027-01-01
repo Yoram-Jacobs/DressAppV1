@@ -211,9 +211,9 @@ function evaluatePhotoNecklineDip({
     const frontDepth = photoDepthM
       ? clamp(photoDepthM, 0.115, 0.225)
       : (isTailoredBlazer ? (isMale ? 0.175 : 0.168) : (isMale ? 0.145 : 0.158));
-    const backDepth = isMale ? 0.020 : 0.028;
+    const backDepth = isMale ? 0.012 : 0.014;
     const uF = clamp(absSin / neckHalfSin, 0, 1);
-    const uB = clamp(absSin / 0.46, 0, 1);
+    const uB = clamp(absSin / 0.78, 0, 1);
     const shapeF = (1 - uF) * (1 - smoothstep(0.72, 1.0, uF));
     const shapeB = Math.pow(1 - uB * uB, 2);
     const analytic = shapeF * frontDepth * frontW + shapeB * backDepth * backW;
@@ -4002,6 +4002,274 @@ export function createRealisticBottomGeometry({
   return geo;
 }
 
+/**
+ * Dedicated parametric 3D builder for sleeveless bralettes and racerback/halter underbust tops.
+ *
+ * Solves two fundamental failure modes of the generic closed-cylinder top mesh:
+ *   1. Front deep V-neck / crossover V-cups: physically carves the V-opening all the way down
+ *      to the bust-center crossover apex (`yBandTop`), and maps front UVs strictly onto the
+ *      left/right front cup & strap strips so the photo's inner back panel, brand tag, and
+ *      side crescent holes visible through the flat-lay V-neck NEVER appear on the front chest.
+ *   2. Back racerback / halter neckline: sculpts a smooth, continuous halter/racerback collar
+ *      wrapping the nape with zero rounded/trapezoidal indentation, scooping cleanly inward
+ *      across both shoulder blades into a sleek central spine bridge and welding watertight
+ *      onto the front shoulder straps and 360° ribbed underbust band.
+ */
+function buildBraletteRacerbackGeometry({
+  isMale = false,
+  yBottom = 1.158,
+  effLayerOffset = 0.006,
+  resolvedNeckFinal = 'v_neck',
+  isRacerback = true,
+  torsoAt = defaultGetTorsoSlice,
+  topVBot = 0.04,
+  topVTop = 0.96,
+  topUvLayout = null,
+} = {}) {
+  const geo = new THREE.BufferGeometry();
+  const verts = [];
+  const uvs = [];
+  const deformWeights = [];
+  const frontIndices = [];
+  const backIndices = [];
+
+  const yBot = yBottom;
+  const yBandTop = Math.min(yBot + (isMale ? 0.068 : 0.062), isMale ? 1.28 : 1.220);
+  const yStrapInTop = isMale ? 1.518 : 1.442;
+  const yStrapOutTop = isMale ? 1.490 : 1.420;
+  const yBackNapeCenter = isMale ? 1.510 : 1.436;
+  const xStrapIn = isMale ? 0.078 : 0.068;
+  const xStrapOut = isMale ? 0.136 : 0.120;
+  const czNeck = isMale ? 0.000 : 0.015;
+  const rzNeckBack = (isMale ? 0.074 : 0.067) + effLayerOffset;
+  const zCrestAt = (f) => czNeck - 0.005 * f;
+  const yBustPeak = isMale ? 1.29 : 1.245;
+
+  const uCenter = Number.isFinite(topUvLayout?.uTorsoCenter) ? clamp(topUvLayout.uTorsoCenter, 0.42, 0.58) : 0.50;
+  const uHalfPhoto = Number.isFinite(topUvLayout?.uTorsoHalf) ? clamp(topUvLayout.uTorsoHalf, 0.36, 0.46) : 0.43;
+  const vBandSplit = topVBot + (topVTop - topVBot) * 0.24;
+
+  // Anatomical surface helper: smoothly conforms to torso/bust/back with guaranteed skin clearance
+  const evalBodyAt = (theta, y) => {
+    const sl = torsoAt(clamp(y, 0.70, isMale ? 1.52 : 1.46), isMale);
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    const rx = sl.rx + effLayerOffset + 0.004;
+    const bustBoost = !isMale && cosT > 0
+      ? 0.008 * Math.exp(-Math.pow((y - yBustPeak) / 0.052, 2)) * Math.pow(cosT, 0.65)
+      : 0;
+    const shoulderFrontBoost = cosT > 0
+      ? 0.008 * smoothstep(isMale ? 1.40 : 1.33, isMale ? 1.48 : 1.41, y)
+      : 0;
+    const rzF = (sl.rzFront || sl.rz) + effLayerOffset + 0.004 + bustBoost + shoulderFrontBoost;
+    const rzB = (sl.rzBack || sl.rz) + effLayerOffset + 0.009;
+    const zFrontCos = Math.pow(Math.max(0, cosT), 0.68);
+    const zBackCos = Math.pow(Math.max(0, -cosT), 0.56);
+    const x = rx * sinT;
+    const z = cosT >= 0 ? (sl.cz + rzF * zFrontCos) : (sl.cz - rzB * zBackCos);
+    return [x, y, z];
+  };
+
+  // Shared watertight shoulder-crest line where Front straps and Back halter/racerback straps weld 1:1
+  const evalShoulderCrest = (side, f) => {
+    const absX = xStrapIn + (xStrapOut - xStrapIn) * f;
+    const y = yStrapInTop + (yStrapOutTop - yStrapInTop) * f;
+    const z = zCrestAt(f);
+    return [side * absX, y, z];
+  };
+
+  // ── PART A: 360° Ribbed Underbust Band (`yBot` .. `yBandTop`) ──
+  const nBandY = 6;
+  const nBandX = 48; // multiple of 4 so theta = -pi, -pi/2, 0, +pi/2, +pi land on exact columns
+  const bandStart = verts.length / 3;
+  for (let i = 0; i <= nBandY; i++) {
+    const ty = i / nBandY;
+    const y = yBot + ty * (yBandTop - yBot);
+    const vUv = topVBot + ty * (vBandSplit - topVBot);
+    for (let j = 0; j <= nBandX; j++) {
+      const theta = -Math.PI + (j / nBandX) * 2 * Math.PI;
+      const [px, py, pz] = evalBodyAt(theta, y);
+      verts.push(px, py, pz);
+      deformWeights.push(1.0);
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+      const sWrap = 0.30 * sinT + 0.70 * ((2 / Math.PI) * Math.asin(clamp(sinT, -1, 1)));
+      const uUv = cosT >= 0
+        ? clamp(uCenter + sWrap * uHalfPhoto, 0.03, 0.97)
+        : clamp(uCenter - sWrap * uHalfPhoto * 0.85, 0.03, 0.97);
+      uvs.push(uUv, clamp(vUv, 0.02, 0.98));
+    }
+  }
+  for (let i = 0; i < nBandY; i++) {
+    for (let j = 0; j < nBandX; j++) {
+      const a = bandStart + i * (nBandX + 1) + j;
+      const b = a + 1;
+      const c = a + (nBandX + 1);
+      const d = c + 1;
+      const thetaMid = -Math.PI + ((j + 0.5) / nBandX) * 2 * Math.PI;
+      if (Math.cos(thetaMid) >= 0) {
+        frontIndices.push(a, b, c, b, d, c);
+      } else {
+        backIndices.push(a, b, c, b, d, c);
+      }
+    }
+  }
+
+  // ── PART B: Left & Right Front Crossover V-Cups & Straps (Group 0 Front) ──
+  // Physically opens the entire front V-triangle above `yBandTop` (exposing natural chest skin)
+  // and maps UVs strictly onto the outer front cup/strap strips so the photo's inner back panel
+  // and crescent holes NEVER appear on the front.
+  const isFrontHalter = resolvedNeckFinal === 'halter';
+  const isFrontScoop = resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'crew_neck' || resolvedNeckFinal === 'square';
+  const nCupY = 18;
+  const nCupX = 12;
+  for (const side of [-1, 1]) {
+    const cupStart = verts.length / 3;
+    for (let i = 0; i <= nCupY; i++) {
+      const t = i / nCupY;
+      // Inner V-edge angle `thetaIn(t)` and outer armhole angle `thetaOut(t)`
+      const thetaIn = isFrontHalter
+        ? (0.0 + 0.36 * Math.pow(t, 1.35))
+        : isFrontScoop
+          ? (0.0 + 0.62 * Math.pow(smoothstep(0.18, 1.0, t), 0.75))
+          : (0.0 + 0.72 * Math.pow(t, 0.85)); // crisp wide crossover V-neck matching flat-lay bralette
+      // Contoured sleeveless front armhole: scoops smoothly inward from side seam (pi/2) to outer strap
+      const armScoop = Math.sin(clamp(t, 0, 1) * Math.PI) * 0.14;
+      const thetaOut = Math.PI * 0.5 * (1 - smoothstep(0.0, 0.92, t)) + 1.12 * smoothstep(0.0, 0.92, t) - armScoop;
+      const crestBlend = Math.pow(smoothstep(0.84, 1.0, t), 1.4);
+      const crestArchY = Math.sin(smoothstep(0.76, 1.0, t) * Math.PI) * 0.014;
+
+      // Front UV span strictly outside the photo's inner-back V-opening
+      const uInnerOffset = isFrontHalter
+        ? (0.015 + 0.14 * t)
+        : isFrontScoop
+          ? (0.015 + 0.24 * smoothstep(0.18, 1.0, t))
+          : (0.015 + 0.295 * Math.pow(t, 0.90));
+      const uOuterOffset = uHalfPhoto * (1 - 0.10 * t);
+      const vUv = vBandSplit + t * (topVTop - vBandSplit);
+
+      for (let j = 0; j <= nCupX; j++) {
+        const f = j / nCupX; // 0 = inner V-edge, 1 = outer armhole edge
+        const yTarget = yBandTop + t * ((yStrapInTop + (yStrapOutTop - yStrapInTop) * f) - yBandTop);
+        const theta = side * (thetaIn + f * Math.max(0.12, thetaOut - thetaIn));
+        const [bx, by, bz] = evalBodyAt(theta, yTarget);
+        const [cx, cy, cz] = evalShoulderCrest(side, f);
+        const px = bx * (1 - crestBlend) + cx * crestBlend;
+        const py = by * (1 - crestBlend) + cy * crestBlend + crestArchY;
+        const pz = bz * (1 - crestBlend) + cz * crestBlend;
+        verts.push(px, py, pz);
+        deformWeights.push(1.0);
+        const uOffset = uInnerOffset + f * Math.max(0.06, uOuterOffset - uInnerOffset);
+        const uUv = clamp(uCenter + side * uOffset, 0.03, 0.97);
+        uvs.push(uUv, clamp(vUv, 0.02, 0.98));
+      }
+    }
+    for (let i = 0; i < nCupY; i++) {
+      for (let j = 0; j < nCupX; j++) {
+        const a = cupStart + i * (nCupX + 1) + j;
+        const b = a + 1;
+        const c = a + (nCupX + 1);
+        const d = c + 1;
+        if (side > 0) {
+          frontIndices.push(a, b, c, b, d, c);
+        } else {
+          frontIndices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+  }
+
+  // ── PART C: Smooth Racerback / Halter Back Panel (Group 1 Back) ──
+  // Wraps seamlessly from the full 360° underbust band up through deeply scooped concave
+  // shoulder-blade armholes into a continuous halter/racerback collar with zero nape notch,
+  // welding 1:1 onto the front left & right shoulder crests.
+  const nBackY = 18;
+  const nBackX = 24; // even so center spine uCol = 0 and strap seams uCol = ±0.50 are exact columns
+  const backStart = verts.length / 3;
+  for (let i = 0; i <= nBackY; i++) {
+    const t = i / nBackY;
+    // Concave racerback / halter armhole sweep: pi/2 at underbust -> narrow central spine bridge
+    // (~6 cm half-width) at mid-scapula exposing both shoulder blades -> smooth weld at shoulder top
+    const waistBell = Math.sin(clamp((t - 0.04) / 0.88, 0, 1) * Math.PI);
+    const phiWaist = isRacerback ? 0.28 : 0.96;
+    const phiBase = Math.PI * 0.5 * (1 - smoothstep(0.0, 0.85, t)) + 1.04 * smoothstep(0.0, 0.85, t);
+    const racerPull = 0.88 * Math.pow(waistBell, 0.75);
+    const phiEdge = isRacerback
+      ? (phiBase * (1 - racerPull) + phiWaist * racerPull)
+      : phiBase;
+    const topBlend = Math.pow(smoothstep(0.84, 1.0, t), 1.4);
+    const backArchY = Math.sin(smoothstep(0.76, 1.0, t) * Math.PI) * 0.014;
+    const vUv = vBandSplit + t * (topVTop - vBandSplit);
+
+    for (let j = 0; j <= nBackX; j++) {
+      const uCol = -1 + (j / nBackX) * 2; // -1 = left outer edge (-x), 0 = spine, +1 = right outer edge (+x)
+      const absU = Math.abs(uCol);
+      const side = uCol < 0 ? -1 : 1;
+
+      // Smooth top-edge contour: center half (|uCol| <= 0.5) wraps smoothly around the nape
+      // with zero rounded notch indentation; outer halves (|uCol| in [0.5..1.0]) match evalShoulderCrest 1:1.
+      let topX, topY, topZ;
+      if (absU <= 0.5) {
+        const sNape = absU * 2; // 0 at center spine -> 1 at shoulder-strap inner edge
+        const psi = uCol * Math.PI; // -pi/2 .. +pi/2 around posterior neck semicircle
+        topX = xStrapIn * Math.sin(psi);
+        topY = yBackNapeCenter + (yStrapInTop - yBackNapeCenter) * (sNape * sNape);
+        topZ = czNeck - rzNeckBack * Math.cos(psi);
+      } else {
+        const fStrap = (absU - 0.5) * 2; // 0 = inner neck edge -> 1 = outer strap edge
+        [topX, topY, topZ] = evalShoulderCrest(side, fStrap);
+      }
+
+      const yTarget = yBandTop + t * (topY - yBandTop);
+      const phi = uCol * phiEdge;
+      const theta = phi >= 0 ? (Math.PI - phi) : (-Math.PI - phi);
+      const [bx, by, bz] = evalBodyAt(theta, yTarget);
+      const strapArchMask = smoothstep(0.35, 0.65, absU);
+      const px = bx * (1 - topBlend) + topX * topBlend;
+      const py = by * (1 - topBlend) + topY * topBlend + backArchY * strapArchMask;
+      const pz = bz * (1 - topBlend) + topZ * topBlend;
+      verts.push(px, py, pz);
+      deformWeights.push(1.0);
+      const uUv = clamp(uCenter - uCol * uHalfPhoto * 0.72, 0.04, 0.96);
+      uvs.push(uUv, clamp(vUv, 0.02, 0.98));
+    }
+  }
+  for (let i = 0; i < nBackY; i++) {
+    for (let j = 0; j < nBackX; j++) {
+      const a = backStart + i * (nBackX + 1) + j;
+      const b = a + 1;
+      const c = a + (nBackX + 1);
+      const d = c + 1;
+      // Moving +j increases x from -x to +x on the BACK (-z), while +i increases +y;
+      // (+x) x (+y) = +z (inward), so reverse winding (a, c, b, b, c, d) faces strictly outward (-z).
+      backIndices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const allIndices = [...frontIndices, ...backIndices];
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('deformWeight', new THREE.Float32BufferAttribute(deformWeights, 1));
+  geo.setIndex(allIndices);
+  geo.addGroup(0, frontIndices.length, 0);
+  geo.addGroup(frontIndices.length, backIndices.length, 1);
+  geo.computeVertexNormals();
+  geo.userData = {
+    isTop: true,
+    isBralette: true,
+    isRacerback: Boolean(isRacerback),
+    hasSleeves: false,
+    sleeveFactor: 0,
+    neckline: resolvedNeckFinal,
+    silhouetteShape: 'fitted',
+    yTop: yStrapInTop,
+    yBottom: yBot,
+    isTucked: false,
+    armscyeMeta: null,
+  };
+  return geo;
+}
+
 // ─── Photo-Silhouette 3D Tops, Corsets, Outerwear & Hooded Builder ───
 
 /**
@@ -4170,9 +4438,30 @@ export function createRealisticTopGeometry({
   const isOpenRobeFront = (isOuterwear || isRobe) && (effHasFrontOpening && (isExplicitOpenFront || effClosureStyle === 'wrap' || isRobe || (effClosureStyle === 'open_front' && !isClosedWeatherOuterText)));
   const resolvedNeckFinal = ((isTailoredBlazer || isOpenRobeFront) && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
 
+  const isRacerbackOrHalterBack = Boolean(
+    !isOuterwear &&
+    !isStraplessTop &&
+    (
+      resolvedNeckFinal === 'halter' ||
+      ga?.strap_style === 'racerback' ||
+      ga?.strap_style === 'halter' ||
+      /(?:^|[^\p{L}\p{N}])(?:racerback|racer-back|racer\s*back|y-back|t-back|halter|רייסרבק|גב\s*ספורטיבי|קולר)(?=$|[^\p{L}\p{N}])/iu.test(fullText)
+    )
+  );
+  const isBraletteTop = Boolean(
+    !isOuterwear &&
+    !isStraplessTop &&
+    (
+      ga?.hem_landmark === 'underbust' ||
+      /(?:^|[^\p{L}\p{N}])(?:bralettes?|bra\s*tops?|sports?\s*bras?|underbust|ברלט|גוזי(?:ה|יה)|бралетт)(?=$|[^\p{L}\p{N}])/iu.test(fullText) ||
+      (isCrop && isRacerbackOrHalterBack)
+    )
+  );
   const isExplicitSleevelessTop =
-    /(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|camisole|cami|halter|strapless|tube\s*top|bandeau|[הו]?(?:גופי(?:ה|יה|ית|יות)|סטרפלס|מחוך)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
-    !/\b(?:long[-\s]?sleeved?|short[-\s]?sleeved?|with\s+sleeves?)\b|שרוול\s*(?:ארוך|קצר)|שרוולים/i.test(fullText);
+    isBraletteTop ||
+    isRacerbackOrHalterBack ||
+    (/(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|camisole|cami|halter|strapless|tube\s*top|bandeau|[הו]?(?:גופי(?:ה|יה|ית|יות)|סטרפלס|מחוך)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
+      !/\b(?:long[-\s]?sleeved?|short[-\s]?sleeved?|with\s+sleeves?)\b|שרוול\s*(?:ארוך|קצר)|שרוולים/i.test(fullText));
   const anatomySleeveFactor = resolveSleeveFactorFromAnatomy(garment);
   const effHasSleeves =
     !isStraplessTop &&
@@ -4242,6 +4531,26 @@ export function createRealisticTopGeometry({
   const yBust = isMale ? 1.29 : 1.24;
   const effLayerOffset = clamp(Number.isFinite(layerOffset) ? layerOffset : (isOuterwear ? 0.015 : 0.006), 0.0025, 0.036);
   const effShoulderOffset = Number.isFinite(shoulderOffset) ? clamp(shoulderOffset, 0.0025, 0.025) : null;
+
+  // Dedicated 3D bralette / racerback-halter top builder: carves deep crossover front V-neck
+  // without leaking the photo's inner back panel onto the front chest, ends cleanly under the bust,
+  // and sculpts a smooth halter/racerback neckline & shoulder-blade armholes on the back.
+  if (isBraletteTop && !effHasSleeves && !isOneShoulderTop) {
+    const braletteBottom = Number.isFinite(yBottomArg)
+      ? yBottomArg
+      : Math.max(yBottom, isMale ? 1.19 : 1.155);
+    return buildBraletteRacerbackGeometry({
+      isMale,
+      yBottom: braletteBottom,
+      effLayerOffset,
+      resolvedNeckFinal,
+      isRacerback: isRacerbackOrHalterBack,
+      torsoAt,
+      topVBot: 0.04,
+      topVTop: 0.96,
+      topUvLayout,
+    });
+  }
 
   const isHoodieSweatshirtCut =
     !hasExplicitLongCoat &&

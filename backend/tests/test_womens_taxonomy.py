@@ -61,3 +61,29 @@ def test_garter_belt_never_misclassified_as_leather_belt():
     )
     assert "garter" in (out.get("sub_category") or "").lower()
     assert out.get("item_type") != "Leather Belt"
+
+
+def test_bralette_never_misclassified_as_short_sleeve_tshirt():
+    out = _coerce_single_garment(
+        {
+            "title": "White Ribbed V-Neck Crop Top",
+            "name": "White Ribbed V-Neck Crop Top",
+            "caption": "A white ribbed crop top featuring a V-neckline and wide racerback straps.",
+            "category": "Top",
+            "sub_category": "T-Shirts",
+            "item_type": "Short-sleeve T-shirt",
+            "gender": "women",
+            "garment_anatomy": {
+                "hem_landmark": "cropped",
+                "sleeve_length": "short",
+                "neckline": "v_neck",
+                "strap_style": "wide",
+            },
+        },
+        language="en",
+    )
+    assert out.get("sub_category") == "Bralette"
+    assert out.get("item_type") == "Racerback Bralette"
+    assert out.get("garment_anatomy", {}).get("hem_landmark") == "underbust"
+    assert out.get("garment_anatomy", {}).get("sleeve_length") == "sleeveless"
+

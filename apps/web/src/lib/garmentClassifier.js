@@ -112,7 +112,7 @@ export function inferRoleFromName(title) {
   if (/(?:^|[^\p{L}\p{N}])(?:bikini\s+bottoms?|swim\s+(?:trunks|shorts|briefs)|board\s*shorts?)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bottom';
   if (/(?:^|[^\p{L}\p{N}])(?:bikini|bikinis|ביקיני|بيكيني|biquíni|бикини|比基尼|ビキニ|비키니|बिकिनी)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'dress';
   if (/(?:^|[^\p{L}\p{N}])(?:pants|jeans|trousers|chinos?|cargo|shorts|skirt|skirts|leggings|tights|pantyhose|stockings?|joggers|slacks|sweatpants|[הו]?(?:מכנס(?:יים|י)?|ג['’]ינס|חצאית|חצאיות|שורטס|טייץ|גרביונ(?:ים)?)|كولون|جوارب\s*طويلة|collants?|strumpfhose|collant|meia-?calça|panty|колготки|裤袜|连裤袜|丝袜|タイツ|パンスト|타이츠|스타킹|टाइट्स)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bottom';
-  if (/(?:^|[^\p{L}\p{N}])(?:t-?shirts?|tees?|shirt|shirts|blouse|blouses|sweater|sweaters|hoodie|hoodies|sweatshirt|sweatshirts|pullover|pullovers|polo|tank|camisole|kurta|kurti|tunic|[הו]?(?:חולצ(?:ה|ת|ות)?|סוודר(?:ים)?|גופי(?:ה|יה|ית|יות)|קורטה|כורטה|קורטי|טוניקה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
+  if (/(?:^|[^\p{L}\p{N}])(?:t-?shirts?|tees?|shirt|shirts|blouse|blouses|sweater|sweaters|hoodie|hoodies|sweatshirt|sweatshirts|pullover|pullovers|polo|tank|camisole|bralettes?|bra\s*tops?|sports?\s*bras?|kurta|kurti|tunic|[הו]?(?:חולצ(?:ה|ת|ות)?|סוודר(?:ים)?|גופי(?:ה|יה|ית|יות)|ברלט|גוזי(?:ה|יה)|קורטה|כורטה|קורטי|טוניקה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
   if (/(?:^|[^\p{L}\p{N}])(?:shoes?|footwear|sneakers?|boots?|sandals?|loafers?|heels?|flats?(?!\s*(?:cap|hat|brim|crown|front|lay|knit))|[הו]?(?:הנעלה|נעליים|נעלי|מגפיים|מגפי|מגפונים|סנדלים))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'shoes';
   if (/(?:^|[^\p{L}\p{N}])(?:socks?|ankle\s*socks?|crew\s*socks?|knee\s*socks?|no-?show\s*socks?|footies|[הו]?(?:גרביים|גרבי|גרב)|جورب|جوارب|calcetines?|chaussettes?|socken|calzini|calze|meias?|sokken|носки|袜子|短袜|长袜|靴下|ソックス|양말|मोज़े|मोजे)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'accessory';
   if (/(?:^|[^\p{L}\p{N}])(?:earrings?|studs?|hoops?(?:\s+earrings?)?|drop\s+earrings?|[הו]?(?:עגיל(?:ים)?)|أقراط|حلق|pendientes?|aretes?|boucles?\s*d['’]oreilles?|ohrringe?|orecchini|brincos?|oorbellen|серьги|сережки|耳环|耳钉|ピアス|イヤリング|귀걸이|झुमके|इयररिंग्स?)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'accessory';
@@ -290,9 +290,11 @@ export function resolveBackSynthesisProfile({ garmentText = '', rawSlot = 'top',
 const RE_SLEEVE_SLEEVELESS = buildUnicodeTermRegex([
   // en
   'sleeveless', 'no sleeves', 'without sleeves', 'tank', 'tank top', 'tanktop', 'singlet', 'vest', 'waistcoat', 'gilet',
-  'tube', 'tube top', 'camisole', 'cami', 'halter', 'strapless', 'corset', 'bustier', 'bandeau', 'spaghetti strap', 'spaghetti straps',
+  'tube', 'tube top', 'camisole', 'cami', 'halter', 'racerback', 'racer-back', 'racer back', 'y-back', 't-back',
+  'bralette', 'bralettes', 'bra top', 'sports bra', 'strapless', 'corset', 'bustier', 'bandeau', 'spaghetti strap', 'spaghetti straps',
   // he
   'גופיה', 'גופייה', 'גופית', 'גופיית', 'גופיות', 'הגופיה', 'הגופייה', 'הגופית', 'הגופיית',
+  'ברלט', 'גוזיה', 'גוזייה', 'רייסרבק', 'גב ספורטיבי',
   'וסט', 'ווסט', 'אפודה', 'סטרפלס', 'קורסט', 'מחוך', 'בוסטייה', 'בנדו', 'טיוב',
   'ללא שרוולים', 'בלי שרוולים', 'חסר שרוולים', 'כתפיות דקות',
   // ar
@@ -310,7 +312,7 @@ const RE_SLEEVE_SLEEVELESS = buildUnicodeTermRegex([
   // nl
   'mouwloos', 'mouwloze', 'zonder mouwen', 'tanktop', 'hemdje', 'spaghettibandjes', 'strapless', 'korset', 'topje zonder mouwen',
   // ru
-  'без рукавов', 'майка', 'топ на бретелях', 'на бретелях', 'без бретелей', 'жилет', 'жилетка', 'корсет', 'бюстье', 'камисоль',
+  'без рукавов', 'майка', 'топ на бретелях', 'на бретелях', 'без бретелей', 'жилет', 'жилетка', 'корсет', 'бюстье', 'камисоль', 'бралетт',
   // zh
   '无袖', '背心', '吊带', '吊带衫', '抹胸', '无肩带', '马甲', '小背心', '紧身胸衣',
   // ja
