@@ -3886,16 +3886,6 @@ export default function AddItem() {
                       defaultValue: "Digital Import",
                     })}
                   </TabsTrigger>
-                  <button
-                    type="button"
-                    onClick={() => handleOpen3DPreview()}
-                    className="group flex items-center gap-[7px] rounded-full px-[18px] py-[10px] text-[12px] font-bold text-text-brand bg-transparent border-0 transition-all duration-200 whitespace-nowrap hover:text-primary-brand hover:bg-primary-shadow"
-                    data-testid="add-item-tab-3d"
-                    title={t("dressingRoom.title", { defaultValue: "3D Dressing Room" })}
-                  >
-                    <Box className="h-4 w-4 text-primary-brand" />
-                    <span>{t("dressingRoom.title", { defaultValue: "3D Dressing Room" })}</span>
-                  </button>
                 </TabsList>
               </div>
               <TabsContent
